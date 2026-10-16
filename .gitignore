@@ -2,3 +2,6 @@
 draft-*.xml
 draft-*.html
 draft-*.txt
+
+# kramdown-rfc bibliography cache (refetched from bib.ietf.org on render)
+.refcache/

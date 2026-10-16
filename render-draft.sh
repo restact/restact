@@ -4,8 +4,8 @@
 #   ./render-draft.sh [path/to/draft.md]
 #
 # Needs kramdown-rfc (Ruby gem) on PATH, and xml2rfc on PATH or in the Python
-# venv named by RESTACT_RFC_VENV. The RFC bibliography cache lives in .refcache/
-# next to the draft, so rendering works offline.
+# venv named by RESTACT_RFC_VENV. kramdown-rfc fetches cited references from
+# bib.ietf.org into a gitignored .refcache/ next to the draft.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
