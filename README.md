@@ -29,7 +29,8 @@ The draft and `presentation-verbs.md` are normative; the registries hold their i
 
 This needs `kramdown-rfc` (Ruby gem) on `PATH` and `xml2rfc` on `PATH` or in the venv named by
 `RESTACT_RFC_VENV`. It writes `draft-byrd-restact-protocol-00.{xml,txt,html}`, which are
-gitignored. The RFC bibliography cache in `.refcache/` is tracked so rendering works offline.
+gitignored. kramdown-rfc fetches cited references from bib.ietf.org into a gitignored `.refcache/`,
+so the first render needs network access.
 
 ## Changing the specification
 
