@@ -32,14 +32,14 @@ For example:
 - A function that transforms rows in a database needs to live next to the data.
 - A bot wants to contribute a tool to a service it does not run.
 - The owner of a profile page wants code of their own to run when other people visit it.
-- A multiplayer world, in the LambdaMOO tradition, has users who write both content and code.
+- A multiplayer world, in the LambdaMOO tradition, needs to run the code its users write alongside their content.
 
 Code-writing AI assistants increase the demand for uploaded code and also the chance that it is
 wrong or hostile, so the draft assumes every upload is hostile.
 
-The draft makes four rules. Code is uploaded as a WebAssembly component, can reach only what it
-imports, runs as the caller, and is metered. Everything beyond that core is optional and advertised
-by the server.
+The draft makes four rules. A verb is a WebAssembly component, can reach only what it imports,
+runs as the caller, and is metered. Most of the rest is optional, and each server advertises which
+parts it implements.
 
 ## How it works
 
@@ -69,8 +69,8 @@ See the draft's section on execution identity.
 
 ### Limits and the shared budget
 
-A server enforces wall-clock, compute and memory limits on every call and reports a breach of
-wall-clock, compute or memory as `408`, `429` or `507` respectively. When verbs call other verbs, the declared call graph is checked, each callee
+A server enforces wall-clock, compute and memory limits on every call and reports a breach as
+`408`, `429` or `507` respectively. When verbs call other verbs, the declared call graph is checked, each callee
 gets at most the authority of its caller, and the whole call tree draws on one budget. Depth,
 fan-out and cycles are bounded (`508` for depth and cycles), and a function may not call an action
 (`403 forbidden-side-effect`), so a `GET` stays free of side effects. See the draft's sections on
@@ -192,7 +192,7 @@ its descriptor then reports `networkAccess: "outbound"`.
 Spin and wasmCloud also run components with only the interfaces they are granted. There, the
 application's developers or platform team build and deploy components with tools like `spin` and
 `wash`. REST:ACT is a wire protocol for the clients of an API to upload components at runtime,
-bound to objects and run under per-caller authority. Packaging, scheduling and multi-host
+bound to objects and run under per-caller authority. Packaging, workload placement and multi-host
 distribution belong to those platforms, and their standard interface sets are larger.
 
 ### MCP
