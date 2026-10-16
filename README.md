@@ -32,7 +32,7 @@ For example:
 - A function that transforms rows in a database needs to live next to the data.
 - A bot wants to contribute a tool to a service it does not run.
 - The owner of a profile page wants code of their own to run when other people visit it.
-- A multiplayer world, in the LambdaMOO tradition, needs to run the code its users write alongside their content.
+- A multiplayer world needs to run the code its users write alongside their content.
 
 Code-writing AI assistants increase the demand for uploaded code and also the chance that it is
 wrong or hostile, so the draft assumes every upload is hostile.
@@ -203,8 +203,7 @@ verbsmith serves a host's verbs as MCP tools and its objects as MCP resources, s
 deploy a verb and call it in one session. Prompts and a session model are part of MCP and
 outside REST:ACT.
 
-The draft draws on OData, AIP-136, JSON:API and the Component Model. The object model follows
-LambdaMOO.
+The draft draws on OData, AIP-136, JSON:API and the Component Model.
 
 ## What REST:ACT does not solve
 
