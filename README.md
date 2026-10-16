@@ -18,30 +18,36 @@ is the reference server. The normative text is the Internet-Draft
 [`draft-byrd-restact-protocol-00.md`](draft-byrd-restact-protocol-00.md), and
 [`concepts.md`](concepts.md) explains the model in prose.
 
+The draft is an individual Internet-Draft with intended category Experimental, on the independent
+stream. It is not a standard.
+
 ## The problem
 
 Most HTTP APIs let clients change data and nothing else. The behavior is fixed by the server's
 developers, so a client that needs something the API does not offer waits for a release or works
 around it.
 
-Four cases keep running into that limit. A function that transforms rows in a database needs to
-live next to the data. A bot wants to contribute a tool to a service it does not run. The owner of
-a profile page wants code of their own to run when other people visit it. A world whose users write
-both content and code needs a place to run the code. Code-writing AI assistants increase the
-demand for uploaded code and also the chance that it is wrong or hostile, so the draft assumes every
-upload is hostile.
+For example:
 
-REST:ACT answers with a small set of rules. Code is uploaded as a WebAssembly component, can reach
-only what it imports, runs as the caller, and is metered. Everything beyond that core is optional
-and advertised by the server.
+- A function that transforms rows in a database needs to live next to the data.
+- A bot wants to contribute a tool to a service it does not run.
+- The owner of a profile page wants code of their own to run when other people visit it.
+- A multiplayer world, in the LambdaMOO tradition, has users who write both content and code.
+
+Code-writing AI assistants increase the demand for uploaded code and also the chance that it is
+wrong or hostile, so the draft assumes every upload is hostile.
+
+The draft makes four rules. Code is uploaded as a WebAssembly component, can reach only what it
+imports, runs as the caller, and is metered. Everything beyond that core is optional and advertised
+by the server.
 
 ## How it works
 
 ### Objects, data and verbs
 
 A server holds a tree of objects addressed by path, each with JSON data that plain `GET` and `PUT`
-read and write. A verb is attached to a path with a `:name` suffix, the custom-method form from
-Google's AIP-136, so any AIP-136 custom method is a valid REST:ACT invocation. Resolution walks up
+read and write. A verb is attached to a path with a `:name` suffix, and the URL form follows
+Google's AIP-136 custom methods. Resolution walks up
 the path and the most specific verb wins. A function is called with `GET` and an action with
 `POST`. A verb is itself an object with `code`, `policy` and `meta` properties.
 
@@ -63,24 +69,27 @@ See the draft's section on execution identity.
 
 ### Limits and the shared budget
 
-A server enforces wall-clock, compute and memory limits on every call and reports a breach as
-`408`, `429` or `507`. When verbs call other verbs, the declared call graph is checked, each callee
+A server enforces wall-clock, compute and memory limits on every call and reports a breach of
+wall-clock, compute or memory as `408`, `429` or `507` respectively. When verbs call other verbs, the declared call graph is checked, each callee
 gets at most the authority of its caller, and the whole call tree draws on one budget. Depth,
-fan-out and cycles are bounded (`508` on breach), and a function may not call an action
+fan-out and cycles are bounded (`508` for depth and cycles), and a function may not call an action
 (`403 forbidden-side-effect`), so a `GET` stays free of side effects. See the draft's sections on
 resource limits and composition.
 
 ### Optional features and discovery
 
-The mandatory core is small. Everything else, including events, schedules, object queries and
-outbound calls, is a feature token in the `service.features` list of `/.well-known/restact`.
+The mandatory core is the addressing grammar and verb invocation, capability confinement with
+per-invocation limits, the runs-as-caller rule, Problem Details errors, and the discovery
+document. Everything else, including the object data plane, events, schedules and object queries,
+is a feature token in the `service.features` list of `/.well-known/restact`.
 Clients do not assume a feature the server does not advertise, and a server answers `501` for a
 verb that requires one it lacks. The tokens are listed in
 [`registries/feature-tokens.md`](registries/feature-tokens.md).
 
 ### Source languages
 
-The `Content-Type` of an upload names the language. `application/wasm` runs as it is.
+The language is a media type. On `PUT …:verb/code` the `Content-Type` names it; the reference
+deployment profile, `POST /v1/modules`, takes it as the `lang` parameter. `application/wasm` runs as it is.
 `text/javascript` and `text/x-python` are interpreted by a runner component inside the same sandbox,
 so there is no per-upload compilation. The accepted languages are listed in
 [`registries/source-languages.md`](registries/source-languages.md) and described in
@@ -95,27 +104,29 @@ defines the media type and the contract.
 
 ## Try it
 
-You need Docker and curl, and optionally jq. The first build compiles the host and both runners, so
+You need git, make, Docker and curl, and optionally jq. The first build compiles the host and both runners, so
 it takes a while.
 
 ```sh
 git clone https://github.com/stackumi/restactd
 cd restactd
 make docker-build                     # host, example verbs, JavaScript and Python runners
-make docker-run PORT=127.0.0.1:8080   # serves http://localhost:8080 until Ctrl-C
+make docker-run                       # serves http://localhost:8080 until Ctrl-C
 ```
 
-This mode has no access control, which is why the command binds the published port to loopback;
-plain `make docker-run` publishes it on all interfaces. The restactd
-[quick start](https://github.com/stackumi/restactd#quick-start) covers building from source and
-turning on authentication.
+This mode has no access control, so `make docker-run` publishes the port on loopback only. The
+restactd [quick start](https://github.com/stackumi/restactd#quick-start) covers building from
+source, and its [configuration](https://github.com/stackumi/restactd#configuration) section lists
+the authentication settings.
 
-The tour below runs against that server.
+The tour below runs against that server. `counters/{id}:increment` is one of the example verbs
+restactd deploys at startup, and object properties are stored as strings, which is why the
+verb returns `1` and the stored value reads `"1"`.
 
 ```sh
 curl -s localhost:8080/.well-known/restact | jq .service   # features, languages, default limits
 
-curl -X POST -H 'Content-Type: text/javascript' \
+curl -X POST \
   --data-binary 'function invoke(input) { return input.toUpperCase(); }' \
   'localhost:8080/v1/modules?verb=text:shout&kind=function&lang=text/javascript'
 curl 'localhost:8080/v1/text:shout?input=hello'           # HELLO
@@ -125,7 +136,7 @@ curl -s localhost:8080/v1/text:shout/meta | jq            # kind, capabilities, 
 curl -X POST localhost:8080/v1/counters/7:increment       # {"count":1} on a fresh host
 curl localhost:8080/v1/counters/7                         # {"count":"1"}, written by the verb
 
-curl -X POST -H 'Content-Type: text/javascript' \
+curl -X POST \
   --data-binary 'function invoke(input) { for (;;) {} }' \
   'localhost:8080/v1/modules?verb=text:spin&kind=function&lang=text/javascript'
 curl -i localhost:8080/v1/text:spin                       # 429, "restact_code":"cpu-budget"
@@ -141,57 +152,70 @@ To write your own verbs, continue with restactd's
 
 ## Compared with other approaches
 
-Plain REST and OpenAPI-described APIs. REST:ACT keeps methods, status codes, conditional requests
-and caching, and adds the `:verb` suffix from AIP-136. It sits at Richardson Level 2 and extends
-the uniform interface on purpose, as OData does with its actions and functions. A client that only
-does CRUD sees an ordinary REST API, and discovery can point to a generated OpenAPI 3.1 document.
-OpenAPI describes an API whose behavior its developers fixed; REST:ACT adds a way to change that
-behavior at runtime.
+### Plain REST and OpenAPI
 
-RPC and gRPC. Procedures there are defined in an IDL and compiled into the server. A verb is
-addressed off a resource, uses the HTTP method that matches its side effects, reports errors as
-RFC 9457 problem details, and may carry a `restact_grpc_code` for clients that expect one. gRPC
-has code generation, streaming and a binary wire format, none of which REST:ACT defines.
+REST:ACT keeps methods, status codes, conditional requests and caching, and adds the `:verb`
+suffix from AIP-136. It sits at Richardson Level 2 and extends the uniform interface on purpose, as
+OData does with its actions and functions. A client that only does CRUD sees an ordinary REST API,
+and discovery can point to a generated OpenAPI 3.1 document. OpenAPI describes an API whose
+behavior its developers fixed; REST:ACT adds a way to change that behavior at runtime.
 
-GraphQL. The client picks the shape of a read at request time, over resolvers the server's
-developers wrote. REST:ACT accessor verbs (`:get`, `:list`) play the role of resolvers and can
-compose child accessors, but a new shape means deploying a verb. GraphQL needs no deployment for
-an ad hoc read, while a REST:ACT function is a cacheable `GET`.
+### RPC and gRPC
 
-Serverless platforms such as AWS Lambda and Cloudflare Workers for Platforms. On a typical
-platform the deploying account owns the function's credentials and bill. A verb is deployed by an
-API client, runs as each caller, is charged to that caller, and is addressed by the resource it
-works on. Workers for Platforms runs customers' code in a multi-tenant setting; REST:ACT specifies
-an open HTTP surface and authority rules for that job, and names such sandboxes as possible
-executors. That is a design intent: restactd ships in-process and process isolation only. Function
-platforms give outbound network access and any library. A verb has `networkAccess: "none"` unless
-the server offers the optional `mediated-egress` call, which goes through an operator allowlist.
+Procedures there are defined in an IDL and compiled into the server. A verb is addressed off a
+resource, uses the HTTP method that matches its side effects, reports errors as RFC 9457 problem
+details, and may carry a `restact_grpc_code` for clients that expect one. gRPC supplies code
+generation, bidirectional streaming calls and a binary wire format, which the draft leaves out of
+scope.
 
-Wasm platforms such as Spin and wasmCloud. These also run components with only the interfaces
-they are granted. There, the application's developers or platform team build and deploy components
-with tools like `spin` and `wash`. REST:ACT is a wire protocol for the clients of an API to
-upload components at runtime, bound to objects and run under per-caller authority. It does not
-cover packaging, scheduling or multi-host distribution, and its standard interface set is smaller.
+### GraphQL
 
-MCP. The Model Context Protocol standardizes how an AI application discovers and calls the tools
-a server's author exposes. REST:ACT standardizes how a caller installs a new verb. The two
-compose: verbsmith serves a host's verbs as MCP tools and its objects as MCP resources, so an
-agent can deploy a verb and call it in one session. MCP also covers prompts and a session model
-that REST:ACT does not.
+The client picks the shape of a read at request time, over resolvers the server's developers
+wrote. REST:ACT accessor verbs (`:get`, `:list`) play the role of resolvers and can compose child
+accessors, but a new shape means deploying a verb. An ad hoc GraphQL read needs no deployment,
+while a REST:ACT function is a cacheable `GET`.
+
+### Serverless platforms
+
+On AWS Lambda or Cloudflare Workers for Platforms the deploying account typically owns the
+function's credentials and bill. A REST:ACT verb is deployed by an API client, runs as each
+caller, is charged to that caller, and is addressed by the resource it works on. Workers for
+Platforms runs customers' code in a multi-tenant setting, and REST:ACT specifies an open HTTP
+surface and authority rules for that job. The draft allows such sandboxes as executors; restactd
+ships in-process and process isolation only. A function platform gives code outbound network
+access and any library. A verb gets no socket interface; with the optional `llm-connector` feature
+it can ask the server for one bounded model completion through an owner-governed connector, and
+its descriptor then reports `networkAccess: "outbound"`.
+
+### Wasm platforms
+
+Spin and wasmCloud also run components with only the interfaces they are granted. There, the
+application's developers or platform team build and deploy components with tools like `spin` and
+`wash`. REST:ACT is a wire protocol for the clients of an API to upload components at runtime,
+bound to objects and run under per-caller authority. Packaging, scheduling and multi-host
+distribution belong to those platforms, and their standard interface sets are larger.
+
+### MCP
+
+The Model Context Protocol standardizes how an AI application discovers and calls the tools a
+server's author exposes. REST:ACT standardizes how a caller installs a new verb. The two compose:
+verbsmith serves a host's verbs as MCP tools and its objects as MCP resources, so an agent can
+deploy a verb and call it in one session. Prompts and a session model are part of MCP and
+outside REST:ACT.
 
 The draft draws on OData, AIP-136, JSON:API and the Component Model. The object model follows
 LambdaMOO.
 
 ## What REST:ACT does not solve
 
-A bug in the WebAssembly runtime can expose host memory, and in-process isolation does not stop
+A bug in the WebAssembly runtime can expose host memory, and in-process isolation does not fully stop
 speculative-execution side channels. The draft asks servers to patch runtimes quickly and to use
-process or VM isolation for sensitive deployments; restactd offers the former with
+process or VM isolation for sensitive deployments; restactd offers process isolation with
 `RESTACT_ISOLATION=process`.
 
 The shared budget stops at a server boundary. Preventing call loops across servers is future work.
 
-Consistency is advertised per server rather than mandated. The specification is a `-00` draft with
+How a verb's writes commit, per key or all at once per call, is advertised per server rather than mandated. The specification is a `-00` draft with
 one implementation.
 
 ## Demos and projects
@@ -225,9 +249,7 @@ Projects built with REST:ACT:
 | `x-restact` OpenAPI extension schema | Companion schema | [`openapi/`](https://github.com/stackumi/restactd/tree/main/openapi) in restactd |
 | Architecture decision records | Explanatory | [`spec/decisions/`](https://github.com/stackumi/restactd/tree/main/spec/decisions) in restactd |
 
-The draft is an individual Internet-Draft with intended category Experimental, on the independent
-stream. It is not a standard. The registries' registration policy is in
-[`registries/README.md`](registries/README.md).
+The registries' registration policy is in [`registries/README.md`](registries/README.md).
 
 <!-- TODO(stackumi/restactd#357): link the rendered draft -->
 
@@ -246,7 +268,8 @@ stream. It is not a standard. The registries' registration policy is in
 
 ## Contributing
 
-Open an issue or pull request here. Every change to normative text or to a registry needs the
+Open an issue or pull request here. Report a vulnerability privately through GitHub's private
+vulnerability reporting (this repository's Security tab), not in a public issue. Every change to normative text or to a registry needs the
 maintainer's approval. A new capability should be optional and advertised through a feature token
 rather than added to the mandatory core, with an ADR in `stackumi/restactd` and a registry entry
 where it applies.
