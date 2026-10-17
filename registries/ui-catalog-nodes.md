@@ -4,7 +4,7 @@ A *catalog node* is one entry in the closed component vocabulary of the
 `application/vnd.restact.ui+json` media type: a JSON object whose `type` field names a registered
 node type and whose remaining fields are that type's properties, as returned by a presentation
 verb and rendered by a trusted, generic client. The normative description of presentation verbs,
-the media type, and the document model is [`../presentation-verbs.md`](../presentation-verbs.md);
+the media type, and the document model is [`../draft-byrd-restact-presentation-00.md`](../draft-byrd-restact-presentation-00.md);
 the vocabulary is tracked by [ADR-0056](https://github.com/stackumi/restactd/blob/main/spec/decisions/0056-presentation-verbs.md),
 [ADR-0114](https://github.com/stackumi/restactd/blob/main/spec/decisions/0114-presentation-verbs-normative.md),
 [ADR-0058](https://github.com/stackumi/restactd/blob/main/spec/decisions/0058-ui-catalog-v0.2.md),
@@ -32,7 +32,9 @@ the vocabulary is tracked by [ADR-0056](https://github.com/stackumi/restactd/blo
 [ADR-0105](https://github.com/stackumi/restactd/blob/main/spec/decisions/0105-ui-catalog-v019-collection-controls.md), and
 [ADR-0107](https://github.com/stackumi/restactd/blob/main/spec/decisions/0107-ui-catalog-v020-cell.md).
 
-- Registration policy: **Specification Required** (see [`README.md`](README.md)).
+- Registration policy: **Specification Required** (see [`README.md`](README.md)). The registry is
+  requested by [`../draft-byrd-restact-presentation-00.md`](../draft-byrd-restact-presentation-00.md)
+  §IANA Considerations.
 - Registry-specific rule: **additive-only** — a registered node type is never removed or
   redefined. A client MUST render an unregistered/unknown `type` as an inert placeholder (see the
   unknown-type rule below), never as markup and never silently skipped; this inert degradation is
@@ -197,7 +199,7 @@ These rules apply to every node type; per-node entries reference them rather tha
   every write regardless (advisory-validation rule). A server that must not disclose a field
   omits it from the document.
 
-The document root MUST be a `page` ([`../presentation-verbs.md`](../presentation-verbs.md) §4).
+The document root MUST be a `page` ([`../draft-byrd-restact-presentation-00.md`](../draft-byrd-restact-presentation-00.md) §The component catalog).
 
 ## Facet contracts
 
@@ -739,7 +741,7 @@ A block of body text.
 | `style` | `"body"` \| `"muted"` \| `"heading"` \| `"pre"` | no (default `body`) | Strict whitelist: any other value — absent, non-string, or unrecognized (including multi-token strings) — MUST fall back to `body`, and the raw value MUST never reach a class name or attribute (text rule). Unchanged in v0.4: `heading` remains a presentation style; document headings are the dedicated `heading` node. `pre` (Since v0.16) is pre-formatted **prose**: a client that consumes it MUST preserve every line break and every run of whitespace in the displayed text as rendered whitespace (whitespace-only lines are content and MUST NOT be collapsed), MUST wrap a line that overflows its container — never a horizontal scroll, never an overflow that widens the page — **including a single unbroken run of non-whitespace characters longer than the container, which MUST also wrap** (a client that preserves whitespace without also breaking long unbroken runs — a 400-character URL, a base64 blob — has not satisfied this obligation; T3-F6's 1,659 px line was exactly that), and renders in the body register, the same face and size as `body`, **not** monospace (a verbatim monospace block is `code`). The style applies to whichever text the node displays (`value`, or `runs` when consumed), and nothing in it is ever parsed as markup. A pre-v0.16 client falls back to `body` by this same row: the words render, the line structure collapses — lost layout, never lost content. |
 | `runs` | entry[] | no | Inline rich text. Each entry is `{text, marks?, view?}`. Present and non-empty **after per-entry validation** → `runs` supersedes `value` for display; otherwise the node renders `value` as above. Per entry: `text` — the run's content, as text (text rule; a nullish `text` drops the entry); `marks` — array of mark tokens from the closed set `"b"` \| `"i"` \| `"code"` \| `"link"`, each consumed iff exactly a member (strict whitelist; unknown or non-string tokens are ignored individually and MUST never reach a class name, attribute, or markup; non-array → no marks); `view` — consumed iff the entry's marks include `link` **and** it passes the route rule, making the run an activation target exactly like a `link` node (pointer + keyboard activation, validated before any fetch); a `link` mark without a valid `view` renders the run as plain text (inert). Marks compose (a run may be bold **and** code). **Nothing in a run is ever parsed as markup** — a run's `text` containing `**` or `<b>` renders those characters literally. Non-array `runs` → absent (malformed-input rule). |
 | `markdown` | string | no | Since v0.18. It is consumed iff it is a non-empty string and the client implements the [contract](#markdown-rendering-contract-since-v018). When consumed it supersedes `runs` and `value` for display. `style` applies only as `body`/`muted` register (`heading` and `pre` fall back to `body`). Nullish or non-string → absent (malformed-input rule). With `edit`, `edit.value` is the markdown source, and edit capture stays plain text. |
-| `edit` | edit facet | no | Per the **`edit` facet contract**. Authors pair it with `runs` by supplying the stored rich-text source as `edit.value`; the client never parses or serializes any markup shorthand except display rendering of `markdown` per the [contract](#markdown-rendering-contract-since-v018) — parsing is server-side (see [`../presentation-verbs.md`](../presentation-verbs.md) §4). |
+| `edit` | edit facet | no | Per the **`edit` facet contract**. Authors pair it with `runs` by supplying the stored rich-text source as `edit.value`; the client never parses or serializes any markup shorthand except display rendering of `markdown` per the [contract](#markdown-rendering-contract-since-v018) — parsing is server-side (see [`../draft-byrd-restact-presentation-00.md`](../draft-byrd-restact-presentation-00.md) §The component catalog). |
 | `move` / `remove` | move/remove facets | no | Per the **`move` and `remove` facet contracts**. |
 
 Authoring guidance: a verb emitting `runs` SHOULD also emit `value` as the plain-text flattening —

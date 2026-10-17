@@ -99,8 +99,11 @@ so there is no per-upload compilation. The accepted languages are listed in
 
 A function can return `application/vnd.restact.ui+json`, a document built from a closed catalog of
 node types with no raw-HTML node. A generic client builds its navigation from the discovery
-document, which marks such verbs with `role: "view"`. [`presentation-verbs.md`](presentation-verbs.md)
-defines the media type and the contract.
+document, which marks such verbs with `role: "view"`. Presentation verbs are an optional
+extension, specified in REST:ACT Presentation Verbs
+([`draft-byrd-restact-presentation-00.md`](draft-byrd-restact-presentation-00.md)), which defines
+the media type and the contract. A server that implements it advertises the `presentation-verbs`
+feature token.
 
 ## Try it
 
@@ -241,7 +244,7 @@ Projects built with REST:ACT:
 | Document | Status | Where |
 |---|---|---|
 | [`draft-byrd-restact-protocol-00.md`](draft-byrd-restact-protocol-00.md) | Normative | This repository |
-| [`presentation-verbs.md`](presentation-verbs.md) | Normative | This repository |
+| [`draft-byrd-restact-presentation-00.md`](draft-byrd-restact-presentation-00.md) | Normative, optional extension | This repository |
 | [`registries/`](registries/) | Normative initial contents | This repository |
 | [`concepts.md`](concepts.md) | Explanatory | This repository |
 | WIT package `rest-act:plugin@0.1.0` | Normative (draft appendix) | [`wit/`](https://github.com/stackumi/restactd/tree/main/wit) in restactd |
@@ -278,11 +281,12 @@ where it applies.
 ## Rendering the draft
 
 ```sh
-./render-draft.sh
+./render-draft.sh                                         # the protocol draft
+./render-draft.sh draft-byrd-restact-presentation-00.md   # REST:ACT Presentation Verbs
 ```
 
 This needs `kramdown-rfc` (a Ruby gem) on `PATH` and `xml2rfc` on `PATH` or in the venv named by
-`RESTACT_RFC_VENV`. It writes `draft-byrd-restact-protocol-00.{xml,txt,html}`, which are
+`RESTACT_RFC_VENV`. It writes `<docname>.{xml,txt,html}` next to the source, and those are
 gitignored. kramdown-rfc fetches cited references from bib.ietf.org into a gitignored `.refcache/`,
 so the first render needs network access. CI pins the tool versions in
 [`.github/workflows/render.yml`](.github/workflows/render.yml) and checks relative links with

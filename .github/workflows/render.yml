@@ -18,4 +18,5 @@ jobs:
       - run: gem install kramdown-rfc -v 1.7.43
       - run: pip install xml2rfc==3.34.1
       - run: ./render-draft.sh
+      - run: ./render-draft.sh draft-byrd-restact-presentation-00.md
       - run: python3 .github/scripts/check-links.py
