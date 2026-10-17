@@ -1,32 +1,88 @@
-# Presentation verbs and the `application/vnd.restact.ui+json` media type
+---
+title: "REST:ACT Presentation Verbs"
+abbrev: "REST:ACT Presentation Verbs"
+docname: draft-byrd-restact-presentation-00
+category: exp
+submissiontype: independent
+ipr: trust200902
+area: "Applications"
+keyword:
+  - REST
+  - user interface
+  - media type
+  - server-driven UI
+stand_alone: yes
+pi: [toc, sortrefs, symrefs, comments]
+author:
+  -
+    ins: N. Byrd
+    name: Nathan Byrd
+    email: techy1@gmail.com
+normative:
+  RESTACT:
+    title: "The REST:ACT Protocol: Invoking Sandboxed Functionality over REST"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-10
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-protocol-00
+    target: https://github.com/stackumi/restact-specs/blob/main/draft-byrd-restact-protocol-00.md
 
-*This document specifies the `application/vnd.restact.ui+json` media type and the
-presentation-verb contract. Status: **normative**, tracked by
+--- abstract
+
+This document specifies an optional extension to REST:ACT, the protocol for invoking sandboxed
+verbs over HTTP. A presentation verb is a REST:ACT function that returns a declarative
+user-interface document: a JSON tree of nodes drawn from a closed catalog, which a trusted, generic
+client renders. The catalog has no node that carries markup or script, and the client escapes every
+string, so an untrusted verb can change what a client displays without the client trusting the
+verb. This document defines presentation verbs, the `application/vnd.restact.ui+json` media type,
+the client conformance requirements for rendering it, and the REST:ACT UI Catalog Node Types
+registry that holds the node vocabulary. A server advertises support with the `presentation-verbs`
+feature token.
+
+--- middle
+
+# Introduction {#introduction}
+
+REST:ACT {{RESTACT}} lets an untrusted client change an application's **functionality** by uploading
+a sandboxed verb. It has no equivalent for **presentation**: a verb can transform the data a client
+displays, but cannot add a field, add a view, or reshape a layout — the client owns rendering.
+Presentation verbs close that gap **without a protocol change**: a verb returns a *declarative UI
+document* drawn from a fixed **component catalog** that a trusted, generic client renders. Because
+the catalog is closed and the client escapes everything, an untrusted verb can shape presentation
+without the client trusting it.
+
+The decision records for this document are
 [ADR-0056](https://github.com/stackumi/restactd/blob/main/spec/decisions/0056-presentation-verbs.md) and
-[ADR-0114](https://github.com/stackumi/restactd/blob/main/spec/decisions/0114-presentation-verbs-normative.md). The key words "MUST", "MUST NOT",
-"SHOULD", "SHOULD NOT", and "MAY" are to be interpreted as described in
-[RFC 2119](https://www.rfc-editor.org/info/rfc2119) and
-[RFC 8174](https://www.rfc-editor.org/info/rfc8174) when, and only when, they appear in all
-capitals.*
+[ADR-0114](https://github.com/stackumi/restactd/blob/main/spec/decisions/0114-presentation-verbs-normative.md)
+in the reference implementation.
 
-## 1. Problem
+## Relationship to REST:ACT {#relationship}
 
-REST:ACT lets an untrusted client change an application's **functionality** by uploading a sandboxed
-verb. It has no equivalent for **presentation**: a verb can transform the data a client displays, but
-cannot add a field, add a view, or reshape a layout — the client owns rendering. Presentation verbs
-close that gap **without a protocol change**: a verb returns a *declarative UI document* drawn from a
-fixed **component catalog** that a trusted, generic client renders. Because the catalog is closed and
-the client escapes everything, an untrusted verb can shape presentation without the client trusting it.
+This document is a REST:ACT extension, as described in the "Extension specifications" section of
+{{RESTACT}}. It changes no behavior that {{RESTACT}} requires of a conformant server or client, and
+it redefines no token, field or media type defined there. Every server requirement in this document
+is gated on the `presentation-verbs` feature token: a server that advertises the token in
+`service.features` meets them, and a client does not assume them of a server that does not
+advertise it. The client requirements ({{client-conformance}}) apply to every
+`application/vnd.restact.ui+json` document a client renders, whether or not the server that
+returned it advertises the token.
 
-## 2. A presentation verb
+The key words in this document are used as in {{RESTACT}}:
+
+{::boilerplate bcp14-tagged}
+
+# A presentation verb {#presentation-verb}
 
 A **presentation verb** (informally a *view verb*) is an ordinary REST:ACT verb with three properties:
 
 1. **`kind=function`** — GET-safe, cacheable, side-effect-free (it is invoked with `GET /v1/<obj>:<verb>`).
 2. **`produces=application/vnd.restact.ui+json`** — declared at deploy (`POST /v1/modules?…&produces=…`).
-3. Its body returns a **UI document** (§4): a JSON tree of catalog nodes. It typically reads the bound
+3. Its body returns a **UI document** ({{catalog}}): a JSON tree of catalog nodes. It typically reads the bound
    object's data via the gated `object` capability ([ADR-0023](https://github.com/stackumi/restactd/blob/main/spec/decisions/0023-object-data-capability.md)),
-   exactly like [`examples/render-html`](https://github.com/stackumi/restactd/tree/main/examples/render-html).
+   exactly like [examples/render-html](https://github.com/stackumi/restactd/tree/main/examples/render-html).
 
 Nothing else is special. A view verb links against only the already-frozen `object` (+ `log`)
 interfaces; `wit/world.wit` is unchanged. It runs under the same sandbox, fuel/epoch/memory limits,
@@ -42,7 +98,7 @@ Naming convention (non-normative, but used by the reference implementations):
   dispatch ([ADR-0031](https://github.com/stackumi/restactd/blob/main/spec/decisions/0031-object-policy-inheritance-accessors.md)): `GET /v1/<obj>` returns
   the UI document. This is optional; a distinctly named view is the simpler default.
 
-## 3. The media type
+# The media type {#media-type}
 
 `application/vnd.restact.ui+json` is a `+json` structured-syntax type: the payload is JSON. A view
 verb declares it via `produces`; the host stamps it as the response `Content-Type` and adds
@@ -50,24 +106,24 @@ verb declares it via `produces`; the host stamps it as the response `Content-Typ
 HTML-only Content-Security-Policy and `Content-Disposition: attachment` hardening do **not** apply —
 the browser never renders the payload; the trusted client fetches and interprets it.
 
-## 4. The component catalog (the trust boundary)
+# The component catalog (the trust boundary) {#catalog}
 
 A UI document is a tree of **nodes**. Every node is a JSON object with a `type` field naming a catalog
 component; the remaining fields are that component's properties. **All string fields are plain text**
 (the client escapes them at render) — except a field the registry declares as **markdown source**,
 which a client renders only under the registry's
-[*markdown rendering contract*](registries/ui-catalog-nodes.md#markdown-rendering-contract-since-v018),
+[markdown rendering contract](registries/ui-catalog-nodes.md#markdown-rendering-contract-since-v018),
 never as HTML. There is **no node that carries raw HTML or script.**
 
-The node vocabulary is defined by the **REST:ACT UI Catalog Node Types registry**
-([`registries/ui-catalog-nodes.md`](registries/ui-catalog-nodes.md)). The registry is
+The node vocabulary is defined by the
+[REST:ACT UI Catalog Node Types registry](registries/ui-catalog-nodes.md). The registry is
 **additive-only**: a registered node type is never removed or redefined, and new capability enters
 the catalog only as new node types or new optional fields. Each registry entry states the fields a
 conforming client consumes and the client's obligation for each — including degradation for absent
 or malformed values; the registry owns that per-node detail, and where this document and the
 registry both speak, they agree.
 
-### Conformance requirements
+## Conformance requirements {#client-conformance}
 
 - A client MUST create text content only via text nodes (no `innerHTML`-family API on any
   catalog-rendering path).
@@ -130,7 +186,7 @@ registry both speak, they agree.
 
 `link.view` and `action.verb`/`form.submit.verb` are **verb routes** the client resolves against the
 discovery document / data plane; a route is *unresolvable* when it cannot be resolved against that
-discovery document / data plane (§5). The `field` node is the unit of "add a field to the UI": a view
+discovery document / data plane ({{discovery}}). The `field` node is the unit of "add a field to the UI": a view
 that adds one `field` to a `fieldList` surfaces a new datum with no client change.
 
 Authoring note (v0.4 rich text): a view emitting `runs` on a `text`/`heading`/`quote` node SHOULD
@@ -138,14 +194,14 @@ also emit the node's `value` as the plain-text flattening — a pre-v0.4 client 
 renders `value`, so the words never disappear; a v0.4 client ignores `value` when `runs` is
 consumed.
 
-### Security model
+## Security model {#security-model}
 
 The catalog is closed and the client is trusted; therefore:
 
 - An untrusted verb composes **only** from the catalog. It cannot emit `<script>`, inline event
   handlers, `javascript:` URLs, or arbitrary tags — there is no node for them.
 - The client **escapes every string** and **scheme-checks every URL** (any URL-valued field is
-  restricted to safe schemes), exactly as [`render-html`](https://github.com/stackumi/restactd/tree/main/examples/render-html) sanitizes its
+  restricted to safe schemes), exactly as [render-html](https://github.com/stackumi/restactd/tree/main/examples/render-html) sanitizes its
   output.
 - Markdown source is parsed to a closed element set with no raw-HTML path; raw HTML inside it
   renders as literal text.
@@ -158,11 +214,11 @@ The catalog is closed and the client is trusted; therefore:
   document cannot become a data-exfiltration channel past the object ACLs.
 
 The **conformance reference implementation** is the tabularasa client (`client/src/render.ts` in `stackumi/stackumi`);
-[`demo/tabularasa/ui/app.js`](https://github.com/stackumi/restactd/blob/main/demo/tabularasa/ui/app.js) is the
+[demo/tabularasa/ui/app.js](https://github.com/stackumi/restactd/blob/main/demo/tabularasa/ui/app.js) is the
 minimal single-file example. The contract is this document plus the registry, not either
 implementation.
 
-## 5. Discovery
+# Discovery {#discovery}
 
 A host advertises support additively (frozen contract preserved):
 
@@ -185,7 +241,7 @@ catalog's first feature-gated node, and the pattern generalizes: a node whose be
 an optional server feature is gated on that feature's discovery token and degrades to
 inert-with-notice when the token is absent — the node is known, the capability is not.
 
-## 6. Relationship to other REST:ACT features
+# Relationship to other REST:ACT features {#related-features}
 
 - **`render-html` ([ADR-0023](https://github.com/stackumi/restactd/blob/main/spec/decisions/0023-object-data-capability.md))** is the precedent: a pure
   function reading object data and returning a typed body. A presentation verb differs only in
@@ -219,12 +275,25 @@ inert-with-notice when the token is absent — the node is known, the capability
   demo client is served by an embedding binary; the demo's book data and views are seeded over the
   ordinary HTTP surface, so the whole demo is standard REST:ACT.
 
-## 7. Out of scope
+# Out of scope {#out-of-scope}
 
 - `Accept`-negotiated representation from *uploaded* verbs (native-only today,
   [ADR-0053](https://github.com/stackumi/restactd/blob/main/spec/decisions/0053-data-plane-enablers-query-negotiation-binary.md)); a gated `request` WIT
   interface is deferred.
-- A `catalogVersion` field in discovery remains deferred. (The versioned catalog registry itself
-  exists: [`registries/ui-catalog-nodes.md`](registries/ui-catalog-nodes.md).)
+- A `catalogVersion` field in discovery remains deferred. (The [versioned catalog registry](registries/ui-catalog-nodes.md)
+  itself exists.)
 - Structurally reshaping fixed third-party clients (e.g. stock Mastodon apps) — impossible without a
   client extension point; views target catalog-aware clients.
+
+# Security Considerations {#security}
+
+The security model of this extension is in {{security-model}}, and the client requirements that
+enforce it are in {{client-conformance}}. The security considerations of {{RESTACT}} apply
+unchanged.
+
+# IANA Considerations {#iana}
+
+This document makes no IANA requests of its own. {{RESTACT}} requests the registrations it relies
+on: the `application/vnd.restact.ui+json` media type, the REST:ACT UI Catalog Node Types registry
+(initial entries in `registries/ui-catalog-nodes.md`), and the `presentation-verbs` entry in the
+REST:ACT Feature Tokens registry.
