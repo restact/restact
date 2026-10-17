@@ -763,14 +763,13 @@ A chip.
 | `edit` | edit facet | no | Per the **`edit` facet contract**; a component carrier has no canonical display string, so an `edit` whose `value` is absent is **ignored** (see "Component carriers" in the facet contracts). |
 | `move` / `remove` | move/remove facets | no | Per the **`move` and `remove` facet contracts**. |
 
-**The untoned treatment (Since v0.15).** With no consumed `tone` a badge renders as it always has:
-this registry does not constrain that treatment, and a client MAY derive it from the label
-(deriving a hue by hashing the label is one shipped choice) or use a single neutral chip. What the
-registry does now say is that a treatment derived from the label MUST NOT be applied when `tone`
-is consumed — a label-derived hue is arbitrary with respect to meaning, so "out of stock" can
-otherwise render in a client's success color. Authors who need the meaning carried supply `tone`;
-a pre-v0.15 client ignores it (unknown-field rule) and renders the untoned treatment, which is
-exactly today's rendering.
+**The untoned treatment.** With no consumed `tone` the badge renders the untoned treatment. The
+registry does not constrain that treatment, and a client MAY derive it from the label (deriving a
+hue by hashing the label is one shipped choice) or use a single neutral chip. A treatment derived
+from the label MUST NOT be applied when `tone` is consumed: a label-derived hue is arbitrary with
+respect to meaning, so "out of stock" could otherwise render in a client's success color. Authors
+who need the meaning carried supply `tone`; a client that does not implement `tone` ignores it
+(unknown-field rule) and renders the untoned treatment.
 
 Since: v0 (`edit`, `move`, `remove`: v0.8 amendment, 2026-07-30; `tone`: v0.15). Status: provisional.
 
