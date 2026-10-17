@@ -977,6 +977,9 @@ verb, through an `identity` capability interface the verb imports (OPTIONAL feat
 * `is-anonymous() -> bool` — true when there is no authenticated subject.
 * `roles() -> list<string>` and `scopes() -> list<string>` — the caller's roles and scopes (the same
   sets the authorization subject matchers consult, {{authz}}); empty when none.
+* `groups() -> list<string>` — the caller's group memberships (the set the `group:` authorization
+  subject matcher consults, {{authz}}); empty when none. OPTIONAL: available only where the server
+  advertises the feature token `caller-groups`, so a client can probe before depending on it.
 * `claim(name) -> option<string>` — a single scalar token claim by name, or none if absent.
 
 Unlike composition and object-data access, this capability is **ambient**: it conveys no authority
