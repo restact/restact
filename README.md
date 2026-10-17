@@ -127,7 +127,7 @@ restactd deploys at startup, and object properties are stored as strings, which 
 verb returns `1` and the stored value reads `"1"`.
 
 ```sh
-curl -s localhost:8080/.well-known/restact | jq .service   # features, languages, default limits
+curl -s localhost:8080/.well-known/restact | jq .service   # features, languages, default capabilities and limits
 
 curl -X POST \
   --data-binary 'function invoke(input) { return input.toUpperCase(); }' \

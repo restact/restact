@@ -2250,14 +2250,22 @@ properties it supports there. A conformant server MUST publish a discovery docum
 `/.well-known/restact` describing the **optional features it supports**, its **consistency
 level** ({{conformance}}, {{consistency-txn}}), and its **object-binding mode** ({{object-binding}}),
 and the available verbs — their kind (function/action), binding, declared capabilities and call
-graph, applicable limits, and accepted source languages. The document is a JSON object and, at a
+graph, applicable limits (carried in each verb's `capabilities`), and accepted source languages. The document is a JSON object and, at a
 minimum, MUST carry:
 
 * a `service` object with a `features` array (the advertised feature tokens, from the registry in
-  {{iana}}), a `consistency` string, and the per-verb default `limits`; and
+  {{iana}}) and a `consistency` string, and, OPTIONALLY, a `defaultCapabilities` object: the
+  capability and resource envelope applied to verbs that do not override it; and
 * a `verbs` array, each entry naming a verb's `route` and a `verb` object giving its `kind`
-  (`function`/`action`), `binding`, declared `capabilities` (the interface ids) and `callGraph`, and
-  `limits`.
+  (`function`/`action`) and, where declared, its `binding`, `callGraph`, and a `capabilities`
+  object.
+
+A `capabilities` object (a verb's, or the service's `defaultCapabilities`) carries the capability
+envelope — `world`, `interfaces` (the imported capability interface ids), `networkAccess`
+(`none`/`outbound`/`full`) and `sideEffects` — and the resource limits ({{limits}}) as optional
+members: `maxDurationSeconds` (wall clock, seconds), `maxComputeUnits` (compute budget),
+`maxMemoryBytes`, `maxInputBytes` and `maxOutputBytes`. A server SHOULD advertise the limits it
+enforces. All members are optional.
 
 A server MAY add further fields; clients MUST ignore unknown ones. The full schema (including each
 optional feature's fields) is defined by the companion OpenAPI extension ({{iana}}), which extends
