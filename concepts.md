@@ -161,8 +161,7 @@ authority*. Capabilities are **layered interfaces** an implementation grants per
 - **minimal** — `log` only (most business verbs).
 - **caller identity** — a read-only view of the runs-as-caller principal (`subject`,
   `is-anonymous`, `roles`, `scopes`, `claim`, and, with the `caller-groups` feature, `groups`),
-  **specified and implemented** as the `identity`
-  interface **[ADR-0027]**. *Ambient* like `log`, not gated: it grants no authority the verb does
+  **specified and implemented** as the `identity` interface **[ADR-0027]**. *Ambient* like `log`, not gated: it grants no authority the verb does
   not already hold (it executes *as* this caller) and cannot leave the egress-free sandbox, so it is
   linked with no grant or attenuation. Lets a verb audit, key per-user data, or personalize.
 - **world** — the object-graph API for environment-grade use: read/write `this`'s data, read up
@@ -295,7 +294,8 @@ Host-mediated, deny-by-default:
 1. **Declared call graph** — a verb declares every verb it may call; undeclared edges are refused
    before execution; the graph is statically auditable.
 2. **Authority attenuates, never escalates** — the callee runs with a subset of the caller's
-   authority (consistent with runs-as-caller).
+   authority (consistent with runs-as-caller), except for the gated `runs-as-owner` switch (§7),
+   under which an opted-in callee runs with its owner's attenuated authority.
 3. **One shared budget for the whole call tree** — sub-invocations debit a single pool (the
    primary denial-of-wallet defense for chains).
 4. **Limits** — max depth, max fan-out, host-side cycle detection.
@@ -374,7 +374,7 @@ any compliant REST:ACT server, on any cloud.**
 
 ## 12. Conformance & discovery **[ADR-0015]**
 
-This is made concrete by a small mandatory core (addressing +
+Conformance is a small mandatory core (addressing +
 invocation + capability-confinement + limits + runs-as-caller + Problem Details + a discovery
 document) plus **optional features a server advertises** — the data plane, code upload, composition,
 accessors, events/triggers/scheduling, async operations, conditional requests + consistency level,
