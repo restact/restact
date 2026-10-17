@@ -99,7 +99,7 @@ so there is no per-upload compilation. The accepted languages are listed in
 
 A function can return `application/vnd.restact.ui+json`, a document built from a closed catalog of
 node types with no raw-HTML node. A generic client builds its navigation from the discovery
-document, which marks such verbs with `role: "view"`. [`presentation-verbs.md`](presentation-verbs.md)
+document, which marks such verbs with `role: "view"`. [`draft-byrd-restact-presentation-00.md`](draft-byrd-restact-presentation-00.md)
 defines the media type and the contract.
 
 ## Try it
@@ -241,7 +241,7 @@ Projects built with REST:ACT:
 | Document | Status | Where |
 |---|---|---|
 | [`draft-byrd-restact-protocol-00.md`](draft-byrd-restact-protocol-00.md) | Normative | This repository |
-| [`presentation-verbs.md`](presentation-verbs.md) | Normative | This repository |
+| [`draft-byrd-restact-presentation-00.md`](draft-byrd-restact-presentation-00.md) | Normative | This repository |
 | [`registries/`](registries/) | Normative initial contents | This repository |
 | [`concepts.md`](concepts.md) | Explanatory | This repository |
 | WIT package `rest-act:plugin@0.1.0` | Normative (draft appendix) | [`wit/`](https://github.com/stackumi/restactd/tree/main/wit) in restactd |
