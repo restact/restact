@@ -160,7 +160,8 @@ authority*. Capabilities are **layered interfaces** an implementation grants per
 
 - **minimal** — `log` only (most business verbs).
 - **caller identity** — a read-only view of the runs-as-caller principal (`subject`,
-  `is-anonymous`, `roles`, `scopes`, `claim`), **specified and implemented** as the `identity`
+  `is-anonymous`, `roles`, `scopes`, `claim`, and, with the `caller-groups` feature, `groups`),
+  **specified and implemented** as the `identity`
   interface **[ADR-0027]**. *Ambient* like `log`, not gated: it grants no authority the verb does
   not already hold (it executes *as* this caller) and cannot leave the egress-free sandbox, so it is
   linked with no grant or attenuation. Lets a verb audit, key per-user data, or personalize.
@@ -263,15 +264,19 @@ So the spec is full-ACL underneath, but a host that wants LambdaMOO simplicity c
 even restrict itself to) the simple knobs and translate. The v1 reference implementation MAY
 support only the simple subset; the spec still defines the full model.
 
-**Execution identity: runs-as-caller (v1).** A verb runs with the **caller's principal**. The
+**Execution identity: runs-as-caller (default).** A verb runs with the **caller's principal**. The
 invariant:
 
 > A verb's effective authority = **caller's permissions ∩ the verb's declared capabilities ∩ the
 > target's policy.** A verb can never do anything the caller couldn't do directly, nor anything
 > it didn't declare.
 
-Cost is charged to the caller. `runs-as-owner` (set-uid, LambdaMOO-style) is **deferred** — it
-is the confused-deputy footgun and will be a future, explicitly-gated feature.
+Cost is charged to the caller. **Runs-as-owner** (set-uid, LambdaMOO-style) is an optional,
+explicitly gated feature (`runs-as-owner`): the owner opts a verb in at deploy time, and the verb
+then runs with the owner's attenuated authority (the owning subject only, with no roles, groups,
+scopes or claims). Its execute policy is still evaluated against the real caller, and compute cost
+stays with the real caller. It is the confused-deputy footgun, so the opted-in verb must treat its
+input as untrusted; see the draft's *Execution identity* section.
 
 **The social-media case** ("your code runs when others interact with you") is a server-initiated
 **trigger** (see Events, §6): the profile owner *registered* the verb, so it runs with the
@@ -282,7 +287,7 @@ attenuation and the owner's quota bound it further. (Client-initiated calls rema
 server-initiated triggers run as their registrant — there is no third, undefined "interaction
 principal.")
 
-## 8. Composition — one verb calling another **[ADR (composition, see concepts §8 in plan)]**
+## 8. Composition — one verb calling another
 
 A verb may call another via the `world` interface's `invoke` (by path, resolving up the tree).
 Host-mediated, deny-by-default:
@@ -364,10 +369,12 @@ any compliant REST:ACT server, on any cloud.**
 | **Core grammar** | MUST | `/obj`, `/obj:verb`, `/obj:verb/<prop>`; invocation + inheritance resolution; runs-as-caller; capability deny-by-default; limits exist; Problem Details errors |
 | **Conventions** | SHOULD / registry | well-known verb properties (`code`/`policy`/`meta`); the MOO permission profile; the verb taxonomy |
 | **Capability interfaces** | MAY (layered WIT) | `log` → `world` (object graph) → domain-specific |
-| **Auth profile** | MAY / SHOULD | canonical policy + OAuth/OIDC binding; runs-as-owner (future) |
+| **Auth profile** | MAY / SHOULD | canonical policy + OAuth/OIDC binding; runs-as-owner (optional feature) |
 | **Languages & executors** | MAY | JS/other source via MIME; cloud executor backends |
 
-**Conformance [ADR-0015]:** this is made concrete by a small mandatory core (addressing +
+## 12. Conformance & discovery **[ADR-0015]**
+
+This is made concrete by a small mandatory core (addressing +
 invocation + capability-confinement + limits + runs-as-caller + Problem Details + a discovery
 document) plus **optional features a server advertises** — the data plane, code upload, composition,
 accessors, events/triggers/scheduling, async operations, conditional requests + consistency level,
