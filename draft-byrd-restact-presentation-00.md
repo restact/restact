@@ -29,6 +29,8 @@ normative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
     target: https://github.com/stackumi/restact-specs/blob/main/draft-byrd-restact-protocol-00.md
+informative:
+  RFC8126:
 
 --- abstract
 
@@ -63,10 +65,10 @@ in the reference implementation.
 
 This document is a REST:ACT extension, as described in the "Extension specifications" section of
 {{RESTACT}}. It changes no behavior that {{RESTACT}} requires of a conformant server or client, and
-it redefines no token, field or media type defined there. Every server requirement in this document
-is gated on the `presentation-verbs` feature token: a server that advertises the token in
-`service.features` meets them, and a client does not assume them of a server that does not
-advertise it. The client requirements ({{client-conformance}}) apply to every
+it redefines no token, field or media type defined there. The server requirements in this document
+are gated on the `presentation-verbs` feature token: they apply to a server that advertises the
+token in `service.features`, and a client does not assume them of a server that does not advertise
+it. The requirements {{client-conformance}} places on a client apply to every
 `application/vnd.restact.ui+json` document a client renders, whether or not the server that
 returned it advertises the token.
 
@@ -293,7 +295,13 @@ unchanged.
 
 # IANA Considerations {#iana}
 
-This document makes no IANA requests of its own. {{RESTACT}} requests the registrations it relies
-on: the `application/vnd.restact.ui+json` media type, the REST:ACT UI Catalog Node Types registry
-(initial entries in `registries/ui-catalog-nodes.md`), and the `presentation-verbs` entry in the
-REST:ACT Feature Tokens registry.
+This document requests the following registrations (details to be completed in a later revision).
+
+* **Media type** `application/vnd.restact.ui+json` for presentation-verb UI documents
+  ({{media-type}}).
+* A **"REST:ACT UI Catalog Node Types"** registry for the presentation-verb component catalog
+  ({{catalog}}; initial entries in `registries/ui-catalog-nodes.md`), registration policy
+  Specification Required {{RFC8126}}, additive-only: a registered node type is never removed or
+  redefined.
+* The **`presentation-verbs`** entry ({{discovery}}) in the "REST:ACT Feature Tokens" registry of
+  {{RESTACT}}, listed in `registries/feature-tokens.md`.

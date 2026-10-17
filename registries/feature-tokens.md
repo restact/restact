@@ -7,7 +7,10 @@ the tokens it supports in the `service.features` array of its discovery document
 learn that an optional behavior is present (`verb-reference-deployment` is the one registered
 exception: absence is not proof there, and a client may attempt the create). This registry is the list of defined tokens; the
 `featureToken` enum in [`openapi/x-restact-extension.schema.json`](https://github.com/stackumi/restactd/blob/main/openapi/x-restact-extension.schema.json)
-is its machine-readable mirror.
+is its machine-readable mirror. The registry is requested by the protocol draft (§IANA). An
+extension specification (draft §Extension specifications) registers the tokens it defines here, and
+its rows name it as the reference: `presentation-verbs` is registered by
+[`../draft-byrd-restact-presentation-00.md`](../draft-byrd-restact-presentation-00.md).
 
 - Registration policy: **Specification Required** (see [`README.md`](README.md)).
 - A token is a lower-kebab-case string. Names are permanent: a token MUST NOT be reused for a

@@ -236,7 +236,7 @@ A REST:ACT **extension** is a separate specification that adds optional behavior
 document. An extension:
 
 * registers each feature token it defines in the REST:ACT Feature Tokens registry
-  ({{discovery}}), and any other registry entries it needs, under the registries' Specification
+  ({{iana}}), and any other registry entries it needs, under the registries' Specification
   Required policy;
 * MUST NOT change the behavior this document requires of a conformant server or client, and MUST
   NOT redefine a token, field or media type defined here;
@@ -2379,8 +2379,6 @@ TLS.
 This document requests the following registrations (details to be completed in a later revision).
 
 * **Media type** `application/restact+json` for REST:ACT native representations.
-* **Media type** `application/vnd.restact.ui+json` for presentation-verb UI documents
-  ({{RESTACT-PRESENTATION}}).
 * A well-known URI {{RFC8615}} `restact` for the discovery document ({{discovery}}).
 * A **"REST:ACT Verb Property Names"** registry (initial entries `code`, `policy`, `meta`),
   registration policy Specification Required {{RFC8126}}.
@@ -2390,7 +2388,8 @@ This document requests the following registrations (details to be completed in a
   ({{languages}}), registration policy Specification Required.
 * A **"REST:ACT Feature Tokens"** registry naming the optional-feature tokens a server advertises in
   discovery ({{conformance}}, {{discovery}}), registration policy Specification Required; initial
-  entries in `registries/feature-tokens.md`. A token names one independently-observable
+  entries in `registries/feature-tokens.md`, except the tokens an extension specification defines,
+  which that specification registers ({{extensions}}). A token names one independently-observable
   optional behavior, names are permanent, and a feature whose contract changes incompatibly takes a
   new token rather than redefining an existing one. This document deliberately does not restate the
   token list inline: the registry file is the single enumeration, mirrored machine-readably by the
@@ -2404,9 +2403,6 @@ This document requests the following registrations (details to be completed in a
   `urn:restact:params:oauth:token-type:grant-secret` ({{delegated-tokens}}); and the reserved object
   paths `tokens/grants` (and everything beneath it) and `tokens/exchange` under `/v1/`
   ({{delegated-tokens}}).
-* A **"REST:ACT UI Catalog Node Types"** registry for the presentation-verb component catalog
-  ({{RESTACT-PRESENTATION}}; initial entries in `registries/ui-catalog-nodes.md`),
-  registration policy Specification Required, additive-only.
 
 If no registrations are ultimately required, this section will state that this document has no IANA
 actions.
