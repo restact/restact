@@ -74,6 +74,16 @@ informative:
   HTMLIFRAME:
     title: "HTML: the iframe element (WHATWG Living Standard)"
     target: https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-iframe-element
+  RESTACT-PRESENTATION:
+    title: "REST:ACT Presentation Verbs"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-10
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-presentation-00
+    target: https://github.com/stackumi/restact-specs/blob/main/draft-byrd-restact-presentation-00.md
 
 --- abstract
 
@@ -219,6 +229,23 @@ management entirely and accept only verbs deployed out of band: verb existence (
 to defined verbs) is independent of whether the server stores object data. This decoupling is the
 default (`implicit`) **object-binding** mode ({{object-binding}}); a server MAY instead couple the
 two planes — treating the object as the entity that owns its verbs — and advertise the coupling.
+
+## Extension specifications {#extensions}
+
+A REST:ACT **extension** is a separate specification that adds optional behavior on top of this
+document. An extension:
+
+* registers each feature token it defines in the REST:ACT Feature Tokens registry
+  ({{discovery}}), and any other registry entries it needs, under the registries' Specification
+  Required policy;
+* MUST NOT change the behavior this document requires of a conformant server or client, and MUST
+  NOT redefine a token, field or media type defined here;
+* is OPTIONAL, and a server that implements it advertises its feature token(s) in discovery like
+  any other feature; a client MUST NOT assume an extension that is not advertised.
+
+Known extensions (informative): REST:ACT Presentation Verbs {{RESTACT-PRESENTATION}}, which defines
+presentation verbs, the `application/vnd.restact.ui+json` media type, and the UI catalog node
+registry, advertised by the `presentation-verbs` feature token.
 
 # Addressing {#addressing}
 
@@ -2009,7 +2036,8 @@ delegation ({{delegated-tokens}}) on a server advertising `delegated-tokens` and
 The `targeted-invalidation` feature has a second, response-side half: scoped delivery is only useful
 to a client that knows **which objects a rendered view actually depends on**. A server that
 advertises the feature MUST report that dependency set on the response to an invocation whose
-representation is `application/vnd.restact.ui+json` (presentation verbs), using the response header
+representation is `application/vnd.restact.ui+json` (presentation verbs, {{RESTACT-PRESENTATION}}),
+using the response header
 
 ~~~
 Restact-Read-Set: <path>[, <path>]*
@@ -2352,7 +2380,7 @@ This document requests the following registrations (details to be completed in a
 
 * **Media type** `application/restact+json` for REST:ACT native representations.
 * **Media type** `application/vnd.restact.ui+json` for presentation-verb UI documents
-  (`presentation-verbs.md`).
+  ({{RESTACT-PRESENTATION}}).
 * A well-known URI {{RFC8615}} `restact` for the discovery document ({{discovery}}).
 * A **"REST:ACT Verb Property Names"** registry (initial entries `code`, `policy`, `meta`),
   registration policy Specification Required {{RFC8126}}.
@@ -2377,7 +2405,7 @@ This document requests the following registrations (details to be completed in a
   paths `tokens/grants` (and everything beneath it) and `tokens/exchange` under `/v1/`
   ({{delegated-tokens}}).
 * A **"REST:ACT UI Catalog Node Types"** registry for the presentation-verb component catalog
-  (`presentation-verbs.md`; initial entries in `registries/ui-catalog-nodes.md`),
+  ({{RESTACT-PRESENTATION}}; initial entries in `registries/ui-catalog-nodes.md`),
   registration policy Specification Required, additive-only.
 
 If no registrations are ultimately required, this section will state that this document has no IANA
