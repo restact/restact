@@ -616,7 +616,8 @@ the SSE-driven re-invalidation ([ADR-0039](https://github.com/stackumi/restactd/
 and the working fallback on servers that do not advertise `event-subscriptions`. A view whose
 freshness matters everywhere declares both.
 
-Since: v0 (`refresh`: v0.2; `subscribe`: v0.3; `compose`, `titleEdit`: v0.4; `pager`: v0.8).
+Since: v0 (`refresh`: v0.2; `subscribe`: v0.3; `compose`, `titleEdit`: v0.4; `pager`: v0.8;
+`invalidate` in `subscribe`'s invalidation set: v0.3 amendment, 2026-10-18).
 Status: provisional.
 
 ### `section`

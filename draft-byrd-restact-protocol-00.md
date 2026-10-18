@@ -2048,14 +2048,17 @@ to refresh what they show publishes an ordinary name; the presentation verbs ext
 {{RESTACT-PRESENTATION}} uses `invalidate` for that.
 
 **The publisher.** A server that supports eventing MUST add a `$publisher` member to the payload of
-every event it delivers. The server sets it; it is never taken from the publisher:
+every event it publishes. The server sets it; it is never taken from the publisher:
 
 * `{"kind": "host"}` for an event the server publishes itself: an auto-published lifecycle event,
   an event on a reserved host topic (below), and the gap signal of {{event-sse}};
 * `{"kind": "verb", "verb": "<route>"}` for an event a verb publishes, where `<route>` is the route
   of the verb definition whose invocation called `publish`, as deployed (its definition pattern,
   {{resolution}}). It is never the concrete path the verb was invoked on, which could name an
-  object the topic's readers may not read.
+  object the topic's readers may not read. `<route>` travels as a JSON string: a server MUST
+  encode it with JSON's string escapes, never paste it into the payload text, because an object
+  path may contain `"` and `\`, and a pasted route could add members to `$publisher`, a second
+  `kind` among them.
 
 Apart from adding `$publisher`, the server MUST leave the payload as the publisher wrote it. A
 client MUST ignore members of `$publisher` it does not recognize, and MUST treat an event that has
