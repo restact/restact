@@ -225,7 +225,10 @@ enforced), and a hook→write→hook chain is bounded by a hook-depth cap. The r
 `publish` capability, subscriptions, schedules, SSE) ships behind separate event tokens [ADR-0039].
 A verb subscription is **read-gated** exactly as an SSE stream is **[ADR-0110]**: the registrant must
 be able to read the topic both when it registers and at every delivery, so revoking a read stops the
-deliveries, and a refused delivery is skipped and logged, never retried.
+deliveries, and a refused delivery is skipped and logged, never retried. A lifecycle hook is gated the
+same way **[ADR-0120]**: it is skipped when its owner could not read the object. Verbs may not publish
+the lifecycle names, and every event carries a server-set `$publisher` that says whether the server or
+which verb published it.
 
 ## 7. Authorization & identity **[ADR-0007, ADR-0008]**
 

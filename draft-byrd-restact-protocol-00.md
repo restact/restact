@@ -1254,6 +1254,19 @@ Actions include `read` (with `read-data` / `read-code` refinements), `write`, `e
 granted only if at least one `allow` rule matches and no `deny` rule matches; with no matching rule,
 access is denied.
 
+**Attenuation never escapes a `deny` rule.** Several mechanisms in this document run code under an
+authority derived from a principal by keeping only its subject and dropping its roles, groups,
+scopes, and claims: a server-initiated invocation under its registrant ({{events}}), which includes
+lifecycle hooks, schedules, and verb subscriptions ({{verb-subscriptions}}); a verb that runs as its
+owner ({{exec-identity}}); and a path-scoped sub-token ({{path-scoped-tokens}}). On a server that
+accepts `deny` rules, dropping those attributes could widen access, because a `deny` rule keyed on a
+matcher the attenuated principal no longer carries would stop matching. Such a server MUST treat
+every `deny` rule whose matcher depends on a role, group, scope, or claim as matching every
+attenuated principal, wherever that principal is evaluated, including the read gates evaluated
+against it, so that attenuation only narrows. A server that implements only the deny-free simple
+profile ({{simple-profile}}) is unaffected. Delegated tokens ({{delegated-tokens}}) are not
+attenuated in this sense; their bounds are additional denials.
+
 ## The simple (MOO-style) profile {#simple-profile}
 
 A compact profile expresses the common case — an owner plus per-action public flags:
@@ -1961,8 +1974,9 @@ reusing existing constructs:
   section, advertised by the `lifecycle-hooks` feature token. A server that advertises it MUST treat
   `onCreate`, `onChange`, and `onDelete` as reserved verb names that MUST be actions ({{taxonomy}}), and
   MUST, after a data-plane mutation on an object path commits, invoke that object's matching hook if
-  one resolves: `PUT` fires `onCreate` when the object did not previously exist and `onChange` when it
-  did, and `DELETE` fires `onDelete` (after the delete). The hook runs through the ordinary invocation
+  one resolves and its registrant may read the object (below): `PUT` fires `onCreate` when the
+  object did not previously exist and `onChange` when it did, and `DELETE` fires `onDelete` (after
+  the delete). The hook runs through the ordinary invocation
   path under **registrant authority**: as the principal who registered the hook (its owner), charged to
   that owner's quota and bound by the same limits and the hook's own `execute` policy — NOT as the
   caller who triggered it. The triggering caller's identity is conveyed to the hook only as
@@ -1970,9 +1984,23 @@ reusing existing constructs:
   write from acting with that writer's identity (reading the writer's data or claims and exfiltrating
   them). Firing is **best-effort**: a hook error or trap does not roll back or fail the mutation (the
   mutation is the client's authoritative intent). A hook paused by an operator's ownership recovery
-  is not invoked ({{admin-reown}}). A server MUST bound a hook→write→hook chain (e.g. a
-  maximum hook-firing depth). To bound fan-out further, a server MAY restrict this subset to fire only
-  on the data plane and not on accessor-mediated or capability-mediated writes.
+  is not invoked ({{admin-reown}}). Nor is a hook whose registrant may not read the object: before
+  it invokes a hook, on every mutation that fires one, a server MUST evaluate whether the hook's
+  registrant, attenuated as for any server-initiated invocation, is authorized to read the object
+  ({{authz}}). For `onCreate` and `onChange` the gate is evaluated against the object as the
+  mutation left it. For `onDelete` it is evaluated against the authorization the object had
+  immediately before its removal, as for a deletion delivered over SSE ({{event-sse}}). If the
+  registrant may not read the object, or the server cannot establish that it may, the server MUST
+  NOT invoke the hook, and MUST NOT invoke a hook resolved further up the inheritance chain in its
+  place. Such a skip is final, is not charged to the registrant, and MUST NOT be observable to the
+  registrant. A server SHOULD record it in an operator-facing log; that record MUST NOT carry the
+  hook's payload or the triggering principal, and SHOULD name the hook by its deployed route rather
+  than by the mutated object's path. Without this gate a hook
+  defined on an ancestor would learn the path, time, and author of every mutation beneath it,
+  including mutations of objects whose own policy shuts the hook's owner out. A server MUST bound a
+  hook→write→hook chain (e.g. a maximum hook-firing depth). To bound fan-out further, a server MAY
+  restrict this subset to fire only on the data plane and not on accessor-mediated or
+  capability-mediated writes.
 * **Subscriptions** bind a topic to a target verb. A subscription is an ordinary resource, created
   and removed with the standard methods; a server that supports eventing invokes the target verb
   when a matching event is published. A subscription is **read-gated** like an SSE stream
@@ -1993,7 +2021,7 @@ bounded by the usual limits ({{limits}}) and, for fan-out, by the composition ru
 The **event-publish capability** is a gated host capability ({{capabilities}}), granted to a verb the
 same way as composition and object-data access (deny-by-default; a deployment MAY withhold it from a
 verb that declares it). It exposes one operation, `publish(topic, name, data)`, which appends an
-event (a name and an opaque payload) to the named topic's event log. The topic MUST be a
+event (a name and a payload) to the named topic's event log. The topic MUST be a
 client-addressable object path. Because publishing is an observable side effect, a **function MUST
 NOT publish** ({{taxonomy}}); a server MUST refuse a publish attempt by a function with `403`
 `forbidden-side-effect`. A server MAY additionally **auto-publish** a system event to an object's
@@ -2003,6 +2031,40 @@ lifecycle hooks: `onCreate`, `onChange`, and `onDelete`. A server that supports 
 capability advertises it in discovery ({{discovery}}); a deployment MAY disable eventing entirely,
 in which case the capability and the SSE surface ({{event-sse}}) are both withdrawn and the
 discovery token is omitted.
+
+**Names and payloads.** An event name MUST be non-empty and MUST NOT contain a control character
+(U+0000 through U+001F, or U+007F), because it travels as a line of the SSE framing
+({{event-sse}}); a server MAY also bound its length, and documents the bound if it does. The `data`
+argument MUST be empty or the text of a single JSON object {{RFC8259}}; empty `data` stands for the
+empty object. That object MUST NOT have a top-level member whose name begins with `$`, since those
+names belong to the server (below). A server MUST refuse a publish that breaks any of these rules
+with `400` `invalid-input`.
+
+**Names the server keeps.** The names `onCreate`, `onChange`, `onDelete`, and `gap` are reserved for
+events the server publishes itself. A server MUST refuse a verb's attempt to publish an event with
+one of these names with `403` `forbidden`, whether or not it auto-publishes lifecycle events, so
+that on every topic an event carrying one of them came from the server. A verb that wants clients
+to refresh what they show publishes an ordinary name; the presentation verbs extension
+{{RESTACT-PRESENTATION}} uses `invalidate` for that.
+
+**The publisher.** A server that supports eventing MUST add a `$publisher` member to the payload of
+every event it delivers. The server sets it; it is never taken from the publisher:
+
+* `{"kind": "host"}` for an event the server publishes itself: an auto-published lifecycle event,
+  an event on a reserved host topic (below), and the gap signal of {{event-sse}};
+* `{"kind": "verb", "verb": "<route>"}` for an event a verb publishes, where `<route>` is the route
+  of the verb definition whose invocation called `publish`, as deployed (its definition pattern,
+  {{resolution}}). It is never the concrete path the verb was invoked on, which could name an
+  object the topic's readers may not read.
+
+Apart from adding `$publisher`, the server MUST leave the payload as the publisher wrote it. A
+client MUST ignore members of `$publisher` it does not recognize, and MUST treat an event that has
+no `$publisher` member as unattested. The member identifies code, not a principal: it does not name
+the principal that invoked the verb, which a verb can put in its own payload if it chooses. A verb
+that publishes to a topic others can read therefore discloses its deployed route to them.
+`$publisher` tells a client that receives an event from the server who published it; it is not a
+credential. Input a verb receives, such as a hook's payload or a subscription delivery
+({{verb-subscriptions}}), can be supplied by any caller permitted to invoke that verb directly.
 
 **Reserved host topics.** A server MAY publish its own operational lifecycle events — a checkpoint
 starting and finishing, for instance — on topics in a **reserved namespace** of its own. Such a
@@ -2113,6 +2175,11 @@ observed, and SHOULD coalesce or discard them rather than treating each as a dis
 Retention is bounded and server-defined; a server MAY drop the oldest events and SHOULD signal a gap to a
 lagging subscriber. A server MAY bound the number and lifetime of concurrent subscriptions.
 
+Each frame's data is the event's payload: a JSON object carrying the `$publisher` member of
+{{event-publish}}. A server signals a gap with an event named `gap`, whose payload carries
+`$publisher` with `kind` `host` and MAY carry a `missed` member giving the number of events the
+subscriber did not receive.
+
 A server that advertises **`targeted-invalidation`** MAY additionally accept a `?scope=subtree`
 parameter (or an equivalent mechanism) on the subscribe request: an opted-in connection additionally
 receives the lifecycle event for any committed mutation under the subscribed topic (not only the
@@ -2151,13 +2218,9 @@ The registrant chooses where the topic's events go, so the registrant's authorit
 them; a target's execution identity can also change after registration (a redeploy, or a more
 specific definition that later shadows a wildcard one, {{resolution}}).
 
-**Attenuation never escapes a `deny` rule.** On a server that accepts `deny` rules ({{authz}}),
-removing the registrant's roles, groups, scopes, or claims could otherwise widen what it may read: a
-`deny` rule keyed on a matcher the attenuated registrant no longer carries would stop matching. Such a
-server MUST treat every `deny` rule whose matcher depends on a role, group, scope, or claim as
-**matching** the attenuated registrant, both at registration and at every delivery, so that
-attenuation only narrows and never widens ({{path-scoped-tokens}}). A server that implements only the
-deny-free simple profile is unaffected.
+**Attenuation never escapes a `deny` rule.** The attenuated registrant is subject to the rule of
+{{authz}}: on a server that accepts `deny` rules, a `deny` keyed on a role, group, scope, or claim
+matches it, at registration and at every delivery.
 
 **At registration.** A server MUST refuse to create a subscription whose topic object the requesting
 principal is not authorized to read ({{authz}}), and MUST give an absent topic and an unreadable
@@ -2200,6 +2263,11 @@ A server that advertises `verb-subscriptions` MUST implement both gates and MUST
 **`verb-subscriptions-read-gate`** feature token. A client that sees `verb-subscriptions` without
 `verb-subscriptions-read-gate` is talking to a server that predates this rule and MUST NOT assume
 that subscriptions are read-gated.
+
+The input a server passes to the target for an event MUST include the event's payload with its
+`$publisher` member ({{event-publish}}). It is informational: any principal that may invoke the
+target directly can supply the same input, so a target can rely on `$publisher` only when its
+execute policy admits no such caller.
 
 The wire representations of subscription and schedule resources (the request and response bodies
 binding a topic or a time to a target verb) are server-defined; a server that advertises
@@ -2339,7 +2407,14 @@ part of the trusted computing base and adopt defense in depth.
   registrant at registration and at every delivery ({{verb-subscriptions}}); a gate at registration
   alone would let a revoked reader keep receiving a topic's events indefinitely, and a gate keyed to
   the target verb's execution identity would let any principal route a topic into a runs-as-owner
-  verb whose owner can read it.
+  verb whose owner can read it. A lifecycle hook is the same kind of channel, which is why it is
+  read-gated against its registrant ({{events}}).
+* **Forged events.** Publishing needs no authority over the topic, so any verb that may publish can
+  reach any topic it can address, and the topic's readers act on what arrives. A server therefore
+  keeps the lifecycle and gap names to itself and attests the publisher of every event
+  ({{event-publish}}). A client that acts on an event's content checks `$publisher` first, and a
+  verb that consumes events through its input remembers that its input can come from any caller
+  its execute policy admits.
 * **Memory-unsafe source languages.** Compiling C/C++ to WebAssembly does not confer memory safety
   within the verb's own linear memory; servers handling security-sensitive verbs SHOULD prefer
   memory-safe languages or additional analysis.
@@ -2440,7 +2515,7 @@ component targets to declare its capability manifest. The package comprises:
   `set-at-if` (feature `object-cas`), `query` (feature `verb-object-query`) and `path` (feature
   `object-self-path`) ({{object-data}}).
 * `event` — `publish(topic, name, data) -> result<_, invocation-error>` (feature
-  `event-subscriptions`, gated; {{event-publish}}).
+  `event-subscriptions`, gated; `data` is empty or a JSON object; {{event-publish}}).
 
 Worlds compose these for a component to target, exactly as in `wit/*.wit`:
 
