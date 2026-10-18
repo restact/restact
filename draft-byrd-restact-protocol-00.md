@@ -2037,8 +2037,9 @@ discovery token is omitted.
 ({{event-sse}}); a server MAY also bound its length, and documents the bound if it does. The `data`
 argument MUST be empty or the text of a single JSON object {{RFC8259}}; empty `data` stands for the
 empty object. That object MUST NOT have a top-level member whose name begins with `$`, since those
-names belong to the server (below). A server MUST refuse a publish that breaks any of these rules
-with `400` `invalid-input`.
+names belong to the server (below). A server MUST fail a publish that breaks any of these rules
+with `invalid-input` and MUST NOT retain or deliver the event; a verb that returns that error
+surfaces as `422` ({{errors}}).
 
 **Names the server keeps.** The names `onCreate`, `onChange`, `onDelete`, and `gap` are reserved for
 events the server publishes itself. A server MUST refuse a verb's attempt to publish an event with
