@@ -256,8 +256,8 @@ inert-with-notice when the token is absent — the node is known, the capability
   (registry, v0.3) is the push mechanism. The view declares the object paths whose events
   should invalidate the rendered document; a client that consumes the field (gated on the
   `event-subscriptions` discovery token, ignored entirely when absent) subscribes to each
-  path's SSE stream and, on any data-plane lifecycle event (`onCreate`/`onChange`/`onDelete`)
-  or `gap`, re-invokes the current view. It is an invalidation signal only: event names and
+  path's SSE stream and, on any data-plane lifecycle event (`onCreate`/`onChange`/`onDelete`),
+  `gap`, or `invalidate`, re-invokes the current view. It is an invalidation signal only: event names and
   payloads MUST NOT be interpreted or rendered. `page.refresh` (registry, v0.2) remains the
   time-based mechanism — client-side re-invocation on a fixed interval with a normative ≥ 5 s
   floor, paused while the document is hidden — and is the working fallback on servers that do
@@ -266,11 +266,12 @@ inert-with-notice when the token is absent — the node is known, the capability
   Authoring guidance: event topics are exact-match object paths, so a collection view cannot
   hear member writes directly. Designate a seeded **anchor object** for the collection, declare
   `subscribe` with the anchor's path, and have the application's action verbs — granted the
-  `event.publish` capability — publish an event named `onChange` to the anchor topic after
+  `event.publish` capability — publish an event named `invalidate` to the anchor topic after
   mutating any member (a detail view needs no pattern: subscribing to the object itself hears
-  the auto-published lifecycle events directly). Publishing under a lifecycle name is an
-  ordinary use of the arbitrary-name publish capability; it never fires the object's lifecycle
-  hooks (hooks fire on data-plane mutation, not on published events). Like any published
+  the auto-published lifecycle events directly). A verb cannot publish under a lifecycle name or
+  `gap`, because {{RESTACT}} keeps those names for the server, so the anchor idiom has a name of
+  its own. Publishing an event never fires the object's lifecycle hooks (hooks fire on
+  mutation, not on published events). Like any published
   event, it is delivered to any registered topic subscription bound to the anchor, under the
   server's existing rate-limit and quota bounds.
 - **Native verbs + embedding ([ADR-0052](https://github.com/stackumi/restactd/blob/main/spec/decisions/0052-native-verbs-and-embedding-api.md))**: the
