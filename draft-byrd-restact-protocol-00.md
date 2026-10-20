@@ -1203,7 +1203,8 @@ authenticated requests lacking permission MUST receive `403`.
 ## Authorization policy
 
 Authorization is governed by a **policy** attached to an object or verb: a set of allow/deny rules.
-Each rule has an effect (`allow` or `deny`), a set of subject matchers, and a set of actions.
+Each rule has an effect (`allow` or `deny`; `deny` rules are OPTIONAL, {{simple-profile}}), a set
+of subject matchers, and a set of actions.
 Subject matchers bind directly to the authenticated token:
 
 | Matcher | Matches | Bound to |
@@ -1283,8 +1284,8 @@ accepts `deny` rules, dropping those attributes could widen access, because a `d
 matcher the attenuated principal no longer carries would stop matching. Such a server MUST treat
 every `deny` rule whose matcher depends on a role, group, scope, or claim as matching every
 attenuated principal, wherever that principal is evaluated, including the read gates evaluated
-against it, so that attenuation only narrows. A server that implements only the deny-free simple
-profile ({{simple-profile}}) is unaffected. Delegated tokens ({{delegated-tokens}}) are not
+against it, so that attenuation only narrows. A server that does not accept `deny` rules
+({{simple-profile}}) is unaffected. Delegated tokens ({{delegated-tokens}}) are not
 attenuated in this sense; their bounds are additional denials.
 
 ## The simple (MOO-style) profile {#simple-profile}
@@ -1321,10 +1322,13 @@ any matcher matches, else deny" — exactly the OR-list evaluation a simple-prof
 Rendering back to the profile is the inverse and is defined only for a canonical policy of this
 deny-free, one-allow-rule-per-action shape; any other canonical policy has no profile form.
 
-A server that implements only the deny-free simple subset MUST advertise that it does not accept
-`deny` rules (rejecting a canonical policy that carries one with `400` `invalid-input`), so a client
-knows a deny-bearing policy will not be honored. An implementation MAY accept and present only the
-simple profile and store canonical rules internally.
+**Deny rules (OPTIONAL, feature `policy-deny-rules`).** A server that accepts and enforces `deny`
+rules advertises `policy-deny-rules` ({{discovery}}). A client MUST NOT send a canonical policy that
+carries a `deny` rule to a server that does not advertise it. Such a server MUST reject the policy
+with `400` `invalid-input`, and MUST NOT store it in any form, with or without the `deny` rule, so a
+deny-bearing policy is never silently weakened to its `allow` rules. A server that implements only
+the deny-free simple subset does not advertise the token. An implementation MAY accept and present
+only the simple profile and store canonical rules internally.
 
 ## Ownership is fixed {#ownership}
 

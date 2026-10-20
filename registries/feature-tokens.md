@@ -101,6 +101,7 @@ they are never reused for a different meaning.
 | `property-defaults` | The bare declared-`default` fallback, folded into the `property-inheritance` superset when ADR-0040 was superseded by ADR-0031. A server implementing only the narrower behavior would advertise this; the reference host implements the superset and advertises `property-inheritance` instead. | reserved | [ADR-0040](https://github.com/stackumi/restactd/blob/main/spec/decisions/0040-property-value-inheritance.md) |
 | `collections` | Reserved for the collection conventions (listing, pagination, filtering, field masks) as an independently-advertised feature; the reference host advertises the narrower `object-listing` / `object-query` pair instead. | reserved | draft §Collections |
 | `jsonapi` | Reserved for the OPTIONAL JSON:API representation (`application/vnd.api+json`); not offered by the reference host. | reserved | draft §Optional JSON:API representation |
+| `policy-deny-rules` | The server accepts and enforces `deny` rules in a canonical policy (deny-overrides, with `deny` rules on a role, group, scope or claim matching every attenuated principal). A client MUST NOT send a policy carrying a `deny` rule to a server that does not advertise it, and such a server refuses one with `400` `invalid-input` without storing any part of it. The reference host accepts only deny-free policies and does not advertise it. | reserved | draft §The simple (MOO-style) profile |
 
 ## Notes
 
