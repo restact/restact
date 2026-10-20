@@ -1715,10 +1715,12 @@ author's choosing. That party may hold less authority than the person viewing th
 viewer's read grant becomes the author's.
 
 A client SHOULD give the framed document a Content Security Policy that keeps its requests on the
-server's own origin: `default-src 'none'`, with `connect-src` (and `img-src` and `media-src`
-where the payload needs them) naming that origin explicitly, because `'self'` is not a reliable
-name for it inside an opaque-origin document, and with `frame-src` and `worker-src` set to
-`'none'` so that no nested context escapes the policy. A `srcdoc` or `blob:` document inherits the
+server's own origin: `default-src 'none'`; `script-src` and `style-src` set to `'unsafe-inline'`,
+so that the payload's own inline script and style still run (the policy limits where the frame can
+send, not what it runs); `connect-src` (and `img-src` and `media-src` where the payload needs
+them) naming that origin explicitly, because `'self'` is not a reliable name for it inside an
+opaque-origin document; and `frame-src` and `worker-src` set to `'none'` so that no nested context
+escapes the policy. A `srcdoc` or `blob:` document inherits the
 embedding document's policy and also enforces any policy declared in its own markup; each policy
 can only narrow the other. A client can therefore confine the frame by putting
 `<!doctype html>`, a `<meta charset>` element and a `<meta http-equiv="Content-Security-Policy">`
