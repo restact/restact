@@ -459,10 +459,10 @@ mandatory. An implementation MAY expose none, some, all, or additional verb prop
 restrict the methods available on a property (for example, accepting `PUT …/code` while never
 serving `GET …/code`). Reserved property names are managed by the registry in {{iana}};
 implementation-defined verb properties are permitted but MUST NOT use a registered name for a
-different purpose. A client MUST discover which properties a verb has, and the methods each
-accepts, with `OPTIONS` on the property's own path ({{discovery}}) rather than assuming them.
-Access to each property is governed by the verb's policy ({{authz}}) using property-specific
-actions (e.g. `read-code`, `write-code`).
+different purpose. A client MUST discover which verb properties the server supports, and the methods
+each accepts, with `OPTIONS` on the property's own path ({{discovery}}) rather than assuming them.
+Access to each property is governed by the verb's policy ({{authz}}) using property-specific actions
+(e.g. `read-code`, `write-code`).
 
 **Deployment history and rollback (OPTIONAL, feature `verb-history`).** `history` and `rollback`
 are a further pair of registered property names, reserved for the OPTIONAL Deployment History and
@@ -523,7 +523,7 @@ properties whose value is shared across instances, write-once, or access-control
 A verb is always *bound to* an object — the object named before the colon in its definition path. How
 that binding relates to the **existence** of the object varies by deployment: in a function-as-a-
 service style, a verb is a free-standing program and the object is merely an addressing handle; in an
-object-oriented style (the LambdaMOO lineage that also names the profile of {{simple-profile}}), the
+object-oriented style (the MOO lineage, after which {{simple-profile}} is named), the
 object is a first-class entity that must exist before a verb can be defined on it, and it *owns* its
 verbs. Rather than prescribe one, this
 document defines a vocabulary of **object-binding modes** and requires a server to advertise the one
@@ -2789,11 +2789,11 @@ part of the trusted computing base and adopt defense in depth.
   refusal. A request is cross-origin when its `Sec-Fetch-Site` header ({{FETCH-METADATA}}) is present
   with a value other than `same-origin` or `none`, or, without that header, when its `Origin` header
   ({{RFC6454}}) names a host and port other than the request's own authority. The origin `null` is
-  always cross-origin and is never an allowed origin for such a request. A request carrying neither
-  header did not come from a page and is unaffected, and an `Authorization` header is no evidence
-  that a request is same-origin. Comparing the origin with the request's authority is meaningful
-  only for a name the server recognizes as its own, so a server SHOULD also refuse a request whose
-  `Host` it does not recognize, as a page reached through DNS rebinding presents one.
+  always cross-origin and never matches an origin the server names as allowed. A request carrying
+  neither header did not come from a page and is unaffected, and an `Authorization` header is no
+  evidence that a request is same-origin. Comparing the origin with the request's authority is
+  meaningful only for a name the server recognizes as its own, so a server SHOULD also refuse a
+  request whose `Host` it does not recognize, as a page reached through DNS rebinding presents one.
 
 Authentication and authorization are as described in {{authz}}; transport MUST be protected with
 TLS.
