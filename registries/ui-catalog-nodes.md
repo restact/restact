@@ -1664,8 +1664,12 @@ Since: v0.13. Status: provisional.
 
 The catalog's **single code-bearing exception** ([ADR-0091](https://github.com/stackumi/restactd/blob/main/spec/decisions/0091-ui-catalog-v014-sandbox-iframe.md)):
 author-supplied code (D3/WebGL/canvas — content the typed vocabulary cannot express) running in
-an **opaque-origin** `<iframe>`, contained so completely that the exception buys no capability
-beyond "display isolated content in a box." Every other node keeps the text rule and the
+an **opaque-origin** `<iframe>`. The envelope below keeps that code out of the embedding
+document: it cannot read the embedder's DOM, storage, cookies or bearer, submit a form, open a
+popup or navigate the top window, and the only server authority it holds is the scope's
+read-only sub-token. The envelope does **not** confine the frame's network reach: unless
+the client confines it (**Network reach**, below), the code can send what it reads to any
+origin. Every other node keeps the text rule and the
 external-link rule absolutely; nothing in this entry licenses any other node to emit markup,
 load a remote URL, or run code. The framed payload never enters the *embedding* document's DOM
 as markup — it becomes a separate opaque-origin document — so the embedder-side "no raw-HTML
@@ -1697,6 +1701,29 @@ contents, or DOM references. The frame fetches its scoped data cross-origin (`Or
 under that credential. The node is renderable **only** where such a credential is obtainable
 (`path-scoped-tokens` advertised and the mint succeeds); otherwise it renders inert. There is
 **no** posture where the frame runs on the embedder's primary bearer.
+
+**Network reach.** No `sandbox` token restricts the requests a frame makes. Under the envelope
+above the payload can still reach any origin with `fetch`, `XMLHttpRequest`, a `WebSocket`,
+`sendBeacon`, or an image, media, stylesheet or prefetch load. Left that way, a payload can send
+what its sub-token reads, or the sub-token itself (usable until it expires), to a party of its
+author's choosing. That party may hold less authority than the person viewing the frame, so the
+viewer's read grant becomes the author's.
+
+A client SHOULD give the framed document a Content Security Policy that keeps its requests on the
+server's own origin: `default-src 'none'`, with `connect-src` (and `img-src` and `media-src`
+where the payload needs them) naming that origin explicitly, because `'self'` is not a reliable
+name for it inside an opaque-origin document, and with `frame-src` and `worker-src` set to
+`'none'` so that no nested context escapes the policy. A `srcdoc` or `blob:` document inherits the
+embedding document's policy and also enforces any policy declared in its own markup; each policy
+can only narrow the other. A client can therefore confine the frame by putting
+`<!doctype html>`, a `<meta charset>` element and a `<meta http-equiv="Content-Security-Policy">`
+element ahead of the payload. The doctype goes first; otherwise the payload's own doctype is
+discarded and the document renders in quirks mode. The payload cannot loosen a policy applied this
+way. By the same rule the embedder's own policy binds the payload too, so an embedding document
+that refuses inline script refuses it inside the frame as well. A policy narrows the channel but
+does not close it: some requests, DNS prefetch among them, fall under no CSP directive. A server
+limits what a leaked sub-token is worth by keeping its lifetime short (the protocol draft's
+[path-scoped tokens](../draft-byrd-restact-protocol-00.md) section).
 
 **Facets.** None minted at registration — no node-level `edit`, `move`, or `remove` (it joins
 neither carrier set; the `diffView` facetless posture). An embedding application's block
