@@ -1158,6 +1158,10 @@ the following modifiers:
   `shared` declaration. Inheritance MUST be applied identically whether the property is read through
   the object data plane or through a verb's object-data capability ({{capabilities}}), and is gated by
   the property's read `acl` exactly as a local read is, so it never reveals more than a direct read.
+  For an inherited value that `acl` is evaluated against the ancestor that holds the value, not the
+  object being read: `owner` matches that ancestor's `$owner` and `prop:` reads that ancestor's
+  stored values ({{authz}}), so a value reaches a principal through a descendant only if the
+  principal could read it on the ancestor directly.
 
 - **`acl`** — an optional `{ read, write }` pair, each a list of authorization subjects ({{authz}}:
   `public`, `owner`, `sub:`, `role:`, `group:`, `scope:`, `claim:`). A read or write is permitted only if the
@@ -1211,7 +1215,7 @@ Subject matchers bind directly to the authenticated token:
 | `group:<g>` | a group claim | a member of the `groups` claim (a JSON array of strings) |
 | `scope:<s>` | a token bearing OAuth scope `<s>` | a member of the space-delimited `scope` claim ({{RFC6749}}) |
 | `claim:<k>=<v>` | a token whose claim `<k>` equals `<v>` | the scalar claim named `<k>` |
-| `prop:<name>` | the subject named by THIS object instance's `<name>` property value (OPTIONAL, feature `prop-matchers`) | the principal's `sub` equals the concrete object's stored value for `<name>` |
+| `prop:<name>` | the subject named by THIS object instance's `<name>` property value (OPTIONAL, feature `prop-matchers`) | the principal's `sub` equals the concrete object's stored value for `<name>` (for an inherited value, the stored value on the ancestor that holds it, {{data-properties}}) |
 | `readers:<path>` | any principal that may `read` the object at `<path>` (OPTIONAL, feature `readers-matchers`; verb policy only) | the object-level `read` decision for the concrete object at `<path>`, evaluated per request |
 
 The bound claim names are fixed so two implementations evaluate a policy identically; a server MAY
@@ -1219,7 +1223,8 @@ map a differently-named identity-provider claim onto these at the authentication
 matcher vocabulary above is normative.
 
 **Per-instance matchers.** `prop:<name>` is OPTIONAL (advertised as the `prop-matchers` feature)
-and resolves against the concrete object the access targets, so one declaration on a collection
+and resolves against the concrete object the access targets (for a value inherited through
+`inherit`, the ancestor that holds the value, {{data-properties}}), so one declaration on a collection
 gates each instance by that instance's own value (e.g. a letter's `body` readable only by the
 subject its `for` property names). It is meaningful only where an instance exists: a server
 supporting it MUST evaluate it in per-property ACLs and object-level policy, MUST treat a missing
