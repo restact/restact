@@ -174,7 +174,9 @@ authority*. Capabilities are **layered interfaces** an implementation grants per
   intersection) and **introspects** an object's shape (`shape`/`shape-at`: readable properties +
   readable children + invokable verbs) **[ADR-0033]**. Binary (non-UTF-8) values are the next
   increment. `invoke` is the separate `compose` interface (§8).
-- **domain-specific** — additional host interfaces (key-value, allow-listed egress, …).
+- **domain-specific** — additional host interfaces (key-value storage, typed calls the host makes
+  through a governed connector object such as the `llm` model completion, …). None of them is raw
+  network access.
 
 This is what makes a verb more than a pure input→output function: a verb **acts on server-side
 data** — its own object, and (as the tier grows) its ancestors and other ACL-permitted paths —
