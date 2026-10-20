@@ -74,6 +74,13 @@ informative:
   HTMLIFRAME:
     title: "HTML: the iframe element (WHATWG Living Standard)"
     target: https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-iframe-element
+  FETCH:
+    title: "Fetch (WHATWG Living Standard)"
+    target: https://fetch.spec.whatwg.org/
+  FETCH-METADATA:
+    title: "Fetch Metadata Request Headers (W3C Working Draft)"
+    target: https://www.w3.org/TR/fetch-metadata/
+  RFC6454:
   RESTACT-PRESENTATION:
     title: "REST:ACT Presentation Verbs"
     author:
@@ -452,9 +459,10 @@ mandatory. An implementation MAY expose none, some, all, or additional verb prop
 restrict the methods available on a property (for example, accepting `PUT …/code` while never
 serving `GET …/code`). Reserved property names are managed by the registry in {{iana}};
 implementation-defined verb properties are permitted but MUST NOT use a registered name for a
-different purpose. A client MUST discover supported properties and methods via `OPTIONS`
-({{discovery}}) rather than assuming them. Access to each property is governed by the verb's policy
-({{authz}}) using property-specific actions (e.g. `read-code`, `write-code`).
+different purpose. A client MUST discover which properties a verb has, and the methods each
+accepts, with `OPTIONS` on the property's own path ({{discovery}}) rather than assuming them.
+Access to each property is governed by the verb's policy ({{authz}}) using property-specific
+actions (e.g. `read-code`, `write-code`).
 
 **Deployment history and rollback (OPTIONAL, feature `verb-history`).** `history` and `rollback`
 are a further pair of registered property names, reserved for the OPTIONAL Deployment History and
@@ -515,8 +523,9 @@ properties whose value is shared across instances, write-once, or access-control
 A verb is always *bound to* an object — the object named before the colon in its definition path. How
 that binding relates to the **existence** of the object varies by deployment: in a function-as-a-
 service style, a verb is a free-standing program and the object is merely an addressing handle; in an
-object-oriented style (the MOO lineage, {{terminology}}), the object is a first-class entity that must
-exist before a verb can be defined on it, and it *owns* its verbs. Rather than prescribe one, this
+object-oriented style (the LambdaMOO lineage that also names the profile of {{simple-profile}}), the
+object is a first-class entity that must exist before a verb can be defined on it, and it *owns* its
+verbs. Rather than prescribe one, this
 document defines a vocabulary of **object-binding modes** and requires a server to advertise the one
 it enforces in discovery ({{discovery}}). This is server policy, not a per-verb declaration; a server
 MUST NOT advertise a mode it does not enforce.
@@ -2344,9 +2353,11 @@ members (the convention of {{JSONAPI}}). For gRPC interoperability a server MAY 
 
 # Discovery {#discovery}
 
-A server MUST support `OPTIONS` on object, verb, and verb-property paths, reporting the methods and
-properties it supports there. A conformant server MUST publish a discovery document at
-`/.well-known/restact` describing the **optional features it supports**, its **consistency
+A server MUST support `OPTIONS` on object, verb, and verb-property paths, reporting the methods it
+supports at that path in the `Allow` header field ({{RFC9110}}, Section 10.2.1). A verb property the
+server does not support is a resource that does not exist, so `OPTIONS` on its path answers `404`
+like any other request to it; a client learns a verb's properties by asking about each one. A
+conformant server MUST publish a discovery document at `/.well-known/restact` describing the **optional features it supports**, its **consistency
 level** ({{conformance}}, {{consistency-txn}}), and its **object-binding mode** ({{object-binding}}),
 and the available verbs — their kind (function/action), binding, declared capabilities and call
 graph, and accepted source languages; it SHOULD also advertise the limits that apply to each verb
@@ -2495,6 +2506,30 @@ part of the trusted computing base and adopt defense in depth.
   sessions on the grants API MUST apply its cross-site request forgery defense there, because a
   forged grant creation hands the forger a credential.
 
+* **CORS is not authorization.** Cross-Origin Resource Sharing ({{FETCH}}) decides only whether a
+  browser lets a page read a response, never whether the server accepts the request, so a server
+  MUST authorize every request it accepts as {{authz}} describes, whatever its CORS policy. A
+  REST:ACT client presents a bearer credential that the page attaches itself, so a server SHOULD NOT
+  send `Access-Control-Allow-Credentials`, and a server that allows cross-origin reads SHOULD name
+  the origins it allows.
+* **Cross-site requests.** CORS does not keep a request from reaching the server: a browser sends a
+  cross-origin `POST` with a form-encoded, multipart or `text/plain` body without a preflight. A
+  server SHOULD refuse with `403` (`forbidden`) a cross-origin request whose method is not safe
+  ({{RFC9110}}, Section 9.2.1), unless the request's origin is one the server names as allowed, or
+  the server allows every origin and the request is one a browser sends only after a successful
+  preflight (a method other than `GET`, `HEAD` or `POST`, or a single `Content-Type` other than
+  `application/x-www-form-urlencoded`, `multipart/form-data` or `text/plain`). A server that accepts
+  a credential the browser attaches on its own (a cookie, HTTP authentication, or an identity a
+  fronting proxy derives from one), or that lets an anonymous caller change state, MUST apply this
+  refusal. A request is cross-origin when its `Sec-Fetch-Site` header ({{FETCH-METADATA}}) is present
+  with a value other than `same-origin` or `none`, or, without that header, when its `Origin` header
+  ({{RFC6454}}) names a host and port other than the request's own authority. The origin `null` is
+  always cross-origin and is never an allowed origin for such a request. A request carrying neither
+  header did not come from a page and is unaffected, and an `Authorization` header is no evidence
+  that a request is same-origin. Comparing the origin with the request's authority is meaningful
+  only for a name the server recognizes as its own, so a server SHOULD also refuse a request whose
+  `Host` it does not recognize, as a page reached through DNS rebinding presents one.
+
 Authentication and authorization are as described in {{authz}}; transport MUST be protected with
 TLS.
 
@@ -2574,7 +2609,8 @@ A reference implementation (a Rust host on the Wasmtime engine) and a security-f
 have demonstrated the core execution and safety model: capability-denied execution, enforced
 wall-clock / compute / memory limits, an upload pipeline with import allow-listing and content
 addressing, and host-mediated composition with a declared call graph, cycle detection, and a shared
-budget. Observed behavior informed the default limits referenced in {{limits}}.
+budget. Observed behavior informed the kinds of limit {{limits}} requires. The values are each
+server's own and are advertised per verb in discovery ({{discovery}}).
 
 # Acknowledgments
 

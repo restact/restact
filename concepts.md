@@ -115,8 +115,8 @@ header naming where it is defined.
 
 ### The grammar is recursive
 `:verb` and `/<property>` **compose** with no new syntax — a verb is an object, its properties
-are objects, and so on. One parse rule (`segment = name? (":" verb)?`, applied left-to-right)
-generates the whole space:
+are objects, and so on. One parse rule (`segment = name [":" verb] / ":" verb`, never empty,
+applied left-to-right) generates the whole space:
 
 ```
 /fido:bark/code:compile     invoke `compile` on bark's code
@@ -143,9 +143,9 @@ REST:ACT endpoint.** See §13.
 - **Idempotency:** the `Idempotency-Key` header for retry-safe `POST` actions.
 - **Async:** long-running invocations return `202 Accepted` + `Location: /operations/{id}`;
   clients poll; `DELETE` cancels.
-- **Discovery:** `OPTIONS` for per-resource capabilities (methods, verb properties, accepted
-  source languages), plus a `/.well-known/restact` manifest of verbs, kinds, limits, declared
-  capabilities, and the declared call graph.
+- **Discovery:** `OPTIONS` for the methods a path allows (asked of a verb property's own path, it
+  also says whether the verb has that property), plus a `/.well-known/restact` manifest of verbs,
+  kinds, limits, declared capabilities, accepted source languages, and the declared call graph.
 - **Status codes:** reuse standard HTTP — `200/202` success · `400` bad input · `401/403`
   authn/authz · `429` quota / rate / budget · `404` no such verb/property · `408` timeout ·
   `409` idempotency conflict · `412` precondition (etag) failed · `413` oversized module/input ·
