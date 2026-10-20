@@ -1044,13 +1044,18 @@ the capability is absent.
 Behavior: activation with no file selected is a no-op (no `PUT`, no notification, control stays
 enabled). On activation with a file selected, the client `PUT`s the raw bytes to `/v1/{path}`
 (same-origin) with `Content-Type` = the file's reported MIME type when it is a well-formed media
-type matching `^(image|audio|video|text|application)/[A-Za-z0-9.+\-]+$`, else
-`application/octet-stream`; on 2xx it invokes `then.verb` with input `{path, contentType, bytes}`
-(Since v0.16; `{path}` before it): `path` is the string path, no leading `/v1/`; `contentType` is
-**the exact `Content-Type` string the client sent on that `PUT`**, after the gate above (so
-`application/octet-stream` when the file's reported type failed it), never the picker's unfiltered
-report; `bytes` is the number of bytes the client transferred in that `PUT`'s body, as a JSON
-number. Both are what the client *did*, not what the file *is* — the server's stored
+type matching `^(image|audio|video|text|application)/[A-Za-z0-9.+\-]+$` and is not a JSON-family
+type, else `application/octet-stream`. The JSON-family types are `application/json`, `text/json`,
+and any type whose subtype ends in `+json`, compared case-insensitively. A server reads a JSON body
+on a data-plane `PUT` as the object's properties, and a server that lets a writer set `$policy`
+takes it from that same body, so a file sent under its JSON type would become the object's
+properties instead of its stored bytes, and could rewrite the object's policy. Sent as
+`application/octet-stream`, it is stored as bytes like any other file. On 2xx the client invokes
+`then.verb` with input `{path, contentType, bytes}` (Since v0.16; `{path}` before it): `path` is
+the string path, no leading `/v1/`; `contentType` is **the exact `Content-Type` string the client
+sent on that `PUT`**, after the gate above (so `application/octet-stream` when the file's reported
+type failed it or was JSON-family), never the picker's unfiltered report; `bytes` is the number of
+bytes the client transferred in that `PUT`'s body, as a JSON number. Both are what the client *did*, not what the file *is* — the server's stored
 `Content-Type` and length are the facts of record, and a registering verb that must be certain
 reads the object. They are additive input keys (a verb reading only `path` is unaffected), and the reverse holds:
 a `then` verb invoked by a **pre**-v0.16 client receives `{path}` only and MUST tolerate their
@@ -1060,8 +1065,8 @@ rule (`ok` + re-render / `err` + re-enable). A non-2xx `PUT` (including the host
 surfaces `err` and re-enables. In flight, the control is disabled. Exactly one file per activation
 unless `multiple` is consumed (above).
 
-Since: v0.2 (`then.emphasis`, `multiple`, and the `contentType`/`bytes` input keys: v0.16). Status:
-provisional.
+Since: v0.2 (`then.emphasis`, `multiple`, and the `contentType`/`bytes` input keys: v0.16; the
+JSON-family rule: an amendment of 2026-10-20). Status: provisional.
 
 ### `slideshow`
 
