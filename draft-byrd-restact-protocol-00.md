@@ -377,6 +377,21 @@ cannot read MUST NOT match a `filter` and MUST NOT be projected by `read_mask`, 
 reveals a value the caller could not already read with `GET` on the object. A malformed `filter`
 SHOULD be rejected with a `400` problem rather than answered with an empty result.
 
+A server that advertises the `object-listing-prefix` token accepts a `prefix` parameter on the
+listing. Its value, decoded as `application/x-www-form-urlencoded` (so `+` is a space and `%2B` a
+literal `+`), is either empty, which is the same as no `prefix`, or ends in `/`. The server MUST then
+list only objects whose path begins with that value, compared code point by code point,
+case-sensitive and with no normalization: `ws/1/` lists every object below `ws/1` and not `ws/1`
+itself. The prefix only narrows the listing; authorization, `filter`, `read_mask`, pagination and
+any page-size limit apply exactly as without it. A server MUST reject with a `400` problem
+(`invalid-input`) a non-empty prefix that does not end in `/`, and a prefix that no object path can
+begin with: one that begins with `/`, contains `//`, or has a segment beginning with `@`. It MAY
+reject a prefix holding a character it cannot store in the same way. The trailing `/` keeps a timed
+probe to whole path segments ({{security}}). A `pageToken` is bound to the prefix it was issued
+under, and the server MUST reject it with a `400` problem (`invalid-input`) when it arrives with a
+different prefix or none. A server that does not advertise the token may ignore the parameter, so a
+client MUST NOT send it unless the token is advertised.
+
 ## Verb invocation (the bare verb) {#taxonomy}
 
 Invoking a verb uses the bare `:verb` form. The method MUST follow the function/action taxonomy:
@@ -2419,6 +2434,14 @@ part of the trusted computing base and adopt defense in depth.
   ({{event-publish}}). A client that acts on an event's content checks `$publisher` first, and a
   verb that consumes events through its input remembers that its input can come from any caller
   its execute policy admits.
+* **Listing by prefix.** A listing narrowed by a client-chosen prefix ({{object-listing}}) still
+  reads, and then drops, each object in range that the caller cannot read, so its response time
+  grows with the number of such objects. Were any string accepted as a prefix, a caller could extend
+  it one character at a time toward whichever request ran slow and recover the names of paths it
+  cannot read. Requiring the prefix to end in `/` limits each probe to one whole guessed path
+  segment; timing still reveals whether unreadable objects sit below a guessed name, and roughly how
+  many. A server exposing the listing to untrusted callers SHOULD require authentication and SHOULD
+  rate-limit it.
 * **Memory-unsafe source languages.** Compiling C/C++ to WebAssembly does not confer memory safety
   within the verb's own linear memory; servers handling security-sensitive verbs SHOULD prefer
   memory-safe languages or additional analysis.
