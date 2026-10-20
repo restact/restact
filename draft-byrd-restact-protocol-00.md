@@ -1106,8 +1106,8 @@ its owner and imports `llm` spends its owner's connector for every principal its
 admits. That policy, not the connector's `read` list, is then the effective spend policy, and an
 owner SHOULD narrow it to the principals meant to use the credential.
 
-**Bounds.** A server MUST hold every call within these ceilings. A connector's `limits`
-({{mediated-egress}}) may lower them but never raise them.
+**Bounds.** A server MUST hold every call within these ceilings. A server MAY apply lower bounds
+that a connector's `limits` ({{mediated-egress}}) names; nothing raises them.
 
 * At most 64 `messages`, and at most 64 KiB of serialized request (`llm-request-too-large`).
 * `max-output-tokens` clamped to at most 4096, never raised; absent, the connector's or the
@@ -1127,7 +1127,7 @@ downstream. The server never interprets, parses or executes it, and a verb that 
 under the same rules as any other string. Text a verb stores carries no mark of where it came from,
 so an application that needs to tell model output apart keeps that record itself. An error answered
 by the provider is returned as `llm-upstream-error`, carrying the provider's status
-and a bounded excerpt scrubbed as {{mediated-egress}} requires.
+and a bounded excerpt scrubbed as {{mediated-egress}} recommends.
 
 **Execution locus.** A credentialed call runs only in the server process. A server that runs a
 verb's frame in a separate worker process ({{security}}) MUST NOT resolve a secret value in that
@@ -1236,14 +1236,15 @@ and, at tier 2, the token counts. A row is created with the `$owner` of `<b>/sta
 `["owner"]`: whoever may read the aggregate may read its rows, and only the owner edits history. A
 server places no meaning on a `kind` it did not write. No row carries the prompt or the completion.
 
-**Rollover.** Any writer that finds `now ≥ periodStart + periodSeconds × 1000` MUST, in the same
-write and before its own changes, set `lastPeriodSpentUsdMicros` to `spentUsdMicros`; set
-`spentUsdMicros`, `calls`, and each `bySubject` entry's `spentUsdMicros` and `calls` to zero; and
-set `periodStart` to the start of the period that contains `now` on the owner's grid,
+**Rollover.** The server, on every reserve, and an application, on each of its own writes to
+`totals`, that finds `now ≥ periodStart + periodSeconds × 1000` MUST, in the same write and before
+its own changes, set `lastPeriodSpentUsdMicros` to `spentUsdMicros`; set `spentUsdMicros`, `calls`,
+and each `bySubject` entry's `spentUsdMicros` and `calls` to zero; and set `periodStart` to the
+start of the period that contains `now` on the owner's grid,
 `periodStart + ⌊(now − periodStart) / (periodSeconds × 1000)⌋ × periodSeconds × 1000`, not to `now`
 itself, which would lengthen every quiet period by the gap. Reservations, `nextLedgerSeq` and the
-server's reservation records carry over. Rollover happens lazily, on the first write that finds the
-period over, needs no timer, and is idempotent.
+server's reservation records carry over. Rollover happens lazily, on the first of those writes that
+finds the period over, needs no timer, and is idempotent.
 
 **Billing.** The billed principal is always the real caller, also under an authority switch
 ({{exec-identity}}): a row's `principal` and the sub-ceiling consulted are the caller's, as for
@@ -1268,7 +1269,7 @@ The codes a refusal of `complete` carries, with the HTTP status class of each, a
 | `llm-calls-exceeded` | 429 | the invocation tree has used its calls |
 | `budget-unconfigured` | 422 | the connector has no budget, or its `state` is absent, malformed or owned by someone else |
 | `budget-ungoverned` | 403 | the budget's `state` is writable by someone other than its owner, or its ledger refuses the owner's row |
-| `budget-exhausted` | 429 | a root or per-principal ceiling would be exceeded; the code names which. Transient: the caller backs off, and the server does not retry |
+| `budget-exhausted` | 429 | a root or per-principal ceiling would be exceeded; the detail names which. Transient: the caller backs off, and the server does not retry |
 | `typed-call-unavailable-under-isolation` | 503 | the frame runs where no secret may be resolved |
 | `llm-upstream-error` | 502 | the provider answered with an error |
 
@@ -1280,16 +1281,17 @@ provider, the model, the metering tier, the token counts, and the reconciled fig
 estimate flag. Neither an audit record nor a ledger row ever carries the prompt or the completion:
 they record that a call happened and what it cost, not what was said.
 
-**Discovery.** A server that implements the `llm` interface and can place a mediated credential
-(a secrets mount in service and a destination allowlist configured, {{mediated-egress}}) MUST
-advertise `llm-connector`. The token is independent of `mediated-egress`: a server can offer the
-mediated call without linking `llm`, and a server that links `llm` advertises its token whether or
-not it offers the mediated call to embedders. A server that refuses `complete` in worker processes
-still advertises it, since the interface links; the refusal is per call. A component that imports
-`llm` on a server without the token is refused at upload ({{wit-contract}}). A verb that holds the
-capability reports `networkAccess` `"outbound"` in its descriptor ({{discovery}}), which here means
-outbound calls the server itself makes through connector objects, never a socket the verb holds,
-and lists `rest-act:plugin/llm` among its `interfaces`.
+**Discovery.** A server that implements the `llm` interface and can place a mediated credential (a
+secrets mount in service and a destination allowlist configured, {{mediated-egress}}) MUST advertise
+`llm-connector`. The token is independent of `mediated-egress`: a server can offer the mediated call
+without linking `llm`, and a server that links `llm` advertises its token whether or not it offers
+the mediated call to embedders. A server that refuses `complete` in worker processes still
+advertises it, since the interface links; the refusal is per call. A component that imports `llm` on
+a server without the token is refused at upload ({{wit-contract}}). A verb that holds the capability
+reports `networkAccess` `"outbound"` in its descriptor ({{discovery}}), which here means outbound
+calls the server itself makes through connector objects, never a socket the verb holds, and lists
+`rest-act:plugin/llm` among its `interfaces`. Its reported `world` MAY be the one it would target
+without `llm`.
 
 # Resource Limits {#limits}
 
