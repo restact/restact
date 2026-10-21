@@ -576,8 +576,9 @@ verbs declared; under `implicit`, `DELETE` removes only the object's stored data
 in place. The cascade MUST be **fail-closed**: a server MUST refuse the object `DELETE` (rather than
 remove anything) unless the caller is authorized to delete *every* verb the cascade would remove — the
 same authority a direct `DELETE /obj:verb/code` requires — so the cascade can never remove a verb the
-caller could not have removed directly. Removing a verb (`DELETE /obj:verb/code`) never deletes the
-object in any mode.
+caller could not have removed directly. A coupled `DELETE` also removes every definition whose
+binding path's deepest concrete ancestor is the deleted object, under the same fail-closed precheck.
+Removing a verb (`DELETE /obj:verb/code`) never deletes the object in any mode.
 
 The mode governs **deployment and deletion** only; it does not change **invocation**. A deployed verb
 is still invoked on any concrete object the resolution rules ({{resolution}}) match — including an
