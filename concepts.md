@@ -115,8 +115,8 @@ header naming where it is defined.
 
 ### The grammar is recursive
 `:verb` and `/<property>` **compose** with no new syntax — a verb is an object, its properties
-are objects, and so on. One parse rule (`segment = name? (":" verb)?`, applied left-to-right)
-generates the whole space:
+are objects, and so on. One parse rule (`segment = name [":" verb] / ":" verb`, never empty,
+applied left-to-right) generates the whole space:
 
 ```
 /fido:bark/code:compile     invoke `compile` on bark's code
@@ -143,9 +143,9 @@ REST:ACT endpoint.** See §13.
 - **Idempotency:** the `Idempotency-Key` header for retry-safe `POST` actions.
 - **Async:** long-running invocations return `202 Accepted` + `Location: /operations/{id}`;
   clients poll; `DELETE` cancels.
-- **Discovery:** `OPTIONS` for per-resource capabilities (methods, verb properties, accepted
-  source languages), plus a `/.well-known/restact` manifest of verbs, kinds, limits, declared
-  capabilities, and the declared call graph.
+- **Discovery:** `OPTIONS` for the methods a path allows (asked of a verb property's own path, it
+  also says whether the verb has that property), plus a `/.well-known/restact` manifest of verbs,
+  kinds, limits, declared capabilities, accepted source languages, and the declared call graph.
 - **Status codes:** reuse standard HTTP — `200/202` success · `400` bad input · `401/403`
   authn/authz · `429` quota / rate / budget · `404` no such verb/property · `408` timeout ·
   `409` idempotency conflict · `412` precondition (etag) failed · `413` oversized module/input ·
@@ -174,7 +174,9 @@ authority*. Capabilities are **layered interfaces** an implementation grants per
   intersection) and **introspects** an object's shape (`shape`/`shape-at`: readable properties +
   readable children + invokable verbs) **[ADR-0033]**. Binary (non-UTF-8) values are the next
   increment. `invoke` is the separate `compose` interface (§8).
-- **domain-specific** — additional host interfaces (key-value, allow-listed egress, …).
+- **domain-specific** — additional host interfaces (key-value storage, typed calls the host makes
+  through a governed connector object such as the `llm` model completion, …). None of them is raw
+  network access.
 
 This is what makes a verb more than a pure input→output function: a verb **acts on server-side
 data** — its own object, and (as the tier grows) its ancestors and other ACL-permitted paths —

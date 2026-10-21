@@ -1044,13 +1044,18 @@ the capability is absent.
 Behavior: activation with no file selected is a no-op (no `PUT`, no notification, control stays
 enabled). On activation with a file selected, the client `PUT`s the raw bytes to `/v1/{path}`
 (same-origin) with `Content-Type` = the file's reported MIME type when it is a well-formed media
-type matching `^(image|audio|video|text|application)/[A-Za-z0-9.+\-]+$`, else
-`application/octet-stream`; on 2xx it invokes `then.verb` with input `{path, contentType, bytes}`
-(Since v0.16; `{path}` before it): `path` is the string path, no leading `/v1/`; `contentType` is
-**the exact `Content-Type` string the client sent on that `PUT`**, after the gate above (so
-`application/octet-stream` when the file's reported type failed it), never the picker's unfiltered
-report; `bytes` is the number of bytes the client transferred in that `PUT`'s body, as a JSON
-number. Both are what the client *did*, not what the file *is* — the server's stored
+type matching `^(image|audio|video|text|application)/[A-Za-z0-9.+\-]+$` and is not a JSON-family
+type, else `application/octet-stream`. The JSON-family types are `application/json`, `text/json`,
+and any type whose subtype ends in `+json`, compared case-insensitively. A server reads a JSON body
+on a data-plane `PUT` as the object's properties, and a server that lets a writer set `$policy`
+takes it from that same body, so a file sent under its JSON type would become the object's
+properties instead of its stored bytes, and could rewrite the object's policy. Sent as
+`application/octet-stream`, it is stored as bytes like any other file. On 2xx the client invokes
+`then.verb` with input `{path, contentType, bytes}` (Since v0.16; `{path}` before it): `path` is
+the string path, no leading `/v1/`; `contentType` is **the exact `Content-Type` string the client
+sent on that `PUT`**, after the gate above (so `application/octet-stream` when the file's reported
+type failed it or was JSON-family), never the picker's unfiltered report; `bytes` is the number of
+bytes the client transferred in that `PUT`'s body, as a JSON number. Both are what the client *did*, not what the file *is* — the server's stored
 `Content-Type` and length are the facts of record, and a registering verb that must be certain
 reads the object. They are additive input keys (a verb reading only `path` is unaffected), and the reverse holds:
 a `then` verb invoked by a **pre**-v0.16 client receives `{path}` only and MUST tolerate their
@@ -1060,8 +1065,8 @@ rule (`ok` + re-render / `err` + re-enable). A non-2xx `PUT` (including the host
 surfaces `err` and re-enables. In flight, the control is disabled. Exactly one file per activation
 unless `multiple` is consumed (above).
 
-Since: v0.2 (`then.emphasis`, `multiple`, and the `contentType`/`bytes` input keys: v0.16). Status:
-provisional.
+Since: v0.2 (`then.emphasis`, `multiple`, and the `contentType`/`bytes` input keys: v0.16; the
+JSON-family rule: an amendment of 2026-10-20). Status: provisional.
 
 ### `slideshow`
 
@@ -1664,8 +1669,12 @@ Since: v0.13. Status: provisional.
 
 The catalog's **single code-bearing exception** ([ADR-0091](https://github.com/stackumi/restactd/blob/main/spec/decisions/0091-ui-catalog-v014-sandbox-iframe.md)):
 author-supplied code (D3/WebGL/canvas — content the typed vocabulary cannot express) running in
-an **opaque-origin** `<iframe>`, contained so completely that the exception buys no capability
-beyond "display isolated content in a box." Every other node keeps the text rule and the
+an **opaque-origin** `<iframe>`. The envelope below keeps that code out of the embedding
+document: it cannot read the embedder's DOM, storage, cookies or bearer, submit a form, open a
+popup or navigate the top window, and the only server authority it holds is the scope's
+read-only sub-token. The envelope does **not** confine the frame's network reach: unless
+the client confines it (**Network reach**, below), the code can send what it reads to any
+origin. Every other node keeps the text rule and the
 external-link rule absolutely; nothing in this entry licenses any other node to emit markup,
 load a remote URL, or run code. The framed payload never enters the *embedding* document's DOM
 as markup — it becomes a separate opaque-origin document — so the embedder-side "no raw-HTML
@@ -1697,6 +1706,31 @@ contents, or DOM references. The frame fetches its scoped data cross-origin (`Or
 under that credential. The node is renderable **only** where such a credential is obtainable
 (`path-scoped-tokens` advertised and the mint succeeds); otherwise it renders inert. There is
 **no** posture where the frame runs on the embedder's primary bearer.
+
+**Network reach.** No `sandbox` token restricts the requests a frame makes. Under the envelope
+above the payload can still reach any origin with `fetch`, `XMLHttpRequest`, a `WebSocket`,
+`sendBeacon`, or an image, media, stylesheet or prefetch load. Left that way, a payload can send
+what its sub-token reads, or the sub-token itself (usable until it expires), to a party of its
+author's choosing. That party may hold less authority than the person viewing the frame, so the
+viewer's read grant becomes the author's.
+
+A client SHOULD give the framed document a Content Security Policy that keeps its requests on the
+server's own origin: `default-src 'none'`; `script-src` and `style-src` set to `'unsafe-inline'`,
+so that the payload's own inline script and style still run (the policy limits where the frame can
+send, not what it runs); `connect-src` (and `img-src` and `media-src` where the payload needs
+them) naming that origin explicitly, because `'self'` is not a reliable name for it inside an
+opaque-origin document; and `frame-src` and `worker-src` set to `'none'` so that no nested context
+escapes the policy. A `srcdoc` or `blob:` document inherits the
+embedding document's policy and also enforces any policy declared in its own markup; each policy
+can only narrow the other. A client can therefore confine the frame by putting
+`<!doctype html>`, a `<meta charset>` element and a `<meta http-equiv="Content-Security-Policy">`
+element ahead of the payload. The doctype goes first; otherwise the payload's own doctype is
+discarded and the document renders in quirks mode. The payload cannot loosen a policy applied this
+way. By the same rule the embedder's own policy binds the payload too, so an embedding document
+that refuses inline script refuses it inside the frame as well. A policy narrows the channel but
+does not close it: some requests, DNS prefetch among them, fall under no CSP directive. A server
+limits what a leaked sub-token is worth by keeping its lifetime short (the protocol draft's
+[path-scoped tokens](../draft-byrd-restact-protocol-00.md) section).
 
 **Facets.** None minted at registration — no node-level `edit`, `move`, or `remove` (it joins
 neither carrier set; the `diffView` facetless posture). An embedding application's block
