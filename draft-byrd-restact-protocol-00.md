@@ -496,9 +496,13 @@ single-segment **wildcard** `{id}` that matches any one concrete segment (a *bou
 {{terminology}}). One level of the hierarchy MAY therefore hold more than one matching definition:
 for a request on `/counters/2`, both a literal definition on `counters/2` and a wildcard definition
 on `counters/{id}` match at the same level. When several definitions match at the same level, the
-server MUST select the **most specific** — comparing the candidate patterns segment by segment, a
-literal segment is more specific than a wildcard, so the candidate with the most literal segments
-wins (`counters/2` overrides `counters/{id}`). This selection MUST NOT depend on the order in which
+server MUST select the **most specific** — comparing the candidate patterns segment by segment from
+the left: at the first segment where one candidate has a literal and the other a wildcard, the
+candidate with the literal is more specific (`counters/2` overrides `counters/{id}`, and
+`ws/1/{id}/{id}` overrides `ws/{id}/pages/{id}`). Two distinct patterns of one length that match the
+same path always differ in this way at some segment, so the order is total. This holds for the two
+segment kinds defined here, a literal and a single-segment wildcard; a new kind of wildcard would need
+the rule revisited. This selection MUST NOT depend on the order in which
 definitions were created or stored. The ancestor walk still dominates the tiebreak: a definition on a
 longer (more deeply nested) path always takes precedence over one on a shorter path, even when the
 deeper definition is a wildcard and the shorter one is a literal; specificity orders only the
@@ -572,8 +576,9 @@ verbs declared; under `implicit`, `DELETE` removes only the object's stored data
 in place. The cascade MUST be **fail-closed**: a server MUST refuse the object `DELETE` (rather than
 remove anything) unless the caller is authorized to delete *every* verb the cascade would remove — the
 same authority a direct `DELETE /obj:verb/code` requires — so the cascade can never remove a verb the
-caller could not have removed directly. Removing a verb (`DELETE /obj:verb/code`) never deletes the
-object in any mode.
+caller could not have removed directly. A coupled `DELETE` also removes every definition whose
+binding path's deepest concrete ancestor is the deleted object, under the same fail-closed precheck.
+Removing a verb (`DELETE /obj:verb/code`) never deletes the object in any mode.
 
 The mode governs **deployment and deletion** only; it does not change **invocation**. A deployed verb
 is still invoked on any concrete object the resolution rules ({{resolution}}) match — including an
