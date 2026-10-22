@@ -350,7 +350,8 @@ not support them on the data plane directly returns `405` (and a client uses a d
 below, or `PUT`). These operations are gated by the object's authorization policy
 ({{representations}}, the `$policy` system field): `GET` by `read`, `PUT`/`PATCH`/`POST` by `write`
 (for every member; a declared member must also satisfy its own ACL, {{data-properties}}, which can only narrow this gate),
-and `DELETE` by `delete`. A server MAY instead mediate any of these methods through a defined
+and `DELETE` by `delete`. A refused write or delete is `403` (`forbidden`) to a caller who may read
+the object and not-found to one who may not ({{non-reader}}). A server MAY instead mediate any of these methods through a defined
 accessor verb ({{active-properties}}), in which case the accessor's `execute` policy governs. Under a coupled object-binding mode ({{object-binding}}),
 `DELETE` on an object also removes the verbs bound to that object (the object owns its verbs); under
 the default `implicit` mode it removes only the object's stored data and leaves its verbs in place.
@@ -607,7 +608,7 @@ user-data members. The defined system fields are:
 | `$links` | a HATEOAS link object (at minimum a `self` link) |
 | `$verbs` | a map of the object's *effective* (post-resolution) verb names — those for which the caller has `execute` permission — to the URL of each verb's `meta` (the defining object's, when inherited) |
 | `$owner` | the subject recorded as the object's owner (first-writer-owns), backing the `owner` matcher in object and property authorization. Ownership is **fixed** ({{ownership}}): no write changes it. A `PUT` MAY carry `$owner` only to restate the current owner, which only that owner may do and which changes nothing; any other `$owner` member is refused `403` (`forbidden`). Only an operator's recovery act reassigns it ({{admin-reown}}) |
-| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}). It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member (a declared member's `acl` can only narrow it, never widen it, {{data-properties}}), `delete` gates removal. An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`. A server MAY allow the owner to set it (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
+| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}). It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member (a declared member's `acl` can only narrow it, never widen it, {{data-properties}}), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as not-found too, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`. A server MAY allow the owner to set it (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
 
 A server that implements object-level policy advertises the `object-policy` feature. Because `$policy`
 is not part of the representation, a server MAY additionally offer a read-back through a metadata channel
@@ -622,6 +623,52 @@ response (no existence or authorization oracle), consistent with the object read
 representation (they are authorization metadata, read back only through the gated channel above).
 Servers MAY additionally convey links via the HTTP `Link` header field {{RFC8288}}. Concurrency metadata (e.g.
 `ETag`) is carried in HTTP headers rather than the body (see {{consistency-txn}}).
+
+### Refusing a caller who may not read {#non-reader}
+
+A caller **may read** an object when the object-level `read` decision admits it: the object's own
+`$policy`, else a governing anchor's ({{object-policy-inheritance}}), else the default, evaluated for
+the caller's principal and credential exactly as for a data-plane `GET`, which then returns the
+object rather than not-found.
+
+When a server refuses a write to an object that exists (a data-plane `PUT`, `PATCH` or `POST`, or
+the `object` capability's `set`, `set-at` or `set-at-if`, {{object-data}}) or a `DELETE` of one,
+because the caller lacks the authority it needs, and the caller may not read that object, the server
+MUST refuse it as not-found, as for an absent object: `404` with `restact_code` `not-found` at HTTP,
+and an `invocation-error` with code `not-found` at the verb tier. This holds whichever authority is
+missing: the object's `write` or `delete` policy, a declared member's `acl` ({{data-properties}}),
+the owner's sole right to restate `$owner` ({{ownership}}), or a coupled `DELETE`'s authority over
+the verbs it would remove ({{object-binding}}). It replaces `forbidden` wherever this document
+refuses such a write or delete. A caller who may read the object receives `forbidden` (`403`). The
+rule governs only how a refusal is answered: a write or delete the caller is authorized to make
+proceeds whether or not the caller may read the object.
+
+The answer MUST NOT reveal that the object exists. Its status, its problem body or error message,
+and its header fields MUST be those of the server's not-found answer for a path that holds no
+object, and MUST NOT depend on anything stored with the object. The server MUST decide the
+object-level authority (the `write` or `delete` policy) before it evaluates a precondition
+({{consistency-txn}}) or a compare-and-swap's expected value, checks a `final` member or the
+object's size limit, or calls a backend. A caller who lacks that authority and may not read the
+object then gets no other answer first, and the response falls in one timing class whatever is
+stored, apart from the cost of the authorization decision itself.
+
+A refusal that does not depend on what is stored at the path is not changed by this rule: a
+malformed body or a member no client may write there, an unsupported method or media type, a
+function's side effect ({{taxonomy}}), an anonymous caller's `401` ({{authz}}), or a credential's
+own bounds ({{path-scoped-tokens}}, {{delegated-tokens}}). A server MUST give such a refusal the same
+way whether or not the object exists, so it takes precedence over the not-found answer.
+
+The rule holds at every consistency level ({{consistency-txn}}). Where a write is buffered to commit
+with the invocation (a bound-object `set`, or any write under `atomic-invocation`), the answer is the
+one the call returns, decided by the same authorization check as an unbuffered write.
+
+The rule governs an object that exists. A `DELETE` of an absent object is answered not-found. A write
+to a path that holds no object would create one, and the creation rules of
+{{object-policy-inheritance}} decide it instead: first-writer-owns where no governing anchor reaches
+the path; the anchor's `write` policy where one does, a refusal there being not-found when the
+creator also may not read the location and `forbidden` otherwise; and, on a server advertising
+`governed-creation`, `403` for a creating write that neither an anchor nor its own `$policy` admits.
+A caller that may create at a path therefore learns whether the path was free.
 
 ### Prefix-inherited object policy {#object-policy-inheritance}
 
@@ -953,16 +1000,17 @@ bound to, through a gated `object` capability interface the verb imports:
   permitted to read (per its ACL, {{data-properties}}) is indistinguishable from an absent one
   (both return none).
 * `set(name, value) -> result<_, error>` writes a property of the bound object. A write the caller
-  is not permitted to make returns `forbidden`; a write to an already-set write-once (`final`)
-  property returns `property-final`.
+  is not permitted to make returns `forbidden`, or `not-found` when the caller may not read the
+  object ({{non-reader}}); a write to an already-set write-once (`final`) property returns
+  `property-final`.
 * `get-at(path, name) -> option<string>` reads a property of another object (an ancestor on the
   inheritance chain, or any other path), gated by that object's `read` policy and the property's read ACL — both must allow. As with
   `get`, a read-denied property is indistinguishable from an absent one.
 * `set-at(path, name, value) -> result<_, error>` writes a property of another object by path. The
   write is permitted only where the **runs-as-caller** principal could have written it directly (the
   cross-object write-policy intersection), so a verb is never a confused deputy; the same
-  `forbidden`/`property-final` rules as `set` apply, and the reserved (`@`/`$`) namespaces and
-  `shared`-scoped properties are refused.
+  `forbidden`/`not-found`/`property-final` rules as `set` apply (as they do to `set-at-if`), and the
+  reserved (`@`/`$`) namespaces and `shared`-scoped properties are refused.
 * `shape() -> object-shape` and `shape-at(path) -> object-shape` enumerate an object's shape — the
   `properties` it exposes (readable property names), its direct `children` (readable child object
   paths), and the `verbs` invokable on it — each ACL-filtered against the runs-as-caller principal
@@ -1456,7 +1504,8 @@ the following modifiers:
   undeclared member); and a server MUST NOT let a property ACL admit a principal the object's policy
   refuses. A `shared` property is state of its declaration, not of an object: its writes are gated by
   its ACL and `final`; a read of it through an object path additionally needs that object's `read`. A denied read behaves as if the property is
-  absent; a denied write MUST fail with `forbidden` (403) and MUST NOT mutate state. This version
+  absent; a denied write MUST fail with `forbidden` (403), or with not-found when the caller may not
+  read the object ({{non-reader}}), and MUST NOT mutate state. This version
   defines exactly the two property actions `read` and `write`; finer per-property actions (e.g. a
   separate `manage`, or distinct code-vs-value actions) are a reserved increment, and a server MUST
   reject an `acl` naming an unknown action with `400 invalid-input` rather than silently ignoring it.
@@ -1479,7 +1528,10 @@ verb property ({{verb-properties}}); a server MAY instead derive them from the o
 A client authenticates with an OAuth 2.0 {{RFC6749}} bearer token {{RFC6750}}, typically an OIDC
 {{OIDC}} ID token or access token carrying a subject and OPTIONAL scopes and claims (a JWT
 {{RFC7519}}). Requests without acceptable credentials for a protected operation MUST receive `401`;
-authenticated requests lacking permission MUST receive `403`.
+authenticated requests lacking permission MUST receive `403`, except where this document answers a
+refusal as not-found so that it does not reveal whether a resource exists (among them a denied read
+of an object, {{representations}}, and a refused write or delete by a caller who may not read the
+object, {{non-reader}}).
 
 ## Authorization policy
 
@@ -1622,7 +1674,8 @@ delegated request ({{delegated-tokens}}), and not a verb. Specifically:
 * A data-plane write carrying `$owner` is admitted only when the caller is the object's current
   owner (for this rule, and for a `$policy` write, an object with no recorded owner is treated as owned by the anonymous identity) AND the value equals
   that owner; the member then changes nothing. Any other `$owner` member MUST be refused `403`
-  (`forbidden`), and the write MUST change nothing. A caller that is not the owner receives that
+  (`forbidden`; not-found to a caller who may not read the object, {{non-reader}}), and the write
+  MUST change nothing. A caller that is not the owner receives that
   refusal whatever value it sends.
 * A `PUT …:verb/policy` follows {{simple-profile}}: an `owner` equal to the current owner is a
   no-op, and any other `owner` is refused.
@@ -2608,7 +2661,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed |
 | `property-final` | 409 | write to a write-once (`final`) data property |
 | `object-too-large` | 413 | object data exceeds a per-object size/key cap |
-| `not-found` | 404 | no such verb, object, or operation |
+| `not-found` | 404 | no such verb, object, or operation, or an object the caller may not read ({{representations}}, {{non-reader}}) |
 | `method-not-allowed` | 405 | the method does not match the verb kind, or is unsupported on a bare object |
 | `object-binding` | 409 | a coupled object-binding mode ({{object-binding}}) refused the deploy/bind |
 | `invalid-filter` | 400 | a malformed collection/listing `filter` ({{object-listing}}) |
@@ -2734,6 +2787,12 @@ part of the trusted computing base and adopt defense in depth.
   segment; timing still reveals whether unreadable objects sit below a guessed name, and roughly how
   many. A server exposing the listing to untrusted callers SHOULD require authentication and SHOULD
   rate-limit it.
+* **Existence of unreadable objects.** A caller who may not read an object gets the answer an
+  absent object would get from a read ({{representations}}), the listing ({{object-listing}}), the
+  policy read-back, and a refused write or delete ({{non-reader}}). Two limits remain. A write to a
+  free path creates the object where the creation rules admit it ({{object-policy-inheritance}}), so
+  a caller that may create at a path learns whether it was free. And the time the authorization
+  decision takes varies with the policy that governs the object.
 * **Memory-unsafe source languages.** Compiling C/C++ to WebAssembly does not confer memory safety
   within the verb's own linear memory; servers handling security-sensitive verbs SHOULD prefer
   memory-safe languages or additional analysis.
