@@ -426,7 +426,8 @@ its `:`-prefixed extension-member mechanism — `:` is REST:ACT's verb separator
 **Object-level policy + inheritance [ADR-0031].** An object carries a baseline authorization policy
 `$policy` (`{read, write, delete}`, canonical matchers) layered under any accessor verb's `execute`
 policy — gating CRUD at the object level (`read` denials read as not-found, and a caller who may not
-read an object also gets not-found when its write or delete is refused; default = public-read,
+read an object gets the answer an absent object would get when its write or delete is refused;
+default = public-read,
 owner-write/delete, first-writer-owns). Declared data properties may opt into **value inheritance**
 (`inherit`): a concrete object that lacks a value falls back to the nearest ancestor's value, then the
 declared `default` — applied identically via REST or via a verb's `object` capability, gated by the
