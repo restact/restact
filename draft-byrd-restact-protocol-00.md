@@ -574,6 +574,36 @@ not-yet-existing object under `auto-create` makes the caller its owner. This kee
 object within the authority of that object's owner, so the cascading `DELETE` above can never remove a
 verb the caller could not have removed directly.
 
+**Ancestor creation.** Under a coupled mode, or on a server that advertises
+`object-policy-inheritance`, an object's ancestors carry authority over it: definitions bound on
+an ancestor resolve for it ({{resolution}}), lifecycle hooks bound there observe its writes
+({{events}}), and a governing anchor governs its policy ({{object-policy-inheritance}}). Such a
+server, when it has authentication configured, MUST refuse a write that would create an object
+while any object stored below the new object's path is owned by a principal other than the
+principal the write would record as the new object's owner, with `409` (`ancestor-claim`). An
+object with no recorded owner is owned by no principal, and so is foreign to every writer, as is
+an object owned by the anonymous identity. The refusal MUST NOT identify the object below or its
+owner, and SHOULD state that resubmitting the request unchanged will not succeed. A server
+evaluates this rule after every other check that would refuse the write (authentication, the
+creation rule of a governing anchor, and write authorization); a write refused for another
+reason receives that refusal. A server MAY bound the work it spends on this check. A creating
+write whose check reaches the bound is refused as if such an object existed, and the refusal's
+status, code and detail MUST NOT reveal which of the two occurred. The rule applies to every
+interface that can create an object, including a verb's object writes and the object an
+`auto-create` deployment would create; a deployment whose object creation the rule refuses MUST
+itself be refused. For a write a verb performs, a server reports the refusal to the verb as that
+write's error with this code where it can decide it at the write; a refusal it can decide only
+when the invocation's writes commit discards them as {{consistency-txn}} specifies. A server MAY
+exempt the operator subjects named in its configuration, under the restrictions of
+{{admin-reown}} (never a role, group, scope, claim, `public` or `owner` matcher, never the
+anonymous identity, a path-scoped sub-token or a delegated request), for requests whose write the
+server performs itself rather than through a verb (including an accessor) or hook, and MUST NOT
+extend that exemption to a write performed by a verb or hook. The rule governs creation only: it
+does not remove, re-own or refuse objects or verbs that already exist, and does not restrict
+creating an object below an existing one. A server with authentication configured that enforces
+it advertises the `ancestor-creation-guard` feature token, and MUST do so whenever its advertised
+object-binding mode is `auto-create` or `strict`, or it advertises `object-policy-inheritance`.
+
 Object **deletion** is symmetric with the mode. Under a coupled mode, `DELETE` on an object removes
 the object together with the verbs bound *exactly* to it (not those merely inherited from an ancestor
 or matched through a `{id}` pattern, which belong to other objects) and any object-scoped state those
@@ -710,7 +740,8 @@ governing anchor MUST be admitted by the anchor's `write` policy before first-wr
 `$owner` (a denied create behaves as not-found when the creator also cannot read the location, else
 as forbidden); and **descendant-policy management** — writing a descendant's own `$policy` (including
 the `{}` opt-out) under a governing anchor is a **manage** act that MUST require the anchor's owner,
-not mere `write` access. An object's own declared-member ACLs, and the rule that ownership is fixed
+not mere `write` access. Creating an object is also subject to the ancestor-creation rule
+({{object-binding}}). An object's own declared-member ACLs, and the rule that ownership is fixed
 ({{ownership}}), are unchanged by inheritance. When the feature is enabled, `?meta=policy` gains an additive
 `source` member — `"self"`, `"default"`, or the governing anchor's path — reporting where the
 effective policy came from; the `raw=1` view is unchanged (the object's own stored record, including
@@ -1715,7 +1746,8 @@ owner when they run. If ownership could be reassigned, whoever wrote such code c
 principal as its owner and then trigger it, and that principal's authority would back code it never
 chose. The owner-made opt-in rule forbids exactly that. Sharing is unaffected: an owner lends access
 through policies ({{authz}}) without moving the owner identity. Deleting a resource lets anyone
-create a new one at its path, which inherits nothing of the old one's ownership or code.
+create a new one at its path, subject to the ancestor-creation rule ({{object-binding}}), which
+inherits nothing of the old one's ownership or code.
 
 Because nothing can change hands, a resource whose owner can no longer authenticate cannot be
 managed by anyone else. A server MAY offer the operator recovery act of {{admin-reown}}, which is
@@ -2697,6 +2729,8 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `object-binding` | 409 | a coupled object-binding mode ({{object-binding}}) refused the deploy/bind: the object is absent, or the caller may not read it ({{non-reader}}) |
 | `invalid-filter` | 400 | a malformed collection/listing `filter` ({{object-listing}}) |
 | `invalid-component` | 400 | the uploaded bytes are not a valid Wasm component |
+| `ancestor-claim` | 409 | the object was not created because objects stored below its path might be owned by another principal ({{object-binding}}) |
+| `verb-unlinkable` | 500 | a stored verb no longer links against the host; the host never ran it |
 | `invalid-source` | 422 | source rejected by the runtime (parse/validation) |
 | `invalid-input` | 400/422 | malformed or rejected input |
 | `delegation-bound` | 403 | the credential is bound by delegation ({{delegated-tokens}}): a sub-token, a delegated token, or the actor of a live grant it has exchanged, on an act it may never perform; or a delegated request outside its grant's bounds |
@@ -2855,7 +2889,9 @@ part of the trusted computing base and adopt defense in depth.
   object it is bound under, so on a server with more than one authenticated principal any caller can
   bind a verb, a reserved accessor, a lifecycle hook or a property declaration on an ancestor of
   another principal's objects and act on their requests to it. Coupled modes tie each binding to
-  ownership of the bound object, and a coupled mode protects only ancestors that exist.
+  ownership of the bound object, and the ancestor-creation rule ({{object-binding}}) prevents a
+  principal from creating an ancestor above objects it does not own. Creating an object below an
+  existing one still accepts that ancestor's owner as an authority over it.
 * **Pushed authority (ownership reassignment).** Code that runs under its owner's authority, a
   lifecycle hook or a runs-as-owner verb, must run only as a principal that chose it. A server that
   let a resource's owner be reassigned would let any principal able to deploy code make another
