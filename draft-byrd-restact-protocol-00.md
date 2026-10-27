@@ -2717,6 +2717,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `invalid-filter` | 400 | a malformed collection/listing `filter` ({{object-listing}}) |
 | `invalid-component` | 400 | the uploaded bytes are not a valid Wasm component |
 | `ancestor-claim` | 409 | the object was not created because objects stored below its path might be owned by another principal ({{object-binding}}) |
+| `verb-unlinkable` | 500 | a stored verb no longer links against the host; the host never ran it |
 | `invalid-source` | 422 | source rejected by the runtime (parse/validation) |
 | `invalid-input` | 400/422 | malformed or rejected input |
 | `delegation-bound` | 403 | the credential is bound by delegation ({{delegated-tokens}}): a sub-token, a delegated token, or the actor of a live grant it has exchanged, on an act it may never perform; or a delegated request outside its grant's bounds |
