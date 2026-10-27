@@ -18,8 +18,8 @@ is the reference server. The normative text is the Internet-Draft
 [`draft-byrd-restact-protocol-00.md`](draft-byrd-restact-protocol-00.md), and
 [`concepts.md`](concepts.md) explains the model in prose.
 
-The draft is an individual Internet-Draft with intended category Experimental, on the independent
-stream. It is not a standard.
+The draft is written as an individual Internet-Draft, intended category Experimental, for the
+independent stream. It has not been submitted to the IETF yet, and it is not a standard.
 
 ## The problem
 
