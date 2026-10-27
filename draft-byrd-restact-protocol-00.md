@@ -2262,7 +2262,10 @@ claim a level it does not provide. From weakest to strongest:
   level, **unless the server advertises the `atomic-conditional` feature** ({{discovery}}): a server
   advertising that token guarantees that a single-resource `If-Match` check-and-write is performed as
   one atomic compare-and-swap, so at most one of two concurrent conditional writers to the same
-  resource succeeds (the other receives `412`) even at the `conditional` level. A server that also
+  resource succeeds (the other receives `412`) even at the `conditional` level. The same guarantee
+  covers a create-only write (`If-None-Match: *`): the existence check and the write are one atomic
+  step, so of two concurrent create-only writers to the same resource at most one succeeds and the
+  other receives `412`. A server that also
   advertises the `object-cas` feature additionally exposes this guarantee to verb code as a
   per-property compare-and-swap on the object capability (a write conditioned on the property's
   current value), letting a verb run a lost-update-free read-modify-write loop; both features are
