@@ -410,7 +410,9 @@ Invoking a verb uses the bare `:verb` form. The method MUST follow the function/
   response be cached by a SHARED cache and replayed to a different caller: it marks such a response
   `Cache-Control: private` (or `no-store`) and `Vary: Authorization`. A response a server can prove is
   caller-independent MAY be marked publicly cacheable. A weak `ETag` over the output SHOULD be emitted
-  so a client revalidates with `If-None-Match`. A server MUST NOT permit a `GET` invocation to mutate
+  so a client revalidates with `If-None-Match`. A server evaluates a precondition on a function
+  against that output tag ({{RFC9110}}, Section 13): a matching `If-None-Match` yields `304`, and a
+  failed `If-Match` yields `412`. A server MUST NOT permit a `GET` invocation to mutate
   observable state. A server enforces this at runtime over the whole call tree: a function — whether
   the request root or composed beneath one (a function may compose only functions, see
   {{composition}} rule 5) — that attempts an observable side effect (writing object data via the
@@ -1059,8 +1061,11 @@ verb's writes as last-writer-wins per property rather than as one atomic invocat
 to a foreign object commits at the call rather than as part of the verb's bound-object transaction —
 so on a server advertising only `conditional`, a foreign `set-at` is NOT rolled back if the invoking
 verb later traps; only the verb's OWN bound-object writes (buffered and committed on success) are
-atomic with the invocation. An action's `If-Match` precondition therefore applies to the bound object
-only and does not extend to foreign objects a `set-at` touches. A server providing a transactional
+atomic with the invocation. An action's writes are therefore not one step that a precondition could
+guard, so a server MUST refuse an action request that carries `If-Match` or `If-None-Match` with
+`400` (`invalid-input`) rather than ignore it, and the verb does not run. A verb that needs a
+lost-update-free write makes it through its object capability instead (`object-cas`,
+{{consistency-txn}}). A server providing a transactional
 consistency level MAY make the whole tree atomic. Binary (non-UTF-8) property values are a reserved
 increment of the same interface.
 
@@ -1456,7 +1461,11 @@ order and dispatching to the first one defined:
 A server that dispatches the `set` (`PATCH`) and `list` (`GET`-collection) accessors in addition to
 `get`/`update`/`create`/`delete` advertises the `set-list-accessors` feature; the `get`→`list` and
 `set`→`update` fall-throughs make the extension backward-compatible (an object defining only the latter
-four behaves unchanged). The accessor's result and errors propagate to the outer response. Because the dispatched verb is
+four behaves unchanged). The accessor's result and errors propagate to the outer response. A data method that a `set`,
+`update`, `create` or `delete` accessor serves is an action, so a server MUST refuse it with `400`
+(`invalid-input`) when it carries `If-Match` or `If-None-Match`, and the accessor does not run
+({{object-data}}). A `get` or `list` accessor is a function, and a precondition on it is evaluated
+against its output tag, as for any function ({{taxonomy}}). Because the dispatched verb is
 invoked through the ordinary invocation path, its own `execute` policy governs the request — so an
 accessor's policy is the object-level authorization for that operation, layered above the baseline
 object policy ({{representations}}) that applies when no accessor is defined. Accessor verbs resolve
@@ -2253,9 +2262,10 @@ claim a level it does not provide. From weakest to strongest:
 * **eventual** — operations are subject only to the guarantees of the backing store; a read may not
   immediately reflect a prior write.
 * **conditional** — single-resource operations are immediately consistent and support optimistic
-  concurrency: a representation carries an `ETag` {{RFC7232}}, a mutating request (`PUT`, `PATCH`,
-  `DELETE`, or an action) MAY carry `If-Match` / `If-None-Match`, and a precondition failure results
-  in `412`. At this level the precondition is **best-effort**: the check and the write are not
+  concurrency: a representation carries an `ETag` {{RFC7232}}, a data-plane write (`PUT`, `PATCH` or
+  `DELETE`) MAY carry `If-Match` / `If-None-Match`, and a precondition failure results in `412`. A
+  precondition on an action, including a data method an accessor action serves, is refused instead
+  ({{object-data}}, {{active-properties}}). At this level the precondition is **best-effort**: the check and the write are not
   guaranteed to be one atomic compare-and-swap, so two concurrent writers MAY both pass `If-Match` and
   the later write wins (last-writer-wins under the precondition). A guaranteed atomic CAS — where at
   most one of two concurrent conditional writers succeeds — otherwise requires the **transactional**
