@@ -28,7 +28,7 @@ normative:
     date: 2026-10
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
-    target: https://github.com/stackumi/restact-specs/blob/main/draft-byrd-restact-protocol-00.md
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
 informative:
   RFC8126:
 

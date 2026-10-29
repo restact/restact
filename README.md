@@ -231,12 +231,12 @@ Demos in the restactd repository:
 - The built-in site's demo page, at `/demos.html` when the server runs with `RESTACT_BUILTIN_SITE=1`
   (`make docker-run` sets it).
 
-<!-- TODO(stackumi/restact-specs#2): hosted demos and recordings -->
+<!-- TODO(stackumi/restact#2): hosted demos and recordings -->
 *Hosted demos will be listed here.*
 
 Projects built with REST:ACT:
 
-<!-- TODO(stackumi/restact-specs#2): public projects built on REST:ACT -->
+<!-- TODO(stackumi/restact#2): public projects built on REST:ACT -->
 *No public projects are listed yet.*
 
 ## Specification documents
