@@ -1848,7 +1848,10 @@ delegated request ({{delegated-tokens}}), and not a verb. Specifically:
   (`forbidden`; to a caller who may not read the object, the answer for an absent object,
   {{non-reader}}), and the write
   MUST change nothing. A caller that is not the owner receives that
-  refusal whatever value it sends.
+  refusal whatever value it sends. The exception is a `null` `$owner`. On a server that advertises
+  `put-null-removes` it MUST be refused `400` (`invalid-input`) whoever sends it
+  ({{representations}}), and on any other server it is refused as any `null` member is. Either
+  refusal depends on nothing stored, so it takes the place of the `403` ({{non-reader}}).
 * A `PUT …:verb/policy` follows {{simple-profile}}: an `owner` equal to the current owner is a
   no-op, and any other `owner` is refused.
 * No deployment, replacement, rollback, or verb-property write changes a verb's owner
@@ -2859,7 +2862,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `unsupported-consistency` | 501 | operation not admitted at the server's consistency level (e.g. `object-cas` under `atomic-invocation`) |
 | `conflict` | 409 | unresolved write conflict (transactional level) |
 | `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed |
-| `property-final` | 409 | write to a write-once (`final`) data property |
+| `property-final` | 409 | write to a write-once (`final`) data property, or removal of one that is set |
 | `object-too-large` | 413 | object data exceeds a per-object size/key cap |
 | `not-found` | 404 | no such verb, object, or operation, or an object the caller may not read ({{representations}}, {{non-reader}}) |
 | `method-not-allowed` | 405 | the method does not match the verb kind, or is unsupported on a bare object |
