@@ -90,7 +90,7 @@ informative:
     date: 2026-10
     seriesinfo:
       Internet-Draft: draft-byrd-restact-presentation-00
-    target: https://github.com/stackumi/restact-specs/blob/main/draft-byrd-restact-presentation-00.md
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-presentation-00.md
 
 --- abstract
 
