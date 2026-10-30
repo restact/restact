@@ -279,7 +279,12 @@ property state) that is NOT a client-addressable object, and MUST reject a clien
 path contains a segment beginning with `@` (the reference returns `400 invalid-input`; a server MAY
 instead treat it as `404`), so a client can never name internal storage directly and bypass the
 declaring property's ACL. (`$`-prefixed names are likewise reserved for system fields,
-{{representations}}.)
+{{representations}}.) A `name` is never `.` or `..`. A client removes such dot segments before it
+sends a request ({{RFC3986}} §5.2.4), so an object named that way could not be addressed. A server
+MUST reject an object path with a `.` or `..` segment, whether written literally or percent-encoded
+(`%2E`, `%2E%2E`, in either case), with `400 invalid-input`. The rule applies to the decoded segment.
+An object path a verb names is never percent-decoded, so there a literal `.` or `..` segment is
+refused and `%2E%2E` is an ordinary name.
 
 **Concrete paths vs. definition patterns.** The grammar above is for a **concrete** request path; a
 concrete `name` never contains an unescaped `{` or `}`. A verb **definition pattern** (used when
