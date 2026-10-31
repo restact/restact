@@ -174,7 +174,10 @@ authority*. Capabilities are **layered interfaces** an implementation grants per
   (`instance`/`shared`, `final`; ADR-0020), evaluated against the runs-as-caller principal. It also
   **writes** another object by path (`set-at`, gated as the caller — the cross-object write-policy
   intersection) and **introspects** an object's shape (`shape`/`shape-at`: readable properties +
-  readable children + invokable verbs) **[ADR-0033]**. Binary (non-UTF-8) values are the next
+  readable children + invokable verbs) **[ADR-0033]**. It can **remove** a property of the bound
+  object (`remove`) or of another object by path (`remove-at`), with exactly the authority a `set`
+  or `set-at` of that property needs; a set `final` property cannot be removed, and a removal never
+  creates an object (feature `object-remove`) **[ADR-0127]**. Binary (non-UTF-8) values are the next
   increment. `invoke` is the separate `compose` interface (§8).
 - **domain-specific** — additional host interfaces (key-value storage, typed calls the host makes
   through a governed connector object such as the `llm` model completion, …). None of them is raw

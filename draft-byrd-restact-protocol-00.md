@@ -38,6 +38,7 @@ informative:
   RFC8252:
   RFC7636:
   RFC9700:
+  RFC7396:
   OIDC:
     title: "OpenID Connect Core 1.0"
     target: https://openid.net/specs/openid-connect-core-1_0.html
@@ -90,7 +91,7 @@ informative:
     date: 2026-10
     seriesinfo:
       Internet-Draft: draft-byrd-restact-presentation-00
-    target: https://github.com/stackumi/restact-specs/blob/main/draft-byrd-restact-presentation-00.md
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-presentation-00.md
 
 --- abstract
 
@@ -341,7 +342,7 @@ the discovery document.
 
 # HTTP Method Semantics
 
-## Object data (the noun)
+## Object data (the noun) {#object-noun}
 
 The standard HTTP methods on an object path have their usual {{RFC9110}} meanings and follow the
 standard-method conventions of {{AIP122}}: `GET` retrieves the representation (or, on a collection,
@@ -360,6 +361,37 @@ the object; one who may not gets the answer an absent object would get ({{non-re
 accessor verb ({{active-properties}}), in which case the accessor's `execute` policy governs. Under a coupled object-binding mode ({{object-binding}}),
 `DELETE` on an object also removes the verbs bound to that object (the object owns its verbs); under
 the default `implicit` mode it removes only the object's stored data and leaves its verbs in place.
+
+**Removing a property (OPTIONAL, feature `put-null-removes`).** On a server that advertises
+`put-null-removes`, a `PUT` body member whose value is JSON `null` removes that property, the
+meaning a JSON merge patch gives `null` {{RFC7396}}; every other member keeps its rule
+({{representations}}). The property then reads as one that was never set: absent, or, for an
+`inherit` property, the inherited value or the declared `default` ({{data-properties}}). A `null`
+member is authorized exactly as a write of that member would be, by the object's `write` policy,
+the member's `acl` and the credential's own bounds ({{path-scoped-tokens}}, {{delegated-tokens}}),
+and it gets any refusal such a write would get. A `null` for a `final` member that is set MUST be
+refused with `409` (`property-final`). The server MUST decide that authority before it checks
+`final` or a precondition ({{consistency-txn}}), and {{non-reader}} applies unchanged.
+
+A `PUT` remains one write however its members mix sets and removals. The server authorizes and
+applies it as a whole, and it is one mutation for events and lifecycle hooks ({{events}}) and for
+provenance ({{provenance-facet}}). If any member is refused, the server MUST refuse the whole `PUT`
+and MUST NOT write any of it. A `null` for a property that is not set changes nothing for that
+property, but the `PUT` around it is still a write: it needs write authority, as a `PUT` that
+changes no value does, and once admitted it is handled as such a `PUT` is. A `PUT` whose members
+are all `null`, sent to a path that holds no object, creates an empty object as `PUT {}` would,
+under the same creation rules ({{object-policy-inheritance}}, {{object-binding}}) and with the same
+answers to a caller who may not create it ({{non-reader}}). A removal never deletes the object, even
+when it removes the last data member: the object keeps its `$owner`, and only `DELETE` deletes it.
+The native representation ({{representations}}) gives the rules for a `null` system field and for
+a server that does not advertise `put-null-removes`.
+
+On a secrets-mount path ({{secrets-mount}}) the mount's reserved members keep their rules: a server
+MUST refuse `"value": null` with `400` (`invalid-input`), `version` stays refused on every client
+write, `null` included, and a server MUST refuse a `PUT` that carries `value` together with a `null`
+member. A request that a server dispatches to an accessor verb ({{active-properties}}) passes its
+body to the verb as it arrived, `null` members included; this rule governs only the server's own
+handling of `PUT`.
 
 ## Object collection listing {#object-listing}
 
@@ -634,7 +666,10 @@ object's user-defined data; its media type is `application/restact+json` (a serv
 `application/json`). In this version a user-data member VALUE is a **UTF-8 string** (matching the
 `set`/`set-at` capability encoding, {{capabilities}}); richer JSON value types (numbers, booleans,
 nested objects/arrays) are a reserved increment, and a server MAY reject a write whose member value is
-not a string with `422 invalid-input` rather than coercing it silently. User data MUST NOT use
+not a string with `422 invalid-input` rather than coercing it silently. JSON `null` is never a
+value: a server MUST NOT store a `null` member, or a string made from it such as `"null"`, as a
+property value. A server that advertises `put-null-removes` reads a `null` member of a `PUT` as a
+removal ({{object-noun}}), and any other server MUST refuse it with `invalid-input`. User data MUST NOT use
 `$`-prefixed or `@`-prefixed member names: `$` names are reserved for the server-managed system
 fields below, and `@` names for the server's internal storage. A server **MAY** surface these system fields in the
 representation (each `$`-prefixed); they are OPTIONAL, so a minimal server MAY return only the
@@ -664,6 +699,33 @@ representation (they are authorization metadata, read back only through the gate
 Servers MAY additionally convey links via the HTTP `Link` header field {{RFC8288}}. Concurrency metadata (e.g.
 `ETag`) is carried in HTTP headers rather than the body (see {{consistency-txn}}).
 
+**A `null` system field (feature `put-null-removes`).** On a server that advertises
+`put-null-removes`, `"$policy": null` in a `PUT` removes the object's own policy, and the object
+falls back to its governing anchor's policy ({{object-policy-inheritance}}) or to the defaults
+above. Since that can widen access, the removal needs exactly the authority that writing `$policy`
+needs there. Removing a governing anchor's own policy changes, in the same way, the effective policy
+of every descendant that stores no policy of its own. A server MUST refuse the removal where it
+requires an object to carry a policy of its own, since the removal would leave an object the server
+would not let anyone create:
+
+* on a secrets-mount path ({{secrets-mount}}), with `422` (`invalid-input`);
+* under a prefix where the server requires a connector to be born governed ({{mediated-egress}}),
+  with the refusal it gives a creating write there that carries no `$policy`;
+* on a server advertising `governed-creation`, at a path no governing anchor reaches, with that
+  feature's `403`.
+
+The server decides these refusals after the authority decision, so a caller without that authority
+gets only the authority answer ({{non-reader}}), and it decides them on the path and on the policy
+the write would leave, whatever is stored there. At a path that holds no object there is no policy
+to remove: a `PUT` whose only member is `"$policy": null` is `PUT {}` and gets that request's answer
+there, and a `null` `$policy` never counts as a creating write's own `$policy`
+({{object-policy-inheritance}}).
+
+On the same server, `"$owner": null` MUST be refused with `400` (`invalid-input`). Ownership is
+fixed ({{ownership}}) and no request removes it; this refusal depends on nothing stored, so it
+takes the place of the `403` that {{ownership}} gives other `$owner` members. A `null` for any other
+`$`-prefixed name MUST be refused with `400` (`invalid-input`).
+
 ### Refusing a caller who may not read {#non-reader}
 
 A caller **may read** an object when the object-level `read` decision admits it: the object's own
@@ -674,7 +736,8 @@ object rather than not-found.
 When a server refuses a request on an object that exists because the caller lacks the authority it
 needs, and the caller may not read that object, the server MUST answer it as it would answer the
 same request if no object were stored at that path. The rule covers a write (a data-plane `PUT`,
-`PATCH` or `POST`, or the `object` capability's `set`, `set-at` or `set-at-if`, {{object-data}}), a
+including one with `null` members ({{object-noun}}), `PATCH` or `POST`, or the `object` capability's
+`set`, `set-at`, `set-at-if`, `remove` or `remove-at`, {{object-data}}), a
 `DELETE`, and, under a coupled object-binding mode ({{object-binding}}), defining, replacing or
 removing a verb bound to the object. It holds whichever authority is missing: the object's `write` or
 `delete` policy, a declared member's `acl` ({{data-properties}}), the owner's sole right to restate
@@ -686,7 +749,10 @@ proceeds whether or not the caller may read the object.
 For a path that holds no object, the answers are:
 
 * a `DELETE`: not-found, which is `404` with `restact_code` `not-found` at HTTP;
-* a write: the answer of the creation rules ({{object-policy-inheritance}}), since the write would
+* a `remove` or `remove-at` of an `instance`-scoped or undeclared property: an `invocation-error`
+  with code `not-found`, since a removal never creates an object. A data-plane `PUT` whose members
+  are `null` is a write, and gets the answer of the next item;
+* any other write: the answer of the creation rules ({{object-policy-inheritance}}), since the write would
   create the object. They refuse it as not-found where a governing anchor's `write` policy refuses
   the caller and its `read` policy does too, as `forbidden` (`403`) where that anchor's `read` policy
   admits the caller, and, on a server advertising `governed-creation`, with its `403` where no anchor
@@ -719,8 +785,8 @@ own bounds ({{path-scoped-tokens}}, {{delegated-tokens}}). A server MUST give su
 way whether or not the object exists, so it takes precedence over the answer this rule sets.
 
 The rule holds at every consistency level ({{consistency-txn}}). Where a write is buffered to commit
-with the invocation (a bound-object `set`, or any write under `atomic-invocation`), the answer is the
-one the call returns, decided by the same authorization check as an unbuffered write.
+with the invocation (a bound-object `set` or `remove`, or any write under `atomic-invocation`), the
+answer is the one the call returns, decided by the same authorization check as an unbuffered write.
 
 The rule governs an object that exists. A request to a path that holds no object gets the answers
 listed above, from the `DELETE` semantics, the creation rules and the object-binding mode.
@@ -1067,6 +1133,19 @@ bound to, through a gated `object` capability interface the verb imports:
   cross-object write-policy intersection), so a verb is never a confused deputy; the same
   `forbidden`/`not-found`/`property-final` rules as `set` apply (as they do to `set-at-if`), and the
   reserved (`@`/`$`) namespaces and `shared`-scoped properties are refused.
+* `remove(name) -> result<_, error>` removes a property of the bound object (OPTIONAL feature, token
+  `object-remove`). Afterwards the property reads as one that was never set: absent, or, for an
+  `inherit` property, the inherited value or the declared `default` ({{data-properties}}). It is
+  authorized exactly as a `set` of the same name, and a `shared`-scoped property is removed from the
+  state of its declaration, where `set` writes it. Removing a property that is not set succeeds and
+  changes nothing.
+* `remove-at(path, name) -> result<_, error>` removes a property of another object by path (token
+  `object-remove`), under the same cross-object write-policy intersection as `set-at`: it is
+  permitted only where the **runs-as-caller** principal could have written that property directly,
+  so a verb is never a confused deputy. It returns `not-found` when no object is stored at `path`,
+  since a removal never creates an object, and it refuses the reserved (`@`/`$`) namespaces and
+  `shared`-scoped properties as `set-at` does. A `remove-at` of the verb's own bound object is
+  equivalent to `remove`.
 * `shape() -> object-shape` and `shape-at(path) -> object-shape` enumerate an object's shape — the
   `properties` it exposes (readable property names), its direct `children` (readable child object
   paths), and the `verbs` invokable on it — each ACL-filtered against the runs-as-caller principal
@@ -1105,6 +1184,39 @@ lost-update-free write makes it through its object capability instead (`object-c
 {{consistency-txn}}). A server providing a transactional
 consistency level MAY make the whole tree atomic. Binary (non-UTF-8) property values are a reserved
 increment of the same interface.
+
+A server MUST evaluate a `remove` or `remove-at` call in the following order and return the error
+of the first step that fails. A call that fails removes nothing.
+
+1. The verb has been granted the `object` capability; else `forbidden`.
+2. The verb is not a `function` ({{taxonomy}}); else `forbidden-side-effect`.
+3. The name, and for `remove-at` the path, pass the checks `set` and `set-at` make, with the same
+   `forbidden` refusals: no name in the reserved `@` or `$` namespaces, so no verb removes `$policy`
+   or `$owner`; no path that is not client-addressable ({{addressing}}); no member the server
+   reserves at that path, such as `value` and `version` on a secrets-mount path ({{secrets-mount}});
+   and, for `remove-at`, no `shared`-scoped name. The credential's own bounds
+   ({{path-scoped-tokens}}, {{delegated-tokens}}) are checked at this step too: they do not depend
+   on what is stored, so their refusal is the same whether or not an object exists ({{non-reader}}).
+4. For an `instance`-scoped or undeclared name, an object is stored at the target, as the
+   invocation sees it with its own buffered writes applied; else `not-found`. The target is the
+   bound object for `remove` and `path` for `remove-at`, even when the property is declared on
+   another object. A `remove` of a `shared`-scoped name skips this step, since the state of a
+   declaration is not an object and need not exist.
+5. The caller has the authority a `set` of the same name needs: the object's `write` policy and the
+   property's write `acl` ({{data-properties}}), or, for a `shared`-scoped name, that `acl` alone,
+   as for `set`. A refused caller who may read the object gets `forbidden`, and one who may not
+   gets `not-found` ({{non-reader}}).
+6. A `final` property that is set gives `property-final`.
+7. The removal is recorded with the invocation's writes ({{consistency-txn}}): a `remove` with the
+   bound object's buffered writes, and a `remove-at` at the call, as a `set-at` commits. Whether the
+   property is set is decided against the state the removal commits to. A property that is not set
+   there is left alone, and the call still succeeds.
+
+Authority is decided before `final` and before the property's presence, so a caller who lacks it
+learns neither. The two functions are bound to the `object-remove` feature token
+({{wit-contract}}). A server that advertises `object-data-access` but not `object-remove` MUST
+refuse at upload a component that imports either function, with `403` (`disallowed-import`), as it
+refuses any import it does not support.
 
 ## Caller Identity {#caller-identity}
 
@@ -1539,8 +1651,10 @@ the following modifiers:
   the inheritance walk, {{resolution}}), so every instance observes and updates one common value. A
   global counter is a `shared` property; the absence of a declaration MUST NOT be treated as shared.
 
-- **`final`** — when true, the property is write-once: a write to a value that is already set MUST
-  fail with `property-final` (409) and MUST NOT mutate state.
+- **`final`** — when true, the property is write-once: a write to a value that is already set, and a
+  removal of a value that is already set ({{object-noun}}, {{object-data}}), MUST fail with
+  `property-final` (409) and MUST NOT mutate state. Removing a `final` property that is not set
+  changes nothing.
 
 - **`inherit`** — when true (default false), value inheritance is enabled: reading a concrete object
   that has no locally-stored value for the property returns the value stored on the **nearest
@@ -1741,7 +1855,10 @@ delegated request ({{delegated-tokens}}), and not a verb. Specifically:
   (`forbidden`; to a caller who may not read the object, the answer for an absent object,
   {{non-reader}}), and the write
   MUST change nothing. A caller that is not the owner receives that
-  refusal whatever value it sends.
+  refusal whatever value it sends. The exception is a `null` `$owner`. On a server that advertises
+  `put-null-removes` it MUST be refused `400` (`invalid-input`) whoever sends it
+  ({{representations}}), and on any other server it is refused as any `null` member is. Either
+  refusal depends on nothing stored, so it takes the place of the `403` ({{non-reader}}).
 * A `PUT …:verb/policy` follows {{simple-profile}}: an `owner` equal to the current owner is a
   no-op, and any other `owner` is refused.
 * No deployment, replacement, rollback, or verb-property write changes a verb's owner
@@ -2332,6 +2449,18 @@ claim a level it does not provide. From weakest to strongest:
   concurrent invocations is resolved by aborting and optionally retrying one, and an unresolved
   conflict fails with `409`.
 
+A removal of a property, whether a `null` member of a data-plane `PUT` ({{object-noun}}) or a call
+to the `object` capability's `remove` or `remove-at` ({{object-data}}), is a write. It joins the
+write set exactly as a write of the same property would: a `remove` commits with the invocation's
+other writes to its bound object, a `remove-at` commits at the call as a `set-at` does, and at
+`atomic-invocation` both join the invocation's write set, which commits on return or is discarded
+as a whole. Unlike the compare-and-swap, `remove` and `remove-at` are admitted at every level. The
+invocation's own later reads see a removal and answer as for a property that was never set, and
+of a `set` and a `remove` of the same property, the later call wins. A removal is decided against
+the state it commits to: a property that is not set there is left alone, a server that re-checks a
+buffered write at commit re-checks a removal the same way, and an object deleted while the
+invocation ran is not a refusal, since there is nothing left to remove.
+
 A server advertises the highest level it guarantees; a verb MAY declare a minimum level it requires
 ({{conformance}}), and a server that cannot meet it MUST refuse the verb. These levels describe
 *observable guarantees only* — the storage engine, durability, and any replication or
@@ -2519,14 +2648,25 @@ form and the topics it publishes.
 
 A server that advertises the **`targeted-invalidation`** feature ({{discovery}}) MUST auto-publish
 the lifecycle event on every committed object mutation — a data-plane `PUT`/`DELETE` AND a verb's
-object capability (`set`/`set-at`, and delete where a deployment profile exposes one) alike, closing
-the base rule's data-plane-only scope for such a server. Its auto-published payload MUST be a JSON
+object capability (`set`/`set-at`, `remove`/`remove-at`, and delete where a deployment profile
+exposes one) alike, closing the base rule's data-plane-only scope for such a server. Its auto-published payload MUST be a JSON
 object carrying at least an `object` member (the mutated object's path — the target this feature
 turns on); a `subject` member (the triggering principal) MAY also be present. The event name is
 carried on the transport as usual ({{event-sse}}), never inside this payload as a separate
 requirement. The payload MAY carry an `actor` member, and MUST carry one for a mutation made under
 delegation ({{delegated-tokens}}) on a server advertising `delegated-tokens` and
 `targeted-invalidation`.
+
+**Removals.** A removal of a property that was set, whether by a `null` member of a data-plane `PUT`
+({{object-noun}}) or by `remove` or `remove-at` ({{object-data}}), is a change of the object. Where
+a server fires a lifecycle hook or auto-publishes a lifecycle event for the write, the removal is
+`onChange`, never `onCreate` or `onDelete`, and the hook gates of {{events}} apply unchanged. A
+removal never deletes the object, even when it removes the last data member, so it never fires
+`onDelete`. Its event carries the members of any other change event, and like those it does not
+name the property; a subscriber that needs to know what changed reads the object again. A `remove`
+or `remove-at` that finds the property not set changes nothing and is not by itself a mutation of
+the object, while a data-plane `PUT` stays a write whatever its `null` members find
+({{object-noun}}).
 
 ### The read set of an invocation {#read-set-headers}
 
@@ -2729,7 +2869,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `unsupported-consistency` | 501 | operation not admitted at the server's consistency level (e.g. `object-cas` under `atomic-invocation`) |
 | `conflict` | 409 | unresolved write conflict (transactional level) |
 | `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed |
-| `property-final` | 409 | write to a write-once (`final`) data property |
+| `property-final` | 409 | write to a write-once (`final`) data property, or removal of one that is set |
 | `object-too-large` | 413 | object data exceeds a per-object size/key cap |
 | `not-found` | 404 | no such verb, object, or operation, or an object the caller may not read ({{representations}}, {{non-reader}}) |
 | `method-not-allowed` | 405 | the method does not match the verb kind, or is unsupported on a bare object |
@@ -2996,13 +3136,40 @@ component targets to declare its capability manifest. The package comprises:
   gated; deny-by-default per the declared call graph and {{composition}}).
 * `object` — the object-data capability (feature `object-data-access`, gated):
   `get`/`set`/`get-at`/`set-at`/`shape`/`shape-at`, plus the separately-advertised
-  `set-at-if` (feature `object-cas`), `query` (feature `verb-object-query`) and `path` (feature
-  `object-self-path`) ({{object-data}}).
+  `set-at-if` (feature `object-cas`), `query` (feature `verb-object-query`), `path` (feature
+  `object-self-path`) and `remove`/`remove-at` (feature `object-remove`) ({{object-data}}).
 * `event` — `publish(topic, name, data) -> result<_, invocation-error>` (feature
   `event-subscriptions`, gated; `data` is empty or a JSON object; {{event-publish}}).
 * `llm` — `complete(completion-request) -> result<completion, invocation-error>` (feature
   `llm-connector`, gated; one bounded, text-only model completion through a connector object;
   {{llm}}).
+
+The `object` interface declares the two removal functions as follows:
+
+~~~ wit
+/// Remove a data property of `this` (feature `object-remove`).
+/// Afterwards it reads as a property that was never set: none, or, for an
+/// `inherit` property, the inherited value or its default. Authorized
+/// exactly as `set` of the same name. Returns an error on a write-ACL denial
+/// (`forbidden`), a `final` property that is set (`property-final`), or an
+/// instance-scoped name on a `this` that holds no data (`not-found`). A
+/// `shared`-scoped name is removed from the verb's shared state, where
+/// `set` writes it. Removing a property that is not set succeeds and
+/// changes nothing. The host persists the removal only if the whole
+/// invocation succeeds.
+remove: func(name: string) -> result<_, invocation-error>;
+
+/// Remove a data property of ANOTHER object by path (feature
+/// `object-remove`), under the same cross-object write-policy intersection
+/// as `set-at`: permitted only if the caller could have removed it through
+/// the data plane, so a verb is never a confused deputy. Like `set-at`, it
+/// commits synchronously at the call (buffered at the `atomic-invocation`
+/// level), and a `remove-at` of the verb's OWN bound object is equivalent
+/// to `remove`. Returns `not-found` when no object is stored at `path`: a
+/// removal never creates one. Rejects the reserved `@`/`$` namespaces and
+/// `shared`-scoped properties.
+remove-at: func(path: string, name: string) -> result<_, invocation-error>;
+~~~
 
 Worlds compose these for a component to target, exactly as in `wit/*.wit`:
 
