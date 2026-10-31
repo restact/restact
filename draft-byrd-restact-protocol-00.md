@@ -670,7 +670,8 @@ not a string with `422 invalid-input` rather than coercing it silently. JSON `nu
 value: a server MUST NOT store a `null` member, or a string made from it such as `"null"`, as a
 property value. A server that advertises `put-null-removes` reads a `null` member of a `PUT` as a
 removal ({{object-noun}}), and any other server MUST refuse it with `invalid-input`. User data MUST NOT use
-`$`-prefixed member names, which are reserved for the server-managed system fields below. A server **MAY** surface these system fields in the
+`$`-prefixed or `@`-prefixed member names: `$` names are reserved for the server-managed system
+fields below, and `@` names for the server's internal storage. A server **MAY** surface these system fields in the
 representation (each `$`-prefixed); they are OPTIONAL, so a minimal server MAY return only the
 user-data members. The defined system fields are:
 
@@ -1639,7 +1640,8 @@ below). A server that does SHOULD advertise `data-properties` in discovery, and 
 object's declarations.
 
 A **declaration** has a `name` (a data-property name; user data MUST NOT use a `$`-prefixed name,
-which is reserved for system fields), an optional advisory `type`, an optional `default` value, and
+which is reserved for system fields, or an `@`-prefixed name, which is reserved for the server's
+internal storage), an optional advisory `type`, an optional `default` value, and
 the following modifiers:
 
 - **`scope`** — `instance` (default) or `shared`. An `instance` property's value is stored on the
