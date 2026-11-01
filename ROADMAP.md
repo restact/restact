@@ -57,6 +57,11 @@ client:
   permanent baseline.
 - The feature-token registry already lets a row name an extension draft as its reference
   (`presentation-verbs` does).
+- The JavaScript runner component runs unmodified in Node through jco with the published WASI
+  shim (measured 2026-11-01: 6.5 ms to instantiate, 0.15 ms per invoke, error codes and the
+  runner's 24 MiB heap cap intact). Node cannot interrupt wasm, so a Node host runs each
+  invocation in a worker thread with a wall-clock deadline. The second implementation is
+  therefore a routing, policy and data-plane job, not a runtime job.
 
 ## The property value model
 
@@ -124,15 +129,16 @@ of the text, and reuses what already exists:
 
 Five phases, ordered for adoption: the first-hour experience ahead of the text. Phase 1 is the
 pre-publish window, where anything that touches the WIT package or the repository history is
-cheap; everything else follows the flip. Phases 2, 3 and 4 run in parallel; Phase 5 trails at
-stackumi's pace. Each phase is one tracker issue with sub-issues on the project board.
+cheap; everything else follows the flip. Phase 3 starts during Phase 1 and is not a gate on it:
+its first package is real content for the `@restact` npm scope on flip day if it is ready.
+Phases 2 and 4 run in parallel after the flip; Phase 5 trails at stackumi's pace. Each phase is one tracker issue with sub-issues on the project board.
 
 | Phase | Tracker | What it is |
 |---|---|---|
 | 1. The pre-publish window | [restactd#628](https://github.com/stackumi/restactd/issues/628) | The release checklist: licence, fresh single-commit snapshot of both repositories published at the same time, protections, the first downloadable release and the crates at launch. Added from this roadmap: typed property values (restactd#807, restact#37) and `verb-schemas` (restactd#808, restact#38), both before the WIT freeze (restactd#798). |
 | 2. The public face | [restactd#809](https://github.com/stackumi/restactd/issues/809) | restact.org, the playground and read-only admin console (restactd#490), rendered drafts, `restact mcp` in the MCP registries, one launch post. |
-| 3. The npm package | [restact#39](https://github.com/stackumi/restact/issues/39) | The second implementation: Hono and Express middleware over jco, core profile only. It is the install path, and it finds which MUSTs are restactd habits. |
-| 4. Spec split and conformance profile | [restact#40](https://github.com/stackumi/restact/issues/40) | Core plus four extension drafts (restact#41 to #44), the core trim with its three spec-text decisions (restact#45), `restact-conformance --profile core` (restactd#811), the protocol ADRs moving here (restactd#343). IETF submission (restact#16) is decided after the split. |
+| 3. The npm package | [restact#39](https://github.com/stackumi/restact/issues/39) | The second implementation, core profile only. First the runner alone as `@restact/runner` (restact#46): the shipped JS runner hosted through jco with a worker-thread deadline. Then Hono and Express middleware on top of it. It is the install path, and it finds which MUSTs are restactd habits; the first found is the composition budget, which a host without wasmtime can bound only by wall clock. |
+| 4. Spec split and conformance profile | [restact#40](https://github.com/stackumi/restact/issues/40) | Core plus four extension drafts (restact#41 to #44), the core trim with its spec-text decisions (restact#45), including a budget wording that admits a wall-clock bound, `restact-conformance --profile core` (restactd#811), the protocol ADRs moving here (restactd#343). IETF submission (restact#16) is decided after the split. |
 | 5. Remaining host features | [restactd#810](https://github.com/stackumi/restactd/issues/810) | One token, one PR, one ADR each: `object-patch-at` (restactd#812), `query-method` (restactd#813) and the open post-release protocol features. |
 
 Phase 1 is done when both repositories are public with a licence, a tagged release and a public
