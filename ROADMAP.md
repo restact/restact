@@ -59,9 +59,12 @@ client:
   (`presentation-verbs` does).
 - The JavaScript runner component runs unmodified in Node through jco with the published WASI
   shim (measured 2026-11-01: 6.5 ms to instantiate, 0.15 ms per invoke, error codes and the
-  runner's 24 MiB heap cap intact). Node cannot interrupt wasm, so a Node host runs each
-  invocation in a worker thread with a wall-clock deadline. The second implementation is
-  therefore a routing, policy and data-plane job, not a runtime job.
+  runner's 24 MiB heap cap intact). Node cannot interrupt wasm externally, so a Node host runs each
+  invocation in a worker thread with a wall-clock deadline; adding `rquickjs`'s opcode interrupt
+  handler (`set_interrupt_handler`) inside `js-runner` also gives the runner a built-in step bound
+  on runtimes without `worker_threads` (such as Hono on Cloudflare Workers, alongside Cloudflare's
+  Dynamic Workers `worker_loaders` isolation). The second implementation is therefore a routing,
+  policy and data-plane job, not a runtime job.
 
 ## The property value model
 
@@ -103,7 +106,10 @@ Relay and Apollo, MCP on Claude Desktop. So the order below puts the first-hour 
 of the text, and reuses what already exists:
 
 - One sentence people retell: "an MCP server that lets the agent write its own tools, safely."
-  The audience compares against Cloudflare Workers for Platforms and plain MCP servers, not gRPC.
+  The audience compares against Cloudflare Workers for Platforms, Cloudflare's "Code Mode" (Dynamic
+  Workers), and plain MCP servers, not gRPC: REST:ACT turns throwaway agent scripts into persistent,
+  URL-addressed `:verb` endpoints governed by the object tree's policy and portable across clouds
+  and LLM providers.
 - The spelling is settled: REST:ACT in prose, `restact` as the machine name (visual identity,
   2026-10-15). `restact.org` and `restact.dev` are owned and `restact` is the searchable form, so
   the site, titles and package names use it. No rename.
@@ -135,9 +141,9 @@ Phases 2 and 4 run in parallel after the flip; Phase 5 trails at stackumi's pace
 
 | Phase | Tracker | What it is |
 |---|---|---|
-| 1. The pre-publish window | [restactd#628](https://github.com/stackumi/restactd/issues/628) | The release checklist: licence, fresh single-commit snapshot of both repositories published at the same time, protections, the first downloadable release and the crates at launch. Added from this roadmap: typed property values (restactd#807, restact#37) and `verb-schemas` (restactd#808, restact#38), both before the WIT freeze (restactd#798). |
-| 2. The public face | [restactd#809](https://github.com/stackumi/restactd/issues/809) | restact.org, the playground and read-only admin console (restactd#490), rendered drafts, `restact mcp` in the MCP registries, one launch post. |
-| 3. The npm package | [restact#39](https://github.com/stackumi/restact/issues/39) | The second implementation, core profile only. First the runner alone as `@restact/runner` (restact#46): the shipped JS runner hosted through jco with a worker-thread deadline. Then Hono and Express middleware on top of it. It is the install path, and it finds which MUSTs are restactd habits; the first found is the composition budget, which a host without wasmtime can bound only by wall clock. |
+| 1. The pre-publish window | [restactd#628](https://github.com/stackumi/restactd/issues/628) | The release checklist: licence, fresh single-commit snapshot of both repositories published at the same time, protections, the first downloadable release and the crates at launch. Added from this roadmap: typed property values (restactd#807, restact#37), `verb-schemas` (restactd#808, restact#38), and a built-in `rquickjs` opcode interrupt handler in `js-runner`, all before the WIT/runner freeze (restactd#798). |
+| 2. The public face | [restactd#809](https://github.com/stackumi/restactd/issues/809) | restact.org, the playground and read-only admin console (restactd#490), rendered drafts, `restact mcp` in the official MCP Registry (`server.json`) with MCP Apps (`SEP-1865`) UI mapping for presentation verbs, one launch post. |
+| 3. The npm package | [restact#39](https://github.com/stackumi/restact/issues/39) | The second implementation, core profile only. First the runner alone as `@restact/runner` (restact#46): the shipped JS runner hosted through jco (with the built-in QuickJS interrupt bound plus a worker-thread deadline on Node, or Cloudflare Dynamic Workers on `workerd`), with optional TypeScript type-stripping. Then Hono and Express middleware on top of it. It is the install path, and it finds which MUSTs are restactd habits; the first found is the composition budget, which a host without wasmtime can bound by wall clock or engine steps. |
 | 4. Spec split and conformance profile | [restact#40](https://github.com/stackumi/restact/issues/40) | Core plus four extension drafts (restact#41 to #44), the core trim with its spec-text decisions (restact#45), including a budget wording that admits a wall-clock bound, `restact-conformance --profile core` (restactd#811), the protocol ADRs moving here (restactd#343). IETF submission (restact#16) is decided after the split. |
 | 5. Remaining host features | [restactd#810](https://github.com/stackumi/restactd/issues/810) | One token, one PR, one ADR each: `object-patch-at` (restactd#812), `query-method` (restactd#813) and the open post-release protocol features. |
 
