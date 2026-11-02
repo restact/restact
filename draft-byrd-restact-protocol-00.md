@@ -34,6 +34,12 @@ normative:
   RFC8785:
   RFC6901:
   RFC7493:
+  JSON-SCHEMA:
+    title: "JSON Schema: A Media Type for Describing JSON Documents (draft 2020-12)"
+    target: https://json-schema.org/draft/2020-12/json-schema-core
+  JSON-SCHEMA-VALIDATION:
+    title: "JSON Schema Validation: A Vocabulary for Structural Validation of JSON (draft 2020-12)"
+    target: https://json-schema.org/draft/2020-12/json-schema-validation
 informative:
   RFC8126:
   RFC7519:
@@ -926,6 +932,37 @@ profile that declares the verb's properties re-declares it. The reference profil
 is, including to unauthenticated callers, and it is authored by whoever deployed the verb: a client
 that presents it to a model SHOULD attribute it to the verb's deployer and treat it as untrusted
 input, like any other deployer-authored data.
+
+**Input and output schemas (OPTIONAL, feature `verb-schemas`).** A deployment MAY also declare an
+**input schema** and an **output schema**: JSON Schema documents ({{JSON-SCHEMA}},
+{{JSON-SCHEMA-VALIDATION}}, draft 2020-12) describing, respectively, the verb's input when that
+input is a JSON document (the request body, or a function's `?input=` value, {{taxonomy}}) and
+its invocation response when that response is a JSON document. Like a description, a schema is
+documentation, not a declaration of behavior: a server does not validate invocations or responses
+against it, it has no effect on invocation, authorization, or any other property, and a verb MUST
+still treat its input as untrusted. A server that advertises the `verb-schemas` feature token
+MUST accept both through the reference profile, as the `input_schema` and `output_schema` query
+parameters of `POST /v1/modules`, each carrying the schema's JSON text {{RFC8259}}; an empty value
+declares none. It MUST refuse the deployment (`400`, `invalid-input`), deploying nothing, when a
+value is not JSON; is neither a JSON object nor a boolean; carries `$schema` other than at its
+root, or with a value other than `https://json-schema.org/draft/2020-12/schema`; contains `$id`,
+`$anchor`, `$dynamicAnchor`, `$dynamicRef` or `$vocabulary`; or contains a `$ref` that is not `#`
+or a JSON Pointer fragment ({{RFC6901}}) resolving, within the same document, to an object or a
+boolean. These rules keep a schema self-contained, so a consumer can embed it in another document
+(an OpenAPI operation, a tool definition) by rewriting its references mechanically, and so no
+consumer is led to fetch a URL the deployer chose. A server SHOULD also refuse a schema that is
+invalid against the draft 2020-12 meta-schema, and MAY bound a schema's size and nesting depth,
+refusing one over a bound rather than altering it. A server reflects each declared schema in the
+verb's discovery entry and `meta` ({{discovery}}, {{verb-properties}}) as the member `inputSchema`
+or `outputSchema`, with the same JSON value it accepted as I-JSON {{RFC7493}} reads it (member
+order and number spelling aside), and omits a member that was not declared. The description's
+lifecycle applies to both: a replacement of the verb's code alone (`PUT …:verb/code`, or a
+rollback, {{verb-history}}) preserves them, and a deployment through a profile that declares the
+verb's properties re-declares them. A server that does not advertise the token may ignore these
+parameters, so a client MUST NOT send them to such a server expecting them to be honored. Schemas
+are disclosed wherever discovery is, including to unauthenticated callers, and are authored by
+the verb's deployer: a client that presents one to a model SHOULD attribute it to that deployer
+and treat it, including every `title` and `description` inside it, as untrusted input.
 
 **Born policy.** A verb created through a deployment profile is born with a policy ({{authz}})
 whose owner is the deployer. On a server that does not advertise the `verb-private-default`
