@@ -953,7 +953,7 @@ keyword. These rules keep a schema self-contained, so a consumer can embed it in
 (an OpenAPI operation, a tool definition) by rewriting its references mechanically, and so no
 consumer is led to fetch a URL the deployer chose. A server SHOULD also refuse a schema that is
 invalid against the draft 2020-12 meta-schema, and MAY bound a schema's size and nesting depth,
-refusing one over a bound rather than altering it. A server reflects each declared schema in the
+refusing one over a bound rather than altering it. A server MAY also refuse a schema containing a cycle of `$ref` references that never applies another keyword to a different instance location ({{JSON-SCHEMA}}, Section 9.4.1), which a consumer cannot evaluate. A server reflects each declared schema in the
 verb's discovery entry and `meta` ({{discovery}}, {{verb-properties}}) as the member `inputSchema`
 or `outputSchema`, with the same JSON value it accepted as I-JSON {{RFC7493}} reads it (member
 order and number spelling aside), and omits a member that was not declared. The description's
