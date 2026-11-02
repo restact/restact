@@ -304,5 +304,4 @@ registries) is licensed under the [Creative Commons Attribution 4.0 Internationa
 The Internet-Drafts are written for submission to the IETF. A submitted draft is also subject to
 [BCP 78](https://www.rfc-editor.org/info/bcp78) and [BCP 79](https://www.rfc-editor.org/info/bcp79)
 and to the IETF Trust's Legal Provisions Relating to IETF Documents, whose notices the rendered
-drafts carry (`ipr: trust200902`). Those terms add to CC BY 4.0 and do not replace it for this
-repository's copy.
+drafts carry (`ipr: trust200902`).
