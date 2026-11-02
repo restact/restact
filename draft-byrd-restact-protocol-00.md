@@ -31,6 +31,15 @@ normative:
   RFC5234:
   RFC3986:
   RFC8615:
+  RFC8785:
+  RFC6901:
+  RFC7493:
+  JSON-SCHEMA:
+    title: "JSON Schema: A Media Type for Describing JSON Documents (draft 2020-12)"
+    target: https://json-schema.org/draft/2020-12/json-schema-core
+  JSON-SCHEMA-VALIDATION:
+    title: "JSON Schema Validation: A Vocabulary for Structural Validation of JSON (draft 2020-12)"
+    target: https://json-schema.org/draft/2020-12/json-schema-validation
 informative:
   RFC8126:
   RFC7519:
@@ -416,6 +425,8 @@ is); a server exposing it to untrusted callers SHOULD require authentication and
 A server that advertises the `object-query` token MAY further accept a `filter` parameter
 ({{AIP160}}) and a `read_mask` parameter ({{AIP161}}) on the listing. The `filter` restricts the
 result to objects matching the expression — at minimum a single `key=value` property equality — and
+a `key=value` literal matches a stored string byte-for-byte, and any other stored value whose canonical
+form {{RFC8785}} equals the literal parsed as JSON (so `n=3` matches `"3"` and `3`).
 `read_mask` is a comma-separated set of property names whose values are projected into a `values`
 member on each entry. Both MUST operate over only the caller-readable members: a property the caller
 cannot read MUST NOT match a `filter` and MUST NOT be projected by `read_mask`, so neither parameter
@@ -668,10 +679,15 @@ existence, exactly as under `implicit`.
 
 The native representation of object data is a JSON object {{RFC8259}} whose members are the
 object's user-defined data; its media type is `application/restact+json` (a server MAY serve it as
-`application/json`). In this version a user-data member VALUE is a **UTF-8 string** (matching the
-`set`/`set-at` capability encoding, {{capabilities}}); richer JSON value types (numbers, booleans,
-nested objects/arrays) are a reserved increment, and a server MAY reject a write whose member value is
-not a string with `422 invalid-input` rather than coercing it silently. JSON `null` is never a
+`application/json`). A user-data member VALUE is any JSON value except a top-level `null`: a string, a number,
+a boolean, an array or an object (nested `null`s are ordinary data). A server that supports this
+advertises `typed-values`; one that does not MAY refuse a non-string member, and returns only
+strings. A stored string MUST read back as the same string. A number MUST be finite, and an integer
+MUST lie within ±(2^53−1) ({{RFC7493}}), else the write is refused with `400` (`invalid-input`); a
+server MUST normalize an integral double to an integer and `-0` to `0`. A `PUT` member replaces the
+whole value of its property, and the property remains the unit of authorization: scope, `final`,
+ACLs and policy apply to the whole value, and there are no ACLs on a path inside a value. A location
+inside a value, for a future sub-path write, is a JSON Pointer {{RFC6901}}. JSON `null` is never a
 value: a server MUST NOT store a `null` member, or a string made from it such as `"null"`, as a
 property value. A server that advertises `put-null-removes` reads a `null` member of a `PUT` as a
 removal ({{object-noun}}), and any other server MUST refuse it with `invalid-input`. User data MUST NOT use
@@ -922,6 +938,38 @@ is, including to unauthenticated callers, and it is authored by whoever deployed
 that presents it to a model SHOULD attribute it to the verb's deployer and treat it as untrusted
 input, like any other deployer-authored data.
 
+**Input and output schemas (OPTIONAL, feature `verb-schemas`).** A deployment MAY also declare an
+**input schema** and an **output schema**: JSON Schema documents ({{JSON-SCHEMA}},
+{{JSON-SCHEMA-VALIDATION}}, draft 2020-12) describing, respectively, the verb's input when that
+input is a JSON document (the request body, or a function's `?input=` value, {{taxonomy}}) and
+its invocation response when that response is a JSON document. Like a description, a schema is
+documentation, not a declaration of behavior: a server does not validate invocations or responses
+against it, it has no effect on invocation, authorization, or any other property, and a verb MUST
+still treat its input as untrusted. A server that advertises the `verb-schemas` feature token
+MUST accept both through the reference profile, as the `input_schema` and `output_schema` query
+parameters of `POST /v1/modules`, each carrying the schema's JSON text {{RFC8259}}; an empty value
+declares none. It MUST refuse the deployment (`400`, `invalid-input`), deploying nothing, when a
+value is not JSON; is neither a JSON object nor a boolean; carries `$schema` other than at its
+root, or with a value other than `https://json-schema.org/draft/2020-12/schema`; contains `$id`,
+`$anchor`, `$dynamicAnchor`, `$dynamicRef` or `$vocabulary`; or contains a `$ref` that is not `#`
+or a JSON Pointer fragment ({{RFC6901}}) resolving, within the same document, to a subschema (a value in a
+schema position of a keyword in {{JSON-SCHEMA}}), not to a value under an unknown keyword or a data
+keyword. These rules keep a schema self-contained, so a consumer can embed it in another document
+(an OpenAPI operation, a tool definition) by rewriting its references mechanically, and so no
+consumer is led to fetch a URL the deployer chose. A server SHOULD also refuse a schema that is
+invalid against the draft 2020-12 meta-schema, and MAY bound a schema's size and nesting depth,
+refusing one over a bound rather than altering it. A server MAY also refuse a schema containing a cycle of `$ref` references that never applies another keyword to a different instance location ({{JSON-SCHEMA}}, Section 9.4.1), which a consumer cannot evaluate. A server reflects each declared schema in the
+verb's discovery entry and `meta` ({{discovery}}, {{verb-properties}}) as the member `inputSchema`
+or `outputSchema`, with the same JSON value it accepted as I-JSON {{RFC7493}} reads it (member
+order and number spelling aside), and omits a member that was not declared. The description's
+lifecycle applies to both: a replacement of the verb's code alone (`PUT …:verb/code`, or a
+rollback, {{verb-history}}) preserves them, and a deployment through a profile that declares the
+verb's properties re-declares them. A server that does not advertise the token may ignore these
+parameters, so a client MUST NOT send them to such a server expecting them to be honored. Schemas
+are disclosed wherever discovery is, including to unauthenticated callers, and are authored by
+the verb's deployer: a client that presents one to a model SHOULD attribute it to that deployer
+and treat it, including every `title` and `description` inside it, as untrusted input.
+
 **Born policy.** A verb created through a deployment profile is born with a policy ({{authz}})
 whose owner is the deployer. On a server that does not advertise the `verb-private-default`
 feature token ({{discovery}}), the born policy is the fixed default the simple profile states
@@ -1125,7 +1173,12 @@ bound to, through a gated `object` capability interface the verb imports:
   `function` verb MAY call it.
 * `get(name) -> option<string>` reads a property of the bound object. A property the caller is not
   permitted to read (per its ACL, {{data-properties}}) is indistinguishable from an absent one
-  (both return none).
+  (both return none). A value is a `property-value`: `text` carries a stored string raw, and `json`
+  carries any other JSON value as JSON text in the RFC 8785 canonical form {{RFC8785}} (feature
+  `typed-values`; top-level `null` is not a value). A write of `json` whose text is invalid, breaks
+  the number rule ({{representations}}) or is `null` fails with `invalid-input`, and a `json` that
+  parses to a string is stored as that string. The same type is used by `set`, `get-at`, `set-at`
+  and `set-at-if` (including its `expected`), and in the `query` row.
 * `set(name, value) -> result<_, error>` writes a property of the bound object. A write the caller
   is not permitted to make returns `forbidden`; when the caller may not read the object it returns
   what a write to an absent object would (`not-found`, or the creation refusal, {{non-reader}}). A
@@ -1137,7 +1190,9 @@ bound to, through a gated `object` capability interface the verb imports:
   write is permitted only where the **runs-as-caller** principal could have written it directly (the
   cross-object write-policy intersection), so a verb is never a confused deputy; the same
   `forbidden`/`not-found`/`property-final` rules as `set` apply (as they do to `set-at-if`), and the
-  reserved (`@`/`$`) namespaces and `shared`-scoped properties are refused.
+  reserved (`@`/`$`) namespaces and `shared`-scoped properties are refused. `set-at-if` compares its
+  `expected` value with the stored value by stored form: a string byte-for-byte, any other value by
+  its canonical form, and a string never equals a non-string.
 * `remove(name) -> result<_, error>` removes a property of the bound object (OPTIONAL feature, token
   `object-remove`). Afterwards the property reads as one that was never set: absent, or, for an
   `inherit` property, the inherited value or the declared `default` ({{data-properties}}). It is
@@ -1158,9 +1213,12 @@ bound to, through a gated `object` capability interface the verb imports:
 * `query(prefix, order-by, descending, predicate, limit, cursor) -> query-page` reads a PAGE of the
   objects under a path prefix — each row carrying the object's path and its caller-**readable**
   property map — in ONE call, rather than one `get-at` per property per object (OPTIONAL feature,
-  token `verb-object-query`). Ordering is lexicographic over the named property's string value
-  (`order-by` absent = path order); `predicate` is a single `key == value` equality applied to the
-  **readable** value, so a property the caller may not read never matches and the filter is no
+  token `verb-object-query`). Rows order by the named property's type first (strings and absent, then numbers,
+  booleans, arrays, objects), then within a type: strings bytewise, numbers numerically, `false`
+  before `true`, arrays and objects unordered, with the path breaking ties (`order-by` absent = path
+  order); a string orders as it always did. `predicate` is a single `key == literal` equality, the
+  literal being a string that matches a stored string byte-for-byte and any other stored value whose
+  canonical form equals the literal parsed as JSON, applied to the **readable** value, so a property the caller may not read never matches and the filter is no
   information-leak oracle; `cursor` is an opaque keyset continuation the caller threads back
   unmodified. A server MUST bound the page: it MUST clamp `limit` to a server-chosen maximum and
   MUST NOT interpret any `limit` as unbounded, so a guest cannot force an unbounded result set into
@@ -1173,8 +1231,8 @@ Access is evaluated against the **runs-as-caller** principal ({{authz}}): a verb
 property only where the caller could on the data plane — where the object's own policy allows it **and** the property's ACL allows it. The capability is gated
 exactly like composition — a server MUST link it only for components that import it, and a server
 that does not support the feature MUST refuse to deploy such a component (`501`). Property storage
-semantics (scope `instance`/`shared`, `final`, ACL) are those of {{data-properties}}; the value
-encoding in this increment is a UTF-8 string.
+semantics (scope `instance`/`shared`, `final`, ACL) are those of {{data-properties}}; a value is a
+`property-value` as above.
 
 Whether mutations are durable, and their consistency across a composition tree, follow the server's
 advertised consistency level ({{consistency-txn}}); a server advertising only `conditional` MAY treat a
@@ -2434,7 +2492,8 @@ claim a level it does not provide. From weakest to strongest:
 * **eventual** — operations are subject only to the guarantees of the backing store; a read may not
   immediately reflect a prior write.
 * **conditional** — single-resource operations are immediately consistent and support optimistic
-  concurrency: a representation carries an `ETag` {{RFC7232}}, a data-plane write (`PUT`, `PATCH` or
+  concurrency: a representation carries an `ETag` {{RFC7232}} (a strong tag over the RFC 8785 canonical form
+  {{RFC8785}} of the caller-readable member map), a data-plane write (`PUT`, `PATCH` or
   `DELETE`) MAY carry `If-Match` / `If-None-Match`, and a precondition failure results in `412`. A
   precondition on an action, including a data method an accessor action serves, is refused instead
   ({{object-data}}, {{active-properties}}). At this level the precondition is **best-effort**: the check and the write are not
