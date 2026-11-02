@@ -276,7 +276,10 @@ maintainer's approval. A new capability should be optional and advertised throug
 rather than added to the mandatory core, with an ADR in `stackumi/restactd` and a registry entry
 where it applies.
 
-<!-- TODO(stackumi/restactd#357): BCP 78/79 contribution terms -->
+Contributions are accepted under the repository's licence, CC BY 4.0. Every commit must carry a
+`Signed-off-by:` line certifying the [Developer Certificate of Origin 1.1](https://developercertificate.org/)
+(`git commit -s` adds it). A change to an Internet-Draft in this repository also becomes part of an
+IETF Contribution when that draft is submitted, and so falls under BCP 78 and BCP 79 as well.
 
 ## Rendering the draft
 
@@ -294,5 +297,12 @@ so the first render needs network access. CI pins the tool versions in
 
 ## License
 
-<!-- TODO(stackumi/restactd#357): add LICENSE -->
-This repository has no license file yet.
+The text in this repository (the drafts, the concepts and presentation-verb documents, and the
+registries) is licensed under the [Creative Commons Attribution 4.0 International License](LICENSE)
+(CC BY 4.0).
+
+The Internet-Drafts are written for submission to the IETF. A submitted draft is also subject to
+[BCP 78](https://www.rfc-editor.org/info/bcp78) and [BCP 79](https://www.rfc-editor.org/info/bcp79)
+and to the IETF Trust's Legal Provisions Relating to IETF Documents, whose notices the rendered
+drafts carry (`ipr: trust200902`). Those terms add to CC BY 4.0 and do not replace it for this
+repository's copy.
