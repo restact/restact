@@ -947,8 +947,9 @@ declares none. It MUST refuse the deployment (`400`, `invalid-input`), deploying
 value is not JSON; is neither a JSON object nor a boolean; carries `$schema` other than at its
 root, or with a value other than `https://json-schema.org/draft/2020-12/schema`; contains `$id`,
 `$anchor`, `$dynamicAnchor`, `$dynamicRef` or `$vocabulary`; or contains a `$ref` that is not `#`
-or a JSON Pointer fragment ({{RFC6901}}) resolving, within the same document, to an object or a
-boolean. These rules keep a schema self-contained, so a consumer can embed it in another document
+or a JSON Pointer fragment ({{RFC6901}}) resolving, within the same document, to a subschema (a value in a
+schema position of a keyword in {{JSON-SCHEMA}}), not to a value under an unknown keyword or a data
+keyword. These rules keep a schema self-contained, so a consumer can embed it in another document
 (an OpenAPI operation, a tool definition) by rewriting its references mechanically, and so no
 consumer is led to fetch a URL the deployer chose. A server SHOULD also refuse a schema that is
 invalid against the draft 2020-12 meta-schema, and MAY bound a schema's size and nesting depth,
