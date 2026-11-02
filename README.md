@@ -271,15 +271,17 @@ The registries' registration policy is in [`registries/README.md`](registries/RE
 ## Contributing
 
 Open an issue or pull request here. Report a vulnerability privately through GitHub's private
-vulnerability reporting (this repository's Security tab), not in a public issue. Every change to normative text or to a registry needs the
+vulnerability reporting (this repository's Security tab), not in a public issue. If you cannot use
+GitHub, email security@restact.org. Every change to normative text or to a registry needs the
 maintainer's approval. A new capability should be optional and advertised through a feature token
 rather than added to the mandatory core, with an ADR in `stackumi/restactd` and a registry entry
 where it applies.
 
 Contributions are accepted under the repository's licence, CC BY 4.0. Every commit must carry a
 `Signed-off-by:` line certifying the [Developer Certificate of Origin 1.1](https://developercertificate.org/)
-(`git commit -s` adds it). A change to an Internet-Draft in this repository also becomes part of an
-IETF Contribution when that draft is submitted, and so falls under BCP 78 and BCP 79 as well.
+(`git commit -s` adds it). By contributing a change to an Internet-Draft you also agree that it may
+be submitted to the IETF as part of that draft, under BCP 78 and BCP 79 and the IETF Trust's Legal
+Provisions.
 
 ## Rendering the draft
 
