@@ -19,8 +19,6 @@ author:
     name: Nathan Byrd
     email: techy1@gmail.com
 normative:
-  RFC2119:
-  RFC8174:
   RFC8259:
   RESTACT:
     title: "The REST:ACT Protocol: Invoking Sandboxed Functionality over REST"

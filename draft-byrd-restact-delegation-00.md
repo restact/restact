@@ -19,8 +19,6 @@ author:
     name: Nathan Byrd
     email: techy1@gmail.com
 normative:
-  RFC2119:
-  RFC8174:
   RFC7636:
   RFC8693:
   RESTACT:
