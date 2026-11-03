@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Cross-reference checker for the REST:ACT spec drafts.
 
-Run by CI (.github/workflows/render.yml) beside check-links.py; needs PyYAML.
-
     python3 check-xrefs.py [--root DIR] [--strict-registries]
 
 Checks every draft-*.md plus registries/*.md under the root (default: the current directory) and prints
@@ -246,6 +244,18 @@ def check_drafts(drafts):
                      f"line {ln}: no heading \"{heading}\" in {target.name} (tag {tag})")
 
 
+def title_forms(title):
+    """The spellings by which a registry cell may cite a heading: the full text, the text without a trailing
+    parenthetical, the text before the first colon, and the text before the first comma."""
+    forms = {title}
+    forms.add(norm(re.sub(r"\s*\([^()]*(?:\([^()]*\)[^()]*)*\)\s*$", "", title)))
+    for sep in (":", ","):
+        if sep in title:
+            forms.add(norm(title.split(sep, 1)[0]))
+    forms.discard("")
+    return forms
+
+
 def check_textual_cite(level, name, n, cell, drafts):
     """Resolve the textual `draft §Heading` / `<docname> §Heading` citations in a Reference cell.
 
@@ -253,6 +263,10 @@ def check_textual_cite(level, name, n, cell, drafts):
     A segment with no `§` (a file path, an ADR link) is not a draft citation and is skipped. `draft` means the
     core protocol draft; any other word is matched against a draft's docname or file stem, and a segment that
     starts at a `§` reuses the previous segment's document.
+
+    Cells usually cite a section by a short title, so a citation matches a heading spelled in full, without a
+    trailing parenthetical, or cut at its first colon or comma (see `title_forms`). Matching is case-sensitive. A
+    citation that matches no heading, or two different ones, is reported.
     """
     who = None
     for seg in cell.split(";"):
@@ -273,11 +287,18 @@ def check_textual_cite(level, name, n, cell, drafts):
         if not found:
             emit(level, "registry-ref", name, f"line {n}: no draft matches {who!r}")
             continue
-        known = {t for d in found for _, t, _ in d.headings}
+        titles = sorted({t for d in found for _, t, _ in d.headings})
         for piece in pieces:
             heading = norm(piece.strip().strip(",").strip("`\"“”' "))
-            if heading and heading not in known:
+            if not heading:
+                continue
+            matches = [t for t in titles if heading in title_forms(t)]
+            if not matches:
                 emit(level, "registry-ref", name, f"line {n}: no heading \"{heading}\" in {found[0].name}")
+            elif len(matches) > 1:
+                emit(level, "registry-ref", name,
+                     f"line {n}: \"{heading}\" is ambiguous in {found[0].name}: "
+                     + " and ".join(f"\"{t}\"" for t in matches))
 
 
 def check_registries(root, drafts):
