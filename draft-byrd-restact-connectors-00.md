@@ -241,7 +241,7 @@ bounds, with these members in addition (string values, JSON-encoded where struct
 * `kind` (required): `"llm"`. A call naming a connector of another kind is refused
   (`connector-kind-mismatch`).
 * `provider` (required): a registered, versioned identifier from the REST:ACT LLM Providers
-  registry (the "IANA Considerations" section of {{RESTACT}}), such as `anthropic-messages/v1`. The registry row fixes the wire format, the
+  registry ({{connectors-iana}}), such as `anthropic-messages/v1`. The registry row fixes the wire format, the
   request path under the connector's `destination`, the request header that carries the
   credential, and how the provider's usage and stop reason map onto `usage` and `stop-reason`. An
   unregistered or unversioned value makes the connector invalid. A server MAY decline to implement
