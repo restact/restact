@@ -411,7 +411,7 @@ split it into segments and split each segment's `name` from its `:verb`. Both ar
 authorization is always applied to the fully-resolved target ({{authz}}), so neither order lets a
 request reach a resource the client could not also name directly; the only observable difference is
 that under decode-then-split an object whose name literally contains `:` or `/` is not addressable
-(a client SHOULD avoid such names). Independent of order, the un-encoded literal `{id}` is the wildcard in
+(such names SHOULD be avoided). Independent of order, the un-encoded literal `{id}` is the wildcard in
 a definition pattern while `%7Bid%7D` denotes a concrete object literally named `{id}`: a concrete
 request path is always matched literally against deployed patterns ({{resolution}}) and never
 re-interpreted as a pattern, so `%7Bid%7D` in a request addresses the literal object `{id}` and can
@@ -432,11 +432,10 @@ properties. Examples:
 Verb names follow {{AIP136}}: an **application** verb name SHOULD be a verb optionally followed by a
 noun, MUST match the `verb` production above (`lalpha *( ALPHA / DIGIT )`, i.e. `camelCase`), and
 SHOULD NOT contain prepositions. The names `get`, `list`, `create`, `update`, `set`, and `delete` are
-**reserved for representation accessors** ({{active-properties}}), and any name that begins with `on`
-followed by an uppercase letter (e.g. `onCreate`, `onChange`, `onDelete`, `onEnter`, but not
-`onboardUser`) is **reserved for lifecycle hooks** ({{events}}); an application verb MUST NOT use a
-reserved name, and a server accepts the deployment of a verb under a reserved name only as the
-accessor or hook that name denotes, with the kind that role requires. A server MUST validate a verb name at
+**reserved for representation accessors** ({{active-properties}}), and any name matching `on*` (e.g.
+`onCreate`, `onChange`, `onDelete`, `onEnter`) is **reserved for lifecycle hooks** ({{events}}); an
+application verb MUST NOT use a reserved name, and a reserved name may be deployed only as the
+accessor or hook it names (with the kind that role requires). A server MUST validate a verb name at
 deployment and reject one outside this grammar with `400`, so an out-of-grammar name can never reach
 the discovery document.
 
@@ -2698,8 +2697,8 @@ event through a host capability ({{capabilities}}); publishing is the only new p
 everything that *handles* an event is an ordinary verb. There are three handling mechanisms, each
 reusing existing constructs:
 
-* **Lifecycle hooks** are reserved verb names that begin with `on` followed by an uppercase
-  letter (for example `onCreate`, `onDelete`, `onChange`, `onEnter`). When a server performs the corresponding operation on an
+* **Lifecycle hooks** are reserved verb names beginning with `on` (for example `onCreate`,
+  `onDelete`, `onChange`, `onEnter`). When a server performs the corresponding operation on an
   object, it invokes that object's hook verb if one is defined, resolved up the inheritance chain
   ({{resolution}}) — exactly as accessor verbs ({{active-properties}}) mediate data access. A server
   MAY support the **data-plane CRUD subset** of lifecycle hooks independently of the rest of this
