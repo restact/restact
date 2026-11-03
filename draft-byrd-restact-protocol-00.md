@@ -1529,9 +1529,10 @@ part of the trusted computing base and adopt defense in depth.
 * **Pushed authority (ownership reassignment).** Code that runs under its owner's authority, a
   lifecycle hook or a runs-as-owner verb, must run only as a principal that chose it. A server that
   let a resource's owner be reassigned would let any principal able to deploy code make another
-  principal its owner and then trigger it. Servers MUST keep ownership fixed ({{ownership}}). An
-  operator recovery act MUST withdraw the runs-as-owner opt-in and pause the hooks on what it
-  moves (the "Operator ownership recovery (OPTIONAL, feature `admin-reown`)" section of {{RESTACT-DELEGATION}}), so a reassignment by the operator does not do the same thing.
+  principal its owner and then trigger it. Servers MUST keep ownership fixed ({{ownership}}). Only
+  an operator act that an extension defines at E1 changes an owner, and E4 lets that act withdraw
+  a runs-as-owner opt-in ({{extensions}}). The extension that defines such an act says how the act
+  avoids pushing authority, as the "Security Considerations" section of {{RESTACT-DELEGATION}} does.
 
 
 * **CORS is not authorization.** Cross-Origin Resource Sharing ({{FETCH}}) decides only whether a

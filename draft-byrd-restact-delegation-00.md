@@ -590,6 +590,10 @@ exactly as a `GET` of the object would; it is never part of the object's represe
   or the connector wiring it created. A role snapshot goes stale until the grant is renewed. A server accepting cookie-borne
   sessions on the grants API MUST apply its cross-site request forgery defense there, because a
   forged grant creation hands the forger a credential.
+* **Operator recovery.** An operator recovery act MUST withdraw the runs-as-owner opt-in and pause
+  the hooks on what it moves ({{admin-reown}}), so a reassignment by the operator does not push
+  authority as an owner's reassignment would (the "Pushed authority (ownership reassignment)" bullet
+  of the "Security Considerations" section of {{RESTACT}}).
 
 The security considerations of {{RESTACT}} apply.
 
