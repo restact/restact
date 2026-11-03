@@ -266,7 +266,7 @@ registry, advertised by the `presentation-verbs` feature token.
 
 # Addressing {#addressing}
 
-## Grammar
+## Grammar {#grammar}
 
 REST:ACT paths follow the generic URI path syntax of {{RFC3986}} with one added element: a path
 segment MAY carry a verb, introduced by a colon. Using the ABNF of {{RFC5234}}:
