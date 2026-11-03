@@ -767,10 +767,37 @@ invocation ran is not a refusal, since there is nothing left to remove.
   supply values (`inherit`, `default`) across every object their route reaches, so who may declare is
   itself an authority: under a coupled object-binding mode ({{object-binding}}) only the owner of the
   route's deepest concrete ancestor may.
+* **Existence of unreadable objects.** The limits in the "Security Considerations" section of
+  {{RESTACT}} apply here. A caller who may not read an object gets the answer an absent object would
+  get from the listing ({{object-listing}}) and from a refused coupled-mode verb definition (the
+  "Refusing a caller who may not read" section of {{RESTACT}}). A request that succeeds at a free path includes a write the creation
+  rules admit ({{object-policy-inheritance}}) and a deploy under `auto-create` ({{object-binding}}).
+  Under a coupled object-binding mode the discovery document lists the definition path of each verb
+  the caller may see, so an object with such a verb bound to it is known to that caller to exist.
+* **Binding under authentication.** The coupled object-binding modes tie each binding to ownership
+  of the bound object, and the ancestor-creation rule keeps a principal from creating an ancestor
+  above objects it does not own ({{object-binding}}). These are this document's answers to the
+  risk of `implicit` binding that the "Security Considerations" section of {{RESTACT}} describes.
+* **Object access from verbs.** A verb that imports `object` reads and writes only what its runs-as-caller
+  principal could through the data plane: the object's policy, each property's `acl` and the
+  credential's own bounds all apply ({{object-data}}). An accessor verb's `execute` policy governs
+  the methods it serves in place of the object's policy ({{active-properties}}), so whoever may
+  define an accessor on an ancestor holds that authority over the objects below it.
 
 The security considerations of {{RESTACT}} apply.
 
 # IANA Considerations {#objects-iana}
+
+This document requests the following registrations in registries that {{RESTACT}} creates. It
+creates no registry.
+
+* In the "REST:ACT Feature Tokens" registry: the tokens in the table of {{objects-relationship}}.
+* In the "REST:ACT Error Codes" registry: the codes in the table below.
+* In the "REST:ACT Verb Property Names" registry: `props` ({{data-properties}}), and `history` and
+  `rollback` ({{verb-history}}).
+* In the "REST:ACT Capability Interfaces" registry: `rest-act:plugin/object` ({{object-data}}).
+
+The error codes this document defines, with the HTTP status of each, are:
 
 | `restact_code` | Status | Meaning |
 |---|---|---|

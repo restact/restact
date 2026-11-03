@@ -2232,14 +2232,14 @@ part of the trusted computing base and adopt defense in depth.
   from input must validate that input, because a well-formed but wrong route is truthfully answered
   as absent.
 * **Existence of unreadable objects.** A caller who may not read an object gets the answer an
-  absent object would get from a read ({{representations}}), the listing (the "Object collection listing" section of {{RESTACT-OBJECTS}}), the
-  policy read-back, and a refused write, delete or coupled-mode verb definition ({{non-reader}}).
-  Three limits remain. Where a request would succeed at a free path (a write the creation rules
-  admit, the "Prefix-inherited object policy" section of {{RESTACT-OBJECTS}}, or a deploy under `auto-create`), the server refuses it as
-  not-found instead, so a caller that may create at a path learns whether the path is taken. Under a
-  coupled object-binding mode (the "Object Binding" section of {{RESTACT-OBJECTS}}) the discovery document lists the definition path of each verb the caller may see
-  ({{discovery}}), so an object with such a verb bound to it is known to that caller to exist. And the
-  time the authorization decision takes varies with the policy that governs the object.
+  absent object would get from a read ({{representations}}), the policy read-back, and a refused
+  write or delete ({{non-reader}}). Three limits remain. Where a request would succeed at a free
+  path, the server refuses it as not-found instead, so a caller that may create at a path learns
+  whether the path is taken. Where an advertised extension makes a verb's binding imply that its
+  object exists, the definition paths the discovery document lists for a caller ({{discovery}}) tell
+  that caller the object exists. And the time the authorization decision takes varies with the
+  policy that governs the object. (Informative: the "Security Considerations" section of
+  {{RESTACT-OBJECTS}} applies these limits to listing and binding.)
 * **Verb routes are not secrets.** Discovery lists only the verbs a caller may see, but a caller who
   names a route can still learn whether a verb is deployed there: `OPTIONS` answers without
   credentials, and an invocation is refused rather than answered as absent ({{resolution}}). A verb
@@ -2263,10 +2263,11 @@ part of the trusted computing base and adopt defense in depth.
   {{deployment}} on every such interface, including bulk or out-of-band deployment tooling.
 * **Binding under authentication.** Under `implicit`, a verb's binding does not depend on owning the
   object it is bound under, so on a server with more than one authenticated principal any caller can
-  bind a verb, a reserved accessor, a lifecycle hook or a property declaration on an ancestor of
-  another principal's objects and act on their requests to it. Coupled modes tie each binding to
-  ownership of the bound object, and the ancestor-creation rule (the "Object Binding" section of {{RESTACT-OBJECTS}}) prevents a
-  principal from creating an ancestor above objects it does not own. Creating an object below an
+  bind a verb on an ancestor of another principal's objects and act on their requests to it, as can
+  a caller who binds an accessor, a lifecycle hook or a property declaration where an advertised
+  extension defines them. (Informative: the coupled object-binding modes and the ancestor-creation
+  rule of {{RESTACT-OBJECTS}} mitigate this, as its "Security Considerations" section describes.)
+  Creating an object below an
   existing one still accepts that ancestor's owner as an authority over it.
 * **Pushed authority (ownership reassignment).** Code that runs under its owner's authority, a
   lifecycle hook or a runs-as-owner verb, must run only as a principal that chose it. A server that
@@ -2332,8 +2333,8 @@ This document requests the following registrations (details to be completed in a
   companion OpenAPI extension's `featureToken` enum.
 * A **"REST:ACT Error Codes"** registry for the `restact_code` tokens ({{errors}}), registration
   policy Specification Required, seeded with the values in the {{errors}} table (including
-  `forbidden-side-effect`, `invalid-call-graph`, and the `invalid-input`/`invalid-filter`/
-  `object-binding`/`unsupported-feature` conditions).
+  `forbidden-side-effect`, `invalid-call-graph`, and the `invalid-input`/`unsupported-feature`
+  conditions).
 * The **`delegation-bound`** error code ({{errors}}), and the two provisional token-type URIs
   `urn:restact:params:oauth:token-type:grant` and
   `urn:restact:params:oauth:token-type:grant-secret` ({{delegated-tokens}}); and the reserved object
