@@ -263,8 +263,9 @@ and by its verb metadata ({{verb-properties}}); the concrete schema is fixed by 
 OpenAPI extension. A minimal or function-as-a-service server MAY omit the object data plane and code
 management entirely and accept only verbs deployed out of band: verb existence (a mapping from path
 to defined verbs) is independent of whether the server stores object data. This decoupling is the
-default (`implicit`) **object-binding** mode (the "Object Binding" section of {{RESTACT-OBJECTS}}); a server MAY instead couple the
-two planes — treating the object as the entity that owns its verbs — and advertise the coupling.
+`implicit` **object-binding** mode, the one this document defines. An advertised extension MAY
+couple the two planes, treating the object as the entity that owns its verbs ({{extensions}}, E8),
+and a server that couples them advertises the coupling.
 
 ## Extension specifications {#extensions}
 
@@ -363,16 +364,16 @@ presentation verbs, the `application/vnd.restact.ui+json` media type, and the UI
 registry, advertised by the `presentation-verbs` feature token. REST:ACT Connectors
 {{RESTACT-CONNECTORS}} defines model completion, the mediated outbound call and the mediated
 secrets mount, advertised by the `llm-connector`, `mediated-egress` and `secrets-management`
-feature tokens.
+feature tokens. REST:ACT Objects and Data {{RESTACT-OBJECTS}} defines object listing and query,
+declared data properties, prefix-inherited object policy, the object-binding modes, active
+properties, the `object` capability, deployment history and conditional verb management; its
+feature tokens include `object-data-access`, `object-listing`, `data-properties`,
+`object-policy-inheritance`, `object-binding`, `active-properties`, `put-null-removes` and
+`verb-history`.
 
-Planned extensions (informative). Three further extensions are being written, each to be cited by
+Planned extensions (informative). Two further extensions are being written, each to be cited by
 the reference tag shown here once it is published:
 
-* REST:ACT Objects and Data (`RESTACT-OBJECTS`): object listing and query, declared data
-  properties, prefix-inherited object policy, the object-binding modes, active properties, the
-  `object` capability, deployment history and conditional verb management. Its feature tokens
-  include `object-data-access`, `object-listing`, `data-properties`, `object-policy-inheritance`,
-  `object-binding`, `active-properties`, `put-null-removes` and `verb-history`.
 * REST:ACT Events (`RESTACT-EVENTS`): lifecycle hooks, event publication and subscriptions,
   schedules and targeted invalidation. Its feature tokens include `lifecycle-hooks`,
   `event-subscriptions`, `verb-subscriptions`, `schedules` and `targeted-invalidation`.
@@ -455,7 +456,8 @@ SHOULD NOT contain prepositions. The names `get`, `list`, `create`, `update`, `s
 followed by an uppercase letter (e.g. `onCreate`, `onChange`, `onDelete`, `onEnter`, but not
 `onboardUser`) is **reserved for lifecycle hooks** ({{events}}); an application verb MUST NOT use a
 reserved name, and a server accepts the deployment of a verb under a reserved name only as the
-accessor or hook that name denotes, with the kind that role requires. A server MUST validate a verb name at
+accessor or hook that name denotes, with the kind that role requires: `get` and `list` as
+functions, the others as actions. A server MUST validate a verb name at
 deployment and reject one outside this grammar with `400`, so an out-of-grammar name can never reach
 the discovery document.
 
@@ -479,15 +481,19 @@ lists members; see {{collections}}); `PUT` writes the object's data; `PATCH` par
 **member-wise merge/upsert** (the provided members are written and absent members are retained) —
 the reference host merges, so a partial `PUT` does not erase unsent members; a server MUST document
 which. `PATCH` and `POST` member-level semantics on a bare object are OPTIONAL: a server that does
-not support them on the data plane directly returns `405` (and a client uses a defined accessor verb,
-below, or `PUT`). These operations are gated by the object's authorization policy
+not support them on the data plane directly returns `405` (and a client uses `PUT`,
+or a verb that serves the method as below). These operations are gated by the object's authorization policy
 ({{representations}}, the `$policy` system field): `GET` by `read`, `PUT`/`PATCH`/`POST` by `write`
-(for every member; a declared member must also satisfy its own ACL, the "Declared Data Properties" section of {{RESTACT-OBJECTS}}, which can only narrow this gate),
+(for every member; a condition an advertised extension adds for a single member can only narrow
+this gate),
 and `DELETE` by `delete`. A refused write or delete is `403` (`forbidden`) to a caller who may read
 the object; one who may not gets the answer an absent object would get ({{non-reader}}).
 
-Under a coupled object-binding mode (the "Object Binding" section of {{RESTACT-OBJECTS}}), `DELETE` on an object also removes the verbs bound to that object (the object owns its verbs); under
-the default `implicit` mode it removes only the object's stored data and leaves its verbs in place.
+A server MAY instead serve any of these methods through a verb, where an advertised extension
+defines how ({{extensions}}, E7); the policy that extension names then governs the method.
+
+`DELETE` removes only the object's stored data and leaves the verbs bound to its path in place,
+unless an advertised extension couples the verb and data planes ({{extensions}}, E8).
 
 A `PUT` remains one write however its members mix sets and removals. The server authorizes and
 applies it as a whole, and it is one mutation for events and lifecycle hooks ({{events}}) and for
@@ -561,10 +567,10 @@ each accepts, with `OPTIONS` on the property's own path ({{discovery}}) rather t
 Access to each property is governed by the verb's policy ({{authz}}) using property-specific actions
 (e.g. `read-code`, `write-code`).
 
-**Deployment history and rollback (OPTIONAL, feature `verb-history`).** `history` and `rollback`
-are a further pair of registered property names, reserved for the OPTIONAL Deployment History and
-Rollback profile (the "Deployment history and rollback (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}): a server that does not support the profile MUST NOT define
-either name for any other purpose.
+**Deployment history and rollback.** `history` and `rollback` are further registered property
+names. A server that does not support the profile that defines them MUST NOT define either name for
+any other purpose. (Informative: the profile is the "Deployment history and rollback (OPTIONAL,
+feature `verb-history`)" section of {{RESTACT-OBJECTS}}.)
 
 **Delegation (OPTIONAL, feature `delegated-tokens`).** While a verb is stamped as elevated under a
 delegation ({{delegated-tokens}}), its `meta` MAY carry `boundVia`, the actor's identifier and never
@@ -573,9 +579,11 @@ the grant id.
 **Paused hooks.** While a lifecycle hook is paused by an operator's ownership recovery
 ({{admin-reown}}), its `meta` carries `paused: true`; the member is absent otherwise.
 
-**Conditional management (OPTIONAL, feature `verb-conditional-requests`).** Per-property entity
-tags on `code`, `policy` and `props`, `If-Match` on every write to them, and create-only deployment
-are specified in the "Conditional verb management (OPTIONAL, feature `verb-conditional-requests`)" section of {{RESTACT-OBJECTS}}.
+**Conditional management.** A server that does not advertise `verb-conditional-requests` MAY
+ignore `If-Match` and `If-None-Match` on the verb-property plane and its deployment profile, and a
+client therefore cannot rely on them there. (Informative: per-property entity tags, `If-Match` on
+every write and create-only deployment are specified in the "Conditional verb management (OPTIONAL,
+feature `verb-conditional-requests`)" section of {{RESTACT-OBJECTS}}.)
 
 # Verb Resolution and Inheritance {#resolution}
 
@@ -621,8 +629,8 @@ the definition is inherited, SHOULD include a header identifying the defining ob
 
 By convention, an object's *data properties* MAY also be inherited from ancestors; the precise
 semantics of data-property inheritance and overriding are implementation-defined in this version.
-The OPTIONAL **Declared Data Properties** profile (the "Declared Data Properties" section of {{RESTACT-OBJECTS}}) specifies a declaration for
-properties whose value is shared across instances, write-once, or access-controlled.
+(Informative: the "Declared Data Properties" section of {{RESTACT-OBJECTS}} specifies a declaration for properties whose value is
+shared across instances, write-once, or access-controlled.)
 
 # Representations {#representations}
 
@@ -636,12 +644,14 @@ advertises `typed-values`; one that does not MAY refuse a non-string member, and
 strings. A stored string MUST read back as the same string. A number MUST be finite, and an integer
 MUST lie within ±(2^53−1) ({{RFC7493}}), else the write is refused with `400` (`invalid-input`); a
 server MUST normalize an integral double to an integer and `-0` to `0`. A `PUT` member replaces the
-whole value of its property, and the property remains the unit of authorization: scope, `final`,
-ACLs and policy apply to the whole value, and there are no ACLs on a path inside a value. A location
+whole value of its property, and the property remains the unit of authorization: the object's
+policy, and any rule an advertised extension sets for a single property, apply to the whole value,
+and no such rule applies to a path inside a value. A location
 inside a value, for a future sub-path write, is a JSON Pointer {{RFC6901}}. JSON `null` is never a
 value: a server MUST NOT store a `null` member, or a string made from it such as `"null"`, as a
-property value. A server that advertises `put-null-removes` reads a `null` member of a `PUT` as a
-removal ({{object-noun}}), and any other server MUST refuse it with `invalid-input`. User data MUST NOT use
+property value. A server MUST refuse a `null` member of a `PUT` with `invalid-input` unless an
+advertised extension gives it a meaning ({{extensions}}, E5). (Informative: the `put-null-removes`
+feature of {{RESTACT-OBJECTS}} reads it as a removal.) User data MUST NOT use
 `$`-prefixed or `@`-prefixed member names: `$` names are reserved for the server-managed system
 fields below, and `@` names for the server's internal storage. A server **MAY** surface these system fields in the
 representation (each `$`-prefixed); they are OPTIONAL, so a minimal server MAY return only the
@@ -655,7 +665,7 @@ user-data members. The defined system fields are:
 | `$links` | a HATEOAS link object (at minimum a `self` link) |
 | `$verbs` | a map of the object's *effective* (post-resolution) verb names — those for which the caller has `execute` permission — to the URL of each verb's `meta` (the defining object's, when inherited) |
 | `$owner` | the subject recorded as the object's owner (first-writer-owns), backing the `owner` matcher in object and property authorization. Ownership is **fixed** ({{ownership}}): no write changes it. A `PUT` MAY carry `$owner` only to restate the current owner, which only that owner may do and which changes nothing; any other `$owner` member is refused `403` (`forbidden`). Only an operator's recovery act reassigns it ({{admin-reown}}) |
-| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}). It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member (a declared member's `acl` can only narrow it, never widen it, the "Declared Data Properties" section of {{RESTACT-OBJECTS}}), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`. A server MAY allow the owner to set it (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
+| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}). It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`, unless an advertised extension supplies the policy that governs an object with no `$policy` of its own ({{extensions}}, E6). A server MAY allow the owner to set it (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
 
 A server that implements object-level policy advertises the `object-policy` feature. Because `$policy`
 is not part of the representation, a server MAY additionally offer a read-back through a metadata channel
@@ -670,6 +680,9 @@ response (no existence or authorization oracle), consistent with the object read
 representation (they are authorization metadata, read back only through the gated channel above).
 Servers MAY additionally convey links via the HTTP `Link` header field {{RFC8288}}. Concurrency metadata (e.g.
 `ETag`) is carried in HTTP headers rather than the body (see {{consistency-txn}}).
+
+A server that does not advertise `object-policy-inheritance` MUST ignore an `inherit` member of
+`$policy` (governance stays per object) and round-trips it as an unknown member.
 
 ### Refusing a caller who may not read {#non-reader}
 
@@ -1054,7 +1067,7 @@ mechanism establishes for the principal. The table names them as a bearer token 
 | `group:<g>` | a group claim | a member of the `groups` claim (a JSON array of strings) |
 | `scope:<s>` | a token bearing OAuth scope `<s>` | a member of the space-delimited `scope` claim ({{RFC6749}}) |
 | `claim:<k>=<v>` | a token whose claim `<k>` equals `<v>` | the scalar claim named `<k>` |
-| `prop:<name>` | the subject named by THIS object instance's `<name>` property value (OPTIONAL, feature `prop-matchers`) | the principal's `sub` equals the concrete object's stored value for `<name>` (for an inherited value, the stored value on the ancestor that holds it, the "Declared Data Properties" section of {{RESTACT-OBJECTS}}) |
+| `prop:<name>` | the subject named by THIS object instance's `<name>` property value (OPTIONAL, feature `prop-matchers`) | the principal's `sub` equals the concrete object's stored value for `<name>` (for a value an advertised extension makes inherited, the stored value on the object that holds it) |
 | `readers:<path>` | any principal that may `read` the object at `<path>` (OPTIONAL, feature `readers-matchers`; verb policy only) | the object-level `read` decision for the concrete object at `<path>`, evaluated per request |
 
 The bound claim names are fixed so two implementations evaluate a policy identically; a server MAY
@@ -1062,11 +1075,12 @@ map a differently-named identity-provider claim onto these at the authentication
 matcher vocabulary above is normative.
 
 **Per-instance matchers.** `prop:<name>` is OPTIONAL (advertised as the `prop-matchers` feature)
-and resolves against the concrete object the access targets (for a value inherited through
-`inherit`, the ancestor that holds the value, the "Declared Data Properties" section of {{RESTACT-OBJECTS}}), so one declaration on a collection
+and resolves against the concrete object the access targets (for a value an advertised
+extension makes inherited, the stored value on the object that holds it), so one declaration on a collection
 gates each instance by that instance's own value (e.g. a letter's `body` readable only by the
 subject its `for` property names). It is meaningful only where an instance exists: a server
-supporting it MUST evaluate it in per-property ACLs and object-level policy, MUST treat a missing
+supporting it MUST evaluate it in object-level policy and in any rule an advertised extension sets for a single
+property, MUST treat a missing
 property, an anonymous principal, or an absent instance context as a non-match (fail closed), and
 MUST reject it in verb policy with `400`. The comparison is an exact, single-value subject match.
 
@@ -1079,16 +1093,16 @@ with `400` (`invalid-input`) and MUST NOT normalize it. A server supporting it:
 
 * MUST evaluate it per request, against current state, as the object-level `read` decision a
   data-plane `GET` of `<path>` by the same principal and the same credential would reach
-  (the "Prefix-inherited object policy" section of {{RESTACT-OBJECTS}}, {{path-scoped-tokens}}). A matcher admits the principal only if
+  ({{non-reader}}). A matcher admits the principal only if
   that `GET` would return the object.
 * MUST treat an absent object, or one the principal may not read, as a non-match. If the server
   cannot complete the evaluation (for example, its store is unavailable), it MUST fail the request
   with a server error (`5xx`) rather than treat the matcher as either a match or a non-match.
 * MUST accept it only in verb policy, and MUST reject it with `400` (`invalid-input`) in object
-  policy (`$policy`) and in per-property ACLs. This mirrors `prop:` being refused in verb policy.
-* MUST treat a `readers:` matcher found in object policy or in a per-property ACL, however it came
+  policy (`$policy`) and in a rule an advertised extension sets for a single property. This mirrors `prop:` being refused in verb policy.
+* MUST treat a `readers:` matcher found in object policy or in such a rule, however it came
   to be stored, as a non-match, and MUST NOT evaluate it. An object's `read` decision under the baseline
-  object policy (`$policy`, governing anchor, default) therefore never consults a `readers:`
+  object policy (`$policy`, a policy an advertised extension makes govern it, default) therefore never consults a `readers:`
   matcher, which rules out recursion there. An accessor verb's `execute` policy is not consulted
   by this matcher.
 
@@ -1182,10 +1196,8 @@ delegated request ({{delegated-tokens}}), and not a verb. Specifically:
   (`forbidden`; to a caller who may not read the object, the answer for an absent object,
   {{non-reader}}), and the write
   MUST change nothing. A caller that is not the owner receives that
-  refusal whatever value it sends. The exception is a `null` `$owner`. On a server that advertises
-  `put-null-removes` it MUST be refused `400` (`invalid-input`) whoever sends it
-  ({{representations}}), and on any other server it is refused as any `null` member is. Either
-  refusal depends on nothing stored, so it takes the place of the `403` ({{non-reader}}).
+  refusal whatever value it sends. The exception is a `null` `$owner`. It MUST be refused `400`
+  (`invalid-input`) whoever sends it ({{representations}}). That refusal depends on nothing stored, so it takes the place of the `403` ({{non-reader}}).
 * A `PUT …:verb/policy` follows {{simple-profile}}: an `owner` equal to the current owner is a
   no-op, and any other `owner` is refused.
 * No deployment, replacement, rollback, or verb-property write changes a verb's owner
@@ -1197,8 +1209,8 @@ owner when they run. If ownership could be reassigned, whoever wrote such code c
 principal as its owner and then trigger it, and that principal's authority would back code it never
 chose. The owner-made opt-in rule forbids exactly that. Sharing is unaffected: an owner lends access
 through policies ({{authz}}) without moving the owner identity. Deleting a resource lets anyone
-create a new one at its path, subject to the ancestor-creation rule (the "Object Binding" section of {{RESTACT-OBJECTS}}), which
-inherits nothing of the old one's ownership or code.
+create a new one at its path, subject to any creation rule an advertised extension adds, and the
+new resource inherits nothing of the old one's ownership or code.
 
 Because nothing can change hands, a resource whose owner can no longer authenticate cannot be
 managed by anyone else. A server MAY offer the operator recovery act of {{admin-reown}}, which is
@@ -1310,7 +1322,7 @@ minted, minting is refused outright, since an anonymous mint surface would colla
 rate limit into one shared bucket and an anonymous sub-token grants nothing an anonymous read could
 not already do directly. The server MUST verify, against its LIVE authorization state (never trusted
 from the request), that the calling principal can itself **read** `prefix` — the identical gate a
-data-plane read of that path would apply (the "Object Data Access" section of {{RESTACT-OBJECTS}}) — and MUST refuse `403` when it cannot;
+data-plane read of that path would apply ({{object-noun}}) — and MUST refuse `403` when it cannot;
 this is the load-bearing attenuation check, since everything downstream depends on the minted token
 never exceeding it. The minted token MUST be read-only (this profile defines no write-capable
 sub-token). `ttl_seconds`, when supplied, MUST be honored up to a server-defined ceiling and MUST be
@@ -1657,8 +1669,11 @@ claim a level it does not provide. From weakest to strongest:
   concurrency: a representation carries an `ETag` {{RFC7232}} (a strong tag over the RFC 8785 canonical form
   {{RFC8785}} of the caller-readable member map), a data-plane write (`PUT`, `PATCH` or
   `DELETE`) MAY carry `If-Match` / `If-None-Match`, and a precondition failure results in `412`. A
-  precondition on an action, including a data method an accessor action serves, is refused instead
-  (the "Object Data Access" section of {{RESTACT-OBJECTS}}, the "Active Properties (Accessor Verbs)" section of {{RESTACT-OBJECTS}}). At this level the precondition is **best-effort**: the check and the write are not
+  server MUST refuse an action request that carries `If-Match` or `If-None-Match` with `400`
+  (`invalid-input`) rather than ignore it, and the verb does not run, since an action's writes are
+  not one step that a precondition could guard. (Informative: this covers a data method that an
+  accessor action serves, as in the "Active Properties (Accessor Verbs)" section of
+  {{RESTACT-OBJECTS}}.) At this level the precondition is **best-effort**: the check and the write are not
   guaranteed to be one atomic compare-and-swap, so two concurrent writers MAY both pass `If-Match` and
   the later write wins (last-writer-wins under the precondition). A guaranteed atomic CAS — where at
   most one of two concurrent conditional writers succeeds — otherwise requires the **transactional**
@@ -1668,19 +1683,11 @@ claim a level it does not provide. From weakest to strongest:
   resource succeeds (the other receives `412`) even at the `conditional` level. The same guarantee
   covers a create-only write (`If-None-Match: *`): the existence check and the write are one atomic
   step, so of two concurrent create-only writers to the same resource at most one succeeds and the
-  other receives `412`. A server that also
-  advertises the `object-cas` feature additionally exposes this guarantee to verb code as a
-  per-property compare-and-swap on the object capability (a write conditioned on the property's
-  current value), letting a verb run a lost-update-free read-modify-write loop; both features are
-  optional and advertised, so a server that omits them remains conformant at the best-effort behavior
-  described above.
+  other receives `412`. The `atomic-conditional` feature is optional and advertised, so a server
+  that omits it remains conformant at the best-effort behavior described above. (Informative: the
+  `object-cas` feature of {{RESTACT-OBJECTS}} exposes the same guarantee to verb code.)
 * **atomic-invocation** — additionally, all data a single verb invocation mutates is atomic: it
-  commits on normal return and is discarded on trap or limit failure. At this level a server MUST
-  NOT admit the `object-cas` compare-and-swap within an invocation — the call MUST fail without
-  writing — and MUST NOT advertise the `object-cas` feature: a compare-and-swap commits against
-  committed state synchronously and therefore cannot join a buffered frame. A server MAY re-admit
-  it at this level only by committing the compare-and-swap atomically with the invocation's write
-  set.
+  commits on normal return and is discarded on trap or limit failure.
 * **transactional** — additionally, a same-server composition tree ({{composition}}) executes as one
   atomic, serializable transaction (mirroring the single shared budget); a conflict between
   concurrent invocations is resolved by aborting and optionally retrying one, and an unresolved
@@ -2117,7 +2124,8 @@ supports at that path in the `Allow` header field ({{RFC9110}}, Section 10.2.1).
 server does not support is a resource that does not exist, so `OPTIONS` on its path answers `404`
 like any other request to it; a client learns a verb's properties by asking about each one. A
 conformant server MUST publish a discovery document at `/.well-known/restact` describing the **optional features it supports**, its **consistency
-level** ({{conformance}}, {{consistency-txn}}), and its **object-binding mode** (the "Object Binding" section of {{RESTACT-OBJECTS}}),
+level** ({{conformance}}, {{consistency-txn}}), and its **object-binding mode** (`implicit` unless an advertised extension couples the planes, E8;
+{{conformance}}),
 and the verbs available to the caller — their kind (function/action), binding, declared capabilities and call
 graph, and accepted source languages; it SHOULD also advertise the limits that apply to each verb
 (carried in the verb's `capabilities`, below). The document is a JSON object and, at a minimum,

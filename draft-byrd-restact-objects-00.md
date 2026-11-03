@@ -292,8 +292,8 @@ policy governs, with `owner`/`prop:` matchers resolving against the object's own
 is a governing anchor supplies the WHOLE effective policy, with its `owner`/`prop:` matchers
 resolving against the ANCHOR's `$owner`/members — an unmarked ancestor policy governs only its own
 object and is skipped in this walk; (3) otherwise the omitted-policy defaults apply. A server that
-does not advertise the feature MUST ignore the `inherit` member (governance stays per-object) and
-round-trips it as an unknown member.
+does not advertise the feature ignores the `inherit` member, as the "Native representation" section
+of {{RESTACT}} requires.
 
 Under a governing anchor the effective policy governs descendants **absolutely**: a descendant's own
 `$owner` receives no exemption (so revoking a subject at the anchor revokes it everywhere beneath).
@@ -389,8 +389,9 @@ change the verb's owner or policy, and MUST NOT accept parameters that would.
 A server MAY support conditional requests on the verb-property plane (the "Verb properties (the program itself)" section of {{RESTACT}}) and its
 deployment profile (the "Verb declaration (deployment profile)" section of {{RESTACT}}), advertised via the `verb-conditional-requests` feature token
 (the "Discovery" section of {{RESTACT}}). It lets a client change a verb without silently overwriting a concurrent change,
-and create a verb without silently replacing one a concurrent deployer created. Without the token,
-a server MAY ignore these preconditions, and a client therefore cannot rely on them. (Informative:
+and create a verb without silently replacing one a concurrent deployer created. A server that does
+not advertise the token need not honour these preconditions (the "Verb properties (the program
+itself)" section of {{RESTACT}}). (Informative:
 the reference host honours `If-Match` on `PUT …:verb/code` whether or not it advertises the token.)
 
 **Per-property validators.** A server supporting this profile MUST give each mutable verb property
@@ -524,13 +525,21 @@ verb's writes as last-writer-wins per property rather than as one atomic invocat
 to a foreign object commits at the call rather than as part of the verb's bound-object transaction —
 so on a server advertising only `conditional`, a foreign `set-at` is NOT rolled back if the invoking
 verb later traps; only the verb's OWN bound-object writes (buffered and committed on success) are
-atomic with the invocation. An action's writes are therefore not one step that a precondition could
-guard, so a server MUST refuse an action request that carries `If-Match` or `If-None-Match` with
-`400` (`invalid-input`) rather than ignore it, and the verb does not run. A verb that needs a
-lost-update-free write makes it through its object capability instead (`object-cas`,
-the "Consistency" section of {{RESTACT}}). A server providing a transactional
-consistency level MAY make the whole tree atomic. Binary (non-UTF-8) property values are a reserved
-increment of the same interface.
+atomic with the invocation. A precondition on an action request is therefore refused (the
+"Consistency" section of {{RESTACT}}). A verb that needs a lost-update-free write makes it through
+its object capability instead (`object-cas`). A server providing a transactional consistency level
+MAY make the whole tree atomic. Binary (non-UTF-8) property values are a reserved increment of the
+same interface.
+
+A server that advertises both `atomic-conditional` (the "Consistency" section of {{RESTACT}}) and
+`object-cas` exposes the atomic compare-and-swap of `atomic-conditional` to verb code as a
+per-property compare-and-swap on the object capability, a write conditioned on the property's current value, so a verb can run a
+read-modify-write loop that loses no update. At the `atomic-invocation` level (the "Consistency"
+section of {{RESTACT}}) a server MUST NOT admit the `object-cas` compare-and-swap within an
+invocation — the call MUST fail without writing — and MUST NOT advertise the `object-cas` feature:
+a compare-and-swap commits against committed state synchronously and therefore cannot join a
+buffered frame. A server MAY re-admit it at the `atomic-invocation` level only by committing the
+compare-and-swap atomically with the invocation's write set.
 
 A server MUST evaluate a `remove` or `remove-at` call in the following order and return the error
 of the first step that fails. A call that fails removes nothing.
