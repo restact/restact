@@ -32,6 +32,8 @@ normative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
+informative:
+  RFC8126:
 
 --- abstract
 
@@ -504,7 +506,7 @@ new registry.
   `forbidden` and `forbidden-side-effect`, which {{RESTACT}} registers.
 * In the "REST:ACT Capability Interfaces" registry: `rest-act:plugin/llm` ({{llm}}).
 * A **"REST:ACT LLM Providers"** registry of the versioned wire-protocol identifiers an `llm`
-  connector names in `provider` ({{llm}}), registration policy Specification Required; initial entry
-  `anthropic-messages/v1`, in `registries/llm-providers.md`. A row pins the provider's wire format
-  at a fixed API version, so a changed format is a new identifier, never an edit to a registered
-  one.
+  connector names in `provider` ({{llm}}), registration policy Specification Required {{RFC8126}};
+  initial entry `anthropic-messages/v1`, in `registries/llm-providers.md`. A row pins the provider's
+  wire format at a fixed API version, so a changed format is a new identifier, never an edit to a
+  registered one.
