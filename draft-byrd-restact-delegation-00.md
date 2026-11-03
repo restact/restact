@@ -129,10 +129,13 @@ a sub-token and of a delegated token, whose refusals take precedence over the an
 a caller who may not read. E9 covers the delegation actor that the `identity` interface exposes
 ({{delegated-tokens}}).
 
-A requirement that also names a feature of another document, such as a lifecycle hook, a schedule,
-a secrets mount or deployment history, applies when the server advertises that feature too. A
-client does not assume any behavior of this document from a server that does not advertise its
-token.
+A requirement that also names a feature or mechanism of another document, such as a lifecycle
+hook, a schedule, a secrets mount or deployment history, binds every server that offers that
+feature or mechanism too. A server that offers a feature with a token advertises the token, and a
+requirement on a mechanism no token covers, such as a lifecycle hook outside the data-plane CRUD
+subset, binds every server that offers the mechanism (the "Extension specifications" section of
+{{RESTACT}}). A client does not assume any behavior of this document from a server that does not
+advertise its token.
 
 The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 {{RFC2119}} {{RFC8174}} when, and only when, they appear in all capitals, as shown here.
 
