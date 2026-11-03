@@ -295,6 +295,10 @@ E8:
 : Coupling the verb and data planes, so that a verb's binding depends on its object
   ({{object-noun}}, {{conformance}}).
 
+E9:
+: An identity value an extension exposes through the `identity` interface, other than the
+  runs-as-caller principal ({{caller-identity}}).
+
 Known extensions (informative): REST:ACT Presentation Verbs {{RESTACT-PRESENTATION}}, which defines
 presentation verbs, the `application/vnd.restact.ui+json` media type, and the UI catalog node
 registry, advertised by the `presentation-verbs` feature token.
