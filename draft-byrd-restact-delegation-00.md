@@ -191,7 +191,7 @@ a partial one.
 # Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`) {#path-scoped-tokens}
 
 Every bearer credential defined so far carries its principal's COMPLETE authority. A server MAY
-additionally support minting a deliberately **attenuated** sub-credential: confined to one object-path
+additionally support minting a deliberately attenuated sub-credential: confined to one object-path
 prefix, read-only, and short-lived. This is a NARROWING primitive — a sub-token MUST NOT confer any
 right its minting principal does not already hold (the "Authorization and Identity" section of {{RESTACT}}) — suited to delegating a minimal,
 temporary, read-only view of a subtree to an untrusted or semi-trusted context: a sandboxed
