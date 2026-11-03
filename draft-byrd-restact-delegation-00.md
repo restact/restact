@@ -120,8 +120,9 @@ server advertises it yet.
 The same section names one exception that reaches further. The rules of {{delegated-tokens}} for a
 server that implements delegated tokens but does not advertise `delegated-tokens`, because it
 cannot sign or because its operator has switched delegation off, also bind that server. A server
-that implements none of this document is still bound by the core's reservation of the paths under
-`/v1/tokens/` and of the `aud` value `restact-delegated`.
+that implements none of this document is still bound by the core's reservation of the paths
+`tokens/sub`, `tokens/grants` (and everything beneath it) and `tokens/exchange` under `/v1/`, and of
+the `aud` value `restact-delegated`.
 
 This document uses four of the extension points that section names. E1 is the operator act of
 {{admin-reown}}, and E4 is that act's withdrawal of a runs-as-owner opt-in. E3 covers the bounds of
