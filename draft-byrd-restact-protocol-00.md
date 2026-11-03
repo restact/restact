@@ -967,7 +967,7 @@ its `$policy` as a second request MUST merge them into a single creating write w
 advertised. The feature governs creation only — it applies no retroactive requirement to objects
 that already exist, and does not change reads, deletes, ownership ({{ownership}}), or policy management.
 
-## Optional JSON:API representation
+## Optional JSON:API representation {#optional-json-api-representation}
 
 A server MAY offer the JSON:API media type {{JSONAPI}} (`application/vnd.api+json`) as a
 content-negotiated alternative representation, in which child and verb paths are expressed as
