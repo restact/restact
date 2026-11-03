@@ -304,8 +304,8 @@ that feature's token:
 * the rules {{delegated-tokens}} sets for a server that implements delegated tokens but does not
   advertise `delegated-tokens`;
 * the rule that a server that implements targeted invalidation but does not advertise
-  `targeted-invalidation` emits neither of the response header fields that feature defines
-  (the "The read set of an invocation" section of {{RESTACT-EVENTS}}).
+  `targeted-invalidation` emits neither of the response header fields that feature defines, which
+  this section reserves (below).
 
 A server that offers anything an extension defines, whether an endpoint, a verb, a capability
 function, a request parameter or member, a response member, a header field, an error code or a
@@ -483,7 +483,7 @@ functions, the others as actions. A server MUST validate a verb name at
 deployment and reject one outside this grammar with `400`, so an out-of-grammar name can never reach
 the discovery document.
 
-An **event** is a named message published on a **topic**, which is an object path; {{RESTACT-EVENTS}}
+An **event** is a named message published on a **topic**, which is usually an object path; {{RESTACT-EVENTS}}
 defines how events are published and delivered.
 
 **Names the server keeps.** The names `onCreate`, `onChange`, `onDelete`, and `gap` are reserved for

@@ -454,7 +454,7 @@ binding a topic or a time to a target verb) are server-defined; a server that ad
 # Security Considerations {#events-security}
 
 * **Autonomous execution.** Hooks, subscriptions and schedules run without a connected client, so
-  an event storm or a runaway schedule spends its registrant's resources with no one watching. The
+  an event storm or a runaway schedule spends its registrant's resources. The
   "Security Considerations" section of {{RESTACT}} bounds every server-initiated invocation by its
   registrant's quota and the per-invocation limits.
 * **Disclosure through subscriptions.** An event carries metadata (that an object exists, when it
