@@ -310,6 +310,10 @@ E8:
 : Coupling the verb and data planes, so that a verb's binding depends on its object
   ({{object-noun}}, {{conformance}}).
 
+E9:
+: Exposing through the `identity` interface an identity value other than the runs-as-caller
+  principal ({{caller-identity}}).
+
 This document reserves the following names, each for the meaning that this document, or the
 extension that defines it, gives it:
 
