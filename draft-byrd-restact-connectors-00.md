@@ -116,15 +116,15 @@ owner-only `$policy` established in its creating write, so it is never world-rea
 **Failure.** When the backend cannot be reached, the server MUST refuse with `503` (`restact_code`
 `unavailable`) and MUST NOT fall back to storing the value.
 
+**`null` members.** On a mount path the reserved members keep their rules: a server MUST refuse
+`"value": null` with `400` (`invalid-input`), `version` stays refused on every client write, `null`
+included, and a server MUST refuse a `PUT` that carries `value` together with a `null` member. On a
+server that also advertises `put-null-removes`, a `"$policy": null` member on a mount path would
+leave a reference without the policy it must carry, and the server refuses it with `422`
+(`invalid-input`).
+
 **Discovery.** A server supporting this profile MUST advertise `secrets-management`; absent it, a
 client MUST NOT assume a mount exists, and MUST treat a `value` member as ordinary data.
-
-On a secrets-mount path ({{secrets-mount}}) the mount's reserved members keep their rules: a server
-MUST refuse `"value": null` with `400` (`invalid-input`), `version` stays refused on every client
-write, `null` included, and a server MUST refuse a `PUT` that carries `value` together with a `null`
-member.
-
-* on a secrets-mount path ({{secrets-mount}}), with `422` (`invalid-input`);
 
 # The mediated outbound call (OPTIONAL, feature `mediated-egress`) {#mediated-egress}
 
@@ -146,6 +146,11 @@ does not carry its own `$policy` — an inherited one is never a use-grant — o
 `delete` matcher lists are not each exactly `["owner"]`, since those members ARE the capability. A
 server MAY additionally declare a prefix under which connectors are created and refuse a creating
 write there that is not born so governed.
+
+On a server that also advertises `put-null-removes`, a `"$policy": null` member under a prefix where
+the server requires a connector to be born governed would leave a connector without the policy it
+must carry, and the server refuses it as it refuses a creating write there that carries no
+`$policy`.
 
 **Authorization.** The call executes as the principal the server's own identity chain resolved for
 the inbound request; the embedder's handler MUST NOT be able to name a principal. An anonymous
@@ -193,9 +198,6 @@ protect, rather than send one it could not recover if echoed. Every call, includ
 SHOULD be audited by reference PATH — never by value, and never by value length.
 
 **Discovery.** A server supporting this profile MUST advertise `mediated-egress`.
-
-* under a prefix where the server requires a connector to be born governed ({{mediated-egress}}),
-  with the refusal it gives a creating write there that carries no `$policy`;
 
 # Model Completion (OPTIONAL, feature `llm-connector`) {#llm}
 
@@ -449,6 +451,11 @@ provider, the model, the metering tier, the token counts, and the reconciled fig
 estimate flag. Neither an audit record nor a ledger row ever carries the prompt or the completion:
 they record that a call happened and what it cost, not what was said.
 
+**The interface.** The `llm` interface of the WIT package `rest-act:plugin` (the "Guest Contract
+(WIT package `rest-act:plugin`)" section of {{RESTACT}}) declares
+`complete(completion-request) -> result<completion, invocation-error>` (feature `llm-connector`,
+gated): one bounded, text-only model completion through a connector object.
+
 **Discovery.** A server that implements the `llm` interface and can place a mediated credential (a
 secrets mount in service and a destination allowlist configured, {{mediated-egress}}) MUST advertise
 `llm-connector`. The token is independent of `mediated-egress`: a server can offer the mediated call
@@ -460,10 +467,6 @@ reports `networkAccess` `"outbound"` in its descriptor (the "Discovery" section 
 calls the server itself makes through connector objects, never a socket the verb holds, and lists
 `rest-act:plugin/llm` among its `interfaces`. Its reported `world` MAY be the one it would target
 without `llm`.
-
-* `llm` — `complete(completion-request) -> result<completion, invocation-error>` (feature
-  `llm-connector`, gated; one bounded, text-only model completion through a connector object;
-  {{llm}}).
 
 # Security Considerations {#connectors-security}
 
