@@ -84,8 +84,8 @@ changed an object. A server advertises each feature with its own token.
 # Introduction {#delegation-introduction}
 
 In REST:ACT {{RESTACT}} a request carries its principal's whole authority, and a resource's owner
-never changes. This document defines optional features that change one of those facts, each under
-its own feature token:
+never changes. This document defines optional features, each under its own feature token, that
+change one of those facts or record who acted:
 
 * an operator act that reassigns the owner of resources a former owner can no longer manage
   ({{admin-reown}});

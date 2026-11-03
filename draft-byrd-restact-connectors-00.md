@@ -471,7 +471,7 @@ affinity, reach, or bounds) carries the code the server uses for that rule on a 
 A server SHOULD audit every call as {{mediated-egress}} describes, adding the connector's kind and
 provider, the model, the metering tier, the token counts, and the reconciled figure with its
 estimate flag. Neither an audit record nor a ledger row ever carries the prompt or the completion:
-they record that a call happened and what it cost, not what was said.
+they record that a call happened and what it cost.
 
 **The interface.** The `llm` interface of the WIT package `rest-act:plugin` has one function,
 `complete(completion-request) -> result<completion, invocation-error>` (feature `llm-connector`,

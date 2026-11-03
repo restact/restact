@@ -310,8 +310,8 @@ that feature's token:
 A server that offers anything an extension defines, whether an endpoint, a verb, a capability
 function, a request parameter or member, a response member, a header field, an error code or a
 behavior, MUST advertise the extension's feature token that covers it in discovery ({{discovery}}).
-A server therefore cannot offer an extension's feature while staying outside that extension's
-requirements, and a client that sees the feature in use can check discovery for its token.
+So a server that offers an extension's feature is bound by that extension's requirements, and a
+client that sees the feature in use can check discovery for its token.
 
 A requirement that an extension places on a mechanism that none of its feature tokens covers binds
 every server that offers that mechanism, whatever it advertises.
