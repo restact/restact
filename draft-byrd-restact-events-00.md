@@ -448,6 +448,10 @@ binding a topic or a time to a target verb) are server-defined; a server that ad
 
 # Security Considerations {#events-security}
 
+* **Autonomous execution.** Hooks, subscriptions and schedules run without a connected client, so
+  an event storm or a runaway schedule spends its registrant's resources with no one watching. The
+  "Security Considerations" section of {{RESTACT}} bounds every server-initiated invocation by its
+  registrant's quota and the per-invocation limits.
 * **Disclosure through subscriptions.** An event carries metadata (that an object exists, when it
   changed, and who changed it) and may carry content a verb published. A verb subscription is a
   standing delivery channel with no lifetime bound, so a server MUST read-gate it against its
@@ -458,11 +462,18 @@ binding a topic or a time to a target verb) are server-defined; a server that ad
   read-gated against its registrant ({{events}}).
 * **Forged events.** Publishing needs no authority over the topic, so any verb that may publish can
   reach any topic it can address, and the topic's readers act on what arrives. A server therefore
-  keeps the lifecycle and gap names to itself and attests the publisher of every event
-  ({{event-publish}}). A client that acts on an event's content checks `$publisher` first, and a
+  keeps the lifecycle and gap names to itself (the "Grammar" section of {{RESTACT}}) and attests the
+  publisher of every event ({{event-publish}}). A client that acts on an event's content checks `$publisher` first, and a
   verb that consumes events through its input remembers that its input can come from any caller
   its execute policy admits.
 
 The security considerations of {{RESTACT}} apply.
 
 # IANA Considerations {#events-iana}
+
+This document requests the following registrations in registries that {{RESTACT}} creates. It
+creates no registry.
+
+* In the "REST:ACT Feature Tokens" registry: the tokens in the table of {{events-relationship}},
+  with `events` registered as reserved.
+* In the "REST:ACT Capability Interfaces" registry: `rest-act:plugin/event` ({{event-publish}}).
