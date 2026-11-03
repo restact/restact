@@ -288,8 +288,8 @@ E6:
   {{non-reader}}).
 
 E7:
-: Serving a data-plane method on an object through a verb, whose policy then governs that method
-  ({{object-noun}}).
+: Serving a data-plane method on an object through a defined accessor verb, whose policy then
+  governs that method, or through a mediation an extension defines ({{object-noun}}).
 
 E8:
 : Coupling the verb and data planes, so that a verb's binding depends on its object
