@@ -1142,8 +1142,8 @@ access is denied.
 
 **Attenuation never escapes a `deny` rule.** Several mechanisms in this document run code under an
 authority derived from a principal by keeping only its subject and dropping its roles, groups,
-scopes, and claims: a server-initiated invocation under its registrant (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}), which includes
-lifecycle hooks, schedules, and verb subscriptions (the "Verb subscriptions (OPTIONAL, feature `verb-subscriptions`)" section of {{RESTACT-EVENTS}}); a verb that runs as its
+scopes, and claims: a server-initiated invocation under its registrant ({{exec-identity}}), such as
+the lifecycle hooks, schedules, and verb subscriptions of {{RESTACT-EVENTS}}; a verb that runs as its
 owner ({{exec-identity}}); and a path-scoped sub-token ({{path-scoped-tokens}}). On a server that
 accepts `deny` rules, dropping those attributes could widen access, because a `deny` rule keyed on a
 matcher the attenuated principal no longer carries would stop matching. Such a server MUST treat
