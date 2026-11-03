@@ -1,11 +1,14 @@
 name: render
 on:
   push:
+    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
 jobs:
   render:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -16,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: gem install kramdown-rfc -v 1.7.43
-      - run: pip install xml2rfc==3.34.1
-      - run: ./render-draft.sh
-      - run: ./render-draft.sh draft-byrd-restact-presentation-00.md
+      - run: pip install xml2rfc==3.34.1 pyyaml==6.0.2
+      - run: for d in draft-*.md; do ./render-draft.sh "$d"; done
       - run: python3 .github/scripts/check-links.py
+      - run: python3 .github/scripts/check-xrefs.py
