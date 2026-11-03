@@ -233,7 +233,7 @@ A REST:ACT server is a tree of objects addressed by path. Each object has:
 The path hierarchy is a **single-inheritance** chain: invoking a verb on `/a/b/c` resolves the
 verb by searching `c`, then `b`, then `a`, then the root, and runs the first definition found,
 bound to `c` ({{resolution}}). A verb is itself an object and therefore has its own properties,
-addressed recursively ({{addressing}}).
+addressed as `/obj:verb/<property>` ({{addressing}}).
 
 # Conformance and Feature Discovery {#conformance}
 
@@ -357,6 +357,10 @@ E9:
 : Exposing through the `identity` interface an identity value other than the runs-as-caller
   principal ({{caller-identity}}).
 
+E10:
+: A path deeper than a verb property: a `/name` segment after `/obj:verb/<property>`, or a second
+  `:verb` segment ({{grammar}}).
+
 This document reserves the following names, each for the meaning that this document, or the
 extension that defines it, gives it:
 
@@ -455,15 +459,18 @@ request path is always matched literally against deployed patterns ({{resolution
 re-interpreted as a pattern, so `%7Bid%7D` in a request addresses the literal object `{id}` and can
 never shadow a `{id}` wildcard definition. Name comparison is case-sensitive.
 
-The grammar is **recursive**: because a verb is an object, a `:verb` segment MAY be followed by
-further `/name` and `/name:verb` segments addressing the verb's properties and the verbs of those
-properties. Examples:
+Because a verb is an object, a `:verb` segment MAY be followed by one `/name` segment that
+addresses a property of the verb ({{verb-properties}}). A path that goes further, with another
+`/name` segment after a verb property or a second `:verb` segment, is an extension point (E10,
+{{extensions}}). Unless an advertised extension defines such a path, a server MUST answer a path
+with a second `:verb` segment with `501` (`unsupported-feature`), and a path with a further `/name`
+segment after a verb property with `404` (`not-found`), never `405`, once the request has passed
+authentication and authorization ({{authz}}). Examples:
 
 ~~~
 /animals/dogs/fido             the object 'fido'
 /animals/dogs/fido:noise       the verb 'noise' (bare form = invoke)
 /animals/dogs/fido:noise/code  the 'code' property of the verb
-/animals/dogs/fido:noise/code:compile   invoke 'compile' on the code
 /:bulkImport                   an unbound verb on the service root
 ~~~
 

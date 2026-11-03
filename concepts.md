@@ -119,7 +119,8 @@ header naming where it is defined.
 ### The grammar is recursive
 `:verb` and `/<property>` **compose** with no new syntax — a verb is an object, its properties
 are objects, and so on. One parse rule (`segment = name [":" verb] / ":" verb`, never empty,
-applied left-to-right) generates the whole space:
+applied left-to-right) can spell paths of any depth, but the core gives meaning only down to
+`/obj:verb/<property>`. An extension could define deeper forms such as these (none does today):
 
 ```
 /fido:bark/code:compile     invoke `compile` on bark's code
@@ -128,8 +129,9 @@ applied left-to-right) generates the whole space:
 /fido:bark/meta:seal        mark the verb final / non-overridable
 ```
 
-These deeper forms are **optional conventions** a host MAY support and advertise; the core only
-defines the recursive grammar. Simple cases never go past `/obj:verb`.
+These deeper forms are an **extension point**: the core addresses paths down to
+`/obj:verb/<property>`, and a host MAY serve a deeper form only where an extension it advertises
+defines one. Simple cases never go past `/obj:verb`.
 
 ### Relationship to Google AIP-136
 The `:verb` convention is adopted **verbatim from Google AIP-136** (custom methods): the colon,
