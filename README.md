@@ -202,9 +202,9 @@ distribution belong to those platforms, and their standard interface sets are la
 
 The Model Context Protocol standardizes how an AI application discovers and calls the tools a
 server's author exposes. REST:ACT standardizes how a caller installs a new verb. The two compose:
-verbsmith serves a host's verbs as MCP tools and its objects as MCP resources, so an agent can
-deploy a verb and call it in one session. Prompts and a session model are part of MCP and
-outside REST:ACT.
+the `restact mcp` bridge serves a host's verbs as MCP tools and its objects as MCP resources, so
+an agent can deploy a verb and call it in one session. Prompts and a session model are part of
+MCP and outside REST:ACT.
 
 The draft draws on OData, AIP-136, JSON:API and the Component Model.
 
@@ -220,24 +220,14 @@ The shared budget stops at a server boundary. Preventing call loops across serve
 How a verb's writes commit, per key or all at once per call, is advertised per server rather than mandated. The specification is a `-00` draft with
 one implementation.
 
-## Demos and projects
+## Demos
 
 Demos in the restactd repository:
 
 - [`DEMO.md`](https://github.com/stackumi/restactd/blob/main/DEMO.md): an agent writes and deploys a
   verb over MCP against a book library.
-- [`demo/tabularasa`](https://github.com/stackumi/restactd/tree/main/demo/tabularasa): a
-  presentation-verb application.
 - The built-in site's demo page, at `/demos.html` when the server runs with `RESTACT_BUILTIN_SITE=1`
   (`make docker-run` sets it).
-
-<!-- TODO(stackumi/restact#2): hosted demos and recordings -->
-*Hosted demos will be listed here.*
-
-Projects built with REST:ACT:
-
-<!-- TODO(stackumi/restact#2): public projects built on REST:ACT -->
-*No public projects are listed yet.*
 
 ## Specification documents
 
@@ -261,8 +251,8 @@ The registries' registration policy is in [`registries/README.md`](registries/RE
 - [`restact-conformance`](https://github.com/stackumi/restactd/blob/main/conformance/README.md): a
   black-box test runner for any server, pointed at it with `RESTACT_BASE_URL`. It skips the checks
   for features the server does not advertise.
-- [verbsmith](https://github.com/stackumi/restactd/blob/main/mcp/README.md): the MCP bridge that
-  serves a host's verbs as tools.
+- [`restact mcp`](https://github.com/stackumi/restactd/blob/main/cli/docs/mcp/README.md): the MCP
+  bridge in the `restact` client, which serves a host's verbs as tools.
 - [`restact-sdk`](https://github.com/stackumi/restactd/tree/main/sdk/rust): a Rust crate for writing
   verbs.
 - [Agent plugins](https://github.com/stackumi/restactd/blob/main/plugins/README.md): skills that
