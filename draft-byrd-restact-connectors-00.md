@@ -113,10 +113,7 @@ A secrets mount serves a `PUT` on a mount path by passing its `value` member to 
 the server without storing it. That is extension point E7 of the "Extension specifications"
 section of {{RESTACT}}, and the object's own policy still governs the `PUT`.
 
-The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT",
-"RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as
-described in BCP 14 {{RFC2119}} {{RFC8174}} when, and only when, they appear in all capitals, as
-shown here.
+{::boilerplate bcp14-tagged}
 
 # The mediated secrets mount (OPTIONAL, feature `secrets-management`) {#secrets-mount}
 

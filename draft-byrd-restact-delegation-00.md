@@ -138,7 +138,7 @@ subset, binds every server that offers the mechanism (the "Extension specificati
 {{RESTACT}}). A client does not assume any behavior of this document from a server that does not
 advertise its token.
 
-The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 {{RFC2119}} {{RFC8174}} when, and only when, they appear in all capitals, as shown here.
+{::boilerplate bcp14-tagged}
 
 # Operator ownership recovery (OPTIONAL, feature `admin-reown`) {#admin-reown}
 

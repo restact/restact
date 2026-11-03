@@ -121,7 +121,7 @@ delivery or a scheduled firing) runs under the authority of the principal that r
 attenuated as the "Execution identity" section of {{RESTACT}} sets for such invocations, the
 extension point that the "Extension specifications" section of {{RESTACT}} names E2.
 
-The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 {{RFC2119}} {{RFC8174}} when, and only when, they appear in all capitals, as shown here.
+{::boilerplate bcp14-tagged}
 
 # Events, Triggers, and Scheduling {#events}
 
