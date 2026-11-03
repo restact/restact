@@ -171,8 +171,8 @@ write there that is not born so governed.
 
 On a server that also advertises `put-null-removes`, a `"$policy": null` member under a prefix where
 the server requires a connector to be born governed would leave a connector without the policy it
-must carry. The server refuses it, as the "Native representation" section of {{RESTACT}} requires,
-in the same way as it refuses a creating write there that carries no `$policy`.
+must carry. The server refuses it in the same way as it refuses a creating write there that
+carries no `$policy`.
 
 **Authorization.** The call executes as the principal the server's own identity chain resolved for
 the inbound request; the embedder's handler MUST NOT be able to name a principal. An anonymous
