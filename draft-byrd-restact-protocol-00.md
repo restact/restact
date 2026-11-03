@@ -2982,8 +2982,9 @@ component targets to declare its capability manifest. The package comprises:
   `object-self-path`) and `remove`/`remove-at` (feature `object-remove`) ({{object-data}}).
 * `event` — `publish(topic, name, data) -> result<_, invocation-error>` (feature
   `event-subscriptions`, gated; `data` is empty or a JSON object; {{event-publish}}).
-* `llm` — one model completion through a connector object, specified in {{RESTACT-CONNECTORS}}
-  (feature `llm-connector`).
+* `llm` — `complete(completion-request) -> result<completion, invocation-error>` (feature
+  `llm-connector`, gated; one bounded, text-only model completion through a connector object;
+  {{RESTACT-CONNECTORS}}).
 
 The `object` interface declares the two removal functions as follows:
 

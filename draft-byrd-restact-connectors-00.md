@@ -453,10 +453,11 @@ provider, the model, the metering tier, the token counts, and the reconciled fig
 estimate flag. Neither an audit record nor a ledger row ever carries the prompt or the completion:
 they record that a call happened and what it cost, not what was said.
 
-**The interface.** The `llm` interface of the WIT package `rest-act:plugin` (the "Guest Contract
-(WIT package `rest-act:plugin`)" section of {{RESTACT}}) declares
+**The interface.** The `llm` interface of the WIT package `rest-act:plugin` has one function,
 `complete(completion-request) -> result<completion, invocation-error>` (feature `llm-connector`,
-gated): one bounded, text-only model completion through a connector object.
+gated): one bounded, text-only model completion through a connector object. The "Guest Contract
+(WIT package `rest-act:plugin`)" section of {{RESTACT}} lists it with the package's other
+interfaces.
 
 **Discovery.** A server that implements the `llm` interface and can place a mediated credential (a
 secrets mount in service and a destination allowlist configured, {{mediated-egress}}) MUST advertise
