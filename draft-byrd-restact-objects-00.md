@@ -34,6 +34,16 @@ normative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
+  RESTACT-EVENTS:
+    title: "REST:ACT Events"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-10
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-events-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-events-00.md
 informative:
   RESTACT-CONNECTORS:
     title: "REST:ACT Connectors"
@@ -238,7 +248,7 @@ verb the caller could not have removed directly.
 **Ancestor creation.** Under a coupled mode, or on a server that advertises
 `object-policy-inheritance`, an object's ancestors carry authority over it: definitions bound on
 an ancestor resolve for it (the "Verb Resolution and Inheritance" section of {{RESTACT}}), lifecycle hooks bound there observe its writes
-(the "Events, Triggers, and Scheduling" section of {{RESTACT}}), and a governing anchor governs its policy ({{object-policy-inheritance}}). Such a
+(the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}), and a governing anchor governs its policy ({{object-policy-inheritance}}). Such a
 server, when it has authentication configured, MUST refuse a write that would create an object
 while any object stored below the new object's path is owned by a principal other than the
 principal the write would record as the new object's owner, with `409` (`ancestor-claim`). An
@@ -384,7 +394,7 @@ executable or source cannot be retrieved, the server MUST fail the request rathe
 Because a rollback IS a code replacement, it is authorized identically to `PUT …:verb/code`
 (the "Verb properties (the program itself)" section of {{RESTACT}}) — including the runs-as-owner and, where supported, invoker-grant
 (the "Caller Identity" section of {{RESTACT}}) restriction to the owner, and the lifecycle-hook restriction to the
-owner (the "Events, Triggers, and Scheduling" section of {{RESTACT}}) — except that, under a coupled object-binding mode
+owner (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) — except that, under a coupled object-binding mode
 ({{object-binding}}), a server MUST exempt rollback from that mode's ancestor-ownership
 requirement, since a rollback can only rebind code to a hash triple already recorded in the
 route's own history, named by an exact expected echo, and therefore never introduces code the
@@ -460,7 +470,7 @@ bound to, through a gated `object` capability interface the verb imports:
   principal (so a verb executing under runs-as-owner reads the object it was addressed at, not its
   owner's), and under composition each frame MUST observe its OWN bound object rather than its
   caller's. Where a server dispatches an invocation the caller did not name — a representation
-  accessor ({{active-properties}}) or a lifecycle hook (the "Events, Triggers, and Scheduling" section of {{RESTACT}}) — the value is the concrete
+  accessor ({{active-properties}}) or a lifecycle hook (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) — the value is the concrete
   object dispatched for, respectively the requested object and the mutated one. It is a pure read
   disclosing only what the caller supplied in the request URL, so it grants no authority and a
   `function` verb MAY call it.

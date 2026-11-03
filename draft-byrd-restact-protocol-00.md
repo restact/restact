@@ -120,6 +120,16 @@ informative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-objects-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-objects-00.md
+  RESTACT-EVENTS:
+    title: "REST:ACT Events"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-10
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-events-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-events-00.md
 
 --- abstract
 
@@ -295,7 +305,7 @@ that feature's token:
   advertise `delegated-tokens`;
 * the rule that a server that implements targeted invalidation but does not advertise
   `targeted-invalidation` emits neither of the response header fields that feature defines
-  ({{read-set-headers}}).
+  (the "The read set of an invocation" section of {{RESTACT-EVENTS}}).
 
 A server that offers anything an extension defines, whether an endpoint, a verb, a capability
 function, a request parameter or member, a response member, a header field, an error code or a
@@ -356,10 +366,10 @@ extension that defines it, gives it:
 * the verb names `get`, `list`, `create`, `update`, `set` and `delete`, and the verb names that
   {{grammar}} reserves for lifecycle hooks;
 * the verb property names `history` and `rollback` ({{verb-properties}});
-* the event names `onCreate`, `onChange`, `onDelete` and `gap` ({{event-publish}}).
+* the event names `onCreate`, `onChange`, `onDelete` and `gap` (the "Publishing events" section of {{RESTACT-EVENTS}}).
 
 This document reserves the response header fields `Restact-Read-Set` and `Restact-Read-Set-Coarse`
-({{read-set-headers}}). A server MUST NOT emit either unless it advertises `targeted-invalidation`.
+(the "The read set of an invocation" section of {{RESTACT-EVENTS}}). A server MUST NOT emit either unless it advertises `targeted-invalidation`.
 
 A server MUST NOT give a reserved name any other meaning, whether or not it advertises the
 extension that defines the name. This rule binds what the server itself does with the name.
@@ -465,12 +475,19 @@ noun, MUST match the `verb` production above (`lalpha *( ALPHA / DIGIT )`, i.e. 
 SHOULD NOT contain prepositions. The names `get`, `list`, `create`, `update`, `set`, and `delete` are
 **reserved for representation accessors** (the "Active Properties (Accessor Verbs)" section of {{RESTACT-OBJECTS}}), and any name that begins with `on`
 followed by an uppercase letter (e.g. `onCreate`, `onChange`, `onDelete`, `onEnter`, but not
-`onboardUser`) is **reserved for lifecycle hooks** ({{events}}); an application verb MUST NOT use a
+`onboardUser`) is **reserved for lifecycle hooks** (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}); an application verb MUST NOT use a
 reserved name, and a server accepts the deployment of a verb under a reserved name only as the
 accessor or hook that name denotes, with the kind that role requires: `get` and `list` as
 functions, the others as actions. A server MUST validate a verb name at
 deployment and reject one outside this grammar with `400`, so an out-of-grammar name can never reach
 the discovery document.
+
+**Names the server keeps.** The names `onCreate`, `onChange`, `onDelete`, and `gap` are reserved for
+events the server publishes itself. A server MUST refuse a verb's attempt to publish an event with
+one of these names with `403` `forbidden`, whether or not it auto-publishes lifecycle events, so
+that on every topic an event carrying one of them came from the server. A verb that wants clients
+to refresh what they show publishes an ordinary name; the presentation verbs extension
+{{RESTACT-PRESENTATION}} uses `invalidate` for that.
 
 ## The three addressing forms
 
@@ -508,7 +525,7 @@ unless an advertised extension couples the verb and data planes ({{extensions}},
 
 A `PUT` is one write however many members it carries. The server authorizes and applies it as a
 whole, and it is one mutation to anything that observes writes, such as events and lifecycle hooks
-({{events}}) and provenance ({{provenance-facet}}). If any member is refused, the server MUST refuse the whole `PUT`
+(the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) and provenance ({{provenance-facet}}). If any member is refused, the server MUST refuse the whole `PUT`
 and MUST NOT write any of it.
 
 ## Verb invocation (the bare verb) {#taxonomy}
@@ -879,13 +896,6 @@ a default policy. Replacing the code of a verb deployed
 runs-as-owner — or setting `runs_as=owner` on a replacement — is making the owner's opt-in
 ({{exec-identity}}) and MUST be performed by the owner.
 
-Likewise, replacing the code of a lifecycle hook ({{events}}), which runs under its owner's
-authority, MUST be performed by the owner, through every interface (`PUT …:verb/code`, rollback, and
-re-registration): an authenticated non-owner receives `403`, whatever `$policy` grants (an
-unauthenticated caller receives `401`, and a non-owner re-registration carrying `exec` is refused
-`400` first, as above). This rule applies to every server advertising `lifecycle-hooks` and is not
-gated on any delegation token.
-
 A replacement by the owner through any of those interfaces also resumes a hook that an operator's
 ownership recovery paused ({{admin-reown}}).
 
@@ -1131,8 +1141,8 @@ access is denied.
 
 **Attenuation never escapes a `deny` rule.** Several mechanisms in this document run code under an
 authority derived from a principal by keeping only its subject and dropping its roles, groups,
-scopes, and claims: a server-initiated invocation under its registrant ({{events}}), which includes
-lifecycle hooks, schedules, and verb subscriptions ({{verb-subscriptions}}); a verb that runs as its
+scopes, and claims: a server-initiated invocation under its registrant (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}), which includes
+lifecycle hooks, schedules, and verb subscriptions (the "Verb subscriptions (OPTIONAL, feature `verb-subscriptions`)" section of {{RESTACT-EVENTS}}); a verb that runs as its
 owner ({{exec-identity}}); and a path-scoped sub-token ({{path-scoped-tokens}}). On a server that
 accepts `deny` rules, dropping those attributes could widen access, because a `deny` rule keyed on a
 matcher the attenuated principal no longer carries would stop matching. Such a server MUST treat
@@ -1206,7 +1216,7 @@ delegated request ({{delegated-tokens}}), and not a verb. Specifically:
   ({{deployment}}).
 
 The reason is the authority an owner lends. A lifecycle hook runs under its owner's authority
-({{events}}), and a runs-as-owner verb under its owner's ({{exec-identity}}); both resolve the
+(the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}), and a runs-as-owner verb under its owner's ({{exec-identity}}); both resolve the
 owner when they run. If ownership could be reassigned, whoever wrote such code could name another
 principal as its owner and then trigger it, and that principal's authority would back code it never
 chose. The owner-made opt-in rule forbids exactly that. Sharing is unaffected: an owner lends access
@@ -1239,7 +1249,7 @@ server that offers it:
   ({{exec-identity}}) and any other owner-made grant of authority or visibility the verb carries,
   and MUST pause the verb if it is a lifecycle hook. Nothing then runs with the new owner's
   authority until the new owner opts in with their own credential;
-* MUST NOT move registrations (schedules and subscriptions, {{events}}), which run under their
+* MUST NOT move registrations (schedules and subscriptions, the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}), which run under their
   registrant's authority; MUST NOT fire lifecycle hooks or publish events for the change of owner
   itself; and SHOULD NOT move a slot of a secrets mount (the "The mediated secrets mount (OPTIONAL, feature `secrets-management`)" section of {{RESTACT-CONNECTORS}}), whose credential the
   old owner supplied.
@@ -1277,7 +1287,7 @@ declared ({{capabilities}}), and the target objects' policies. Consequently a ve
 the caller could not do directly, and nothing it did not declare. The compute cost of an
 invocation is attributed to the caller.
 
-A **server-initiated** invocation (a trigger or schedule; {{events}}) has no request caller and
+A **server-initiated** invocation (a trigger or schedule; the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) has no request caller and
 instead runs with the attenuated authority of the principal who **registered** it. The social-media
 case — a profile owner's verb running when a visitor interacts — is exactly this: it is a trigger
 registered by the owner, so it runs with the *owner's* attenuated authority (never the visitor's),
@@ -1593,7 +1603,7 @@ through the ordinary verb path and a server MUST NOT hand them the raw delegated
 * An object created under delegation is owned by the subject.
 * A deployment or rollback made under delegation SHOULD record `deployedVia` (the actor id) beside
   `deployedBy` (the "Deployment history and rollback (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}). The grant id MUST NOT appear in a history representation.
-* The auto-published event payload ({{event-publish}}) carries an `actor` member when the mutation
+* The auto-published event payload (the "Publishing events" section of {{RESTACT-EVENTS}}) carries an `actor` member when the mutation
   ran under delegation; event names are unchanged.
 
 **Secret values stay the user's to type.** On a server that also advertises `secrets-management`
@@ -1747,341 +1757,6 @@ enumerate other callers' operations.
 evicted; an evicted id reads as `404`. A server SHOULD retain a completed operation long enough for
 the initiating client to retrieve its result at least once.
 
-# Events, Triggers, and Scheduling {#events}
-
-Beyond client-initiated invocation, a server MAY support **server-initiated** invocation, running a
-verb in response to an event or a schedule. This entire section is OPTIONAL; a server that does not
-support it remains conformant.
-
-An **event** is a message with a name and payload, associated with a **topic**, where a topic is an
-object path: events concerning `/rooms/tavern` are published on that path. A verb MAY publish an
-event through a host capability ({{capabilities}}); publishing is the only new primitive —
-everything that *handles* an event is an ordinary verb. There are three handling mechanisms, each
-reusing existing constructs:
-
-* **Lifecycle hooks** are reserved verb names that begin with `on` followed by an uppercase
-  letter (for example `onCreate`, `onDelete`, `onChange`, `onEnter`). When a server performs the corresponding operation on an
-  object, it invokes that object's hook verb if one is defined, resolved up the inheritance chain
-  ({{resolution}}) — exactly as accessor verbs (the "Active Properties (Accessor Verbs)" section of {{RESTACT-OBJECTS}}) mediate data access. A server
-  MAY support the **data-plane CRUD subset** of lifecycle hooks independently of the rest of this
-  section, advertised by the `lifecycle-hooks` feature token. A server that advertises it MUST treat
-  `onCreate`, `onChange`, and `onDelete` as reserved verb names that MUST be actions ({{taxonomy}}), and
-  MUST, after a data-plane mutation on an object path commits, invoke that object's matching hook if
-  one resolves and its registrant may read the object (below): `PUT` fires `onCreate` when the
-  object did not previously exist and `onChange` when it did, and `DELETE` fires `onDelete` (after
-  the delete). The hook runs through the ordinary invocation
-  path under **registrant authority**: as the principal who registered the hook (its owner), charged to
-  that owner's quota and bound by the same limits and the hook's own `execute` policy — NOT as the
-  caller who triggered it. The triggering caller's identity is conveyed to the hook only as
-  informational input, granting no authority; this prevents a hook that auto-fires on a third party's
-  write from acting with that writer's identity (reading the writer's data or claims and exfiltrating
-  them). Firing is **best-effort**: a hook error or trap does not roll back or fail the mutation (the
-  mutation is the client's authoritative intent). A hook paused by an operator's ownership recovery
-  is not invoked ({{admin-reown}}). Nor is a hook whose registrant may not read the object: before
-  it invokes a hook, on every mutation that fires one, a server MUST evaluate whether the hook's
-  registrant, attenuated as for any server-initiated invocation, is authorized to read the object
-  ({{authz}}). For `onCreate` and `onChange` the gate is evaluated against the object as the
-  mutation left it. For `onDelete` it is evaluated against the authorization the object had
-  immediately before its removal, as for a deletion delivered over SSE ({{event-sse}}). If the
-  registrant may not read the object, or the server cannot establish that it may, the server MUST
-  NOT invoke the hook, and MUST NOT invoke a hook resolved further up the inheritance chain in its
-  place. Such a skip is final, is not charged to the registrant, and MUST NOT be observable to the
-  registrant. A server SHOULD record it in an operator-facing log; that record MUST NOT carry the
-  hook's payload or the triggering principal, and SHOULD name the hook by its deployed route rather
-  than by the mutated object's path. Without this gate a hook
-  defined on an ancestor would learn the path, time, and author of every mutation beneath it,
-  including mutations of objects whose own policy shuts the hook's owner out. A server MUST bound a
-  hook→write→hook chain (e.g. a maximum hook-firing depth). To bound fan-out further, a server MAY
-  restrict this subset to fire only on the data plane and not on accessor-mediated or
-  capability-mediated writes.
-* **Subscriptions** bind a topic to a target verb. A subscription is an ordinary resource, created
-  and removed with the standard methods; a server that supports eventing invokes the target verb
-  when a matching event is published. A subscription is **read-gated** like an SSE stream
-  ({{event-sse}}), against the registering principal, both when it is created and at every delivery
-  ({{verb-subscriptions}}).
-* **Schedules** bind a time or recurrence to a target verb in the same way, providing timer and
-  heartbeat behavior.
-
-A server-initiated invocation has no request caller; it executes with the **authority of the
-principal that registered** the trigger or schedule, captured at registration time and attenuated
-to what the handler requires ({{authz}}), with cost attributed to that principal. Each firing is a
-distinct invocation, atomic where the server's consistency level provides it ({{consistency-txn}}),
-bounded by the usual limits ({{limits}}) and, for fan-out, by the composition rules
-({{composition}}).
-
-## Publishing events {#event-publish}
-
-The **event-publish capability** is a gated host capability ({{capabilities}}), granted to a verb the
-same way as composition and object-data access (deny-by-default; a deployment MAY withhold it from a
-verb that declares it). It exposes one operation, `publish(topic, name, data)`, which appends an
-event (a name and a payload) to the named topic's event log. The topic MUST be a
-client-addressable object path. Because publishing is an observable side effect, a **function MUST
-NOT publish** ({{taxonomy}}); a server MUST refuse a publish attempt by a function with `403`
-`forbidden-side-effect`. A server MAY additionally **auto-publish** a system event to an object's
-topic when that object is mutated through the data plane, so subscribers observe mutations without a
-guest hook. A server that auto-publishes these system events MUST name them after the corresponding
-lifecycle hooks: `onCreate`, `onChange`, and `onDelete`. A server that supports the publish
-capability advertises it in discovery ({{discovery}}); a deployment MAY disable eventing entirely,
-in which case the capability and the SSE surface ({{event-sse}}) are both withdrawn and the
-discovery token is omitted.
-
-**Names and payloads.** An event name MUST be non-empty and MUST NOT contain a control character
-(U+0000 through U+001F, or U+007F), because it travels as a line of the SSE framing
-({{event-sse}}); a server MAY also bound its length, and documents the bound if it does. The `data`
-argument MUST be empty or the text of a single JSON object {{RFC8259}}; empty `data` stands for the
-empty object. That object MUST NOT have a top-level member whose name begins with `$`, since those
-names belong to the server (below). A server MUST fail a publish that breaks any of these rules
-with `invalid-input` and MUST NOT retain or deliver the event; a verb that returns that error
-surfaces as `422` ({{errors}}).
-
-**Names the server keeps.** The names `onCreate`, `onChange`, `onDelete`, and `gap` are reserved for
-events the server publishes itself. A server MUST refuse a verb's attempt to publish an event with
-one of these names with `403` `forbidden`, whether or not it auto-publishes lifecycle events, so
-that on every topic an event carrying one of them came from the server. A verb that wants clients
-to refresh what they show publishes an ordinary name; the presentation verbs extension
-{{RESTACT-PRESENTATION}} uses `invalidate` for that.
-
-**The publisher.** A server that supports eventing MUST add a `$publisher` member to the payload of
-every event it publishes. The server sets it; it is never taken from the publisher:
-
-* `{"kind": "host"}` for an event the server publishes itself: an auto-published lifecycle event,
-  an event on a reserved host topic (below), and the gap signal of {{event-sse}};
-* `{"kind": "verb", "verb": "<route>"}` for an event a verb publishes, where `<route>` is the route
-  of the verb definition whose invocation called `publish`, as deployed (its definition pattern,
-  {{resolution}}). It is never the concrete path the verb was invoked on, which could name an
-  object the topic's readers may not read. `<route>` travels as a JSON string: a server MUST
-  encode it with JSON's string escapes, never paste it into the payload text, because an object
-  path may contain `"` and `\`, and a pasted route could add members to `$publisher`, a second
-  `kind` among them.
-
-Apart from adding `$publisher`, the server MUST leave the payload as the publisher wrote it. A
-client MUST ignore members of `$publisher` it does not recognize, and MUST treat an event that has
-no `$publisher` member as unattested. The member identifies code, not a principal: it does not name
-the principal that invoked the verb, which a verb can put in its own payload if it chooses. A verb
-that publishes to a topic others can read therefore discloses its deployed route to them.
-`$publisher` tells a client that receives an event from the server who published it; it is not a
-credential. Input a verb receives, such as a hook's payload or a subscription delivery
-({{verb-subscriptions}}), can be supplied by any caller permitted to invoke that verb directly.
-
-**Reserved host topics.** A server MAY publish its own operational lifecycle events — a checkpoint
-starting and finishing, for instance — on topics in a **reserved namespace** of its own. Such a
-topic is deliberately NOT a client-addressable object path: it is distinguished by a syntactic form
-the path grammar ({{addressing}}) cannot produce, so that the rule above ("the topic MUST be a
-client-addressable object path") makes the namespace unspeakable by a verb's `publish` and by the
-data plane alike. That is what keeps it a one-way channel — by construction, rather than by an ACL
-that could be misconfigured. The reference host reserves paths whose first segment begins with `@`
-(for example `@host/checkpoint`).
-
-Because a reserved host topic has no backing object, the read gate of {{event-sse}} — the same
-authorization as reading the object — has nothing to evaluate. A server MUST NOT treat that as
-open: it MUST require an authenticated principal to subscribe to a reserved host topic, on any
-deployment where authentication is configured at all. Verb subscriptions ({{verb-subscriptions}})
-MAY bind a target verb to a reserved host topic and fire under registrant authority exactly as for
-any other topic; the same rule is their read gate, applied to the registering principal at
-registration and again at every delivery. Both are read-side carve-ins only; neither creates a way
-to publish into the namespace. A server that reserves such a namespace MUST document the reserved
-form and the topics it publishes.
-
-A server that advertises the **`targeted-invalidation`** feature ({{discovery}}) MUST auto-publish
-the lifecycle event on every committed object mutation — a data-plane `PUT`/`DELETE` AND a verb's
-object capability (`set`/`set-at`, `remove`/`remove-at`, and delete where a deployment profile
-exposes one) alike, closing the base rule's data-plane-only scope for such a server. Its auto-published payload MUST be a JSON
-object carrying at least an `object` member (the mutated object's path — the target this feature
-turns on); a `subject` member (the triggering principal) MAY also be present. The event name is
-carried on the transport as usual ({{event-sse}}), never inside this payload as a separate
-requirement. The payload MAY carry an `actor` member, and MUST carry one for a mutation made under
-delegation ({{delegated-tokens}}) on a server advertising `delegated-tokens` and
-`targeted-invalidation`.
-
-**Removals.** A removal of a property that was set, whether by a `null` member of a data-plane `PUT`
-({{extensions}}, E5; informative: the "Declared Data Properties" section of
-{{RESTACT-OBJECTS}}) or by `remove` or `remove-at` (the "Object Data Access" section of {{RESTACT-OBJECTS}}), is a change of the object. Where
-a server fires a lifecycle hook or auto-publishes a lifecycle event for the write, the removal is
-`onChange`, never `onCreate` or `onDelete`, and the hook gates of {{events}} apply unchanged. A
-removal never deletes the object, even when it removes the last data member, so it never fires
-`onDelete`. Its event carries the members of any other change event, and like those it does not
-name the property; a subscriber that needs to know what changed reads the object again. A `remove`
-or `remove-at` that finds the property not set changes nothing and is not by itself a mutation of
-the object, while a data-plane `PUT` stays a write whatever its `null` members find
-({{object-noun}}).
-
-### The read set of an invocation {#read-set-headers}
-
-The `targeted-invalidation` feature has a second, response-side half: scoped delivery is only useful
-to a client that knows **which objects a rendered view actually depends on**. A server that
-advertises the feature MUST report that dependency set on the response to an invocation whose
-representation is `application/vnd.restact.ui+json` (presentation verbs, {{RESTACT-PRESENTATION}}),
-using the response header
-
-~~~
-Restact-Read-Set: <path>[, <path>]*
-~~~
-
-whose value is a comma-separated list of object paths ({{addressing}}). The set is
-**server-observed, not verb-declared**: it names the object paths the invocation read through the
-object-data capability (the "Object Data Access" section of {{RESTACT-OBJECTS}}), including reads served by a page-granular query. A verb
-declares nothing and needs no change to be covered; a server MUST NOT populate this header from any
-value the verb or the request supplied, because a client uses it to decide what to re-fetch.
-
-The header is host-asserted metadata and MUST be carried as a response header, never injected into
-the verb-authored representation: the document is untrusted verb output, and a client MUST NOT read
-invalidation scoping out of it.
-
-**Disclosure filter, applied first.** The emitted set MUST contain only paths the **requesting
-principal** could itself read directly — the same existence-and-read gate a data-plane `GET` on that
-path would apply, evaluated against the requester, not against a switched execution principal
-({{exec-identity}}). A view running under `runs_as=owner` or registrant authority may legitimately
-read objects its caller cannot; reporting those paths would disclose their existence and full path
-to that caller. The consequence is stated plainly: such a caller's view is under-invalidated on
-exactly those objects and refreshes on the coarser ladder instead — staleness, never disclosure.
-
-**Bounds and overflow.** A server MUST bound the header. The bound for this version is **32 paths
-and 2 KiB of header value, whichever binds first** (a bound chosen to stay well inside the header
-budgets of ordinary reverse proxies). When the filtered set exceeds either bound, the server MUST
-omit `Restact-Read-Set` and instead emit
-
-~~~
-Restact-Read-Set-Coarse: <path>
-~~~
-
-whose value is the **deepest common ancestor of the already-filtered set** and means "any change
-under this path invalidates this response". The coarse form MUST be a single, plain, grammar-valid
-object path: never a wildcard or pattern form (the path grammar admits none, so a client validating
-the value — as it MUST, both values being server-sent data — would reject it and silently fall back
-to no invalidation at all), and never a truncated list (which would silently under-invalidate). The
-exact/coarse distinction is carried by the **header name**, never by the value's grammar. The
-filter-before-ancestor ordering is normative: computing the ancestor over an unfiltered set would
-reintroduce, as a prefix, exactly the disclosure the filter removed.
-
-**Absent rather than empty, and absent rather than wrong.** Neither header has an empty form. A
-server MUST omit both when it has nothing correct to report — an invocation that read no object at
-all, a response replayed from an idempotency record rather than freshly computed, a filtered set
-with no common ancestor to coarsen to, or any condition under which the server knows its observation
-was incomplete. A client MUST treat the absence of both headers as "scope unknown" and fall back to
-whatever unscoped refresh it would have performed without this feature; a server MUST NOT emit a
-narrower value than it can justify, since an under-stated read set is silently stale rendering,
-which is the failure this feature exists to prevent.
-
-Both header names are outside the CORS-safelist, so a server that supports browser clients
-({{security}}) MUST expose them via `Access-Control-Expose-Headers` alongside the other REST:ACT
-response headers it exposes. A server that does not advertise `targeted-invalidation` emits neither
-header, and a client that does not see the token MUST NOT rely on them.
-
-## Delivering events to clients (SSE) {#event-sse}
-
-Delivery of events to *clients* (rather than to verbs) is a transport concern. A server that supports
-eventing SHOULD support Server-Sent Events (the WHATWG/W3C `text/event-stream` mechanism): a `GET` on a topic's object path
-with `Accept: text/event-stream` opens a live stream of that topic's events instead of returning the
-object's representation (content negotiation on the data-plane `GET`). The stream is **read-gated by
-the same authorization as reading the object** ({{authz}}): a client that could not `GET` the
-object's representation MUST NOT receive its events. Each of the topic's OWN events carries a
-monotonic id; a client MAY request **replay** of the topic's own retained events it missed by sending
-`Last-Event-ID` (or an equivalent query parameter), and the server resumes after that id. A
-subscriber that sends no cursor is making no claim about what it has already seen: a server MAY
-begin the stream with the topic's retained events, and MAY instead begin at the live tail. A client
-that requires only new events MUST therefore be prepared to receive retained ones it has already
-observed, and SHOULD coalesce or discard them rather than treating each as a distinct change.
-Retention is bounded and server-defined; a server MAY drop the oldest events and SHOULD signal a gap to a
-lagging subscriber. A server MAY bound the number and lifetime of concurrent subscriptions.
-
-Each frame's data is the event's payload: a JSON object carrying the `$publisher` member of
-{{event-publish}}. A server signals a gap with an event named `gap`, whose payload carries
-`$publisher` with `kind` `host` and MAY carry a `missed` member giving the number of events the
-subscriber did not receive.
-
-A server that advertises **`targeted-invalidation`** MAY additionally accept a `?scope=subtree`
-parameter (or an equivalent mechanism) on the subscribe request: an opted-in connection additionally
-receives the lifecycle event for any committed mutation under the subscribed topic (not only the
-topic itself), disambiguated from the topic's own events by the payload's `object` member — no new
-event name. A subtree-delivered frame MUST NOT carry an `id`: the transport's event ids are commonly
-allocated from a single space shared across all topics, so stamping a descendant's (typically higher)
-id onto a frame delivered to a different topic's subscription would corrupt that subscription's own
-replay cursor. Consequently, subtree-delivered frames are **not** retained on the subscribed topic and
-are **not** subject to the replay guarantee above — that guarantee covers only a topic's own events,
-delivered on its own subscription. Delivery of a subtree event is gated exactly as an ordinary
-subscription would gate a direct subscription to the mutated object — the same read-authorization
-rule stated above, evaluated per delivered object, not merely once at subscribe time against the
-topic. For a deletion, a server MUST evaluate that gate against the authorization the deleted object
-would have had **immediately before** its removal (the object's own policy if it had one, else its
-governing context, precisely as a `GET` issued an instant earlier would have been gated) rather than
-refusing outright merely because the object no longer exists — the event describes a past state, and
-the gate must describe the authority over that past state, not the object's absence.
-
-## Verb subscriptions (OPTIONAL, feature `verb-subscriptions`) {#verb-subscriptions}
-
-A **verb subscription** binds a topic to a target verb ({{events}}): when an event is published on
-the topic, the server invokes the target as a server-initiated invocation under the authority of the
-principal that registered the subscription (the **registrant**), attenuated as {{events}} requires
-and billed to that principal. A server that supports verb subscriptions advertises the
-`verb-subscriptions` feature token ({{discovery}}). Delivering an event to a verb discloses it exactly
-as delivering it to a client does, so a verb subscription is read-gated by the same authorization as
-an SSE stream ({{event-sse}}), evaluated at two points.
-
-**The registrant is the principal checked.** The read gate is evaluated against the registrant's
-authority as it is attenuated for server-initiated execution (when that attenuation keeps only the
-subject, a grant the registrant holds only through a role, group, scope, or claim does not admit
-it). It is NOT evaluated against the execution identity the target verb runs under: a target that
-runs as its owner ({{exec-identity}}) does not widen what the registrant may subscribe to, and the
-server MUST NOT admit a registration or a delivery because the target's owner could read the topic.
-The registrant chooses where the topic's events go, so the registrant's authority is what bounds
-them; a target's execution identity can also change after registration (a redeploy, or a more
-specific definition that later shadows a wildcard one, {{resolution}}).
-
-**Attenuation never escapes a `deny` rule.** The attenuated registrant is subject to the rule of
-{{authz}}: on a server that accepts `deny` rules, a `deny` keyed on a role, group, scope, or claim
-matches it, at registration and at every delivery.
-
-**At registration.** A server MUST refuse to create a subscription whose topic object the requesting
-principal is not authorized to read ({{authz}}), and MUST give an absent topic and an unreadable
-topic the same refusal: `404` `not-found`, the refusal an SSE subscribe to the topic gives the same
-principal. A subscription to a topic that does not exist yet is therefore refused; the topic object
-is created first. When the requester is authorized to read the topic but the attenuated registrant
-authority is not, the server MUST refuse the registration, and SHOULD do so with `403` `forbidden`,
-since that refusal discloses nothing the requester could not already learn by reading the topic. A reserved host topic
-({{event-publish}}) has no backing object; it is subscribable only by an authenticated principal on
-a deployment where authentication is configured, as for SSE.
-
-**At every delivery.** Before it invokes the target for an event, a server MUST evaluate the read
-gate again, against the registrant and the authorization in force when the delivery is made — not
-the authorization in force when the subscription was registered. A policy change, the revocation or
-granting of a read, a change to the topic's governing context (the "Prefix-inherited object policy" section of {{RESTACT-OBJECTS}}), and
-the topic's deletion therefore take effect at the next delivery, in both directions. For a deletion
-event on the topic, the gate is evaluated against the authorization the topic had immediately before
-its removal, exactly as for a subtree deletion over SSE ({{event-sse}}); if the server cannot
-establish that authorization, it MUST NOT deliver. A subscription binds a path, not an object
-identity: events for an object later re-created at the same path are gated by that object's own
-authorization.
-
-**A refused delivery is skipped.** It is not delivered, not retried, and not deferred. The target is
-not invoked, no quota or cost is charged to the registrant, and the skip MUST NOT consume any
-per-subscription rate allowance the server applies (such as a minimum interval between deliveries),
-so that it never suppresses a permitted delivery of a later event. A skip is final: a server MUST
-NOT deliver a skipped (subscription, event) pair later — including through a replay, a catch-up, or
-a restart's drain of retained events — even if the registrant has since become authorized to read
-the topic. A server that deduplicates deliveries across nodes can meet this by recording a skipped
-pair exactly as it records a delivered one. A skip MUST NOT be observable to the registrant
-through the subscription resource or any other surface (a skip count or timestamp would itself
-disclose that the unreadable topic changed). A server SHOULD record each skip in an operator-facing
-log identifying the subscription and the registrant; any such record MUST NOT carry the event's
-payload, its name, or the principal that caused it.
-
-A subscription registered before a server enforced this gate remains registered and is subject to
-the delivery gate from then on; a server is not required to delete or re-validate it.
-
-A server that advertises `verb-subscriptions` MUST implement both gates and MUST also advertise the
-**`verb-subscriptions-read-gate`** feature token. A client that sees `verb-subscriptions` without
-`verb-subscriptions-read-gate` is talking to a server that predates this rule and MUST NOT assume
-that subscriptions are read-gated.
-
-The input a server passes to the target for an event MUST include the event's payload with its
-`$publisher` member ({{event-publish}}). It is informational: any principal that may invoke the
-target directly can supply the same input, so a target can rely on `$publisher` only when its
-execute policy admits no such caller.
-
-The wire representations of subscription and schedule resources (the request and response bodies
-binding a topic or a time to a target verb) are server-defined; a server that advertises
-`verb-subscriptions` or `schedules` MUST document their schemas.
-
 # Errors {#errors}
 
 Error responses MUST use Problem Details {{RFC9457}} with media type `application/problem+json`.
@@ -2212,7 +1887,7 @@ part of the trusted computing base and adopt defense in depth.
   back ends. Servers MUST enforce per-invocation limits ({{limits}}) and a single shared budget
   across composition trees ({{composition}}), and SHOULD enforce per-tenant quotas with
   fail-closed circuit breakers and spending caps applied before dispatch to any metered back end.
-* **Autonomous execution.** Triggered, subscribed, and scheduled verbs ({{events}}) run without a
+* **Autonomous execution.** Triggered, subscribed, and scheduled verbs (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) run without a
   connected client and are a denial-of-wallet and amplification vector (event storms, runaway
   schedules). A server MUST bound them by the registering principal's quota and the per-invocation
   limits, and SHOULD rate-limit event fan-out and scheduled firings.
@@ -2224,20 +1899,6 @@ part of the trusted computing base and adopt defense in depth.
 * **Cross-principal interaction.** When a verb runs in response to another principal's action, the
   platform MUST NOT expose that principal's credentials or private data to the verb beyond what its
   policy and the verb's declared capabilities permit.
-* **Disclosure through subscriptions.** An event carries metadata (that an object exists, when it
-  changed, and who changed it) and may carry content a verb published. A verb subscription is a
-  standing delivery channel with no lifetime bound, so a server MUST read-gate it against its
-  registrant at registration and at every delivery ({{verb-subscriptions}}); a gate at registration
-  alone would let a revoked reader keep receiving a topic's events indefinitely, and a gate keyed to
-  the target verb's execution identity would let any principal route a topic into a runs-as-owner
-  verb whose owner can read it. A lifecycle hook is the same kind of channel, which is why it is
-  read-gated against its registrant ({{events}}).
-* **Forged events.** Publishing needs no authority over the topic, so any verb that may publish can
-  reach any topic it can address, and the topic's readers act on what arrives. A server therefore
-  keeps the lifecycle and gap names to itself and attests the publisher of every event
-  ({{event-publish}}). A client that acts on an event's content checks `$publisher` first, and a
-  verb that consumes events through its input remembers that its input can come from any caller
-  its execute policy admits.
 * **Optional calls.** A verb that calls another verb only when one is deployed (a veto, an extension
   point) must treat only `verb-not-deployed` as absence; `not-found` can come from a deployed verb
   that refused ({{composition}}). A guard must be executable by every caller it guards (an execute
@@ -2378,7 +2039,7 @@ component targets to declare its capability manifest. The package comprises:
   `set-at-if` (feature `object-cas`), `query` (feature `verb-object-query`), `path` (feature
   `object-self-path`) and `remove`/`remove-at` (feature `object-remove`) (the "Object Data Access" section of {{RESTACT-OBJECTS}}).
 * `event` — `publish(topic, name, data) -> result<_, invocation-error>` (feature
-  `event-subscriptions`, gated; `data` is empty or a JSON object; {{event-publish}}).
+  `event-subscriptions`, gated; `data` is empty or a JSON object; the "Publishing events" section of {{RESTACT-EVENTS}}).
 * `llm` — `complete(completion-request) -> result<completion, invocation-error>` (feature
   `llm-connector`, gated; one bounded, text-only model completion through a connector object;
   {{RESTACT-CONNECTORS}}).
