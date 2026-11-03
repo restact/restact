@@ -9,8 +9,9 @@ area: "Applications"
 keyword:
   - REST
   - WebAssembly
-  - custom methods
   - capability security
+  - credentials
+  - language models
 stand_alone: yes
 pi: [toc, sortrefs, symrefs, comments]
 author:
@@ -34,19 +35,66 @@ normative:
 
 --- abstract
 
-This document specifies an optional extension to REST:ACT, the protocol for invoking sandboxed verbs over HTTP. A server advertises support with the feature tokens `secrets-management`, `mediated-egress`, `llm-connector`.
+This document specifies an optional extension to REST:ACT, the protocol for invoking sandboxed
+verbs over HTTP. It defines how a server uses a credential that belongs to one of its users on that
+user's behalf without releasing it. A secrets mount passes a credential written to it to an
+external secrets backend and never returns it. A mediated outbound call is one bounded HTTP request
+that the server makes through an owner-governed connector object, placing a mounted credential
+into the request as it sends it. Model completion lets a verb ask a language model for one bounded,
+text-only completion through such a connector, metered against a budget that the connector's owner
+sets. A server advertises each feature with its own token: `secrets-management`, `mediated-egress`
+and `llm-connector`. This document also creates the REST:ACT LLM Providers registry.
 
 --- middle
 
 # Introduction {#connectors-introduction}
 
-This document extends REST:ACT {{RESTACT}}.
+An application often calls services outside the server for its users, with credentials that belong
+to them: an API key for a model provider, or a token for a ticketing system. REST:ACT {{RESTACT}}
+gives a verb no network access. A verb reaches an outside service only through a host interface
+that names the operation (the "Capability Model" section of {{RESTACT}}). This document defines
+three features for that, each optional and each advertised by its own feature token:
+
+* The mediated secrets mount ({{secrets-mount}}, `secrets-management`): object paths at which a
+  credential written by a client goes to an external secrets backend. The server stores only
+  metadata there, and no path on the server returns the value.
+* The mediated outbound call ({{mediated-egress}}, `mediated-egress`): one bounded outbound HTTP
+  request that the server makes as the request's principal through a governed **connector**
+  object, placing a mounted credential into the request at the moment of sending. It belongs to
+  the server's embedding surface and defines no HTTP route.
+* Model completion ({{llm}}, `llm-connector`): the `llm` capability interface, through which a verb
+  asks a language model for one bounded, text-only completion over a connector, billed to the
+  caller against a budget that the connector's owner controls.
+
+Each builds on the one before it. An outbound call places only credentials held in the mount, and
+a model completion is made under the rules of the outbound call, through a connector of kind
+`llm`. The tokens are still advertised separately; {{llm-discovery}} says when a server advertises
+`llm-connector`.
+
+The decision records for this document are
+[ADR-0087](https://github.com/stackumi/restactd/blob/main/spec/decisions/0087-secrets-backend-and-mediated-mount.md),
+[ADR-0094](https://github.com/stackumi/restactd/blob/main/spec/decisions/0094-mediated-outbound-call.md)
+and [ADR-0095](https://github.com/stackumi/restactd/blob/main/spec/decisions/0095-typed-connectors-llm.md)
+in the reference implementation.
 
 ## Relationship to REST:ACT {#connectors-relationship}
 
-This document is an optional extension to REST:ACT {{RESTACT}}. It defines the feature tokens `secrets-management`, `mediated-egress`, `llm-connector`. A server that advertises one of them supports the behavior this document specifies for it; a server that does not is unaffected by this document.
+This document is a REST:ACT extension, as described in the "Extension specifications" section of
+{{RESTACT}}. The server requirements of each section bind only a server that advertises the token
+that section names: `secrets-management` for {{secrets-mount}}, `mediated-egress` for
+{{mediated-egress}}, and `llm-connector` for {{llm}}. A requirement that also names a feature of
+another document, such as the refusal of a path-scoped sub-token, applies when the server
+advertises that feature too. A client does not assume any behavior of this document from a server
+that does not advertise its token.
 
-The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 {{RFC2119}} {{RFC8174}} when, and only when, they appear in all capitals, as shown here.
+A secrets mount serves a `PUT` on a mount path by passing its `value` member to a system outside
+the server without storing it. That is extension point E7 of the "Extension specifications"
+section of {{RESTACT}}, and the object's own policy still governs the `PUT`.
+
+The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT",
+"RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as
+described in BCP 14 {{RFC2119}} {{RFC8174}} when, and only when, they appear in all capitals, as
+shown here.
 
 # The mediated secrets mount (OPTIONAL, feature `secrets-management`) {#secrets-mount}
 
