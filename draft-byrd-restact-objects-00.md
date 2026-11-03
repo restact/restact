@@ -66,8 +66,9 @@ informative:
 
 This document specifies an optional extension to REST:ACT, the protocol for invoking sandboxed
 verbs over HTTP. It defines what a server may do with the data stored at an object path beyond
-reading and writing it whole. A client can list and query the objects under a path, remove a single
-property, and declare properties that are shared, write-once or access-controlled. An object's
+reading and writing it whole. A client can list and query the objects under a path and remove a single
+property. An object can declare how each of its properties is stored and who may
+change it. An object's
 policy can be inherited from an ancestor, and an object can own the verbs bound to it. A verb can
 read and write object data through the `object` capability, and an accessor verb can serve the data
 plane for its object. The document also defines deployment history, rollback and conditional
@@ -80,7 +81,7 @@ its own token.
 
 REST:ACT {{RESTACT}} lets a server store data at an object path and serve it with the ordinary HTTP
 methods: `GET` reads the object, `PUT` writes it, and `DELETE` removes it, each gated by the
-object's `$policy`. That is enough for a server that keeps object data, and the core asks no more.
+object's `$policy`. That is enough for a server that keeps object data.
 This document defines the optional features that build on it:
 
 * the object collection listing and its query parameters ({{object-listing}});
@@ -122,8 +123,8 @@ its token.
 | `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
 | `object-binary`, `binary-values` | none: the registry entries describe them |
 
-Most of these features only add requirements. Four of them change a rule of {{RESTACT}}, each at
-the extension point that the "Extension specifications" section of {{RESTACT}} names for it, and
+Most of these features only add requirements. Five of their tokens change a rule of {{RESTACT}},
+each at the extension point that the "Extension specifications" section of {{RESTACT}} names for it, and
 only while the token is advertised:
 
 * `put-null-removes` gives a `null` member of a `PUT` a meaning: it removes the property (E5).
@@ -556,7 +557,7 @@ of the first step that fails. A call that fails removes nothing.
 3. The name, and for `remove-at` the path, pass the checks `set` and `set-at` make, with the same
    `forbidden` refusals: no name in the reserved `@` or `$` namespaces, so no verb removes `$policy`
    or `$owner`; no path that is not client-addressable (the "Addressing" section of {{RESTACT}}); no member the server
-   reserves at that path, such as `value` and `version` on a secrets-mount path (the "The mediated secrets mount (OPTIONAL, feature `secrets-management`)" section of {{RESTACT-CONNECTORS}});
+   reserves at that path, such as `value` and `version` on a secrets-mount path (informative example: the "The mediated secrets mount (OPTIONAL, feature `secrets-management`)" section of {{RESTACT-CONNECTORS}});
    and, for `remove-at`, no `shared`-scoped name. The credential's own bounds
    (extension point E3 of the "Extension specifications" section of {{RESTACT}}) are checked at this step too: they do not depend
    on what is stored, so their refusal is the same whether or not an object exists (the "Refusing a caller who may not read" section of {{RESTACT}}).
