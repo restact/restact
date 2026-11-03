@@ -357,7 +357,7 @@ snake_case, as `POST /v1/tokens/sub` does.
 | `subject_token_type` | `urn:restact:params:oauth:token-type:grant` |
 | `actor_token` | **the actor's proof.** For a principal actor, its own ordinary bearer (`actor_token_type` `urn:ietf:params:oauth:token-type:access_token`). For a client actor, the grant secret (`urn:restact:params:oauth:token-type:grant-secret`, {{client-actors}}). |
 
-The two `urn:restact:` token-type URIs are provisional (the "IANA Considerations" section of {{RESTACT}}).
+The two `urn:restact:` token-type URIs are provisional ({{delegation-iana}}).
 
 A server MUST apply these refusals in this order:
 
