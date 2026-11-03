@@ -681,8 +681,8 @@ server's own handling of `PUT`.
 This OPTIONAL feature (token `data-properties`) lets an object **declare** named data properties with
 storage and access semantics, so that shared or sensitive state is defined deliberately rather than
 emerging by accident. A server that does not implement it treats all object state as undeclared (see
-below). A server that does SHOULD advertise `data-properties` in discovery, and MAY advertise each
-object's declarations.
+below). A server that implements declared data properties MUST advertise
+`data-properties` in discovery, and MAY advertise each object's declarations.
 
 A **declaration** has a `name` (a data-property name; user data MUST NOT use a `$`-prefixed name,
 which is reserved for system fields, or an `@`-prefixed name, which is reserved for the server's
