@@ -301,8 +301,10 @@ E6:
   {{non-reader}}).
 
 E7:
-: Serving a data-plane method on an object through a verb, whose policy then governs that method
-  ({{object-noun}}).
+: Serving a data-plane method on an object other than by reading or writing its stored data:
+  through a defined accessor verb ({{active-properties}}), whose `execute` policy then governs that
+  method, or by passing a member's value to a system outside the server without storing it, in
+  which case the object's own policy still governs the method ({{object-noun}}).
 
 E8:
 : Coupling the verb and data planes, so that a verb's binding depends on its object
