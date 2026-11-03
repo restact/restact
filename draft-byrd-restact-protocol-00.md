@@ -1289,7 +1289,7 @@ the caller could not do directly, and nothing it did not declare. The compute co
 invocation is attributed to the caller.
 
 A **server-initiated** invocation (a trigger or schedule; the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) has no request caller and
-instead runs with the attenuated authority of the principal who **registered** it. The social-media
+instead runs with the attenuated authority of the principal who registered it, its **registrant**. The social-media
 case — a profile owner's verb running when a visitor interacts — is exactly this: it is a trigger
 registered by the owner, so it runs with the *owner's* attenuated authority (never the visitor's),
 observes only what the policy exposes about the visitor through the event payload, and is charged to

@@ -375,7 +375,7 @@ the gate must describe the authority over that past state, not the object's abse
 
 A **verb subscription** binds a topic to a target verb ({{events}}): when an event is published on
 the topic, the server invokes the target as a server-initiated invocation under the authority of the
-principal that registered the subscription (the **registrant**), attenuated as {{events}} requires
+principal that registered the subscription (its registrant), attenuated as {{events}} requires
 and billed to that principal. A server that supports verb subscriptions advertises the
 `verb-subscriptions` feature token (the "Discovery" section of {{RESTACT}}). Delivering an event to a verb discloses it exactly
 as delivering it to a client does, so a verb subscription is read-gated by the same authorization as
