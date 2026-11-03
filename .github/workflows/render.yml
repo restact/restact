@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: gem install kramdown-rfc -v 1.7.43
-      - run: pip install xml2rfc==3.34.1 pyyaml==6.0.2
+      - run: pip install xml2rfc==3.34.1 pyyaml==6.0.3
       - run: for d in draft-*.md; do ./render-draft.sh "$d"; done
       - run: python3 .github/scripts/check-links.py
       - run: python3 .github/scripts/check-xrefs.py

@@ -17,33 +17,52 @@ import sys
 
 import yaml
 
-# Until S6 (PLAN S0) the registry-cell check only warns, because some registry rows cite no draft section yet.
-# Flip this to True at S6; `--strict-registries` does the same from the command line.
+# Registry Reference cells that cite no draft section, or a missing one, only warn for now, because some rows
+# have no section to cite yet. Set this to True to make them fail; `--strict-registries` does the same from
+# the command line.
 REGISTRY_REF_STRICT = False
 
-# Anchors of the standard skeleton sections that every draft carries (PLAN A.1, coordinator ruling 2026-11-03).
-# Each draft renders on its own, so these may repeat across drafts. Keep in step with BOILERPLATE_ANCHORS in
-# split.py and audit.py.
+# Anchors of the standard sections (introduction, terminology, security, IANA) that the core and the independent
+# drafts each carry. Each draft renders on its own, so these anchors may repeat across drafts. Other tools that
+# rewrite or audit anchors keep the same list.
 BOILERPLATE_ANCHORS = {"introduction", "terminology", "security", "iana"}
 
-# Drafts the split never edits and that do not cite the others by local anchor (coordinator ruling 2026-11-03).
+# Drafts that are edited independently and do not cite the others by local anchor.
 # Matched as a docname prefix. Their anchors need to be unique only within the draft itself, so they take no part
 # in the cross-draft anchor rule. This is not a boilerplate list: it exempts whole drafts, not anchor names.
 INDEPENDENT_DRAFTS = ("draft-byrd-restact-presentation",)
+
+# Docname prefix of the core protocol draft, which a registry cell calls just `draft`.
+CORE_DRAFT = "draft-byrd-restact-protocol"
 
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 HEAD_ANCHOR = re.compile(r"\s*\{#([^}\s]+)\}\s*$")
 REF = re.compile(r"\{\{([^{}\n]*)\}\}")
 PLAIN_KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]*$")
-D6 = re.compile(r"[\"“]([^\"”\n]+?)[\"”]\s+section\s+of\s+\{\{([^{}\n]*)\}\}")
+# The D6 form names a section of another draft by its quoted heading. Accepted spellings: `"H" section of
+# {{tag}}`, the plural `"A" and "B" sections of {{tag}}` (also comma-separated), and the possessive
+# `{{tag}}'s "H" section`. A quoted heading may wrap across lines.
+_QUOTED = r"[\"“][^\"”]{1,200}?[\"”]"
+_QUOTED_LIST = _QUOTED + r"(?:(?:\s*,\s*and\s+|\s*,\s*|\s+and\s+)" + _QUOTED + r")*"
+D6 = re.compile(r"(" + _QUOTED_LIST + r")\s+sections?\s+of\s+\{\{([^{}\n]*)\}\}")
+D6_POSSESSIVE = re.compile(r"\{\{([^{}\n]*)\}\}['’]s\s+(" + _QUOTED_LIST + r")\s+sections?")
+QUOTED = re.compile(_QUOTED)
+CODE_SPAN = re.compile(r"(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.S)
+LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
 FENCE = re.compile(r"^\s*(```+|~~~+)")
 LINK = re.compile(r"\]\(([^)\s]*)\)")
+LINK_MD = re.compile(r"\[([^\]]*)\]\([^)\s]*\)")
 
 out = []  # (level, rule, file, message)
 
 
 def emit(level, rule, f, msg):
     out.append((level, rule, f, msg))
+
+
+def norm(text):
+    """Collapse runs of whitespace, so a heading wrapped across lines compares equal to its heading line."""
+    return " ".join(text.split())
 
 
 def split_front_matter(text):
@@ -82,8 +101,12 @@ class Draft:
     def scan(self):
         fence = None
         prose = []
+        prev_blank = True
+        prev_code = False
+        in_list = False
         for n in range(self.body_start, len(self.lines)):
             line = self.lines[n]
+            blank = not line.strip()
             m = FENCE.match(line)
             if m:
                 mark = m.group(1)
@@ -91,10 +114,27 @@ class Draft:
                     fence = mark[0]
                 elif mark[0] == fence:
                     fence = None
+                prev_blank, prev_code = False, False
                 continue
             if fence:
                 for r in REF.finditer(line):
                     self.refs.append((n + 1, r.group(1), True))
+                continue
+            if blank:
+                prev_blank = True
+                prose.append((n + 1, line))
+                continue
+            indented = re.match(r" {4}|\t", line) is not None
+            # An indented block after a blank line is literal code unless it continues a list item.
+            # kramdown-rfc leaves `{{x}}` there as plain text, so it is neither a reference nor a citation.
+            code = indented and (prev_blank or prev_code) and not in_list
+            if not indented:
+                in_list = LIST_ITEM.match(line) is not None
+            elif LIST_ITEM.match(line):
+                in_list = True
+            prev_blank, prev_code = False, code
+            if code:
+                prose.append((n + 1, ""))
                 continue
             h = HEADING.match(line)
             if h:
@@ -103,10 +143,12 @@ class Draft:
                 anchor = a.group(1) if a else None
                 if a:
                     title = title[:a.start()]
-                self.headings.append((n + 1, title.strip(), anchor))
+                self.headings.append((n + 1, norm(title), anchor))
             prose.append((n + 1, line))
         # References and D6 forms in prose may wrap across lines: scan paragraph text joined by line.
+        # Inline code spans are blanked first (newlines kept) because they are literal text too.
         joined = "\n".join(l for _, l in prose)
+        joined = CODE_SPAN.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), joined)
         starts = []
         pos = 0
         for n, l in prose:
@@ -124,7 +166,11 @@ class Draft:
         for r in REF.finditer(joined):
             self.refs.append((lineno(r.start()), r.group(1), False))
         for r in D6.finditer(joined):
-            self.d6.append((lineno(r.start()), r.group(1).strip(), r.group(2).strip()))
+            for q in QUOTED.findall(r.group(1)):
+                self.d6.append((lineno(r.start()), norm(q[1:-1]), r.group(2).strip()))
+        for r in D6_POSSESSIVE.finditer(joined):
+            for q in QUOTED.findall(r.group(2)):
+                self.d6.append((lineno(r.start()), norm(q[1:-1]), r.group(1).strip()))
 
     def anchors(self):
         return {a for _, _, a in self.headings if a}
@@ -200,6 +246,40 @@ def check_drafts(drafts):
                      f"line {ln}: no heading \"{heading}\" in {target.name} (tag {tag})")
 
 
+def check_textual_cite(level, name, n, cell, drafts):
+    """Resolve the textual `draft §Heading` / `<docname> §Heading` citations in a Reference cell.
+
+    A cell may hold several, separated by `;`, each naming one or more headings: `draft §A, §B; other-doc §C`.
+    A segment with no `§` (a file path, an ADR link) is not a draft citation and is skipped. `draft` means the
+    core protocol draft; any other word is matched against a draft's docname or file stem, and a segment that
+    starts at a `§` reuses the previous segment's document.
+    """
+    who = None
+    for seg in cell.split(";"):
+        seg = LINK_MD.sub(r"\1", seg)
+        if "\u00a7" not in seg:
+            continue
+        head, *pieces = seg.split("\u00a7")
+        word = head.strip().strip("`").split()[-1:] if head.strip() else []
+        if word:
+            who = word[0].strip("`")
+        if who is None:
+            emit(level, "registry-ref", name, f"line {n}: citation {seg.strip()!r} names no draft")
+            continue
+        if who == "draft":
+            found = [d for d in drafts if str(d.meta.get("docname") or d.path.stem).startswith(CORE_DRAFT)]
+        else:
+            found = [d for d in drafts if who in (str(d.meta.get("docname") or ""), d.path.stem)]
+        if not found:
+            emit(level, "registry-ref", name, f"line {n}: no draft matches {who!r}")
+            continue
+        known = {t for d in found for _, t, _ in d.headings}
+        for piece in pieces:
+            heading = norm(piece.strip().strip(",").strip("`\"“”' "))
+            if heading and heading not in known:
+                emit(level, "registry-ref", name, f"line {n}: no heading \"{heading}\" in {found[0].name}")
+
+
 def check_registries(root, drafts):
     level = "FAIL" if REGISTRY_REF_STRICT else "WARN"
     by_file = {d.name: d for d in drafts}
@@ -229,8 +309,10 @@ def check_registries(root, drafts):
             cell = cells[-1]
             targets = [t for t in LINK.findall(cell) if t.startswith("../")]
             if not targets:
-                if "\u00a7" not in cell:  # a textual `draft §Section` citation is accepted for now
+                if "\u00a7" not in cell:
                     emit(level, "registry-ref", name, f"line {n}: Reference cell cites no draft section")
+                else:
+                    check_textual_cite(level, name, n, cell, drafts)
                 continue
             for t in targets:
                 file, _, anchor = t[3:].partition("#")
