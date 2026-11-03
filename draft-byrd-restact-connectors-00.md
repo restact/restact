@@ -467,10 +467,39 @@ without `llm`.
 
 # Security Considerations {#connectors-security}
 
+The rules that keep a credential from leaking are stated in the sections that define the
+behavior, and they are this document's security requirements. This section adds none. It says
+where each rule is, by who controls what.
+
+* A verb never holds a socket or a credential value. It can ask for a completion only through a
+  connector whose use-grant its frame's principal holds, within the call cap of its invocation tree
+  and the ceilings of the connector's budget, and the text it gets back is untrusted data ({{llm}},
+  {{llm-budget}}). A verb that runs as its owner spends the owner's connector for every principal
+  its `execute` policy admits, so that policy is then the effective spend policy ({{llm}}).
+* A caller's headers, body and request target are data. A `${secret:` placeholder is honored only
+  in the connector owner's `splice` templates, a reference is used only when it lists the connector
+  back, and the server connects only to a destination that the operator's configuration
+  admits, at an address that passes the range check, without following a redirect
+  ({{mediated-egress}}). A caller who may read a connector can have its owner's credential used,
+  but never read.
+* A value written to a mount path goes to the secrets backend and is never persisted or returned
+  ({{secrets-mount}}). The server refuses a call through a connector whose own `$policy` does not
+  limit `write` and `delete` to its owner, and refuses to use a budget `state` whose own `$policy`
+  does not, since those objects decide where a credential goes and how much may be spent
+  ({{mediated-egress}}, {{llm-budget}}).
+
 The security considerations of {{RESTACT}} apply.
 
 # IANA Considerations {#connectors-iana}
 
+This document requests the following registrations in registries that {{RESTACT}} creates, and one
+new registry.
+
+* In the "REST:ACT Feature Tokens" registry: `secrets-management` ({{secrets-mount}}),
+  `mediated-egress` ({{mediated-egress}}) and `llm-connector` ({{llm}}).
+* In the "REST:ACT Error Codes" registry: the codes in the table of {{llm-discovery}}, except
+  `forbidden` and `forbidden-side-effect`, which {{RESTACT}} registers.
+* In the "REST:ACT Capability Interfaces" registry: `rest-act:plugin/llm` ({{llm}}).
 * A **"REST:ACT LLM Providers"** registry of the versioned wire-protocol identifiers an `llm`
   connector names in `provider` ({{llm}}), registration policy Specification Required; initial entry
   `anthropic-messages/v1`, in `registries/llm-providers.md`. A row pins the provider's wire format
