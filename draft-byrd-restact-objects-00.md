@@ -647,7 +647,7 @@ A server that dispatches the `set` (`PATCH`) and `list` (`GET`-collection) acces
 four behaves unchanged). The accessor's result and errors propagate to the outer response. A data method that a `set`,
 `update`, `create` or `delete` accessor serves is an action, so a server MUST refuse it with `400`
 (`invalid-input`) when it carries `If-Match` or `If-None-Match`, and the accessor does not run
-({{object-data}}). A `get` or `list` accessor is a function, and a precondition on it is evaluated
+(the "Consistency" section of {{RESTACT}}). A `get` or `list` accessor is a function, and a precondition on it is evaluated
 against its output tag, as for any function (the "Verb invocation (the bare verb)" section of {{RESTACT}}). Because the dispatched verb is
 invoked through the ordinary invocation path, its own `execute` policy governs the request — so an
 accessor's policy is the object-level authorization for that operation, layered above the baseline

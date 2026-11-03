@@ -1661,11 +1661,7 @@ claim a level it does not provide. From weakest to strongest:
   concurrency: a representation carries an `ETag` {{RFC7232}} (a strong tag over the RFC 8785 canonical form
   {{RFC8785}} of the caller-readable member map), a data-plane write (`PUT`, `PATCH` or
   `DELETE`) MAY carry `If-Match` / `If-None-Match`, and a precondition failure results in `412`. A
-  server MUST refuse an action request that carries `If-Match` or `If-None-Match` with `400`
-  (`invalid-input`) rather than ignore it, and the verb does not run, since an action's writes are
-  not one step that a precondition could guard. (Informative: this covers a data method that an
-  accessor action serves, as in the "Active Properties (Accessor Verbs)" section of
-  {{RESTACT-OBJECTS}}.) At this level the precondition is **best-effort**: the check and the write are not
+  precondition on an action is refused instead, as the paragraph after this list requires. At this level the precondition is **best-effort**: the check and the write are not
   guaranteed to be one atomic compare-and-swap, so two concurrent writers MAY both pass `If-Match` and
   the later write wins (last-writer-wins under the precondition). A guaranteed atomic CAS — where at
   most one of two concurrent conditional writers succeeds — otherwise requires the **transactional**
@@ -1684,6 +1680,12 @@ claim a level it does not provide. From weakest to strongest:
   atomic, serializable transaction (mirroring the single shared budget); a conflict between
   concurrent invocations is resolved by aborting and optionally retrying one, and an unresolved
   conflict fails with `409`.
+
+At every consistency level, a server MUST refuse an action request that carries `If-Match` or
+`If-None-Match` with `400` (`invalid-input`) rather than ignore it, and the verb does not run, since
+an action's writes are not one step that a precondition could guard. (Informative: this covers a
+data method that an accessor action serves, as in the "Active Properties (Accessor Verbs)" section
+of {{RESTACT-OBJECTS}}.)
 
 A server advertises the highest level it guarantees; a verb MAY declare a minimum level it requires
 ({{conformance}}), and a server that cannot meet it MUST refuse the verb. These levels describe
