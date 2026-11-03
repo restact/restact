@@ -351,9 +351,12 @@ every bearer credential whose `aud` contains that value.
 
 Known extensions (informative): REST:ACT Presentation Verbs {{RESTACT-PRESENTATION}}, which defines
 presentation verbs, the `application/vnd.restact.ui+json` media type, and the UI catalog node
-registry, advertised by the `presentation-verbs` feature token.
+registry, advertised by the `presentation-verbs` feature token. REST:ACT Connectors
+{{RESTACT-CONNECTORS}} defines model completion, the mediated outbound call and the mediated
+secrets mount, advertised by the `llm-connector`, `mediated-egress` and `secrets-management`
+feature tokens.
 
-Planned extensions (informative). Four further extensions are being written, each to be cited by
+Planned extensions (informative). Three further extensions are being written, each to be cited by
 the reference tag shown here once it is published:
 
 * REST:ACT Objects and Data (`RESTACT-OBJECTS`): object listing and query, declared data
@@ -368,9 +371,6 @@ the reference tag shown here once it is published:
   and delegated credentials, client actors and object provenance. Its feature tokens include
   `admin-reown`, `path-scoped-tokens`, `delegated-tokens`, `delegated-client-actors`,
   `identity-actor` and `object-provenance`.
-* REST:ACT Connectors (`RESTACT-CONNECTORS`): model completion, the mediated outbound call and the
-  mediated secrets mount, advertised by `llm-connector`, `mediated-egress` and
-  `secrets-management`.
 
 # Addressing {#addressing}
 
@@ -833,10 +833,9 @@ above. Since that can widen access, the removal needs exactly the authority that
 needs there. Removing a governing anchor's own policy changes, in the same way, the effective policy
 of every descendant that stores no policy of its own. A server MUST refuse the removal where it
 requires an object to carry a policy of its own, since the removal would leave an object the server
-would not let anyone create:
-
-* on a server advertising `governed-creation`, at a path no governing anchor reaches, with that
-  feature's `403`.
+would not let anyone create. On a server advertising `governed-creation`, that includes a path no
+governing anchor reaches, where the refusal is that feature's `403`. {{RESTACT-CONNECTORS}} names
+two more such places.
 
 The server decides these refusals after the authority decision, so a caller without that authority
 gets only the authority answer ({{non-reader}}), and it decides them on the path and on the policy
@@ -2951,7 +2950,7 @@ This document requests the following registrations (details to be completed in a
 * A **"REST:ACT Error Codes"** registry for the `restact_code` tokens ({{errors}}), registration
   policy Specification Required, seeded with the values in the {{errors}} table (including
   `forbidden-side-effect`, `invalid-call-graph`, and the `invalid-input`/`invalid-filter`/
-  `object-binding`/`unsupported-feature` conditions) and with the codes of the "Codes and discovery" section of {{RESTACT-CONNECTORS}}.
+  `object-binding`/`unsupported-feature` conditions).
 * The **`delegation-bound`** error code ({{errors}}), and the two provisional token-type URIs
   `urn:restact:params:oauth:token-type:grant` and
   `urn:restact:params:oauth:token-type:grant-secret` ({{delegated-tokens}}); and the reserved object
@@ -2983,6 +2982,8 @@ component targets to declare its capability manifest. The package comprises:
   `object-self-path`) and `remove`/`remove-at` (feature `object-remove`) ({{object-data}}).
 * `event` — `publish(topic, name, data) -> result<_, invocation-error>` (feature
   `event-subscriptions`, gated; `data` is empty or a JSON object; {{event-publish}}).
+* `llm` — one model completion through a connector object, specified in {{RESTACT-CONNECTORS}}
+  (feature `llm-connector`).
 
 The `object` interface declares the two removal functions as follows:
 
