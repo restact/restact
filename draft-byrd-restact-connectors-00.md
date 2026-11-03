@@ -482,8 +482,8 @@ where each rule is, by who controls what.
 * A caller's headers, body and request target are data. A `${secret:` placeholder is honored only
   in the connector owner's `splice` templates, a reference is used only when it lists the connector
   back, and the server connects only to a destination that the operator's configuration
-  admits, at an address that passes the range check, without following a redirect
-  ({{mediated-egress}}). A caller who may read a connector can have its owner's credential used,
+  admits, at an address that passes the range check unless the operator has explicitly acknowledged
+  that destination as a deterministic test harness, without following a redirect ({{mediated-egress}}). A caller who may read a connector can have its owner's credential used,
   but never read.
 * A value written to a mount path goes to the secrets backend and is never persisted or returned
   ({{secrets-mount}}). The server refuses a call through a connector whose own `$policy` does not
