@@ -184,7 +184,8 @@ POST /admin/reown                 Content-Type: application/json
 {"from": "<subject>", "to": "<subject>", "path": "<object path>",
  "subtree": false, "dryRun": false}
 → 200 {"from", "to", "path", "subtree", "dryRun",
-       "verbs": [{"route", "runsAsCleared", "invokerCleared", "paused"}],
+       "verbs": [{"route", "runsAsCleared", "invokerCleared",
+                  "paused"}],
        "objects": <count>, "skipped": {"secretSlots": <count>}}
 ~~~
 
@@ -303,7 +304,7 @@ workspace list. It is NOT defined here; its absence tells a client that `prefixe
 |---|---|
 | `id` | opaque, at least 128 random bits. An identifier, not a credential: exchanging needs the actor's proof. |
 | `subject` | the creating principal's subject. Immutable. |
-| `actor` | `{"kind":"principal","sub":"<subject>"}`, or `{"kind":"client","id":"client:<random>","label":"<text>"}` ({{client-actors}}). Immutable. |
+| `actor` | `{"kind": "principal", "sub": "<subject>"}`, or `{"kind": "client", "id": "client:<random>", "label": "<text>"}` ({{client-actors}}). Immutable. |
 | `read_only` | boolean. `true` when a request omits it. |
 | `snapshot` | the creating credential's roles, groups, scopes and scalar claims, captured at creation and re-captured at every `PATCH`. NEVER returned on the wire. |
 | `created_at`, `expires_at` | `expires_at` MUST NOT exceed `created_at` plus the advertised `grantTtl.maxSeconds` |
@@ -389,8 +390,11 @@ and MAY be bounded, in which case a failure from an untracked key is limited rat
 unlimited. Success is `200` with `Cache-Control: no-store`:
 
 ~~~json
-{ "access_token": "…", "issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
-  "token_type": "Bearer", "expires_in": 900, "subject": "alice", "grant_secret": "…" }
+{ "access_token": "…",
+  "issued_token_type":
+    "urn:ietf:params:oauth:token-type:access_token",
+  "token_type": "Bearer", "expires_in": 900, "subject": "alice",
+  "grant_secret": "…" }
 ~~~
 
 `subject` is the grant's subject; **the actor MUST check it** against the user it is serving before
