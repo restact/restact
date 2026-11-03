@@ -475,9 +475,12 @@ below, or `PUT`). These operations are gated by the object's authorization polic
 ({{representations}}, the `$policy` system field): `GET` by `read`, `PUT`/`PATCH`/`POST` by `write`
 (for every member; a declared member must also satisfy its own ACL, {{data-properties}}, which can only narrow this gate),
 and `DELETE` by `delete`. A refused write or delete is `403` (`forbidden`) to a caller who may read
-the object; one who may not gets the answer an absent object would get ({{non-reader}}). A server MAY instead mediate any of these methods through a defined
-accessor verb ({{active-properties}}), in which case the accessor's `execute` policy governs. Under a coupled object-binding mode ({{object-binding}}),
-`DELETE` on an object also removes the verbs bound to that object (the object owns its verbs); under
+the object; one who may not gets the answer an absent object would get ({{non-reader}}).
+
+A server MAY instead mediate any of these methods through a defined accessor verb
+({{active-properties}}), in which case the accessor's `execute` policy governs.
+
+Under a coupled object-binding mode ({{object-binding}}), `DELETE` on an object also removes the verbs bound to that object (the object owns its verbs); under
 the default `implicit` mode it removes only the object's stored data and leaves its verbs in place.
 
 **Removing a property (OPTIONAL, feature `put-null-removes`).** On a server that advertises
@@ -494,8 +497,9 @@ refused with `409` (`property-final`). The server MUST decide that authority bef
 A `PUT` remains one write however its members mix sets and removals. The server authorizes and
 applies it as a whole, and it is one mutation for events and lifecycle hooks ({{events}}) and for
 provenance ({{provenance-facet}}). If any member is refused, the server MUST refuse the whole `PUT`
-and MUST NOT write any of it. A `null` for a property that is not set changes nothing for that
-property, but the `PUT` around it is still a write: it needs write authority, as a `PUT` that
+and MUST NOT write any of it.
+
+A `null` for a property that is not set changes nothing for that property, but the `PUT` around it is still a write: it needs write authority, as a `PUT` that
 changes no value does, and once admitted it is handled as such a `PUT` is. A `PUT` whose members
 are all `null`, sent to a path that holds no object, creates an empty object as `PUT {}` would,
 under the same creation rules ({{object-policy-inheritance}}, {{object-binding}}) and with the same
