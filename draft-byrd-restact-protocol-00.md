@@ -297,6 +297,12 @@ that feature's token:
   `targeted-invalidation` emits neither of the response header fields that feature defines
   ({{read-set-headers}}).
 
+A server that offers anything an extension defines, whether an endpoint, a verb, a capability
+function, a request parameter or member, a response member, a header field, an error code or a
+behavior, MUST advertise the extension's feature token that covers it in discovery ({{discovery}}).
+A server therefore cannot offer an extension's feature while staying outside that extension's
+requirements, and a client that sees the feature in use can check discovery for its token.
+
 An extension MUST NOT relax a requirement of this document except at an extension point that this
 section names, and then only while its token is advertised. The extension points are:
 
