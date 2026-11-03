@@ -108,6 +108,7 @@ they are never reused for a different meaning.
 | `collections` | Reserved for the collection conventions (listing, pagination, filtering, field masks) as an independently-advertised feature; the reference host advertises the narrower `object-listing` / `object-query` pair instead. | reserved | draft §Collections |
 | `jsonapi` | Reserved for the OPTIONAL JSON:API representation (`application/vnd.api+json`); not offered by the reference host. | reserved | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Optional JSON:API representation |
 | `policy-deny-rules` | The server accepts and enforces `deny` rules in a canonical policy (deny-overrides, with `deny` rules on a role, group, scope or claim matching every attenuated principal). A client MUST NOT send a policy carrying a `deny` rule to a server that does not advertise it, and such a server refuses one with `400` `invalid-input` without storing any part of it. The reference host accepts only deny-free policies and does not advertise it. | reserved | draft §The simple (MOO-style) profile |
+| `delegated-prefixes` | Named for a later amendment that lets a delegation grant carry a workspace list of object-path prefixes. Never advertised: until a server advertises it, a grants request carrying `prefixes` is refused and a stored grant carrying `prefixes` is not live. | reserved | [draft-byrd-restact-delegation-00](../draft-byrd-restact-delegation-00.md) §Delegated tokens; [ADR-0109](https://github.com/stackumi/restactd/blob/main/spec/decisions/0109-delegated-tokens.md) |
 
 ## Notes
 

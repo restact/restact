@@ -104,8 +104,8 @@ This document is a REST:ACT extension, as described in the "Extension specificat
 these feature tokens covers advertises the token and is bound by what this document requires of
 that mechanism. The tokens are `admin-reown`, `path-scoped-tokens`, `delegated-tokens`,
 `delegated-client-actors`, `identity-actor` and `object-provenance`. The token
-`delegated-prefixes` is registered and reserved; no server advertises it, and this document defines
-no behavior for it.
+`delegated-prefixes` is registered and reserved for a later amendment ({{delegated-tokens}}); no
+server advertises it yet.
 
 | Feature token | Section |
 |---|---|
@@ -115,7 +115,7 @@ no behavior for it.
 | `identity-actor` | {{delegated-tokens}} (the delegation actor in the `identity` interface) |
 | `delegated-client-actors` | {{client-actors}} |
 | `object-provenance` | {{provenance-facet}} |
-| `delegated-prefixes` | none: registered and reserved |
+| `delegated-prefixes` | none: reserved for a later amendment |
 
 The same section names one exception that reaches further. The rules of {{delegated-tokens}} for a
 server that implements delegated tokens but does not advertise `delegated-tokens`, because it
@@ -281,8 +281,8 @@ every choice below, is [ADR-0109](https://github.com/stackumi/restactd/blob/main
   and their reach, the refused surfaces, traces, and secret values (this section).
 * `delegated-client-actors`: an actor that is a program with no principal of its own
   ({{client-actors}}). A server advertising it MUST advertise `delegated-tokens`.
-* `identity-actor`: the delegation actor in the `identity` interface and in every frame the bounds
-  reach (the "Caller Identity" section of {{RESTACT}}). A server advertises it only alongside `delegated-tokens`.
+* `identity-actor`: the delegation actor in the `identity` interface, described at the end of this
+  section, and in every frame the bounds reach. A server advertises it only alongside `delegated-tokens`.
 * `object-provenance`: the `?meta=provenance` facet ({{provenance-facet}}). It is usable without
   delegation.
 
