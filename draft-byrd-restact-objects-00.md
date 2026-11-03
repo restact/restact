@@ -339,6 +339,14 @@ extension-member mechanism, as `:` is reserved by {{RESTACT}} as the verb separa
 
 # Deployment history and rollback (OPTIONAL, feature `verb-history`) {#verb-history}
 
+This profile adds two properties to a verb (the "Verb properties (the program itself)" section of
+{{RESTACT}}):
+
+~~~
+GET    /obj:verb/history    read deployment history
+POST   /obj:verb/rollback   roll code back to a prior deployment
+~~~
+
 Because every code replacement (the "Verb properties (the program itself)" section of {{RESTACT}}) simply overwrites a verb's registration, an
 implementation that retains no further record makes a bad redeploy unrecoverable in place and
 attributes no deployer identity distinct from the (possibly unchanged) owner. A server MAY support
