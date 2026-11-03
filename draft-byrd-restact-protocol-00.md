@@ -2168,8 +2168,8 @@ through the ordinary verb path and a server MUST NOT hand them the raw delegated
 * The auto-published event payload ({{event-publish}}) carries an `actor` member when the mutation
   ran under delegation; event names are unchanged.
 
-**Secret values stay the user's to type.** On a server that also advertises `secrets-management`, a
-delegated `PUT` carrying a `value` member on a mount path MUST be refused `403` `delegation-bound`.
+**Secret values stay the user's to type.** On a server that also advertises `secrets-management`
+({{RESTACT-CONNECTORS}}), a delegated `PUT` carrying a `value` member on a mount path MUST be refused `403` `delegation-bound`.
 Creating the reference (metadata, no value) is allowed.
 
 **Discovery and configuration.** A server MUST advertise `delegated-tokens` only when it can sign
