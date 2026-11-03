@@ -9,7 +9,8 @@ area: "Applications"
 keyword:
   - REST
   - WebAssembly
-  - custom methods
+  - object data
+  - authorization
   - capability security
 stand_alone: yes
 pi: [toc, sortrefs, symrefs, comments]
@@ -23,16 +24,6 @@ normative:
   RFC8174:
   RFC9110:
   RFC8785:
-  RESTACT-CONNECTORS:
-    title: "REST:ACT Connectors"
-    author:
-      -
-        ins: N. Byrd
-        name: Nathan Byrd
-    date: 2026-11
-    seriesinfo:
-      Internet-Draft: draft-byrd-restact-connectors-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-connectors-00.md
   RESTACT:
     title: "The REST:ACT Protocol: Invoking Sandboxed Functionality over REST"
     author:
@@ -44,6 +35,16 @@ normative:
       Internet-Draft: draft-byrd-restact-protocol-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
 informative:
+  RESTACT-CONNECTORS:
+    title: "REST:ACT Connectors"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-connectors-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-connectors-00.md
   RFC7396:
   AIP136:
     title: "AIP-136: Custom Methods (Google API Improvement Proposals)"
@@ -63,13 +64,41 @@ informative:
 
 --- abstract
 
-This document specifies an optional extension to REST:ACT, the protocol for invoking sandboxed verbs over HTTP. A server advertises support with the feature tokens `object-data-access`, `object-cas`, `object-binary`, `verb-object-query`, `object-self-path`, `object-remove`, `data-properties`, `property-inheritance`, `property-defaults`, `ancestor-creation-guard`, `object-binding`, `object-policy-inheritance`, `governed-creation`, `object-listing`, `object-query`, `object-listing-prefix`, `binary-values`, `put-null-removes`, `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch`, `verb-history`, `verb-conditional-requests`, `jsonapi`.
+This document specifies an optional extension to REST:ACT, the protocol for invoking sandboxed
+verbs over HTTP. It defines what a server may do with the data stored at an object path beyond
+reading and writing it whole. A client can list and query the objects under a path, remove a single
+property, and declare properties that are shared, write-once or access-controlled. An object's
+policy can be inherited from an ancestor, and an object can own the verbs bound to it. A verb can
+read and write object data through the `object` capability, and an accessor verb can serve the data
+plane for its object. The document also defines deployment history, rollback and conditional
+requests on verb management, and a JSON:API representation. A server advertises each feature with
+its own token.
 
 --- middle
 
 # Introduction {#objects-introduction}
 
-This document extends REST:ACT {{RESTACT}}.
+REST:ACT {{RESTACT}} lets a server store data at an object path and serve it with the ordinary HTTP
+methods: `GET` reads the object, `PUT` writes it, and `DELETE` removes it, each gated by the
+object's `$policy`. That is enough for a server that keeps object data, and the core asks no more.
+This document defines the optional features that build on it:
+
+* the object collection listing and its query parameters ({{object-listing}});
+* the object-binding modes, under which an object owns the verbs bound to it, and the rule that
+  guards creating an object below another principal's ({{object-binding}});
+* policy inherited from a governing ancestor, and governed creation
+  ({{object-policy-inheritance}});
+* a JSON:API representation ({{optional-json-api-representation}});
+* deployment history and rollback of a verb's code ({{verb-history}}), and conditional requests on
+  verb management ({{verb-conditional}});
+* the `object` capability, through which a verb reads and writes object data
+  ({{object-data}});
+* accessor verbs, which serve data-plane methods for an object ({{active-properties}});
+* declared data properties, and the removal of a property by a `null` member of a `PUT`
+  ({{data-properties}}).
+
+Each is optional, and a server advertises each one it implements with its own feature token
+({{objects-relationship}}).
 
 ## Relationship to REST:ACT {#objects-relationship}
 
