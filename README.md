@@ -202,9 +202,9 @@ distribution belong to those platforms, and their standard interface sets are la
 
 The Model Context Protocol standardizes how an AI application discovers and calls the tools a
 server's author exposes. REST:ACT standardizes how a caller installs a new verb. The two compose:
-the `restact mcp` bridge serves a host's verbs as MCP tools and its objects as MCP resources, so an agent can
-deploy a verb and call it in one session. Prompts and a session model are part of MCP and
-outside REST:ACT.
+the `restact mcp` bridge serves a host's verbs as MCP tools and its objects as MCP resources, so
+an agent can deploy a verb and call it in one session. Prompts and a session model are part of
+MCP and outside REST:ACT.
 
 The draft draws on OData, AIP-136, JSON:API and the Component Model.
 
