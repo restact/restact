@@ -586,3 +586,16 @@ exactly as a `GET` of the object would; it is never part of the object's represe
 The security considerations of {{RESTACT}} apply.
 
 # IANA Considerations {#delegation-iana}
+
+This document requests the following registrations in registries that {{RESTACT}} creates. It
+creates no registry.
+
+* In the "REST:ACT Feature Tokens" registry: the tokens in the table of
+  {{delegation-relationship}}, with `delegated-prefixes` registered as reserved.
+* In the "REST:ACT Error Codes" registry: `delegation-bound` ({{delegated-tokens}}).
+* The two provisional token-type URIs `urn:restact:params:oauth:token-type:grant` and
+  `urn:restact:params:oauth:token-type:grant-secret` ({{delegated-tokens}}).
+
+The object paths `tokens/sub`, `tokens/grants` (and everything beneath it) and `tokens/exchange`
+under `/v1/`, and the `aud` value `restact-delegated`, are reserved by {{RESTACT}} (its "Extension
+specifications" section) for the meanings this document gives them.
