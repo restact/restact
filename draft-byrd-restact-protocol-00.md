@@ -262,9 +262,17 @@ document. An extension:
 
 While a server advertises an extension's feature token, the extension MAY add requirements for
 that server, including refusals of requests that this document defines. An extension's
-requirements bind only a server that advertises its token. An extension MUST NOT relax a
-requirement of this document except at an extension point that this section names, and then only
-while its token is advertised. The extension points are:
+requirements bind only a server that advertises its token, with two exceptions, which also bind a
+server that implements the extension while its token is not advertised:
+
+* the rule that a server that implements delegated tokens and has switched delegation off fails
+  closed ({{delegated-tokens}});
+* the rule that a server that implements targeted invalidation but does not advertise
+  `targeted-invalidation` emits neither of the response header fields that feature defines
+  ({{read-set-headers}}).
+
+An extension MUST NOT relax a requirement of this document except at an extension point that this
+section names, and then only while its token is advertised. The extension points are:
 
 E1:
 : An operator act that reassigns the owner of a resource ({{ownership}}).
