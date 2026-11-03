@@ -3294,6 +3294,7 @@ This document requests the following registrations (details to be completed in a
   `urn:restact:params:oauth:token-type:grant-secret` ({{delegated-tokens}}); and the reserved object
   paths `tokens/grants` (and everything beneath it) and `tokens/exchange` under `/v1/`
   ({{delegated-tokens}}).
+* The reserved object path `tokens/sub` under `/v1/` ({{path-scoped-tokens}}).
 
 If no registrations are ultimately required, this section will state that this document has no IANA
 actions.
