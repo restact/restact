@@ -172,11 +172,11 @@ distinct invocation, atomic where the server's consistency level provides it (th
 bounded by the usual limits (the "Resource Limits" section of {{RESTACT}}) and, for fan-out, by the composition rules
 (the "Composition" section of {{RESTACT}}).
 
-Likewise, replacing the code of a lifecycle hook ({{events}}), which runs under its owner's
+**Replacing a hook's code.** Replacing the code of a lifecycle hook, which runs under its owner's
 authority, MUST be performed by the owner, through every interface (`PUT …:verb/code`, rollback, and
 re-registration): an authenticated non-owner receives `403`, whatever `$policy` grants (an
 unauthenticated caller receives `401`, and a non-owner re-registration carrying `exec` is refused
-`400` first, as above). This rule applies to every server advertising `lifecycle-hooks` and is not
+`400` first, as the "Verb declaration (deployment profile)" section of {{RESTACT}} requires). This rule applies to every server advertising `lifecycle-hooks` and is not
 gated on any delegation token.
 
 ## Publishing events {#event-publish}
