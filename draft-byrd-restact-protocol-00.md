@@ -554,10 +554,10 @@ Invoking a verb uses the bare `:verb` form. The method MUST follow the function/
   `object` capability's `set`/`set-at`, publishing an event, or invoking an action) MUST be refused
   with status `403` and `restact_code` `forbidden-side-effect`, and the mutation MUST NOT occur.
   Because a `GET` always resolves to a function and a function's tree is function-only, a `GET` is
-  therefore side-effect-free end to end. A function reads its input from the request body or from
-  the `?input=` query parameter; because a browser cannot attach a body to a `GET` (the Fetch
-  standard forbids it), a server MUST accept the input in `?input=`. When both are present the
-  **body wins**. A server MUST advertise the `query-input` feature token ({{discovery}}), which names
+  therefore side-effect-free end to end. A function reads its input from the `?input=` query
+  parameter, because a browser cannot attach a body to a `GET` (the Fetch standard forbids it), and
+  a server MUST accept it there. A server MAY also accept the input in the request body. When both
+  are present the **body wins**. A server MUST advertise the `query-input` feature token ({{discovery}}), which names
   this input form, so that a client that checks for the token finds it; the input is part of the
   cache key, so two `GET`s with different `?input=` are distinct cacheable resources.
 * A verb declared as an **action** (possible side effects) is invoked with `POST`. The request
