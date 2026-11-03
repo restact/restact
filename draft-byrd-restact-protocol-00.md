@@ -255,10 +255,16 @@ document. An extension:
 * registers each feature token it defines in the REST:ACT Feature Tokens registry
   ({{iana}}), and any other registry entries it needs, under the registries' Specification
   Required policy;
-* MUST NOT change the behavior this document requires of a conformant server or client, and MUST
-  NOT redefine a token, field or media type defined here;
+* MUST NOT redefine a feature token, field, member name, path, error code or media type that this
+  document defines;
 * is OPTIONAL, and a server that implements it advertises its feature token(s) in discovery like
   any other feature; a client MUST NOT assume an extension that is not advertised.
+
+While a server advertises an extension's feature token, the extension MAY add requirements for
+that server, including refusals of requests that this document defines. An extension's
+requirements bind only a server that advertises its token. An extension MUST NOT relax a
+requirement of this document except at an extension point that this section names, and then only
+while its token is advertised.
 
 Known extensions (informative): REST:ACT Presentation Verbs {{RESTACT-PRESENTATION}}, which defines
 presentation verbs, the `application/vnd.restact.ui+json` media type, and the UI catalog node
