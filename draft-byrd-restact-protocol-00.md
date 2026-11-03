@@ -297,8 +297,8 @@ document. An extension:
 
 While a server advertises an extension's feature token, the extension MAY add requirements for
 that server, including refusals of requests that this document defines. An extension's server
-requirements bind only a server that advertises the extension's token. Two sets of rules are the
-exception. Each also binds a server that implements the feature it names but does not advertise
+requirements on a mechanism that one of its feature tokens covers bind only a server that advertises
+that token. Two sets of rules are the exception. Each also binds a server that implements the feature it names but does not advertise
 that feature's token:
 
 * the rules {{delegated-tokens}} sets for a server that implements delegated tokens but does not
@@ -312,6 +312,9 @@ function, a request parameter or member, a response member, a header field, an e
 behavior, MUST advertise the extension's feature token that covers it in discovery ({{discovery}}).
 A server therefore cannot offer an extension's feature while staying outside that extension's
 requirements, and a client that sees the feature in use can check discovery for its token.
+
+A requirement that an extension places on a mechanism that none of its feature tokens covers binds
+every server that offers that mechanism, whatever it advertises.
 
 An extension MUST NOT relax a requirement of this document except at an extension point that this
 section names, and then only while its token is advertised. The extension points are:

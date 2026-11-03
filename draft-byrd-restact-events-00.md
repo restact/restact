@@ -85,8 +85,10 @@ Each is optional, and a server advertises each one it implements with its own fe
 ## Relationship to REST:ACT {#events-relationship}
 
 This document is a REST:ACT extension, as described in the "Extension specifications" section of
-{{RESTACT}}. A server that implements a mechanism this document defines is bound by that mechanism's
-requirements, and advertises the feature token this document gives for it where there is one:
+{{RESTACT}}. That section says whom this document binds: a server that offers a mechanism one of
+these feature tokens covers advertises the token and is bound by what this document requires of
+that mechanism, and a requirement on a mechanism no token covers, such as a lifecycle hook outside
+the data-plane CRUD subset, binds every server that offers the mechanism. The tokens are
 `lifecycle-hooks`, `event-subscriptions`, `verb-subscriptions`, `verb-subscriptions-read-gate`,
 `schedules`, `targeted-invalidation` and `admin-checkpoint`. The token `events` is registered and
 reserved; no server advertises it. A requirement that also names a feature of another document,
@@ -114,7 +116,9 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 
 Beyond client-initiated invocation, a server MAY support **server-initiated** invocation, running a
 verb in response to an event or a schedule. This entire section is OPTIONAL; a server that does not
-support it remains conformant.
+support it remains conformant. A server **supports eventing** when it publishes events by any means
+this document defines (the event-publish capability, auto-publishing, or a reserved host topic) or
+delivers them to clients or verbs.
 
 An **event** is a message with a name and payload, associated with a **topic**, where a topic is an
 object path: events concerning `/rooms/tavern` are published on that path. A verb MAY publish an
