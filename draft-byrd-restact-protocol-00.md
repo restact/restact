@@ -833,8 +833,8 @@ above. Since that can widen access, the removal needs exactly the authority that
 needs there. Removing a governing anchor's own policy changes, in the same way, the effective policy
 of every descendant that stores no policy of its own. A server MUST refuse the removal where it
 requires an object to carry a policy of its own, since the removal would leave an object the server
-would not let anyone create. On a server advertising `governed-creation`, that includes a path no
-governing anchor reaches, where the refusal is that feature's `403`. {{RESTACT-CONNECTORS}} names
+would not let anyone create. On a server advertising `governed-creation`, that requirement covers a
+path no governing anchor reaches, and the refusal there is that feature's `403`. {{RESTACT-CONNECTORS}} names
 two more such places.
 
 The server decides these refusals after the authority decision, so a caller without that authority
