@@ -327,6 +327,9 @@ extension that defines it, gives it:
 * the verb property names `history` and `rollback` ({{verb-properties}});
 * the event names `onCreate`, `onChange`, `onDelete` and `gap` ({{event-publish}}).
 
+This document reserves the response header fields `Restact-Read-Set` and `Restact-Read-Set-Coarse`
+({{read-set-headers}}). A server MUST NOT emit either unless it advertises `targeted-invalidation`.
+
 A server MUST NOT give a reserved name any other meaning, whether or not it advertises the
 extension that defines the name. This rule binds what the server itself does with the name.
 Whether a client may use a reserved name is set where the name is defined, as {{grammar}} does for
