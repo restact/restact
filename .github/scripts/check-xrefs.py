@@ -336,12 +336,14 @@ def check_registries(root, drafts):
             if not in_ref_table:
                 continue
             cell = cells[-1]
-            if PLACEHOLDER.match(cell):
-                continue
+            placeholder = PLACEHOLDER.match(cell)
+            if placeholder:
+                # The placeholder stands in for the draft section only; the rest of the cell is checked as usual.
+                cell = cell[placeholder.end():]
             targets = [t for t in LINK.findall(cell) if t.startswith("../")]
             if "\u00a7" in cell:
                 check_textual_cite(level, name, n, cell, drafts)
-            elif not targets:
+            elif not targets and not placeholder:
                 emit(level, "registry-ref", name, f"line {n}: Reference cell cites no draft section")
             if not targets:
                 continue
