@@ -203,10 +203,9 @@ The modes are:
   nor creates the object it binds to, and an object's stored data is independent of the verbs defined
   on it. Supporting it is the only behavior that {{RESTACT}} requires of a conformant server (the
   "Conformance and Feature Discovery" section of {{RESTACT}}), and it is the model {{RESTACT}}
-  assumes. A server that supports `strict` and has
-  any authentication configured (the "Authorization and Identity" section of {{RESTACT}}) MUST default to `strict` unless its operator explicitly
-  chooses another mode, and SHOULD warn its operator when that choice is `implicit`; a server with no
-  authentication configured SHOULD default to `implicit`.
+  assumes. Which mode a server uses by default, and when
+  it warns its operator, follows the "Conformance and Feature Discovery" section of {{RESTACT}},
+  which binds every server that supports `strict`.
 * **`auto-create`** — the object is the entity that owns its verbs. Deploying a verb on an object that
   does not yet exist MUST create that object (an empty, caller-owned record), so it thereafter appears
   in the object data plane and listing.

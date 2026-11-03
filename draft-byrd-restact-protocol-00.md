@@ -265,7 +265,12 @@ management entirely and accept only verbs deployed out of band: verb existence (
 to defined verbs) is independent of whether the server stores object data. This decoupling is the
 `implicit` **object-binding** mode, the one this document defines. An advertised extension MAY
 couple the two planes, treating the object as the entity that owns its verbs ({{extensions}}, E8),
-and a server that couples them advertises the coupling.
+and a server that couples them advertises the coupling. A server that supports a `strict`
+object-binding mode and has any authentication configured ({{authz}}) MUST default to `strict`
+unless its operator explicitly chooses another mode, whatever features it advertises, and SHOULD
+warn its operator when that choice is `implicit`; a server with no authentication configured SHOULD
+default to `implicit`. (Informative: `strict` is defined in the "Object Binding" section of
+{{RESTACT-OBJECTS}}.)
 
 ## Extension specifications {#extensions}
 
