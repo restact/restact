@@ -1869,7 +1869,8 @@ verb definition by a caller who may not read the object, {{non-reader}}).
 Authorization is governed by a **policy** attached to an object or verb: a set of allow/deny rules.
 Each rule has an effect (`allow` or `deny`; `deny` rules are OPTIONAL, {{simple-profile}}), a set
 of subject matchers, and a set of actions.
-Subject matchers bind directly to the authenticated token:
+Subject matchers bind to the subject, roles, groups, scopes and claims that the authentication
+mechanism establishes for the principal. The table names them as a bearer token carries them:
 
 | Matcher | Matches | Bound to |
 |---------|---------|----------|
