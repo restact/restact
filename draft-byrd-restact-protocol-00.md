@@ -497,9 +497,11 @@ a server that does not advertise `put-null-removes`.
 On a secrets-mount path ({{secrets-mount}}) the mount's reserved members keep their rules: a server
 MUST refuse `"value": null` with `400` (`invalid-input`), `version` stays refused on every client
 write, `null` included, and a server MUST refuse a `PUT` that carries `value` together with a `null`
-member. A request that a server dispatches to an accessor verb ({{active-properties}}) passes its
-body to the verb as it arrived, `null` members included; this rule governs only the server's own
-handling of `PUT`.
+member.
+
+A request that a server dispatches to an accessor verb ({{active-properties}}) passes its body to
+the verb as it arrived, `null` members included; this rule governs only the server's own handling
+of `PUT`.
 
 ## Object collection listing {#object-listing}
 
