@@ -828,11 +828,6 @@ invocation ran is not a refusal, since there is nothing left to remove.
   of the bound object, and the ancestor-creation rule keeps a principal from creating an ancestor
   above objects it does not own ({{object-binding}}). These are this document's answers to the
   risk of `implicit` binding that the "Security Considerations" section of {{RESTACT}} describes.
-* **Object access from verbs.** A verb that imports `object` reads and writes only what its runs-as-caller
-  principal could through the data plane: the object's policy, each property's `acl` and the
-  credential's own bounds all apply ({{object-data}}). An accessor verb's `execute` policy governs
-  the methods it serves in place of the object's policy ({{active-properties}}), so whoever may
-  define an accessor on an ancestor holds that authority over the objects below it.
 
 The security considerations of {{RESTACT}} apply.
 
