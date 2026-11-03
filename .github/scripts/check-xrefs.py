@@ -146,8 +146,8 @@ class Draft:
             prose.append((n + 1, line))
         # References and D6 forms in prose may wrap across lines: scan paragraph text joined by line.
         # Inline code spans are blanked first (newlines kept) because they are literal text too.
-        joined = "\n".join(l for _, l in prose)
-        joined = CODE_SPAN.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), joined)
+        raw = "\n".join(l for _, l in prose)
+        joined = CODE_SPAN.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), raw)
         starts = []
         pos = 0
         for n, l in prose:
@@ -164,11 +164,13 @@ class Draft:
 
         for r in REF.finditer(joined):
             self.refs.append((lineno(r.start()), r.group(1), False))
+        # Blanking keeps every offset, so a quoted heading found in `joined` is read back from `raw`: a heading
+        # may itself hold a code span, as "Model Completion (OPTIONAL, feature `llm-connector`)" does.
         for r in D6.finditer(joined):
-            for q in QUOTED.findall(r.group(1)):
+            for q in QUOTED.findall(raw[r.start(1):r.end(1)]):
                 self.d6.append((lineno(r.start()), norm(q[1:-1]), r.group(2).strip()))
         for r in D6_POSSESSIVE.finditer(joined):
-            for q in QUOTED.findall(r.group(2)):
+            for q in QUOTED.findall(raw[r.start(2):r.end(2)]):
                 self.d6.append((lineno(r.start()), norm(q[1:-1]), r.group(1).strip()))
 
     def anchors(self):
