@@ -495,9 +495,9 @@ defines how ({{extensions}}, E7); the policy that extension names then governs t
 `DELETE` removes only the object's stored data and leaves the verbs bound to its path in place,
 unless an advertised extension couples the verb and data planes ({{extensions}}, E8).
 
-A `PUT` remains one write however its members mix sets and removals. The server authorizes and
-applies it as a whole, and it is one mutation for events and lifecycle hooks ({{events}}) and for
-provenance ({{provenance-facet}}). If any member is refused, the server MUST refuse the whole `PUT`
+A `PUT` is one write however many members it carries. The server authorizes and applies it as a
+whole, and it is one mutation to anything that observes writes, such as events and lifecycle hooks
+({{events}}) and provenance ({{provenance-facet}}). If any member is refused, the server MUST refuse the whole `PUT`
 and MUST NOT write any of it.
 
 ## Verb invocation (the bare verb) {#taxonomy}
