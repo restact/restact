@@ -266,11 +266,11 @@ to defined verbs) is independent of whether the server stores object data. This 
 `implicit` **object-binding** mode, the one this document defines. An advertised extension MAY
 couple the two planes, treating the object as the entity that owns its verbs ({{extensions}}, E8),
 and a server that couples them advertises the coupling. A server that supports a `strict`
-object-binding mode and has any authentication configured ({{authz}}) MUST default to `strict`
+object-binding mode (one that refuses to deploy a verb on an object that does not exist, and ties
+the verb to the object's owner) and has any authentication configured ({{authz}}) MUST default to `strict`
 unless its operator explicitly chooses another mode, whatever features it advertises, and SHOULD
 warn its operator when that choice is `implicit`; a server with no authentication configured SHOULD
-default to `implicit`. (Informative: `strict` is defined in the "Object Binding" section of
-{{RESTACT-OBJECTS}}.)
+default to `implicit`.
 
 ## Extension specifications {#extensions}
 
@@ -1890,7 +1890,7 @@ delegation ({{delegated-tokens}}) on a server advertising `delegated-tokens` and
 `targeted-invalidation`.
 
 **Removals.** A removal of a property that was set, whether by a `null` member of a data-plane `PUT`
-({{representations}}, E5; informative: the "Declared Data Properties" section of
+({{extensions}}, E5; informative: the "Declared Data Properties" section of
 {{RESTACT-OBJECTS}}) or by `remove` or `remove-at` (the "Object Data Access" section of {{RESTACT-OBJECTS}}), is a change of the object. Where
 a server fires a lifecycle hook or auto-publishes a lifecycle event for the write, the removal is
 `onChange`, never `onCreate` or `onDelete`, and the hook gates of {{events}} apply unchanged. A

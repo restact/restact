@@ -68,7 +68,7 @@ This document specifies an optional extension to REST:ACT, the protocol for invo
 verbs over HTTP. It defines what a server may do with the data stored at an object path beyond
 reading and writing it whole. A client can list and query the objects under a path and remove a single
 property. An object can declare how each of its properties is stored and who may
-change it. An object's
+read or change it. An object's
 policy can be inherited from an ancestor, and an object can own the verbs bound to it. A verb can
 read and write object data through the `object` capability, and an accessor verb can serve the data
 plane for its object. The document also defines deployment history, rollback and conditional
@@ -135,8 +135,8 @@ only while the token is advertised:
 * `object-binding` couples the verb and data planes, so that an object owns the verbs bound to it
   (E8).
 
-Where this document checks a credential's own bounds, they are the bounds an advertised extension
-defines at E3.
+A credential's own bounds, wherever this document checks them, are the bounds that an advertised
+extension sets at E3.
 
 The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 {{RFC2119}} {{RFC8174}} when, and only when, they appear in all capitals, as shown here.
 
@@ -181,7 +181,7 @@ any page-size limit apply exactly as without it. A server MUST reject with a `40
 (`invalid-input`) a non-empty prefix that does not end in `/`, and a prefix that no object path can
 begin with: one that begins with `/`, contains `//`, or has a segment beginning with `@`. It MAY
 reject a prefix holding a character it cannot store in the same way. The trailing `/` keeps a timed
-probe to whole path segments (the "Security Considerations" section of {{RESTACT}}). A `pageToken` is bound to the prefix it was issued
+probe to whole path segments ({{objects-security}}). A `pageToken` is bound to the prefix it was issued
 under, and the server MUST reject it with a `400` problem (`invalid-input`) when it arrives with a
 different prefix or none. A server that does not advertise the token may ignore the parameter, so a
 client MUST NOT send it unless the token is advertised.
@@ -823,14 +823,14 @@ invocation ran is not a refusal, since there is nothing left to remove.
 * **Existence of unreadable objects.** The limits in the "Security Considerations" section of
   {{RESTACT}} apply here. A caller who may not read an object gets the answer an absent object would
   get from the listing ({{object-listing}}) and from a refused coupled-mode verb definition
-  ({{objects-non-reader}}). A request that succeeds at a free path includes a write the creation
-  rules admit ({{object-policy-inheritance}}) and a deploy under `auto-create` ({{object-binding}}).
+  ({{objects-non-reader}}). A write the creation rules admit ({{object-policy-inheritance}}) and a
+  deploy under `auto-create` ({{object-binding}}) each succeed at a free path.
   Under a coupled object-binding mode the discovery document lists the definition path of each verb
   the caller may see, so an object with such a verb bound to it is known to that caller to exist.
-* **Binding under authentication.** The coupled object-binding modes tie each binding to ownership
-  of the bound object, and the ancestor-creation rule keeps a principal from creating an ancestor
-  above objects it does not own ({{object-binding}}). These are this document's answers to the
-  risk of `implicit` binding that the "Security Considerations" section of {{RESTACT}} describes.
+* **Binding under authentication.** Under `implicit`, a principal can bind a verb on an ancestor
+  of another principal's objects and act on requests to them. The coupled object-binding modes tie
+  each binding to ownership of the bound object, and the ancestor-creation rule keeps a principal
+  from creating an ancestor above objects it does not own ({{object-binding}}).
 
 The security considerations of {{RESTACT}} apply.
 
