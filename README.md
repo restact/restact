@@ -188,7 +188,8 @@ surface and authority rules for that job. The draft allows such sandboxes as exe
 ships in-process and process isolation only. A function platform gives code outbound network
 access and any library. A verb gets no socket interface; with the optional `llm-connector` feature
 it can ask the server for one bounded model completion through an owner-governed connector, and
-its descriptor then reports `networkAccess: "outbound"`.
+its descriptor then reports `networkAccess: "outbound"`. That feature is specified in REST:ACT
+Connectors ([`draft-byrd-restact-connectors-00.md`](draft-byrd-restact-connectors-00.md)).
 
 ### Wasm platforms
 
