@@ -99,7 +99,7 @@ advertise its token.
 
 | Feature tokens | Section |
 |---|---|
-| `lifecycle-hooks`, `schedules` | {{events}} |
+| `lifecycle-hooks` (data-plane CRUD subset), `schedules` | {{events}} |
 | `event-subscriptions` | {{event-publish}}, {{event-sse}} |
 | `admin-checkpoint` | {{event-publish}} (reserved host topics) |
 | `targeted-invalidation` | {{event-publish}}, {{read-set-headers}}, {{event-sse}} |
