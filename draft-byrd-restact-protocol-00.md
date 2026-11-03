@@ -554,11 +554,12 @@ Invoking a verb uses the bare `:verb` form. The method MUST follow the function/
   `object` capability's `set`/`set-at`, publishing an event, or invoking an action) MUST be refused
   with status `403` and `restact_code` `forbidden-side-effect`, and the mutation MUST NOT occur.
   Because a `GET` always resolves to a function and a function's tree is function-only, a `GET` is
-  therefore side-effect-free end to end. A function reads its input from the request body; because a
-  browser cannot attach a body to a `GET` (the Fetch standard forbids it), a server MAY also accept
-  the input in an `?input=` query parameter. When both are present the **body wins**. A server that
-  accepts query input advertises it with the `query-input` feature token ({{discovery}}); the input
-  is part of the cache key, so two `GET`s with different `?input=` are distinct cacheable resources.
+  therefore side-effect-free end to end. A function reads its input from the request body or from
+  the `?input=` query parameter; because a browser cannot attach a body to a `GET` (the Fetch
+  standard forbids it), a server MUST accept the input in `?input=`. When both are present the
+  **body wins**. A server MUST advertise the `query-input` feature token ({{discovery}}), which names
+  this input form, so that a client that checks for the token finds it; the input is part of the
+  cache key, so two `GET`s with different `?input=` are distinct cacheable resources.
 * A verb declared as an **action** (possible side effects) is invoked with `POST`. The request
   body is the verb's input. Actions are not cacheable.
 
@@ -1536,6 +1537,9 @@ part of the trusted computing base and adopt defense in depth.
   REST:ACT client presents a bearer credential that the page attaches itself, so a server SHOULD NOT
   send `Access-Control-Allow-Credentials`, and a server that allows cross-origin reads SHOULD name
   the origins it allows.
+* **Input in the request target.** A function's `?input=` is part of the request target, so it can
+  reach server and intermediary logs, browser history and the `Referer` header field ({{RFC9110}},
+  Section 17.9).
 * **Cross-site requests.** CORS does not keep a request from reaching the server: a browser sends a
   cross-origin `POST` with a form-encoded, multipart or `text/plain` body without a preflight. A
   server SHOULD refuse with `403` (`forbidden`) a cross-origin request whose method is not safe
