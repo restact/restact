@@ -117,9 +117,9 @@ server advertises it yet.
 | `object-provenance` | {{provenance-facet}} |
 | `delegated-prefixes` | none: reserved for a later amendment |
 
-That section makes one exception: the rules of {{delegated-tokens}} for a server that implements
-delegated tokens but does not advertise `delegated-tokens`, because it cannot sign or because its
-operator has switched delegation off, bind that server too. A server
+That section makes one exception for this document: the rules of {{delegated-tokens}} for a server
+that implements delegated tokens but does not advertise `delegated-tokens`, because it cannot sign or
+because its operator has switched delegation off, bind that server too. A server
 that implements none of this document is still bound by the core's reservation of the paths
 `tokens/sub`, `tokens/grants` (and everything beneath it) and `tokens/exchange` under `/v1/`, and of
 the `aud` value `restact-delegated`.
@@ -436,9 +436,8 @@ fresh exchange.
 
 **Delegated requests (OPTIONAL, feature `delegated-tokens`).** A request authenticated by a
 delegated token runs as its **subject**, bounded by the grant: the bounds are
-additional denials only, and they follow every frame the request causes. Code installed under a
-delegation stays bound by it, whoever triggers it. The compute cost of such a request is attributed
-to its real caller, the subject.
+additional denials only, and they follow every frame the request causes. The compute cost of such a
+request is attributed to its real caller, the subject.
 
 **The bounds: additional denials only.** Like a sub-token's, the bounds can turn an allow into a
 deny, never the reverse. A request the delegated principal could not make is refused exactly as the
