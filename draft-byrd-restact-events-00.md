@@ -150,7 +150,8 @@ reusing existing constructs:
   registrant, attenuated as for any server-initiated invocation, is authorized to read the object
   (the "Authorization and Identity" section of {{RESTACT}}). For `onCreate` and `onChange` the gate is evaluated against the object as the
   mutation left it. For `onDelete` it is evaluated against the authorization the object had
-  immediately before its removal, as for a deletion delivered over SSE ({{event-sse}}). If the
+  immediately before its removal, as for a deletion delivered to a subtree subscription over SSE
+  ({{event-sse}}). If the
   registrant may not read the object, or the server cannot establish that it may, the server MUST
   NOT invoke the hook, and MUST NOT invoke a hook resolved further up the inheritance chain in its
   place. Such a skip is final, is not charged to the registrant, and MUST NOT be observable to the
@@ -172,7 +173,7 @@ reusing existing constructs:
 
 A server-initiated invocation has no request caller; it executes with the **authority of the
 principal that registered** the trigger or schedule, captured at registration time and attenuated
-to what the handler requires (the "Authorization and Identity" section of {{RESTACT}}), with cost attributed to that principal. Each firing is a
+as the "Execution identity" section of {{RESTACT}} sets for server-initiated invocations, with cost attributed to that principal. Each firing is a
 distinct invocation, atomic where the server's consistency level provides it (the "Consistency" section of {{RESTACT}}),
 bounded by the usual limits (the "Resource Limits" section of {{RESTACT}}) and, for fan-out, by the composition rules
 (the "Composition" section of {{RESTACT}}).
@@ -180,8 +181,9 @@ bounded by the usual limits (the "Resource Limits" section of {{RESTACT}}) and, 
 **Replacing a hook's code.** Replacing the code of a lifecycle hook, which runs under its owner's
 authority, MUST be performed by the owner, through every interface (`PUT …:verb/code`, rollback, and
 re-registration): an authenticated non-owner receives `403`, whatever `$policy` grants (an
-unauthenticated caller receives `401`, and a non-owner re-registration carrying `exec` is refused
-`400` first, as the "Verb declaration (deployment profile)" section of {{RESTACT}} requires). This rule applies to every server advertising `lifecycle-hooks` and is not
+unauthenticated caller receives `401`, and where the "Verb declaration (deployment profile)" section
+of {{RESTACT}} refuses a non-owner re-registration carrying `exec` with `400`, that refusal comes
+first). This rule applies to every server advertising `lifecycle-hooks` and is not
 gated on any delegation token.
 
 ## Publishing events {#event-publish}
@@ -234,11 +236,12 @@ credential. Input a verb receives, such as a hook's payload or a subscription de
 **Reserved host topics.** A server MAY publish its own operational lifecycle events — a checkpoint
 starting and finishing, for instance — on topics in a **reserved namespace** of its own. Such a
 topic is deliberately NOT a client-addressable object path: it is distinguished by a syntactic form
-the path grammar (the "Addressing" section of {{RESTACT}}) cannot produce, so that the rule above ("the topic MUST be a
+that the "Addressing" section of {{RESTACT}} reserves and refuses in every client request, so that the rule above ("the topic MUST be a
 client-addressable object path") makes the namespace unspeakable by a verb's `publish` and by the
 data plane alike. That is what keeps it a one-way channel — by construction, rather than by an ACL
-that could be misconfigured. The reference host reserves paths whose first segment begins with `@`
-(for example `@host/checkpoint`).
+that could be misconfigured. For example, a server can use paths whose first segment begins with
+`@`, which that section reserves; the reference implementation publishes checkpoint events on
+`@host/checkpoint`.
 
 Because a reserved host topic has no backing object, the read gate of {{event-sse}} — the same
 authorization as reading the object — has nothing to evaluate. A server MUST NOT treat that as
@@ -387,8 +390,8 @@ as delivering it to a client does, so a verb subscription is read-gated by the s
 an SSE stream ({{event-sse}}), evaluated at two points.
 
 **The registrant is the principal checked.** The read gate is evaluated against the registrant's
-authority as it is attenuated for server-initiated execution (when that attenuation keeps only the
-subject, a grant the registrant holds only through a role, group, scope, or claim does not admit
+authority as it is attenuated for server-initiated execution (that attenuation keeps only the
+subject, so a grant the registrant holds only through a role, group, scope, or claim does not admit
 it). It is NOT evaluated against the execution identity the target verb runs under: a target that
 runs as its owner (the "Execution identity" section of {{RESTACT}}) does not widen what the registrant may subscribe to, and the
 server MUST NOT admit a registration or a delivery because the target's owner could read the topic.
@@ -402,8 +405,8 @@ matches it, at registration and at every delivery.
 
 **At registration.** A server MUST refuse to create a subscription whose topic object the requesting
 principal is not authorized to read (the "Authorization and Identity" section of {{RESTACT}}), and MUST give an absent topic and an unreadable
-topic the same refusal: `404` `not-found`, the refusal an SSE subscribe to the topic gives the same
-principal. A subscription to a topic that does not exist yet is therefore refused; the topic object
+topic the same refusal: `404` `not-found`, the refusal a `GET` of the topic gives the same principal
+(the "Refusing a caller who may not read" section of {{RESTACT}}). A subscription to a topic that does not exist yet is therefore refused; the topic object
 is created first. When the requester is authorized to read the topic but the attenuated registrant
 authority is not, the server MUST refuse the registration, and SHOULD do so with `403` `forbidden`,
 since that refusal discloses nothing the requester could not already learn by reading the topic. A reserved host topic

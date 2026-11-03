@@ -255,7 +255,7 @@ Everything else is OPTIONAL and independently advertised, including: the object 
 (stored representations and their CRUD) and the **object collection listing** (the "Object collection listing" section of {{RESTACT-OBJECTS}});
 verb **code management** and which non-`application/wasm`
 source languages are accepted; **composition**; **active properties** (accessor verbs); **events,
-triggers, and scheduling**; **asynchronous operations**; **conditional requests** and the
+triggers, and scheduling** ({{RESTACT-EVENTS}}); **asynchronous operations**; **conditional requests** and the
 **consistency level** ({{consistency-txn}}); the **object-binding mode** (the "Object Binding" section of {{RESTACT-OBJECTS}});
 **declared data properties** (the "Declared Data Properties" section of {{RESTACT-OBJECTS}});
 the read-only **caller identity** ({{caller-identity}}); collection
@@ -1609,8 +1609,8 @@ through the ordinary verb path and a server MUST NOT hand them the raw delegated
 * An object created under delegation is owned by the subject.
 * A deployment or rollback made under delegation SHOULD record `deployedVia` (the actor id) beside
   `deployedBy` (the "Deployment history and rollback (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}). The grant id MUST NOT appear in a history representation.
-* The auto-published event payload (the "Publishing events" section of {{RESTACT-EVENTS}}) carries an `actor` member when the mutation
-  ran under delegation; event names are unchanged.
+* The auto-published event payload carries the `actor` member that the "Publishing events" section
+  of {{RESTACT-EVENTS}} requires for a mutation made under delegation; event names are unchanged.
 
 **Secret values stay the user's to type.** On a server that also advertises `secrets-management`
 ({{RESTACT-CONNECTORS}}), a delegated `PUT` carrying a `value` member on a mount path MUST be refused `403` `delegation-bound`.
