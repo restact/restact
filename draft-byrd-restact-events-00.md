@@ -55,17 +55,58 @@ normative:
 
 --- abstract
 
-This document specifies an optional extension to REST:ACT, the protocol for invoking sandboxed verbs over HTTP. A server advertises support with the feature tokens `lifecycle-hooks`, `event-subscriptions`, `verb-subscriptions`, `verb-subscriptions-read-gate`, `schedules`, `targeted-invalidation`, `admin-checkpoint`.
+This document specifies an optional extension to REST:ACT, the protocol for invoking sandboxed
+verbs over HTTP. It defines how a server runs a verb that no client request started: a lifecycle
+hook when an object is created, changed or deleted, a subscription when an event is published on a
+topic, and a schedule at a set time. It defines how a verb publishes an event, how a server delivers
+a topic's events to clients over Server-Sent Events, and how a server reports which objects a
+rendered view read, so that a client can refresh only the views an event affects. A server
+advertises each feature with its own token.
 
 --- middle
 
 # Introduction {#events-introduction}
 
-This document extends REST:ACT {{RESTACT}}.
+REST:ACT {{RESTACT}} runs a verb when a client invokes it. This document defines the optional
+features under which a server also runs verbs on its own, and publishes and delivers events:
+
+* lifecycle hooks, subscriptions and schedules, each run under the authority of the principal that
+  registered it ({{events}});
+* the event-publish capability, through which a verb publishes an event on a topic, and the events
+  the server publishes itself ({{event-publish}});
+* the read set, which tells a client which objects a rendered view depends on
+  ({{read-set-headers}});
+* delivery of a topic's events to clients over Server-Sent Events ({{event-sse}});
+* verb subscriptions, which deliver a topic's events to a verb ({{verb-subscriptions}}).
+
+Each is optional, and a server advertises each one it implements with its own feature token
+({{events-relationship}}).
 
 ## Relationship to REST:ACT {#events-relationship}
 
-This document is an optional extension to REST:ACT {{RESTACT}}. It defines the feature tokens `lifecycle-hooks`, `event-subscriptions`, `verb-subscriptions`, `verb-subscriptions-read-gate`, `schedules`, `targeted-invalidation`, `admin-checkpoint`. A server that advertises one of them supports the behavior this document specifies for it; a server that does not is unaffected by this document.
+This document is a REST:ACT extension, as described in the "Extension specifications" section of
+{{RESTACT}}. A server that implements a mechanism this document defines is bound by that mechanism's
+requirements, and advertises the feature token this document gives for it where there is one:
+`lifecycle-hooks`, `event-subscriptions`, `verb-subscriptions`, `verb-subscriptions-read-gate`,
+`schedules`, `targeted-invalidation` and `admin-checkpoint`. The token `events` is registered and
+reserved; no server advertises it. A requirement that also names a feature of another document,
+such as a delegated credential or a presentation verb, applies when the server advertises that
+feature too. A client does not assume any behavior of this document from a server that does not
+advertise its token.
+
+| Feature tokens | Section |
+|---|---|
+| `lifecycle-hooks`, `schedules` | {{events}} |
+| `event-subscriptions` | {{event-publish}}, {{event-sse}} |
+| `admin-checkpoint` | {{event-publish}} (reserved host topics) |
+| `targeted-invalidation` | {{event-publish}}, {{read-set-headers}}, {{event-sse}} |
+| `verb-subscriptions`, `verb-subscriptions-read-gate` | {{verb-subscriptions}} |
+| `events` | none: registered and reserved |
+
+Every invocation this document starts without a request caller (a lifecycle hook, a subscription
+delivery or a scheduled firing) runs under the authority of the principal that registered it,
+attenuated as the "Execution identity" section of {{RESTACT}} sets for such invocations, the
+extension point that the "Extension specifications" section of {{RESTACT}} names E2.
 
 The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 {{RFC2119}} {{RFC8174}} when, and only when, they appear in all capitals, as shown here.
 
@@ -287,7 +328,8 @@ which is the failure this feature exists to prevent.
 Both header names are outside the CORS-safelist, so a server that supports browser clients
 (the "Security Considerations" section of {{RESTACT}}) MUST expose them via `Access-Control-Expose-Headers` alongside the other REST:ACT
 response headers it exposes. A server that does not advertise `targeted-invalidation` emits neither
-header, and a client that does not see the token MUST NOT rely on them.
+header (the "Extension specifications" section of {{RESTACT}}), and a client that does not see the
+token MUST NOT rely on them.
 
 ## Delivering events to clients (SSE) {#event-sse}
 
