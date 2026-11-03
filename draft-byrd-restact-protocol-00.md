@@ -255,10 +255,76 @@ document. An extension:
 * registers each feature token it defines in the REST:ACT Feature Tokens registry
   ({{iana}}), and any other registry entries it needs, under the registries' Specification
   Required policy;
-* MUST NOT change the behavior this document requires of a conformant server or client, and MUST
-  NOT redefine a token, field or media type defined here;
+* MUST NOT redefine a feature token, field, member name, path, error code or media type that this
+  document defines or reserves;
 * is OPTIONAL, and a server that implements it advertises its feature token(s) in discovery like
   any other feature; a client MUST NOT assume an extension that is not advertised.
+
+While a server advertises an extension's feature token, the extension MAY add requirements for
+that server, including refusals of requests that this document defines. An extension's server
+requirements bind only a server that advertises the extension's token. Two sets of rules are the
+exception. Each also binds a server that implements the feature it names but does not advertise
+that feature's token:
+
+* the rules {{delegated-tokens}} sets for a server that implements delegated tokens but does not
+  advertise `delegated-tokens`;
+* the rule that a server that implements targeted invalidation but does not advertise
+  `targeted-invalidation` emits neither of the response header fields that feature defines
+  ({{read-set-headers}}).
+
+An extension MUST NOT relax a requirement of this document except at an extension point that this
+section names, and then only while its token is advertised. The extension points are:
+
+E1:
+: An operator act that reassigns the owner of a resource ({{ownership}}).
+
+E2:
+: Invocations that the server starts without a request caller, each running under the authority
+  of the principal that registered it, attenuated to that principal's subject alone, with no
+  roles, groups, scopes or claims ({{exec-identity}}).
+
+E3:
+: Bounds on a credential that are narrower than its principal's authority ({{exec-identity}}),
+  whose refusals take precedence over the answer that {{non-reader}} gives a caller who may not
+  read.
+
+E4:
+: The withdrawal of a runs-as-owner opt-in by an act defined at E1 ({{exec-identity}}).
+
+E5:
+: A meaning for a `null` member of a `PUT`, which this document otherwise refuses with
+  `invalid-input` ({{representations}}).
+
+E6:
+: The policy that governs an object with no `$policy` of its own, which this document otherwise
+  sets to `read: [public]`, `write: [owner]`, `delete: [owner]` ({{representations}},
+  {{non-reader}}).
+
+E7:
+: Serving a data-plane method on an object through a verb, whose policy then governs that method
+  ({{object-noun}}).
+
+E8:
+: Coupling the verb and data planes, so that a verb's binding depends on its object
+  ({{object-noun}}, {{conformance}}).
+
+This document reserves the following names, each for the meaning that this document, or the
+extension that defines it, gives it:
+
+* the object path `tokens/sub` under `/v1/` ({{path-scoped-tokens}});
+* the object paths `tokens/grants`, every path beneath `tokens/grants`, and `tokens/exchange`, each
+  under `/v1/` ({{delegated-tokens}});
+* object member names that begin with `$` or `@`, and the `inherit` member of `$policy`
+  ({{representations}});
+* the verb names `get`, `list`, `create`, `update`, `set` and `delete`, and the verb names that
+  {{grammar}} reserves for lifecycle hooks;
+* the verb property names `history` and `rollback` ({{verb-properties}});
+* the event names `onCreate`, `onChange`, `onDelete` and `gap` ({{event-publish}}).
+
+A server MUST NOT give a reserved name any other meaning, whether or not it advertises the
+extension that defines the name. This rule binds what the server itself does with the name.
+Whether a client may use a reserved name is set where the name is defined, as {{grammar}} does for
+verb names.
 
 Known extensions (informative): REST:ACT Presentation Verbs {{RESTACT-PRESENTATION}}, which defines
 presentation verbs, the `application/vnd.restact.ui+json` media type, and the UI catalog node
@@ -266,7 +332,7 @@ registry, advertised by the `presentation-verbs` feature token.
 
 # Addressing {#addressing}
 
-## Grammar
+## Grammar {#grammar}
 
 REST:ACT paths follow the generic URI path syntax of {{RFC3986}} with one added element: a path
 segment MAY carry a verb, introduced by a colon. Using the ABNF of {{RFC5234}}:
