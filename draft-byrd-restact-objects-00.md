@@ -34,6 +34,16 @@ normative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
+  RESTACT-DELEGATION:
+    title: "REST:ACT Identity and Delegation"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-10
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-delegation-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-delegation-00.md
 informative:
   RESTACT-EVENTS:
     title: "REST:ACT Events"
@@ -266,7 +276,7 @@ itself be refused. For a write a verb performs, a server reports the refusal to 
 write's error with this code where it can decide it at the write; a refusal it can decide only
 when the invocation's writes commit discards them as the "Consistency" section of {{RESTACT}} specifies. A server MAY
 exempt the operator subjects named in its configuration, under the restrictions of
-the "Operator ownership recovery (OPTIONAL, feature `admin-reown`)" section of {{RESTACT}} (never a role, group, scope, claim, `public` or `owner` matcher, never the
+the "Operator ownership recovery (OPTIONAL, feature `admin-reown`)" section of {{RESTACT-DELEGATION}} (never a role, group, scope, claim, `public` or `owner` matcher, never the
 anonymous identity, a path-scoped sub-token or a delegated request), for requests whose write the
 server performs itself rather than through a verb (including an accessor) or hook, and MUST NOT
 extend that exemption to a write performed by a verb or hook. The rule governs creation only: it
@@ -368,7 +378,7 @@ newest-first history of the deployments a code replacement has SUPERSEDED, and M
 `GET …:verb/history`. Each entry MUST identify the superseded version's full **hash triple** — the
 executable's content address, and, for a source-language verb (the "Verb code: source and executable" section of {{RESTACT}}), the source's content
 address together with its media type — and SHOULD additionally record the deployer's identity, when
-the code landed, and when it was superseded. A history entry made under delegation (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT}}) SHOULD
+the code landed, and when it was superseded. A history entry made under delegation (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}}) SHOULD
 record the delegation actor beside the deployer, and MUST NOT carry the grant id. A history entry MUST NOT be pushed when a property
 write does not change the effective hash triple (for example, a policy-only replacement of
 `policy`): pushing on every unrelated write would make the history record cost unbounded in the

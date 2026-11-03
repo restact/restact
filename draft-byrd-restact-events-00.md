@@ -32,6 +32,16 @@ normative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
+  RESTACT-DELEGATION:
+    title: "REST:ACT Identity and Delegation"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-10
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-delegation-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-delegation-00.md
 informative:
   RESTACT-PRESENTATION:
     title: "REST:ACT Presentation Verbs"
@@ -145,7 +155,7 @@ reusing existing constructs:
   write from acting with that writer's identity (reading the writer's data or claims and exfiltrating
   them). Firing is **best-effort**: a hook error or trap does not roll back or fail the mutation (the
   mutation is the client's authoritative intent). A hook paused by an operator's ownership recovery
-  is not invoked (the "Operator ownership recovery (OPTIONAL, feature `admin-reown`)" section of {{RESTACT}}). Nor is a hook whose registrant may not read the object: before
+  is not invoked (the "Operator ownership recovery (OPTIONAL, feature `admin-reown`)" section of {{RESTACT-DELEGATION}}). Nor is a hook whose registrant may not read the object: before
   it invokes a hook, on every mutation that fires one, a server MUST evaluate whether the hook's
   registrant, attenuated as for any server-initiated invocation, is authorized to read the object
   (the "Authorization and Identity" section of {{RESTACT}}). For `onCreate` and `onChange` the gate is evaluated against the object as the
@@ -262,7 +272,7 @@ object carrying at least an `object` member (the mutated object's path — the t
 turns on); a `subject` member (the triggering principal) MAY also be present. The event name is
 carried on the transport as usual ({{event-sse}}), never inside this payload as a separate
 requirement. The payload MAY carry an `actor` member, and MUST carry one for a mutation made under
-delegation (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT}}) on a server advertising `delegated-tokens` and
+delegation (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}}) on a server advertising `delegated-tokens` and
 `targeted-invalidation`.
 
 **Removals.** A removal of a property that was set, whether by a `null` member of a data-plane `PUT`

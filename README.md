@@ -239,6 +239,7 @@ Demos in the restactd repository:
 | [`draft-byrd-restact-connectors-00.md`](draft-byrd-restact-connectors-00.md) | Normative, optional extension | This repository |
 | [`draft-byrd-restact-objects-00.md`](draft-byrd-restact-objects-00.md) | Normative, optional extension | This repository |
 | [`draft-byrd-restact-events-00.md`](draft-byrd-restact-events-00.md) | Normative, optional extension | This repository |
+| [`draft-byrd-restact-delegation-00.md`](draft-byrd-restact-delegation-00.md) | Normative, optional extension | This repository |
 | [`registries/`](registries/) | Normative initial contents | This repository |
 | [`concepts.md`](concepts.md) | Explanatory | This repository |
 | WIT package `rest-act:plugin@0.1.0` | Normative (draft appendix) | [`wit/`](https://github.com/stackumi/restactd/tree/main/wit) in restactd |

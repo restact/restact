@@ -32,6 +32,16 @@ normative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
+  RESTACT-DELEGATION:
+    title: "REST:ACT Identity and Delegation"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-10
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-delegation-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-delegation-00.md
 informative:
   RESTACT-OBJECTS:
     title: "REST:ACT Objects and Data"
@@ -166,7 +176,7 @@ in the same way as it refuses a creating write there that carries no `$policy`.
 
 **Authorization.** The call executes as the principal the server's own identity chain resolved for
 the inbound request; the embedder's handler MUST NOT be able to name a principal. An anonymous
-principal and a path-scoped sub-token (the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT}}) MUST both be refused. The use-grant
+principal and a path-scoped sub-token (the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT-DELEGATION}}) MUST both be refused. The use-grant
 is `read` on the connector's own policy — evaluated by the server's one policy engine, with a
 refusal indistinguishable from "no such connector" — and, for each spliced reference, `read` on that
 reference as well.
@@ -282,7 +292,7 @@ bounds, with these members in addition (string values, JSON-encoded where struct
 (the "Execution identity" section of {{RESTACT}}): `read` in the connector's own `$policy`, and `read` on the secret reference,
 which MUST be mount-resident and MUST name the connector in its own `connectors` member
 ({{mediated-egress}}). An anonymous principal and a path-scoped sub-token
-(the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT}}) are refused. Under an authority switch the use-grant is evaluated for the
+(the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT-DELEGATION}}) are refused. Under an authority switch the use-grant is evaluated for the
 owner's frame while the spend is billed to the real caller ({{llm-budget}}), so a verb that runs as
 its owner and imports `llm` spends its owner's connector for every principal its `execute` policy
 admits. That policy, not the connector's `read` list, is then the effective spend policy, and an
