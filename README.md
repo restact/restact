@@ -273,19 +273,30 @@ Contributions are accepted under the repository's licence, CC BY 4.0. Every comm
 be submitted to the IETF as part of that draft, under BCP 78 and BCP 79 and the IETF Trust's Legal
 Provisions.
 
-## Rendering the draft
+## Rendering the drafts
 
 ```sh
-for d in draft-*.md; do ./render-draft.sh "$d"; done   # every draft
-./render-draft.sh draft-byrd-restact-presentation-00.md   # one draft
+( set -e; for d in draft-*.md; do ./render-draft.sh "$d"; done )   # every draft, stopping at the first failure
+./render-draft.sh draft-byrd-restact-presentation-00.md            # one draft
 ```
 
 This needs `kramdown-rfc` (a Ruby gem) on `PATH` and `xml2rfc` on `PATH` or in the venv named by
 `RESTACT_RFC_VENV`. It writes `<docname>.{xml,txt,html}` next to the source, and those are
 gitignored. kramdown-rfc fetches cited references from bib.ietf.org into a gitignored `.refcache/`,
-so the first render needs network access. CI pins the tool versions in
-[`.github/workflows/render.yml`](.github/workflows/render.yml) and checks relative links with
-[`.github/scripts/check-links.py`](.github/scripts/check-links.py).
+so the first render needs network access.
+
+The protocol draft currently renders with xml2rfc warnings, about long lines and wide artwork and
+tables. CI fails only on errors.
+
+CI pins the tool versions in [`.github/workflows/render.yml`](.github/workflows/render.yml) and runs
+two checks you can run yourself from the repository root:
+
+```sh
+python3 .github/scripts/check-links.py   # relative links and anchors resolve
+python3 .github/scripts/check-xrefs.py   # {{...}} references, quoted section citations and registry cells
+```
+
+`check-xrefs.py` needs PyYAML (`pip install pyyaml`).
 
 ## License
 
