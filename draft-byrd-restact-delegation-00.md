@@ -309,7 +309,7 @@ workspace list. It is NOT defined here; its absence tells a client that `prefixe
 | `created_at`, `expires_at` | `expires_at` MUST NOT exceed `created_at` plus the advertised `grantTtl.maxSeconds` |
 | `label` | optional display text, at most 200 characters |
 | `last_used_at` | the time of the last successful exchange (SHOULD) |
-| `exchanged_at` | the time of the grant's first successful exchange. Server-held: set once, never changed or cleared (a `PATCH` keeps it), NEVER returned on the wire. A principal is bound as an actor ({{delegated-tokens}}) only once this is set. |
+| `exchanged_at` | the time of the grant's first successful exchange. Server-held: set once, never changed or cleared (a `PATCH` keeps it), NEVER returned on the wire. A principal is bound as an actor only once this is set. |
 | `secret_hash` | client actors only: the hash of the current grant secret. NEVER returned on the wire. |
 
 * Only the subject's own ordinary credential manages a grant. It MUST be non-anonymous, and neither
@@ -431,7 +431,7 @@ fresh exchange.
   re-reads the grant before it refuses for that reason, and before it applies the actor rule.
 
 **Delegated requests (OPTIONAL, feature `delegated-tokens`).** A request authenticated by a
-delegated token ({{delegated-tokens}}) runs as its **subject**, bounded by the grant: the bounds are
+delegated token runs as its **subject**, bounded by the grant: the bounds are
 additional denials only, and they follow every frame the request causes. Code installed under a
 delegation stays bound by it, whoever triggers it. The compute cost of such a request is attributed
 to its real caller, the subject.
@@ -525,7 +525,7 @@ server MUST refuse to boot. On a multi-node backend the revocation is made in th
 a node running with delegation off treats every grant as not live, even one another node created
 after it booted. A pending asynchronous operation started under delegation is not resumed. The
 rules of this paragraph bind a server that implements delegated tokens whether or not it advertises
-`delegated-tokens` ({{delegation-relationship}}).
+`delegated-tokens`.
 
 **The delegation actor.** A server MAY expose, through the `identity` interface (the "Caller
 Identity" section of {{RESTACT}}), the **delegation actor** of the invocation, as an OPTIONAL
@@ -541,7 +541,7 @@ the "Errors" section of {{RESTACT}}, and registers it ({{delegation-iana}}):
 
 | `restact_code` | Status | Meaning |
 |---|---|---|
-| `delegation-bound` | 403 | the credential is bound by delegation ({{delegated-tokens}}): a sub-token, a delegated token, or the actor of a live grant it has exchanged, on an act it may never perform; or a delegated request outside its grant's bounds |
+| `delegation-bound` | 403 | the credential is bound by delegation: a sub-token, a delegated token, or the actor of a live grant it has exchanged, on an act it may never perform; or a delegated request outside its grant's bounds |
 
 # Client actors (OPTIONAL, feature `delegated-client-actors`) {#client-actors}
 
@@ -608,9 +608,11 @@ creates no registry.
 * In the "REST:ACT Feature Tokens" registry: the tokens in the table of
   {{delegation-relationship}}, with `delegated-prefixes` registered as reserved.
 * In the "REST:ACT Error Codes" registry: `delegation-bound` ({{delegated-tokens}}).
-* The two provisional token-type URIs `urn:restact:params:oauth:token-type:grant` and
-  `urn:restact:params:oauth:token-type:grant-secret` ({{delegated-tokens}}).
 
 The object paths `tokens/sub`, `tokens/grants` (and everything beneath it) and `tokens/exchange`
 under `/v1/`, and the `aud` value `restact-delegated`, are reserved by {{RESTACT}} (its "Extension
 specifications" section) for the meanings this document gives them.
+
+This document also defines two provisional token-type URIs,
+`urn:restact:params:oauth:token-type:grant` and `urn:restact:params:oauth:token-type:grant-secret`
+({{delegated-tokens}}). No registry that {{RESTACT}} creates holds them.
