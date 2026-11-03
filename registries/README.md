@@ -5,7 +5,9 @@ The IANA-style registries requested in the IANA Considerations of the protocol d
 Presentation Verbs ([`../draft-byrd-restact-presentation-00.md`](../draft-byrd-restact-presentation-00.md)
 §IANA Considerations), which requests the UI Catalog Node Types registry, and of REST:ACT Connectors
 ([`../draft-byrd-restact-connectors-00.md`](../draft-byrd-restact-connectors-00.md) §IANA
-Considerations), which requests the LLM Providers registry. They are maintained here
+Considerations), which requests the LLM Providers registry. REST:ACT Objects and Data
+([`../draft-byrd-restact-objects-00.md`](../draft-byrd-restact-objects-00.md) §IANA Considerations)
+requests no registry of its own and registers its values in these. They are maintained here
 in the repository ahead of any formal IANA action; on publication these tables become the initial
 contents of the corresponding IANA registries.
 
