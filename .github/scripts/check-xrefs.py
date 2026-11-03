@@ -304,6 +304,11 @@ def check_textual_cite(level, name, n, cell, drafts):
                      + " and ".join(f"\"{t}\"" for t in matches))
 
 
+# A row whose defining section is not written yet carries this placeholder at the start of its Reference cell,
+# naming the issue that tracks the section. The checker accepts exactly this form and nothing looser.
+PLACEHOLDER = re.compile(r"none yet \(stackumi/restact#[1-9][0-9]*\)(;|$)")
+
+
 def check_registries(root, drafts):
     level = "FAIL" if REGISTRY_REF_STRICT else "WARN"
     by_file = {d.name: d for d in drafts}
@@ -331,6 +336,8 @@ def check_registries(root, drafts):
             if not in_ref_table:
                 continue
             cell = cells[-1]
+            if PLACEHOLDER.match(cell):
+                continue
             targets = [t for t in LINK.findall(cell) if t.startswith("../")]
             if "\u00a7" in cell:
                 check_textual_cite(level, name, n, cell, drafts)

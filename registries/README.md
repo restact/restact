@@ -48,6 +48,8 @@ to the text before its first colon or comma. For example, `draft §Verb code` ci
 "Verb code: source and executable", and `draft §Deployment history and rollback` cites "Deployment
 history and rollback (OPTIONAL, feature `verb-history`)". Two sections of one document are written
 `draft §A, §B`. Any ADR that records the decision behind the entry follows, after a semicolon.
+A row whose defining section is not written yet cites `none yet (stackumi/restact#<issue>)` in its
+place, naming the issue that tracks the section.
 
 A registry that the core protocol draft defines also holds the entries that extensions register
 into it, so one table lists every value, whichever document defines it.
