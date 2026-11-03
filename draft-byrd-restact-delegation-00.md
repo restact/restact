@@ -104,7 +104,7 @@ This document is a REST:ACT extension, as described in the "Extension specificat
 these feature tokens covers advertises the token and is bound by what this document requires of
 that mechanism. The tokens are `admin-reown`, `path-scoped-tokens`, `delegated-tokens`,
 `delegated-client-actors`, `identity-actor` and `object-provenance`. The token
-`delegated-prefixes` is registered and reserved for a later amendment ({{delegated-tokens}}); no
+`delegated-prefixes` is registered and reserved for a later amendment ({{delegation-iana}}); no
 server advertises it yet.
 
 | Feature token | Section |
@@ -363,7 +363,8 @@ snake_case, as `POST /v1/tokens/sub` does.
 | `subject_token_type` | `urn:restact:params:oauth:token-type:grant` |
 | `actor_token` | **the actor's proof.** For a principal actor, its own ordinary bearer (`actor_token_type` `urn:ietf:params:oauth:token-type:access_token`). For a client actor, the grant secret (`urn:restact:params:oauth:token-type:grant-secret`, {{client-actors}}). |
 
-The two `urn:restact:` token-type URIs are provisional ({{delegation-iana}}).
+The two `urn:restact:` token-type URIs are provisional, and no registry holds them yet
+({{delegation-iana}}).
 
 A server MUST apply these refusals in this order:
 
