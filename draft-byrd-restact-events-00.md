@@ -86,20 +86,20 @@ Each is optional, and a server advertises each one it implements with its own fe
 ## Relationship to REST:ACT {#events-relationship}
 
 This document is a REST:ACT extension, as described in the "Extension specifications" section of
-{{RESTACT}}. That section says whom this document binds: a server that offers a mechanism one of
-these feature tokens covers advertises the token and is bound by what this document requires of
-that mechanism, and a requirement on a mechanism no token covers, such as a lifecycle hook outside
-the data-plane CRUD subset, binds every server that offers the mechanism. The tokens are
-`lifecycle-hooks`, `event-subscriptions`, `verb-subscriptions`, `verb-subscriptions-read-gate`,
-`schedules`, `targeted-invalidation` and `admin-checkpoint`. The token `events` is registered and
-reserved; no server advertises it. A requirement that also names a feature of another document,
+{{RESTACT}}. Its feature tokens are `lifecycle-hooks`, `event-subscriptions`, `verb-subscriptions`,
+`verb-subscriptions-read-gate`, `schedules`, `targeted-invalidation` and `admin-checkpoint`. The
+token `events` is registered and reserved; no server advertises it. The "Extension specifications"
+section says whom this document binds: a server that offers a mechanism one of these feature tokens
+covers advertises the token and is bound by what this document requires of that mechanism, and a
+requirement on a mechanism no token covers, such as a lifecycle hook outside the data-plane CRUD
+subset, binds every server that offers the mechanism. A requirement that also names a feature of another document,
 such as a delegated credential or a presentation verb, applies when the server advertises that
 feature too. A client does not assume any behavior of this document from a server that does not
 advertise its token.
 
 | Feature tokens | Section |
 |---|---|
-| `lifecycle-hooks`, `schedules` | {{events}} |
+| `lifecycle-hooks` (data-plane CRUD subset), `schedules` | {{events}} |
 | `event-subscriptions` | {{event-publish}}, {{event-sse}} |
 | `admin-checkpoint` | {{event-publish}} (reserved host topics) |
 | `targeted-invalidation` | {{event-publish}}, {{read-set-headers}}, {{event-sse}} |
