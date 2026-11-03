@@ -473,9 +473,9 @@ without `llm`.
 
 # Security Considerations {#connectors-security}
 
-The rules that keep a credential from leaking are stated in the sections that define the
-behavior, and they are this document's security requirements. This section adds none. It says
-where each rule is, by who controls what.
+The requirements that keep a credential from leaking are in the sections that define each feature.
+This section adds no requirement. It lists them by the party they constrain: the verb, the caller,
+and the owner of a connector or a mount.
 
 * A verb never holds a socket or a credential value. It can ask for a completion only through a
   connector whose use-grant its frame's principal holds, within the call cap of its invocation tree
@@ -486,8 +486,8 @@ where each rule is, by who controls what.
   in the connector owner's `splice` templates, a reference is used only when it lists the connector
   back, and the server connects only to a destination that the operator's configuration
   admits, at an address that passes the range check unless the operator has explicitly acknowledged
-  that destination as a deterministic test harness, without following a redirect ({{mediated-egress}}). A caller who may read a connector can have its owner's credential used,
-  but never read.
+  that destination as a deterministic test harness, without following a redirect ({{mediated-egress}}). Holding `read` on a connector lets a caller have the server splice the
+  owner's credential into a call; it never lets the caller see the credential.
 * A value written to a mount path goes to the secrets backend and is never persisted or returned
   ({{secrets-mount}}). The server refuses a call through a connector whose own `$policy` does not
   limit `write` and `delete` to its owner, and refuses to use a budget `state` whose own `$policy`
