@@ -14,12 +14,13 @@ GET  /v1/notes/42:archive/meta    the verb's own metadata: kind, capabilities, l
 ```
 
 This repository is the specification. [`stackumi/restactd`](https://github.com/stackumi/restactd)
-is the reference server. The normative text is the Internet-Draft
-[`draft-byrd-restact-protocol-00.md`](draft-byrd-restact-protocol-00.md), and
-[`concepts.md`](concepts.md) explains the model in prose.
+is the reference server. The normative text is the core Internet-Draft
+[`draft-byrd-restact-protocol-00.md`](draft-byrd-restact-protocol-00.md) and the drafts that extend
+it ([Specification documents](#specification-documents)), and [`concepts.md`](concepts.md) explains
+the model in prose.
 
-The draft is written as an individual Internet-Draft, intended category Experimental, for the
-independent stream. It has not been submitted to the IETF yet, and it is not a standard.
+Each draft is written as an individual Internet-Draft, intended category Experimental, for the
+independent stream. None has been submitted to the IETF yet, and none is a standard.
 
 ## The problem
 

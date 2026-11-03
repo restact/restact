@@ -1,8 +1,9 @@
 # REST:ACT — Conceptual Model
 
 This document is the canonical, implementation-facing description of the REST:ACT protocol's
-ideas. The normative wire format lives in the Internet-Draft ([`draft-byrd-restact-protocol-00.md`](draft-byrd-restact-protocol-00.md)); this file
-explains *why* the protocol is shaped the way it is. Decisions marked **[ADR-NNNN]** have a
+ideas. The normative text is in the Internet-Drafts: the core protocol
+([`draft-byrd-restact-protocol-00.md`](draft-byrd-restact-protocol-00.md)) and the drafts that
+extend it, listed in the [README](README.md#specification-documents). This file explains *why* the protocol is shaped the way it is. Decisions marked **[ADR-NNNN]** have a
 record in the ADRs in [`stackumi/restactd`](https://github.com/stackumi/restactd/tree/main/spec/decisions).
 
 > **Design north star.** A *small normative grammar* + *layered conventions*. The core protocol
