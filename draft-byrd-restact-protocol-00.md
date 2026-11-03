@@ -390,18 +390,16 @@ declared data properties, prefix-inherited object policy, the object-binding mod
 properties, the `object` capability, deployment history and conditional verb management; its
 feature tokens include `object-data-access`, `object-listing`, `data-properties`,
 `object-policy-inheritance`, `object-binding`, `active-properties`, `put-null-removes` and
-`verb-history`.
+`verb-history`. REST:ACT Events {{RESTACT-EVENTS}} defines lifecycle hooks, event publication and
+subscriptions, schedules and targeted invalidation; its feature tokens include `lifecycle-hooks`,
+`event-subscriptions`, `verb-subscriptions`, `schedules` and `targeted-invalidation`.
 
-Planned extensions (informative). Two further extensions are being written, each to be cited by
-the reference tag shown here once it is published:
-
-* REST:ACT Events (`RESTACT-EVENTS`): lifecycle hooks, event publication and subscriptions,
-  schedules and targeted invalidation. Its feature tokens include `lifecycle-hooks`,
-  `event-subscriptions`, `verb-subscriptions`, `schedules` and `targeted-invalidation`.
-* REST:ACT Identity and Delegation (`RESTACT-DELEGATION`): operator ownership recovery, path-scoped
-  and delegated credentials, client actors and object provenance. Its feature tokens include
-  `admin-reown`, `path-scoped-tokens`, `delegated-tokens`, `delegated-client-actors`,
-  `identity-actor` and `object-provenance`.
+Planned extension (informative). One further extension is being written, to be cited by the
+reference tag shown here once it is published: REST:ACT Identity and Delegation
+(`RESTACT-DELEGATION`), covering operator ownership recovery, path-scoped and delegated
+credentials, client actors and object provenance. Its feature tokens include `admin-reown`,
+`path-scoped-tokens`, `delegated-tokens`, `delegated-client-actors`, `identity-actor` and
+`object-provenance`.
 
 # Addressing {#addressing}
 
@@ -896,8 +894,8 @@ a default policy. Replacing the code of a verb deployed
 runs-as-owner — or setting `runs_as=owner` on a replacement — is making the owner's opt-in
 ({{exec-identity}}) and MUST be performed by the owner.
 
-A replacement by the owner through any of those interfaces also resumes a hook that an operator's
-ownership recovery paused ({{admin-reown}}).
+A replacement of a lifecycle hook's code by its owner, through any of the code-replacement paths
+above, also resumes the hook if an operator's ownership recovery paused it ({{admin-reown}}).
 
 Registering at a route with no existing definition on that exact path pattern creates the verb; the
 deployer becomes its owner ({{authz}}). A deployer that must not replace an existing verb can make
@@ -1585,7 +1583,7 @@ triggers it.
   standing registration the agent set up for itself does not come back to life because the user
   later re-saved the verb.
 * *Hook code is the owner's to replace.* Replacing the code of a lifecycle hook, which runs under
-  its owner's authority, MUST be performed by the owner ({{deployment}}). This applies to every
+  its owner's authority, MUST be performed by the owner (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}). This applies to every
   caller.
 
 **Never-delegable acts, and refused surfaces.** A delegated principal MUST be refused `403`
@@ -1887,8 +1885,8 @@ part of the trusted computing base and adopt defense in depth.
   back ends. Servers MUST enforce per-invocation limits ({{limits}}) and a single shared budget
   across composition trees ({{composition}}), and SHOULD enforce per-tenant quotas with
   fail-closed circuit breakers and spending caps applied before dispatch to any metered back end.
-* **Autonomous execution.** Triggered, subscribed, and scheduled verbs (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) run without a
-  connected client and are a denial-of-wallet and amplification vector (event storms, runaway
+* **Autonomous execution.** Server-initiated invocations ({{exec-identity}}), such as the lifecycle
+  hooks, subscriptions and schedules of {{RESTACT-EVENTS}}, run without a connected client and are a denial-of-wallet and amplification vector (event storms, runaway
   schedules). A server MUST bound them by the registering principal's quota and the per-invocation
   limits, and SHOULD rate-limit event fan-out and scheduled firings.
 * **Metering evasion.** Instruction-level compute accounting correlates imperfectly with wall-clock
