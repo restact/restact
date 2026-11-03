@@ -276,8 +276,8 @@ Provisions.
 ## Rendering the draft
 
 ```sh
-./render-draft.sh                                         # the protocol draft
-./render-draft.sh draft-byrd-restact-presentation-00.md   # REST:ACT Presentation Verbs
+for d in draft-*.md; do ./render-draft.sh "$d"; done   # every draft
+./render-draft.sh draft-byrd-restact-presentation-00.md   # one draft
 ```
 
 This needs `kramdown-rfc` (a Ruby gem) on `PATH` and `xml2rfc` on `PATH` or in the venv named by
