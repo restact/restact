@@ -233,8 +233,8 @@ sub-token even though the minting principal could read it directly. This is narr
 minting principal's authority", which a server MAY choose to implement instead if its wire format for
 the sub-token carries those claims too — either is compliant, since attenuation only ever needs to
 narrow, never to widen; a server MUST NOT invent a construction that could resolve to something WIDER
-than the minting principal's own authority. A sub-token whose matchers are derived from the `sub` alone runs
-under an attenuated principal, so the rule on `deny` rules in the "Authorization and Identity"
+than the minting principal's own authority. A path-scoped sub-token runs under an attenuated principal, so
+the rule on `deny` rules in the "Authorization and Identity"
 section of {{RESTACT}} applies to it.
 
 **Enforcement.** For any request authenticated as a sub-token, a server MUST apply the following as
