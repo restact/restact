@@ -255,8 +255,8 @@ Expiry is enforced exactly as for any other bearer of the same underlying creden
 sub-token past its `exp` MUST be refused like any other expired bearer.
 
 **Reach of the denials.** These denials apply to every authorization decision the server makes for
-a request authenticated by a sub-token, whether {{RESTACT}}, this document or another extension the
-server advertises defines that decision. They are bounds at extension point E3 of {{RESTACT}}.
+a request authenticated by a sub-token and for the work it causes, whichever document defines that
+decision. They are bounds at extension point E3 of {{RESTACT}}.
 
 **Reachability from an opaque origin.** The primary motivating consumer is a sandboxed, opaque-origin
 browsing context ({{HTMLIFRAME}}, `sandbox="allow-scripts"` without `allow-same-origin`) whose fetches to
@@ -445,8 +445,7 @@ sees the same error a policy denial gives it, with no new error case. Read-only 
 only: it does not block what a read or a function reaches without changing anything.
 
 **Reach of the bounds.** The bounds apply to every authorization decision the server makes for a
-delegated request, whether {{RESTACT}}, this document or another extension the server advertises
-defines that decision. They are bounds at extension point E3 of {{RESTACT}}.
+delegated request and for the work it causes, whichever document defines that decision. They are bounds at extension point E3 of {{RESTACT}}.
 
 **The bounds follow the work.** Code installed under a delegation stays bound by it, whoever
 triggers it.
