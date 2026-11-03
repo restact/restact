@@ -189,7 +189,8 @@ POST /admin/reown                 Content-Type: application/json
        "objects": <count>, "skipped": {"secretSlots": <count>}}
 ~~~
 
-`dryRun` reports what the act would move and changes nothing. Each resource moves atomically; the
+`dryRun` reports what the act would move and changes nothing. `skipped.secretSlots` counts the
+slots of a secrets mount that the act left with their old owner. Each resource moves atomically; the
 act as a whole need not. Because it selects only what `from` still owns, repeating an act completes
 a partial one.
 
@@ -595,7 +596,7 @@ exactly as a `GET` of the object would; it is never part of the object's represe
   stops delegated tokens, the schedules, subscriptions and elevated code installed under the grant,
   but NOT the data the actor wrote, the shares it made (a share never transfers ownership: see the
   "Ownership is fixed" section of {{RESTACT}}), the ordinary verbs it deployed,
-  or the connector wiring it created. A role snapshot goes stale until the grant is renewed. A server accepting cookie-borne
+  or the connector wiring ({{RESTACT-CONNECTORS}}) it created. A role snapshot goes stale until the grant is renewed. A server accepting cookie-borne
   sessions on the grants API MUST apply its cross-site request forgery defense there, because a
   forged grant creation hands the forger a credential.
 * **Operator recovery.** An operator recovery act MUST withdraw the runs-as-owner opt-in and pause

@@ -142,8 +142,8 @@ owner-only `$policy` established in its creating write, so it is never world-rea
 `"value": null` with `400` (`invalid-input`), `version` stays refused on every client write, `null`
 included, and a server MUST refuse a `PUT` that carries `value` together with a `null` member. On a
 server that also advertises `put-null-removes`, a `"$policy": null` member on a mount path would
-leave a reference without the policy it must carry, and the server refuses it with `422`
-(`invalid-input`), as the "Native representation" section of {{RESTACT}} requires.
+leave a reference without the policy it must carry, so the server refuses it with `422`
+(`invalid-input`) instead of removing the policy.
 
 **Discovery.** A server supporting this profile MUST advertise `secrets-management`; absent it, a
 client MUST NOT assume a mount exists, and MUST treat a `value` member as ordinary data.

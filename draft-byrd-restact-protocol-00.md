@@ -799,7 +799,8 @@ declare them identically. These declarations are part of a verb's authoritative 
 ({{verb-properties}}). The reference deployment profile (`POST /v1/modules`) carries them as query
 parameters on the upload — `verb` (the route id), `kind`, `calls`, the limits `fuel`/`mem_mb`/`wall_ms`,
 the per-capability grant flags (`compose`/`object`/`event`/`llm`, each set to `deny` to WITHHOLD an
-otherwise granted import), `exec` (the `execute`-action shorthand, below), `produces`, and the source `lang` —
+otherwise granted import; {{RESTACT-OBJECTS}}, {{RESTACT-EVENTS}} and {{RESTACT-CONNECTORS}} define
+the `object`, `event` and `llm` capabilities), `exec` (the `execute`-action shorthand, below), `produces`, and the source `lang` —
 alongside the code body; a server MAY offer an
 equivalent manifest form, but MUST document a profile through which every declaration above is
 expressible, so a verb's deployment is portable rather than reference-only.
