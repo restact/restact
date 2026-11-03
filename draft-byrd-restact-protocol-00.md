@@ -542,9 +542,9 @@ pure-compute verb that imports nothing does not observe `this`. Resolution depen
 deployed definitions, never on the target object's stored data or on whether the caller may read it.
 If no definition is found, the server MUST return `404`; a server that advertises the
 `verb-not-deployed` feature MUST answer an invocation of that route with `restact_code`
-`verb-not-deployed` ({{errors}}). A server that withholds a deployed verb from a caller (for example,
-omits it from that caller's discovery document) MUST answer that caller's invocations of it, direct
-or composed, as for an absent verb. An **unbound** verb (`/:verb`) is resolved only at the service root, with
+`verb-not-deployed` ({{errors}}). Whether a verb is listed in a caller's discovery
+document ({{discovery}}) does not affect resolution: a server MUST NOT answer an invocation of a
+deployed verb, direct or composed, as for an absent verb because the caller may not see it. An **unbound** verb (`/:verb`) is resolved only at the service root, with
 no ancestor walk, and executes with `this` set to the root.
 
 A verb is defined on a **path pattern** whose segments are each either a literal object name or a
@@ -934,7 +934,7 @@ refuse a description over that bound rather than truncate it. A replacement of t
 (`PUT …:verb/code`, or a rollback, {{verb-history}}) preserves the description; a deployment through a
 profile that declares the verb's properties re-declares it. The reference profile carries it as the
 `description` query parameter of `POST /v1/modules`. A description is disclosed wherever discovery
-is, including to unauthenticated callers, and it is authored by whoever deployed the verb: a client
+is, to every caller who may see the verb ({{discovery}}), and it is authored by whoever deployed the verb: a client
 that presents it to a model SHOULD attribute it to the verb's deployer and treat it as untrusted
 input, like any other deployer-authored data.
 
@@ -966,7 +966,7 @@ lifecycle applies to both: a replacement of the verb's code alone (`PUT …:verb
 rollback, {{verb-history}}) preserves them, and a deployment through a profile that declares the
 verb's properties re-declares them. A server that does not advertise the token may ignore these
 parameters, so a client MUST NOT send them to such a server expecting them to be honored. Schemas
-are disclosed wherever discovery is, including to unauthenticated callers, and are authored by
+are disclosed wherever discovery is, to every caller who may see the verb ({{discovery}}), and are authored by
 the verb's deployer: a client that presents one to a model SHOULD attribute it to that deployer
 and treat it, including every `title` and `description` inside it, as untrusted input.
 
@@ -979,8 +979,8 @@ advertises it, the born policy admits only the `owner` matcher for every action 
 apart only through the token. The reference profile's `exec` parameter is a shorthand for the `execute`
 action alone. On a server that advertises `verb-private-default`, `exec` MUST accept exactly `public` or `owner`, MUST refuse any other
 value, including an empty one, with `400` (`invalid-input`), and sets `execute` to that single
-matcher without touching any other action. The born policy governs who may invoke the verb and
-read its properties ({{verb-properties}}); it does not by itself withdraw the verb from discovery.
+matcher without touching any other action. The born policy governs who may invoke the verb,
+read its properties ({{verb-properties}}) and see it in discovery ({{discovery}}).
 
 **Replacement.** A route on which a verb is already defined (on the same path pattern)
 identifies an existing resource: registering a verb at it through any deployment interface
@@ -1209,7 +1209,7 @@ bound to, through a gated `object` capability interface the verb imports:
 * `shape() -> object-shape` and `shape-at(path) -> object-shape` enumerate an object's shape — the
   `properties` it exposes (readable property names), its direct `children` (readable child object
   paths), and the `verbs` invokable on it — each ACL-filtered against the runs-as-caller principal
-  (verb names follow the public discovery document). `shape` reflects committed state.
+  (verb names follow the runs-as-caller principal's discovery listing ({{discovery}})). `shape` reflects committed state.
 * `query(prefix, order-by, descending, predicate, limit, cursor) -> query-page` reads a PAGE of the
   objects under a path prefix — each row carrying the object's path and its caller-**readable**
   property map — in ONE call, rather than one `get-at` per property per object (OPTIONAL feature,
@@ -2972,7 +2972,7 @@ server does not support is a resource that does not exist, so `OPTIONS` on its p
 like any other request to it; a client learns a verb's properties by asking about each one. A
 conformant server MUST publish a discovery document at `/.well-known/restact` describing the **optional features it supports**, its **consistency
 level** ({{conformance}}, {{consistency-txn}}), and its **object-binding mode** ({{object-binding}}),
-and the available verbs — their kind (function/action), binding, declared capabilities and call
+and the verbs available to the caller — their kind (function/action), binding, declared capabilities and call
 graph, and accepted source languages; it SHOULD also advertise the limits that apply to each verb
 (carried in the verb's `capabilities`, below). The document is a JSON object and, at a minimum,
 MUST carry:
@@ -2984,6 +2984,17 @@ MUST carry:
 * a `verbs` array, each entry naming a verb's `route` and a `verb` object giving its `name` and
   `kind` (`function`/`action`) and, where declared, its `binding`, `callGraph`, and a
   `capabilities` object.
+
+**Per-caller listing.** The `verbs` array lists a verb only when its policy admits the caller
+for `read` or `execute`, or the caller is its owner ({{authz}}), decided against current state.
+A server authenticates a discovery request as it does any other request: with no credential the
+caller is anonymous, and a credential that fails verification is refused with `401`. A path-scoped
+sub-token ({{path-scoped-tokens}}) is listed no verbs. The `service` object does not depend on
+the caller. A server MUST NOT let a shared cache replay the document to a different caller: it
+marks a response computed for an authenticated caller `Cache-Control: private`, and every
+response `Vary` with the request header fields it reads identity from (at least
+`Authorization`). A verb missing from the document may still be deployed: a client MUST NOT
+infer from its absence that none is ({{resolution}}).
 
 A `capabilities` object (a verb's, or the service's `defaultCapabilities`) carries the capability
 envelope — `world` (the WIT world the component targets), `interfaces` (the imported capability interface ids), `networkAccess`
@@ -3001,14 +3012,15 @@ the discovery document's own URL, naming an OpenAPI document that describes the 
 (conventionally `/openapi.json`). A server that advertises it MUST also advertise the
 `openapi-document` feature token, and the referenced document SHOULD carry the companion extension's
 `x-restact` (service-wide) and `x-restact-verb` (per-operation) members so a generic OpenAPI client
-can recover the REST:ACT semantics. The document MUST NOT reveal more than the unauthenticated
-discovery document does. This lets a client discover the OpenAPI description from the server itself
+can recover the REST:ACT semantics. The document is computed for the caller under the same
+authentication and caching rules, and MUST NOT reveal more about deployed verbs than that
+caller's discovery document does. This lets a client discover the OpenAPI description from the server itself
 rather than being handed it out of band; it is a convenience, not a substitute for the discovery
 document or `OPTIONS`.
 
 These channels have defined roles: **`OPTIONS`** is authoritative for the capabilities of a
 specific path (mandatory, evaluated live); the **`/.well-known/restact`** document is the
-service-level manifest (and MAY be cached); the **`$verbs`** representation field
+service-level manifest and the caller's verb listing (and MAY be cached, as above); the **`$verbs`** representation field
 ({{representations}}) is a convenience link map into each verb's **`meta`** ({{verb-properties}}),
 which is the per-verb authoritative record.
 
@@ -3070,7 +3082,7 @@ part of the trusted computing base and adopt defense in depth.
 * **Optional calls.** A verb that calls another verb only when one is deployed (a veto, an extension
   point) must treat only `verb-not-deployed` as absence; `not-found` can come from a deployed verb
   that refused ({{composition}}). A guard must be executable by every caller it guards (an execute
-  refusal fails closed, a withheld verb looks absent), and a calling verb that builds a target route
+  refusal fails closed), and a calling verb that builds a target route
   from input must validate that input, because a well-formed but wrong route is truthfully answered
   as absent.
 * **Listing by prefix.** A listing narrowed by a client-chosen prefix ({{object-listing}}) still
@@ -3087,9 +3099,13 @@ part of the trusted computing base and adopt defense in depth.
   Three limits remain. Where a request would succeed at a free path (a write the creation rules
   admit, {{object-policy-inheritance}}, or a deploy under `auto-create`), the server refuses it as
   not-found instead, so a caller that may create at a path learns whether the path is taken. Under a
-  coupled object-binding mode ({{object-binding}}) the discovery document lists each verb's
-  definition path ({{discovery}}), so an object with a verb bound to it is known to exist. And the
+  coupled object-binding mode ({{object-binding}}) the discovery document lists the definition path of each verb the caller may see
+  ({{discovery}}), so an object with such a verb bound to it is known to that caller to exist. And the
   time the authorization decision takes varies with the policy that governs the object.
+* **Verb routes are not secrets.** Discovery lists only the verbs a caller may see, but a caller who
+  names a route can still learn whether a verb is deployed there: `OPTIONS` answers without
+  credentials, and an invocation is refused rather than answered as absent ({{resolution}}). A verb
+  is protected by its policy, not by its name.
 * **Memory-unsafe source languages.** Compiling C/C++ to WebAssembly does not confer memory safety
   within the verb's own linear memory; servers handling security-sensitive verbs SHOULD prefer
   memory-safe languages or additional analysis.
