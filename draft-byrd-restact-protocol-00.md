@@ -307,6 +307,19 @@ E9:
 : An identity value an extension exposes through the `identity` interface, other than the
   runs-as-caller principal ({{caller-identity}}).
 
+This document reserves the following names for the meanings that it or an extension gives them. A
+server MUST NOT use a reserved name with any other meaning, whether or not it advertises the
+extension that defines the name:
+
+* the object paths `tokens/sub`, `tokens/grants` (and every path beneath it) and `tokens/exchange`
+  under `/v1/` ({{delegated-tokens}}, {{iana}});
+* object member names that begin with `$` or `@`, and the `inherit` member of `$policy`
+  ({{representations}});
+* the verb names `get`, `list`, `create`, `update`, `set` and `delete`, and every verb name that
+  matches `on*` ({{grammar}});
+* the verb property names `history` and `rollback` ({{verb-properties}});
+* the event names `onCreate`, `onChange`, `onDelete` and `gap` ({{event-publish}}).
+
 Known extensions (informative): REST:ACT Presentation Verbs {{RESTACT-PRESENTATION}}, which defines
 presentation verbs, the `application/vnd.restact.ui+json` media type, and the UI catalog node
 registry, advertised by the `presentation-verbs` feature token.
