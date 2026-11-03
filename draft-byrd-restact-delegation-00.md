@@ -537,7 +537,9 @@ role, scope, group, or claim — and it reaches another owner's authority-switch
 when delegated work reaches them.
 
 **Error code.** This document defines one `restact_code` value, in the form of the error table of
-the "Errors" section of {{RESTACT}}, and registers it ({{delegation-iana}}):
+the "Errors" section of {{RESTACT}}, and registers it ({{delegation-iana}}). Both
+`path-scoped-tokens` and `delegated-tokens` cover it: a server that advertises either one uses it
+where that feature's section says.
 
 | `restact_code` | Status | Meaning |
 |---|---|---|
