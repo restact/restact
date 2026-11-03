@@ -102,7 +102,40 @@ Each is optional, and a server advertises each one it implements with its own fe
 
 ## Relationship to REST:ACT {#objects-relationship}
 
-This document is an optional extension to REST:ACT {{RESTACT}}. It defines the feature tokens `object-data-access`, `object-cas`, `object-binary`, `verb-object-query`, `object-self-path`, `object-remove`, `data-properties`, `property-inheritance`, `property-defaults`, `ancestor-creation-guard`, `object-binding`, `object-policy-inheritance`, `governed-creation`, `object-listing`, `object-query`, `object-listing-prefix`, `binary-values`, `put-null-removes`, `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch`, `verb-history`, `verb-conditional-requests`, `jsonapi`. A server that advertises one of them supports the behavior this document specifies for it; a server that does not is unaffected by this document.
+This document is a REST:ACT extension, as described in the "Extension specifications" section of
+{{RESTACT}}. The server requirements of each section bind only a server that advertises a token
+that section names, as listed here. A requirement that also names a feature of another document,
+such as a lifecycle hook or a delegated credential, applies when the server advertises that feature
+too. A client does not assume any behavior of this document from a server that does not advertise
+its token.
+
+| Feature tokens | Section |
+|---|---|
+| `object-listing`, `object-query`, `object-listing-prefix` | {{object-listing}} |
+| `object-binding`, `ancestor-creation-guard` | {{object-binding}} |
+| `object-policy-inheritance`, `governed-creation` | {{object-policy-inheritance}} |
+| `jsonapi` | {{optional-json-api-representation}} |
+| `verb-history` | {{verb-history}} |
+| `verb-conditional-requests` | {{verb-conditional}} |
+| `object-data-access`, `object-cas`, `verb-object-query`, `object-self-path`, `object-remove` | {{object-data}} |
+| `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch` | {{active-properties}} |
+| `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
+| `object-binary`, `binary-values` | none: the registry entries describe them |
+
+Most of these features only add requirements. Four of them change a rule of {{RESTACT}}, each at
+the extension point that the "Extension specifications" section of {{RESTACT}} names for it, and
+only while the token is advertised:
+
+* `put-null-removes` gives a `null` member of a `PUT` a meaning: it removes the property (E5).
+* `object-policy-inheritance` supplies the policy of an object that stores no `$policy` of its own:
+  that of its nearest governing anchor (E6).
+* `active-properties` and `bare-path-accessor-dispatch` serve data-plane methods through accessor
+  verbs, whose `execute` policy then governs the method (E7).
+* `object-binding` couples the verb and data planes, so that an object owns the verbs bound to it
+  (E8).
+
+Where this document checks a credential's own bounds, they are the bounds an advertised extension
+defines at E3.
 
 The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 {{RFC2119}} {{RFC8174}} when, and only when, they appear in all capitals, as shown here.
 
