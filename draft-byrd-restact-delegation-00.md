@@ -21,36 +21,8 @@ author:
 normative:
   RFC2119:
   RFC8174:
-  RESTACT-CONNECTORS:
-    title: "REST:ACT Connectors"
-    author:
-      -
-        ins: N. Byrd
-        name: Nathan Byrd
-    date: 2026-11
-    seriesinfo:
-      Internet-Draft: draft-byrd-restact-connectors-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-connectors-00.md
-  RESTACT-OBJECTS:
-    title: "REST:ACT Objects and Data"
-    author:
-      -
-        ins: N. Byrd
-        name: Nathan Byrd
-    date: 2026-11
-    seriesinfo:
-      Internet-Draft: draft-byrd-restact-objects-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-objects-00.md
-  RESTACT-EVENTS:
-    title: "REST:ACT Events"
-    author:
-      -
-        ins: N. Byrd
-        name: Nathan Byrd
-    date: 2026-11
-    seriesinfo:
-      Internet-Draft: draft-byrd-restact-events-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-events-00.md
+  RFC7636:
+  RFC8693:
   RESTACT:
     title: "The REST:ACT Protocol: Invoking Sandboxed Functionality over REST"
     author:
@@ -62,27 +34,105 @@ normative:
       Internet-Draft: draft-byrd-restact-protocol-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
 informative:
-  RFC8693:
   RFC8252:
-  RFC7636:
   RFC9700:
   HTMLIFRAME:
     title: "HTML: the iframe element (WHATWG Living Standard)"
     target: https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-iframe-element
+  RESTACT-CONNECTORS:
+    title: "REST:ACT Connectors"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-connectors-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-connectors-00.md
+  RESTACT-EVENTS:
+    title: "REST:ACT Events"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-events-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-events-00.md
+  RESTACT-OBJECTS:
+    title: "REST:ACT Objects and Data"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-objects-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-objects-00.md
 
 --- abstract
 
-This document specifies an optional extension to REST:ACT, the protocol for invoking sandboxed verbs over HTTP. A server advertises support with the feature tokens `admin-reown`, `path-scoped-tokens`, `delegated-tokens`, `delegated-client-actors`, `identity-actor`, `object-provenance`.
+This document specifies an optional extension to REST:ACT, the protocol for invoking sandboxed
+verbs over HTTP. It defines credentials and acts that change whose authority a request carries: an
+operator act that reassigns ownership, read-only sub-tokens confined to one object-path prefix, and
+grants under which one principal acts for another within bounds, with both identities visible. It
+also defines how a verb reads the delegation actor and how a client reads who created and last
+changed an object. A server advertises each feature with its own token.
 
 --- middle
 
 # Introduction {#delegation-introduction}
 
-This document extends REST:ACT {{RESTACT}}.
+In REST:ACT {{RESTACT}} a request carries its principal's whole authority, and a resource's owner
+never changes. This document defines optional features that change one of those facts, each under
+its own feature token:
+
+* an operator act that reassigns the owner of resources a former owner can no longer manage
+  ({{admin-reown}});
+* path-scoped sub-tokens, read-only credentials confined to one object-path prefix
+  ({{path-scoped-tokens}});
+* delegated tokens, with which an actor acts for a subject within the bounds of a grant the subject
+  made, together with the delegation actor in the `identity` interface ({{delegated-tokens}});
+* client actors, programs with no principal of their own that a grant names as its actor
+  ({{client-actors}});
+* the provenance facet, which says who created and last changed an object ({{provenance-facet}}).
 
 ## Relationship to REST:ACT {#delegation-relationship}
 
-This document is an optional extension to REST:ACT {{RESTACT}}. It defines the feature tokens `admin-reown`, `path-scoped-tokens`, `delegated-tokens`, `delegated-client-actors`, `identity-actor`, `object-provenance`. A server that advertises one of them supports the behavior this document specifies for it; a server that does not is unaffected by this document.
+This document is a REST:ACT extension, as described in the "Extension specifications" section of
+{{RESTACT}}. That section says whom this document binds: a server that offers a mechanism one of
+these feature tokens covers advertises the token and is bound by what this document requires of
+that mechanism. The tokens are `admin-reown`, `path-scoped-tokens`, `delegated-tokens`,
+`delegated-client-actors`, `identity-actor` and `object-provenance`. The token
+`delegated-prefixes` is registered and reserved; no server advertises it, and this document defines
+no behavior for it.
+
+| Feature token | Section |
+|---|---|
+| `admin-reown` | {{admin-reown}} |
+| `path-scoped-tokens` | {{path-scoped-tokens}} |
+| `delegated-tokens` | {{delegated-tokens}} |
+| `identity-actor` | {{delegated-tokens}} (the delegation actor in the `identity` interface) |
+| `delegated-client-actors` | {{client-actors}} |
+| `object-provenance` | {{provenance-facet}} |
+| `delegated-prefixes` | none: registered and reserved |
+
+The same section names one exception that reaches further. The rules of {{delegated-tokens}} for a
+server that implements delegated tokens but does not advertise `delegated-tokens`, because it
+cannot sign or because its operator has switched delegation off, also bind that server. A server
+that implements none of this document is still bound by the core's reservation of the paths under
+`/v1/tokens/` and of the `aud` value `restact-delegated`.
+
+This document uses four of the extension points that section names. E1 is the operator act of
+{{admin-reown}}, and E4 is that act's withdrawal of a runs-as-owner opt-in. E3 covers the bounds of
+a sub-token and of a delegated token, whose refusals take precedence over the answer the core gives
+a caller who may not read. E9 covers the delegation actor that the `identity` interface exposes
+({{delegated-tokens}}).
+
+A requirement that also names a feature of another document, such as a lifecycle hook, a schedule,
+a secrets mount or deployment history, applies when the server advertises that feature too. A
+client does not assume any behavior of this document from a server that does not advertise its
+token.
 
 The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 {{RFC2119}} {{RFC8174}} when, and only when, they appear in all capitals, as shown here.
 
