@@ -1441,8 +1441,6 @@ service-level manifest and the caller's verb listing (and MAY be cached, as abov
 ({{representations}}) is a convenience link map into each verb's **`meta`** ({{verb-properties}}),
 which is the per-verb authoritative record.
 
-# Relationship to Google AIP and JSON:API
-
 # Security Considerations {#security}
 
 REST:ACT servers execute untrusted, possibly malicious code on behalf of clients. The following

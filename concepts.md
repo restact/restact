@@ -462,12 +462,11 @@ compatibility; HAL's `_links` is the outlier). **User data MUST NOT use `$`-pref
 Net effect: this covers optimistic concurrency, pagination, partial responses, and HATEOAS
 links, all in scope for the Internet-Draft.
 
-This section is informative. REST:ACT is a compatible extension of the Google API Design Guide:
-its object/collection model follows {{AIP122}}; its data-method semantics follow the standard
-methods; its verb invocation adopts {{AIP136}} custom methods, extending them by treating the
-colon-verb as a traversable object rather than a terminal token (AIP-136 is silent on what follows
-a custom method, so this is a non-conflicting superset). Pagination {{AIP158}}, filtering
-{{AIP160}}, field masks {{AIP161}}, and operations {{AIP151}} are adopted as described above. From
-JSON:API {{JSONAPI}}, REST:ACT borrows the optional relationship/HATEOAS representation and the
-`source.pointer` error convention. REST:ACT does not adopt JSON:API as its native representation,
-nor gRPC-style status objects.
+**In short.** REST:ACT is a compatible extension of the Google API Design Guide: its
+object/collection model follows AIP-122; its data-method semantics follow the standard methods; its
+verb invocation adopts AIP-136 custom methods, extending them by treating the colon-verb as a
+traversable object rather than a terminal token (AIP-136 is silent on what follows a custom method,
+so this is a non-conflicting superset). Pagination (AIP-158), filtering (AIP-160), field masks
+(AIP-161), and operations (AIP-151) are adopted as the drafts describe them. From JSON:API, REST:ACT
+borrows the optional relationship/HATEOAS representation and the `source.pointer` error convention.
+REST:ACT does not adopt JSON:API as its native representation, nor gRPC-style status objects.
