@@ -131,8 +131,8 @@ a caller who may not read. E9 covers the delegation actor that the `identity` in
 ({{delegated-tokens}}).
 
 A requirement that also names a feature or mechanism of another document, such as a lifecycle
-hook, a schedule, a secrets mount or deployment history, binds every server that offers that
-feature or mechanism too. A server that offers a feature with a token advertises the token, and a
+hook, a schedule, a secrets mount or deployment history, binds a server that this document binds
+when that server also offers that feature or mechanism. A server that offers a feature with a token advertises the token, and a
 requirement on a mechanism no token covers, such as a lifecycle hook outside the data-plane CRUD
 subset, binds every server that offers the mechanism (the "Extension specifications" section of
 {{RESTACT}}). A client does not assume any behavior of this document from a server that does not

@@ -104,9 +104,9 @@ in the reference implementation.
 This document is a REST:ACT extension, as described in the "Extension specifications" section of
 {{RESTACT}}. The server requirements of each section bind only a server that advertises the token
 that section names: `secrets-management` for {{secrets-mount}}, `mediated-egress` for
-{{mediated-egress}}, and `llm-connector` for {{llm}}. A requirement that also names a feature of
-another document, such as the refusal of a path-scoped sub-token, applies when the server
-advertises that feature too. A client does not assume any behavior of this document from a server
+{{mediated-egress}}, and `llm-connector` for {{llm}}. A requirement that also names a feature or
+mechanism of another document, such as the refusal of a path-scoped sub-token, binds a server that
+this document binds when that server also offers that feature or mechanism. A client does not assume any behavior of this document from a server
 that does not advertise its token.
 
 A secrets mount serves a `PUT` on a mount path by passing its `value` member to a system outside

@@ -126,7 +126,8 @@ Each is optional, and a server advertises each one it implements with its own fe
 This document is a REST:ACT extension, as described in the "Extension specifications" section of
 {{RESTACT}}. The server requirements of each section bind only a server that advertises a token
 that section names, as listed here. A requirement that also names a feature or mechanism of another document, such as a lifecycle hook
-or a delegated credential, binds every server that offers that feature or mechanism too. A server
+or a delegated credential, binds a server that this document binds when that server also offers
+that feature or mechanism. A server
 that offers a feature with a token advertises the token, and a requirement on a mechanism no token
 covers, such as a lifecycle hook outside the data-plane CRUD subset, binds every server that offers
 the mechanism (the "Extension specifications" section of {{RESTACT}}). A client does not assume any

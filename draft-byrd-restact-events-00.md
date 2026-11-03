@@ -102,9 +102,9 @@ that mechanism, and a requirement on a mechanism no token covers, such as a life
 the data-plane CRUD subset, binds every server that offers the mechanism. The tokens are
 `lifecycle-hooks`, `event-subscriptions`, `verb-subscriptions`, `verb-subscriptions-read-gate`,
 `schedules`, `targeted-invalidation` and `admin-checkpoint`. The token `events` is registered and
-reserved; no server advertises it. A requirement that also names a feature of another document,
-such as a delegated credential or a presentation verb, applies when the server advertises that
-feature too. A client does not assume any behavior of this document from a server that does not
+reserved; no server advertises it. A requirement that also names a feature or mechanism of another
+document, such as a delegated credential or a presentation verb, binds a server that this document
+binds when that server also offers that feature or mechanism. A client does not assume any behavior of this document from a server that does not
 advertise its token.
 
 | Feature tokens | Section |
