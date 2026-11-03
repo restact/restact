@@ -22,7 +22,6 @@ normative:
   RFC9110:
   RFC9111:
   RFC9457:
-  RFC7232:
   RFC8288:
   RFC6749:
   RFC6750:
@@ -461,11 +460,11 @@ further `/name` and `/name:verb` segments addressing the verb's properties and t
 properties. Examples:
 
 ~~~
-/animals/dogs/fido                 the object 'fido'
-/animals/dogs/fido:noise           the verb 'noise' (bare form = invoke)
-/animals/dogs/fido:noise/code      the 'code' property of the verb
+/animals/dogs/fido             the object 'fido'
+/animals/dogs/fido:noise       the verb 'noise' (bare form = invoke)
+/animals/dogs/fido:noise/code  the 'code' property of the verb
 /animals/dogs/fido:noise/code:compile   invoke 'compile' on the code
-/:bulkImport                       an unbound verb on the service root
+/:bulkImport                   an unbound verb on the service root
 ~~~
 
 Verb names follow {{AIP136}}: an **application** verb name SHOULD be a verb optionally followed by a
@@ -577,11 +576,14 @@ HTTP methods. This is how a client reads, uploads, or removes a verb's program a
 
 ~~~
 GET    /obj:verb/code       read code (Accept picks the form)
-PUT    /obj:verb/code       replace code (Content-Type=language; see below for create)
+PUT    /obj:verb/code       replace code (Content-Type=language;
+                            see below for create)
 DELETE /obj:verb/code       remove the verb on this object
 GET    /obj:verb/policy     read the authorization policy
-PUT    /obj:verb/policy     set the authorization policy (omitted actions keep their value)
-GET    /obj:verb/meta       read metadata (owner, limits, caps, graph)
+PUT    /obj:verb/policy     set the authorization policy (omitted
+                            actions keep their value)
+GET    /obj:verb/meta       read metadata (owner, limits, caps,
+                            graph)
 ~~~
 
 `code`, `policy`, and `meta` are RECOMMENDED, registered conventional property names; they are NOT
@@ -1261,7 +1263,7 @@ claim a level it does not provide. From weakest to strongest:
 * **eventual** — operations are subject only to the guarantees of the backing store; a read may not
   immediately reflect a prior write.
 * **conditional** — single-resource operations are immediately consistent and support optimistic
-  concurrency: a representation carries an `ETag` {{RFC7232}} (a strong tag over the RFC 8785 canonical form
+  concurrency: a representation carries an `ETag` ({{RFC9110}}, Section 8.8.3; a strong tag over the RFC 8785 canonical form
   {{RFC8785}} of the caller-readable member map), a data-plane write (`PUT`, `PATCH` or
   `DELETE`) MAY carry `If-Match` / `If-None-Match`, and a precondition failure results in `412`. A
   precondition on an action is refused instead, as the paragraph after this list requires. At this level the precondition is **best-effort**: the check and the write are not
@@ -1619,27 +1621,29 @@ The `object` interface declares the two removal functions as follows:
 
 ~~~ wit
 /// Remove a data property of `this` (feature `object-remove`).
-/// Afterwards it reads as a property that was never set: none, or, for an
-/// `inherit` property, the inherited value or its default. Authorized
-/// exactly as `set` of the same name. Returns an error on a write-ACL denial
-/// (`forbidden`), a `final` property that is set (`property-final`), or an
-/// instance-scoped name on a `this` that holds no data (`not-found`). A
-/// `shared`-scoped name is removed from the verb's shared state, where
-/// `set` writes it. Removing a property that is not set succeeds and
-/// changes nothing. The host persists the removal only if the whole
-/// invocation succeeds.
+/// Afterwards it reads as a property that was never set: none, or,
+/// for an `inherit` property, the inherited value or its default.
+/// Authorized exactly as `set` of the same name. Returns an error on
+/// a write-ACL denial (`forbidden`), a `final` property that is set
+/// (`property-final`), or an instance-scoped name on a `this` that
+/// holds no data (`not-found`). A `shared`-scoped name is removed
+/// from the verb's shared state, where `set` writes it. Removing a
+/// property that is not set succeeds and changes nothing. The host
+/// persists the removal only if the whole invocation succeeds.
 remove: func(name: string) -> result<_, invocation-error>;
 
 /// Remove a data property of ANOTHER object by path (feature
-/// `object-remove`), under the same cross-object write-policy intersection
-/// as `set-at`: permitted only if the caller could have removed it through
-/// the data plane, so a verb is never a confused deputy. Like `set-at`, it
-/// commits synchronously at the call (buffered at the `atomic-invocation`
-/// level), and a `remove-at` of the verb's OWN bound object is equivalent
-/// to `remove`. Returns `not-found` when no object is stored at `path`: a
-/// removal never creates one. Rejects the reserved `@`/`$` namespaces and
+/// `object-remove`), under the same cross-object write-policy
+/// intersection as `set-at`: permitted only if the caller could have
+/// removed it through the data plane, so a verb is never a confused
+/// deputy. Like `set-at`, it commits synchronously at the call
+/// (buffered at the `atomic-invocation` level), and a `remove-at` of
+/// the verb's OWN bound object is equivalent to `remove`. Returns
+/// `not-found` when no object is stored at `path`: a removal never
+/// creates one. Rejects the reserved `@`/`$` namespaces and
 /// `shared`-scoped properties.
-remove-at: func(path: string, name: string) -> result<_, invocation-error>;
+remove-at: func(path: string, name: string)
+    -> result<_, invocation-error>;
 ~~~
 
 Worlds compose these for a component to target, exactly as in `wit/*.wit`:
