@@ -255,14 +255,11 @@ A conformant server MUST implement:
   what level.
 
 Everything else is OPTIONAL and independently advertised, including: the object **data** plane
-(stored representations and their CRUD) and the **object collection listing** (the "Object collection listing" section of {{RESTACT-OBJECTS}});
-verb **code management** and which non-`application/wasm`
-source languages are accepted; **composition**; **active properties** (accessor verbs); **events,
-triggers, and scheduling** ({{RESTACT-EVENTS}}); **asynchronous operations**; **conditional requests** and the
-**consistency level** ({{consistency-txn}}); the **object-binding mode** (the "Object Binding" section of {{RESTACT-OBJECTS}});
-**declared data properties** (the "Declared Data Properties" section of {{RESTACT-OBJECTS}});
-the read-only **caller identity** ({{caller-identity}}); collection
-**pagination/filtering/field masks**; and the **JSON:API** representation.
+(stored representations and their CRUD); verb **code management** and which non-`application/wasm`
+source languages are accepted; **composition**; **asynchronous operations**; **conditional
+requests** and the **consistency level** ({{consistency-txn}}); the read-only **caller identity**
+({{caller-identity}}); and collection **pagination/filtering/field masks**. The features that the
+extension documents define are optional in the same way ({{extensions}}).
 
 A client MUST NOT assume an unadvertised feature is present. A verb MAY declare the features and the
 minimum consistency level it requires; a server that cannot satisfy a verb's requirements MUST
