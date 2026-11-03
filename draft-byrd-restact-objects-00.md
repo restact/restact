@@ -697,7 +697,8 @@ the following modifiers:
   global counter is a `shared` property; the absence of a declaration MUST NOT be treated as shared.
 
 - **`final`** — when true, the property is write-once: a write to a value that is already set, and a
-  removal of a value that is already set (the "Object data (the noun)" section of {{RESTACT}}, {{object-data}}), MUST fail with
+  removal of a value that is already set (by a `null` member of a `PUT` under `put-null-removes`, as
+  this section describes, or by `remove` or `remove-at`, {{object-data}}), MUST fail with
   `property-final` (409) and MUST NOT mutate state. Removing a `final` property that is not set
   changes nothing.
 
@@ -788,7 +789,8 @@ fixed (the "Ownership is fixed" section of {{RESTACT}}) and no request removes i
 takes the place of the `403` that the "Ownership is fixed" section of {{RESTACT}} gives other `$owner` members. A `null` for any other
 `$`-prefixed name MUST be refused with `400` (`invalid-input`).
 
-A removal of a property, whether a `null` member of a data-plane `PUT` (the "Object data (the noun)" section of {{RESTACT}}) or a call
+A removal of a property, whether a `null` member of a data-plane `PUT` (the "Native representation" section of
+{{RESTACT}}, at extension point E5) or a call
 to the `object` capability's `remove` or `remove-at` ({{object-data}}), is a write. It joins the
 write set exactly as a write of the same property would: a `remove` commits with the invocation's
 other writes to its bound object, a `remove-at` commits at the call as a `set-at` does, and at

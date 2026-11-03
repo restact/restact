@@ -739,7 +739,7 @@ with the invocation (any write under `atomic-invocation`, or a write an advertis
 buffers), the answer is the one the call returns, decided by the same authorization check as an unbuffered write.
 
 The rule governs an object that exists. A request to a path that holds no object gets the answers
-listed above, from the `DELETE` semantics, the creation rules and the object-binding mode.
+listed above, from the `DELETE` semantics and from any creation rule an advertised extension adds.
 
 ## Verb code: source and executable {#languages}
 
@@ -1884,7 +1884,8 @@ delegation ({{delegated-tokens}}) on a server advertising `delegated-tokens` and
 `targeted-invalidation`.
 
 **Removals.** A removal of a property that was set, whether by a `null` member of a data-plane `PUT`
-({{object-noun}}) or by `remove` or `remove-at` (the "Object Data Access" section of {{RESTACT-OBJECTS}}), is a change of the object. Where
+({{representations}}, E5; informative: the "Declared Data Properties" section of
+{{RESTACT-OBJECTS}}) or by `remove` or `remove-at` (the "Object Data Access" section of {{RESTACT-OBJECTS}}), is a change of the object. Where
 a server fires a lifecycle hook or auto-publishes a lifecycle event for the write, the removal is
 `onChange`, never `onCreate` or `onDelete`, and the hook gates of {{events}} apply unchanged. A
 removal never deletes the object, even when it removes the last data member, so it never fires
