@@ -335,6 +335,10 @@ extension that defines the name. This rule binds what the server itself does wit
 Whether a client may use a reserved name is set where the name is defined, as {{grammar}} does for
 verb names.
 
+This document reserves the value `restact-delegated` of the `aud` claim of a bearer credential
+({{delegated-tokens}}). A server that does not advertise `delegated-tokens` MUST refuse with `401`
+every bearer credential whose `aud` contains that value.
+
 Known extensions (informative): REST:ACT Presentation Verbs {{RESTACT-PRESENTATION}}, which defines
 presentation verbs, the `application/vnd.restact.ui+json` media type, and the UI catalog node
 registry, advertised by the `presentation-verbs` feature token.
