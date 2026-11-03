@@ -366,7 +366,7 @@ extension that defines it, gives it:
 * the verb names `get`, `list`, `create`, `update`, `set` and `delete`, and the verb names that
   {{grammar}} reserves for lifecycle hooks;
 * the verb property names `history` and `rollback` ({{verb-properties}});
-* the event names `onCreate`, `onChange`, `onDelete` and `gap` (the "Publishing events" section of {{RESTACT-EVENTS}}).
+* the event names `onCreate`, `onChange`, `onDelete` and `gap` ({{grammar}}).
 
 This document reserves the response header fields `Restact-Read-Set` and `Restact-Read-Set-Coarse`
 (the "The read set of an invocation" section of {{RESTACT-EVENTS}}). A server MUST NOT emit either unless it advertises `targeted-invalidation`.
@@ -479,6 +479,9 @@ accessor or hook that name denotes, with the kind that role requires: `get` and 
 functions, the others as actions. A server MUST validate a verb name at
 deployment and reject one outside this grammar with `400`, so an out-of-grammar name can never reach
 the discovery document.
+
+An **event** is a named message published on a **topic**, which is an object path; {{RESTACT-EVENTS}}
+defines how events are published and delivered.
 
 **Names the server keeps.** The names `onCreate`, `onChange`, `onDelete`, and `gap` are reserved for
 events the server publishes itself. A server MUST refuse a verb's attempt to publish an event with
