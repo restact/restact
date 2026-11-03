@@ -314,8 +314,8 @@ principal** could itself read directly — the same existence-and-read gate a da
 path would apply, evaluated against the requester, not against a switched execution principal
 (the "Execution identity" section of {{RESTACT}}). A view running under `runs_as=owner` or registrant authority may legitimately
 read objects its caller cannot; reporting those paths would disclose their existence and full path
-to that caller. The consequence is stated plainly: such a caller's view is under-invalidated on
-exactly those objects and refreshes on the coarser ladder instead — staleness, never disclosure.
+to that caller. Such a caller's view is therefore under-invalidated on exactly those objects and
+refreshes on the coarser ladder instead: the view may go stale, but no path is disclosed.
 
 **Bounds and overflow.** A server MUST bound the header. The bound for this version is **32 paths
 and 2 KiB of header value, whichever binds first** (a bound chosen to stay well inside the header

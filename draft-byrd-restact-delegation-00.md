@@ -591,10 +591,10 @@ exactly as a `GET` of the object would; it is never part of the object's represe
 
 # Security Considerations {#delegation-security}
 
-* **Delegation.** A grant ({{delegated-tokens}}) lends a user's authority to an actor, and what
-  survives its revocation is stated plainly: revocation stops delegated tokens, the schedules,
-  subscriptions and elevated code installed under the grant, but NOT the data the actor wrote, the
-  shares it made (it can never give anything away, the "Ownership is fixed" section of {{RESTACT}}), the ordinary verbs it deployed,
+* **Delegation.** A grant ({{delegated-tokens}}) lends a user's authority to an actor. Revocation
+  stops delegated tokens, the schedules, subscriptions and elevated code installed under the grant,
+  but NOT the data the actor wrote, the shares it made (a share never transfers ownership: see the
+  "Ownership is fixed" section of {{RESTACT}}), the ordinary verbs it deployed,
   or the connector wiring it created. A role snapshot goes stale until the grant is renewed. A server accepting cookie-borne
   sessions on the grants API MUST apply its cross-site request forgery defense there, because a
   forged grant creation hands the forger a credential.

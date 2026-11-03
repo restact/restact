@@ -1579,9 +1579,9 @@ This document requests the following registrations (details to be completed in a
   entries in `registries/feature-tokens.md`, except the tokens an extension specification defines,
   which that specification registers ({{extensions}}). A token names one independently-observable
   optional behavior, names are permanent, and a feature whose contract changes incompatibly takes a
-  new token rather than redefining an existing one. This document deliberately does not restate the
-  token list inline: the registry file is the single enumeration, mirrored machine-readably by the
-  companion OpenAPI extension's `featureToken` enum.
+  new token rather than redefining an existing one. This document does not list the tokens itself:
+  the registry file lists them, and the companion OpenAPI extension's `featureToken` enum mirrors
+  that list.
 * A **"REST:ACT Error Codes"** registry for the `restact_code` tokens ({{errors}}), registration
   policy Specification Required, seeded with the values in the {{errors}} table (including
   `forbidden-side-effect`, `invalid-call-graph`, and the `invalid-input`/`unsupported-feature`
