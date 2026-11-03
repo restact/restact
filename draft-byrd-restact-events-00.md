@@ -22,6 +22,17 @@ normative:
   RFC2119:
   RFC8174:
   RFC8259:
+  RESTACT:
+    title: "The REST:ACT Protocol: Invoking Sandboxed Functionality over REST"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-10
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-protocol-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
+informative:
   RESTACT-PRESENTATION:
     title: "REST:ACT Presentation Verbs"
     author:
@@ -42,16 +53,6 @@ normative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-objects-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-objects-00.md
-  RESTACT:
-    title: "The REST:ACT Protocol: Invoking Sandboxed Functionality over REST"
-    author:
-      -
-        ins: N. Byrd
-        name: Nathan Byrd
-    date: 2026-10
-    seriesinfo:
-      Internet-Draft: draft-byrd-restact-protocol-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
 
 --- abstract
 

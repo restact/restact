@@ -34,17 +34,17 @@ normative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
+informative:
   RESTACT-EVENTS:
     title: "REST:ACT Events"
     author:
       -
         ins: N. Byrd
         name: Nathan Byrd
-    date: 2026-10
+    date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-events-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-events-00.md
-informative:
   RESTACT-CONNECTORS:
     title: "REST:ACT Connectors"
     author:
