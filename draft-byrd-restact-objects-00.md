@@ -380,8 +380,7 @@ newest-first history of the deployments a code replacement has SUPERSEDED, and M
 `GET …:verb/history`. Each entry MUST identify the superseded version's full **hash triple** — the
 executable's content address, and, for a source-language verb (the "Verb code: source and executable" section of {{RESTACT}}), the source's content
 address together with its media type — and SHOULD additionally record the deployer's identity, when
-the code landed, and when it was superseded. A history entry made under delegation (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}}) SHOULD
-record the delegation actor beside the deployer, and MUST NOT carry the grant id. A history entry MUST NOT be pushed when a property
+the code landed, and when it was superseded. A history entry MUST NOT be pushed when a property
 write does not change the effective hash triple (for example, a policy-only replacement of
 `policy`): pushing on every unrelated write would make the history record cost unbounded in the
 number of touches rather than the number of code changes. The response MUST NOT include the code's
