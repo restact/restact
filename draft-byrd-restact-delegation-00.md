@@ -165,8 +165,9 @@ server that offers it:
 **A paused hook** is not invoked when its event occurs; the server records the skip in its operator
 log, and it does not resolve past the paused hook to an ancestor's. Every other invocation of the
 verb (a direct call, a schedule or subscription that targets it, a composition) is unaffected,
-because none of them runs under the owner's authority. The hook's `meta` carries `paused: true`
-(the "Verb properties (the program itself)" section of {{RESTACT}}). Only its owner replacing its code resumes it: `PUT …:verb/code`, a rollback
+because none of them runs under the owner's authority. While the hook is paused, its `meta`
+(the "Verb properties (the program itself)" section of {{RESTACT}}) carries `paused: true`; the
+member is absent otherwise. Only its owner replacing its code resumes it: `PUT …:verb/code`, a rollback
 (the "Deployment history and rollback (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}), or a re-registration (the "Verb declaration (deployment profile)" section of {{RESTACT}}). A `policy` or other property write
 leaves it paused. A runs-as-owner opt-in is restored only the way it was first made, by the owner
 at deploy.
@@ -186,12 +187,6 @@ POST /admin/reown                 Content-Type: application/json
 `dryRun` reports what the act would move and changes nothing. Each resource moves atomically; the
 act as a whole need not. Because it selects only what `from` still owns, repeating an act completes
 a partial one.
-
-**Paused hooks.** While a lifecycle hook is paused by an operator's ownership recovery
-({{admin-reown}}), its `meta` carries `paused: true`; the member is absent otherwise.
-
-A replacement of a lifecycle hook's code by its owner, through any of the code-replacement paths
-above, also resumes the hook if an operator's ownership recovery paused it ({{admin-reown}}).
 
 # Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`) {#path-scoped-tokens}
 
@@ -228,7 +223,8 @@ token) — every downstream authorization gate consulting it needs to know, with
 is confined. A server MUST derive the sub-token's authorization matchers (the "Authorization and Identity" section of {{RESTACT}}) using ONLY the
 minting principal's `sub` (for the `owner`/`sub:<id>` matchers and for provenance/logging) — mirroring
 the existing attenuation rule for a synthesized owner or server-initiated-registrant principal
-("the owning subject only — no roles, groups, scopes, or claims", above): a resource readable only via
+("the owning subject only — no roles, groups, scopes, or claims", in the "Execution identity"
+section of {{RESTACT}}): a resource readable only via
 a `role:`/`group:`/`scope:`/`claim:` matcher, never `owner`/`sub:`, is therefore UNREADABLE through a
 sub-token even though the minting principal could read it directly. This is narrower than "exactly the
 minting principal's authority", which a server MAY choose to implement instead if its wire format for
@@ -264,7 +260,8 @@ whether the server accepts the request), and remains fully subject to the enforc
 **Discovery.** A server supporting this profile MUST advertise `path-scoped-tokens` in its feature list
 (the "Discovery" section of {{RESTACT}}); a client MUST NOT assume the mint endpoint exists absent that token.
 
-A path-scoped sub-token ({{path-scoped-tokens}}) is listed no verbs.
+The discovery document (the "Discovery" section of {{RESTACT}}) lists no verbs to a request
+authenticated by a sub-token.
 
 # Delegated tokens (OPTIONAL, feature `delegated-tokens`) {#delegated-tokens}
 
@@ -389,7 +386,7 @@ unlimited. Success is `200` with `Cache-Control: no-store`:
 `subject` is the grant's subject; **the actor MUST check it** against the user it is serving before
 using the token. `grant_secret` is present for a client actor only. Errors are Problem Details
 (the "Errors" section of {{RESTACT}}) with one added member, `error`, carrying the RFC 6749 §5.2 code (`invalid_request`,
-`invalid_grant`); status codes follow this protocol's error table, so an `invalid_grant` is `401`.
+`invalid_grant`); status codes follow the error table of the "Errors" section of {{RESTACT}}, so an `invalid_grant` is `401`.
 
 A successful exchange MUST record `exchanged_at`, if it is unset, before it returns the token. The write MUST be conditional on the grant still being stored and live, so it never revives a revoked grant, and on a multi-node backend it MUST be committed to the shared store. If it cannot be committed, the exchange MUST fail `500` and issue no token.
 
@@ -422,6 +419,12 @@ fresh exchange.
   completes. A server MAY cache grant state for at most the advertised
   `revocationLatencySeconds`. A cached copy that shows no exchange is never trusted: the server
   re-reads the grant before it refuses for that reason, and before it applies the actor rule.
+
+**Delegated requests (OPTIONAL, feature `delegated-tokens`).** A request authenticated by a
+delegated token ({{delegated-tokens}}) runs as its **subject**, bounded by the grant: the bounds are
+additional denials only, and they follow every frame the request causes. Code installed under a
+delegation stays bound by it, whoever triggers it. The compute cost of such a request is attributed
+to its real caller, the subject.
 
 **The bounds: additional denials only.** Like a sub-token's, the bounds can turn an allow into a
 deny, never the reverse. A request the delegated principal could not make is refused exactly as the
@@ -464,8 +467,12 @@ triggers it.
   standing registration the agent set up for itself does not come back to life because the user
   later re-saved the verb.
 * *Hook code is the owner's to replace.* Replacing the code of a lifecycle hook, which runs under
-  its owner's authority, MUST be performed by the owner (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}). This applies to every
-  caller.
+  its owner's authority, MUST be performed by the owner. This applies to every caller, and it is the rule on replacing a
+  hook's code that the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}} states.
+
+**The `boundVia` member (OPTIONAL, feature `delegated-tokens`).** While a verb is stamped as
+elevated under a delegation, its `meta` (the "Verb properties (the program itself)" section of
+{{RESTACT}}) MAY carry `boundVia`, the actor's identifier and never the grant id.
 
 **Never-delegable acts, and refused surfaces.** A delegated principal MUST be refused `403`
 `delegation-bound` for every method of the grants API, the exchange (whether as the caller or as
@@ -498,30 +505,26 @@ and the operator has not switched delegation off, and MUST publish `serviceConfi
 refuses every delegated token with `401`**, so no grant or client secret can be minted before its
 enforcement exists. The paths `tokens/grants` (and everything beneath it) and `tokens/exchange`
 under `/v1/` are reserved on every server, whether or not it advertises delegation, as
-`/v1/tokens/sub` is. A server that switches delegation off MUST fail closed: every grant is not
+`/v1/tokens/sub` is (the "Extension specifications" section of {{RESTACT}}). A server that switches delegation off MUST fail closed: every grant is not
 live, and a server that boots with delegation off MUST revoke every stored grant before serving a
 request, so that switching it back on revives nothing. If that revocation cannot be committed the
 server MUST refuse to boot. On a multi-node backend the revocation is made in the shared store, and
 a node running with delegation off treats every grant as not live, even one another node created
-after it booted. A pending asynchronous operation started under delegation is not resumed.
+after it booted. A pending asynchronous operation started under delegation is not resumed. The
+rules of this paragraph bind a server that implements delegated tokens whether or not it advertises
+`delegated-tokens` ({{delegation-relationship}}).
 
-**Delegated requests (OPTIONAL, feature `delegated-tokens`).** A request authenticated by a
-delegated token ({{delegated-tokens}}) runs as its **subject**, bounded by the grant: the bounds are
-additional denials only, and they follow every frame the request causes. Code installed under a
-delegation stays bound by it, whoever triggers it. The compute cost of such a request is attributed
-to its real caller, the subject.
-
-**Delegation (OPTIONAL, feature `delegated-tokens`).** While a verb is stamped as elevated under a
-delegation ({{delegated-tokens}}), its `meta` MAY carry `boundVia`, the actor's identifier and never
-the grant id.
-
-A server MAY additionally expose, through this interface, the **delegation actor** of the invocation
-({{delegated-tokens}}), as an OPTIONAL feature (token `identity-actor`). This value is ambient. It
+**The delegation actor.** A server MAY expose, through the `identity` interface (the "Caller
+Identity" section of {{RESTACT}}), the **delegation actor** of the invocation, as an OPTIONAL
+feature (token `identity-actor`). This value is ambient. It
 is returned in every frame whose work runs under a delegation's bounds, authority-switched frames
 and hooks included, and in every frame of code installed under a delegation, whoever triggered it,
 and none otherwise. It discloses the actor's identifier only — never the delegating subject, nor any
 role, scope, group, or claim — and it reaches another owner's authority-switched frames and hooks
 when delegated work reaches them.
+
+**Error code.** This document defines one `restact_code` value, in the form of the error table of
+the "Errors" section of {{RESTACT}}, and registers it ({{delegation-iana}}):
 
 | `restact_code` | Status | Meaning |
 |---|---|---|
