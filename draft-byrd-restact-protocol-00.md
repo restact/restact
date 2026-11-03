@@ -324,6 +324,10 @@ This document also reserves the response header fields `Restact-Read-Set` and
 `Restact-Read-Set-Coarse` ({{read-set-headers}}). A server MUST NOT emit either unless it
 advertises `targeted-invalidation`.
 
+This document reserves the value `restact-delegated` of the `aud` claim of a bearer credential
+({{delegated-tokens}}). A server that does not advertise `delegated-tokens` MUST refuse with `401`
+every bearer credential whose `aud` contains that value.
+
 Known extensions (informative): REST:ACT Presentation Verbs {{RESTACT-PRESENTATION}}, which defines
 presentation verbs, the `application/vnd.restact.ui+json` media type, and the UI catalog node
 registry, advertised by the `presentation-verbs` feature token.
