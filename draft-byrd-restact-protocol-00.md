@@ -264,7 +264,36 @@ While a server advertises an extension's feature token, the extension MAY add re
 that server, including refusals of requests that this document defines. An extension's
 requirements bind only a server that advertises its token. An extension MUST NOT relax a
 requirement of this document except at an extension point that this section names, and then only
-while its token is advertised.
+while its token is advertised. The extension points are:
+
+E1:
+: An operator act that reassigns the owner of a resource ({{ownership}}).
+
+E2:
+: Invocations that the server starts without a request caller, each running under the attenuated
+  authority of the principal that registered it ({{exec-identity}}).
+
+E3:
+: Bounds on a credential, narrower than its principal, whose refusals take precedence over the
+  answer given to a caller who may not read ({{non-reader}}, {{exec-identity}}).
+
+E4:
+: The withdrawal of a runs-as-owner opt-in by an act defined at E1 ({{exec-identity}}).
+
+E5:
+: A meaning for a `null` member of a `PUT` ({{representations}}).
+
+E6:
+: The policy that governs an object with no `$policy` of its own ({{representations}},
+  {{non-reader}}).
+
+E7:
+: Serving a data-plane method on an object through a verb, whose policy then governs that method
+  ({{object-noun}}).
+
+E8:
+: Coupling the verb and data planes, so that a verb's binding depends on its object
+  ({{object-noun}}, {{conformance}}).
 
 Known extensions (informative): REST:ACT Presentation Verbs {{RESTACT-PRESENTATION}}, which defines
 presentation verbs, the `application/vnd.restact.ui+json` media type, and the UI catalog node
