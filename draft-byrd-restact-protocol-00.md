@@ -320,6 +320,10 @@ extension that defines the name:
 * the verb property names `history` and `rollback` ({{verb-properties}});
 * the event names `onCreate`, `onChange`, `onDelete` and `gap` ({{event-publish}}).
 
+This document also reserves the response header fields `Restact-Read-Set` and
+`Restact-Read-Set-Coarse` ({{read-set-headers}}). A server MUST NOT emit either unless it
+advertises `targeted-invalidation`.
+
 Known extensions (informative): REST:ACT Presentation Verbs {{RESTACT-PRESENTATION}}, which defines
 presentation verbs, the `application/vnd.restact.ui+json` media type, and the UI catalog node
 registry, advertised by the `presentation-verbs` feature token.
