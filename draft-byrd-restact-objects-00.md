@@ -823,8 +823,8 @@ invocation ran is not a refusal, since there is nothing left to remove.
 * **Existence of unreadable objects.** The limits in the "Security Considerations" section of
   {{RESTACT}} apply here. A caller who may not read an object gets the answer an absent object would
   get from the listing ({{object-listing}}) and from a refused coupled-mode verb definition
-  ({{objects-non-reader}}). A write the creation rules admit ({{object-policy-inheritance}}) and a
-  deploy under `auto-create` ({{object-binding}}) each succeed at a free path.
+  ({{objects-non-reader}}). A request that succeeds at a free path includes a write the creation
+  rules admit ({{object-policy-inheritance}}) and a deploy under `auto-create` ({{object-binding}}).
   Under a coupled object-binding mode the discovery document lists the definition path of each verb
   the caller may see, so an object with such a verb bound to it is known to that caller to exist.
 * **Binding under authentication.** Under `implicit`, a principal can bind a verb on an ancestor
