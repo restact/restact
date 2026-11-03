@@ -343,6 +343,25 @@ Known extensions (informative): REST:ACT Presentation Verbs {{RESTACT-PRESENTATI
 presentation verbs, the `application/vnd.restact.ui+json` media type, and the UI catalog node
 registry, advertised by the `presentation-verbs` feature token.
 
+Planned extensions (informative). Four further extensions are being written, each to be cited by
+the reference tag shown here once it is published:
+
+* REST:ACT Objects and Data (`RESTACT-OBJECTS`): object listing and query, declared data
+  properties, prefix-inherited object policy, the object-binding modes, active properties, the
+  `object` capability, deployment history and conditional verb management. Its feature tokens
+  include `object-data-access`, `object-listing`, `data-properties`, `object-policy-inheritance`,
+  `object-binding`, `active-properties`, `put-null-removes` and `verb-history`.
+* REST:ACT Events (`RESTACT-EVENTS`): lifecycle hooks, event publication and subscriptions,
+  schedules and targeted invalidation. Its feature tokens include `lifecycle-hooks`,
+  `event-subscriptions`, `verb-subscriptions`, `schedules` and `targeted-invalidation`.
+* REST:ACT Identity and Delegation (`RESTACT-DELEGATION`): operator ownership recovery, path-scoped
+  and delegated credentials, client actors and object provenance. Its feature tokens include
+  `admin-reown`, `path-scoped-tokens`, `delegated-tokens`, `delegated-client-actors`,
+  `identity-actor` and `object-provenance`.
+* REST:ACT Connectors (`RESTACT-CONNECTORS`): model completion, the mediated outbound call and the
+  mediated secrets mount, advertised by `llm-connector`, `mediated-egress` and
+  `secrets-management`.
+
 # Addressing {#addressing}
 
 ## Grammar {#grammar}
