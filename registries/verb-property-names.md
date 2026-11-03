@@ -31,4 +31,4 @@ metadata. This registry reserves the well-known property names.
 - Verb **names** (the `:verb` token itself) are governed separately: application verb names follow
   AIP-136, the data-method names `get`/`list`/`create`/`update`/`set`/`delete` are reserved as
   accessors ([draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Active Properties), and names that begin with `on` followed by an uppercase
-  letter are reserved as lifecycle hooks (draft §Events). Those are not verb-*property* names and are not registered here.
+  letter are reserved as lifecycle hooks (draft §Grammar). Those are not verb-*property* names and are not registered here.

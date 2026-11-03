@@ -116,7 +116,7 @@ they are never reused for a different meaning.
   server that answers the probe by accident.
 - **A token advertises a contract, not an implementation.** A server MAY advertise a token while
   omitting the header, field, or response it would produce in cases where it knows its answer would
-  be incomplete, wherever the feature's own text says so (see draft §The read set of an invocation);
+  be incomplete, wherever the feature's own text says so (see [draft-byrd-restact-events-00](../draft-byrd-restact-events-00.md) §The read set of an invocation);
   what it MUST NOT do is emit a value that is wrong.
 - Tokens whose behavior is a *capability method* are listed here and in
   [`capability-interfaces.md`](capability-interfaces.md) from opposite directions: this registry
