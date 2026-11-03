@@ -538,8 +538,13 @@ path hierarchy: it searches the target object, then each ancestor in turn up to 
 the first object on which the verb is defined. The verb executes **with `this` set to the target
 object** (the object named before the colon in the request), regardless of which ancestor defined
 it. A verb observes `this` only if it imports the object-access capability ({{capabilities}}); a
-pure-compute verb that imports nothing does not observe `this`. If no definition is found, the
-server MUST return `404`. An **unbound** verb (`/:verb`) is resolved only at the service root, with
+pure-compute verb that imports nothing does not observe `this`. Resolution depends only on the
+deployed definitions, never on the target object's stored data or on whether the caller may read it.
+If no definition is found, the server MUST return `404`; a server that advertises the
+`verb-not-deployed` feature MUST answer an invocation of that route with `restact_code`
+`verb-not-deployed` ({{errors}}). A server that withholds a deployed verb from a caller (for example,
+omits it from that caller's discovery document) MUST answer that caller's invocations of it, direct
+or composed, as for an absent verb. An **unbound** verb (`/:verb`) is resolved only at the service root, with
 no ancestor walk, and executes with `this` set to the root.
 
 A verb is defined on a **path pattern** whose segments are each either a literal object name or a
@@ -1625,6 +1630,15 @@ server that permits composition MUST enforce all of the following:
    these rules, an action MAY compose actions — for example, a `set` accessor composing child `set`
    accessors.
 
+**Absent targets.** A server that advertises the `verb-not-deployed` feature MUST report a composed
+call whose target resolves to no definition ({{resolution}}) to the calling verb as
+`verb-not-deployed`. It checks the declared call graph (rule 1) first, and answers a target whose
+object path is not addressable ({{addressing}}) as `not-found`, never as `verb-not-deployed`. The
+code describes only the route the calling verb named: when a verb that ran returns
+`verb-not-deployed`, or passes it up from a call it made, the server MUST answer that verb's caller
+`not-found` instead. A calling verb can therefore treat `verb-not-deployed`, and only that code, as
+"no verb is deployed there".
+
 Composition MAY cross servers: invoking a verb on a remote REST:ACT server is itself a REST:ACT
 request, and the same rules apply at each server boundary. A cross-server hop starts a fresh budget
 and call stack on the remote server, so the intra-server cycle and depth bounds (rules 4–5) do NOT
@@ -1685,7 +1699,9 @@ dispatched to a defined accessor verb is a server-selected behavior: a server MA
 MAY serve stored representations by default, or MAY make it configurable, and a server that dispatches
 MUST advertise it in discovery ({{discovery}}, the `bare-path-accessor-dispatch` feature and the
 `accessorDispatch` flag). When dispatch is enabled but no accessor is defined for the request, the
-server serves the stored representation unchanged. Whether an accessor wraps underlying storage or
+server serves the stored representation unchanged. A bare-path request names no verb, so it is never
+answered `verb-not-deployed`; an explicit accessor invocation such as `GET /pet/dog:get` is an
+ordinary invocation. Whether an accessor wraps underlying storage or
 computes a purely virtual representation is determined solely by the capabilities granted to the verb
 ({{capabilities}}); this document defines no separate mechanism for it.
 
@@ -2930,7 +2946,8 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed |
 | `property-final` | 409 | write to a write-once (`final`) data property, or removal of one that is set |
 | `object-too-large` | 413 | object data exceeds a per-object size/key cap |
-| `not-found` | 404 | no such verb, object, or operation, or an object the caller may not read ({{representations}}, {{non-reader}}) |
+| `not-found` | 404 | no such verb, object, or operation, or an object the caller may not read ({{representations}}, {{non-reader}}). On a server that advertises `verb-not-deployed`, an invocation or composed call of a route that resolves to no verb is answered with that code instead ({{composition}}) |
+| `verb-not-deployed` | 404 | the invoked route, or a composed call's target, resolves to no verb definition ({{resolution}}); no verb ran for that route. Answered only by a server that advertises the `verb-not-deployed` feature, and never passed up from a verb that ran ({{composition}}) |
 | `method-not-allowed` | 405 | the method does not match the verb kind, or is unsupported on a bare object |
 | `object-binding` | 409 | a coupled object-binding mode ({{object-binding}}) refused the deploy/bind: the object is absent, or the caller may not read it ({{non-reader}}) |
 | `invalid-filter` | 400 | a malformed collection/listing `filter` ({{object-listing}}) |
@@ -3050,6 +3067,12 @@ part of the trusted computing base and adopt defense in depth.
   ({{event-publish}}). A client that acts on an event's content checks `$publisher` first, and a
   verb that consumes events through its input remembers that its input can come from any caller
   its execute policy admits.
+* **Optional calls.** A verb that calls another verb only when one is deployed (a veto, an extension
+  point) must treat only `verb-not-deployed` as absence; `not-found` can come from a deployed verb
+  that refused ({{composition}}). A guard must be executable by every caller it guards (an execute
+  refusal fails closed, a withheld verb looks absent), and a calling verb that builds a target route
+  from input must validate that input, because a well-formed but wrong route is truthfully answered
+  as absent.
 * **Listing by prefix.** A listing narrowed by a client-chosen prefix ({{object-listing}}) still
   reads, and then drops, each object in range that the caller cannot read, so its response time
   grows with the number of such objects. Were any string accepted as a prefix, a caller could extend
