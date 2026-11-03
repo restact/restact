@@ -312,7 +312,7 @@ two checks you can run yourself from the repository root:
 
 ```sh
 python3 .github/scripts/check-links.py   # every relative link points at an existing file (anchors are not checked)
-python3 .github/scripts/check-xrefs.py   # {{...}} references, quoted section citations and registry cells
+python3 .github/scripts/check-xrefs.py --strict-registries   # {{...}} references, section citations, registry cells
 ```
 
 `check-xrefs.py` needs PyYAML (`pip install pyyaml`).
