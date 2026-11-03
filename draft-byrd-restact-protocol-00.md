@@ -974,16 +974,17 @@ authority-switched invocation ({{exec-identity}}), as an OPTIONAL feature (token
 reading verb, MUST be advertised in that verb's descriptor so callers can inspect it before
 invoking, and MUST return none where it has not been granted.
 
-A server MAY additionally expose, through this interface, the **delegation actor** of the
-invocation ({{delegated-tokens}}), as an OPTIONAL feature (token `identity-actor`). This value
-is ambient. It is returned in every frame whose work runs under a delegation's bounds,
-authority-switched frames and hooks included, and in every frame of code installed under a
-delegation, whoever triggered it, and none otherwise. It discloses the actor's identifier
-only — never the delegating subject, nor any role, scope, group, or claim — and it reaches
-another owner's authority-switched frames and hooks when delegated work reaches them. Apart from
-this value and the explicitly granted frame originator, a server MUST NOT expose through this
-interface any identity other than the request's runs-as-caller principal. A verb still imports the interface to use it, so it remains visible in the verb's
-capability manifest.
+A server MAY additionally expose, through this interface, the **delegation actor** of the invocation
+({{delegated-tokens}}), as an OPTIONAL feature (token `identity-actor`). This value is ambient. It
+is returned in every frame whose work runs under a delegation's bounds, authority-switched frames
+and hooks included, and in every frame of code installed under a delegation, whoever triggered it,
+and none otherwise. It discloses the actor's identifier only — never the delegating subject, nor any
+role, scope, group, or claim — and it reaches another owner's authority-switched frames and hooks
+when delegated work reaches them.
+
+Apart from this value and the explicitly granted frame originator, a server MUST NOT expose through
+this interface any identity other than the request's runs-as-caller principal. A verb still imports
+the interface to use it, so it remains visible in the verb's capability manifest.
 
 # Resource Limits {#limits}
 
@@ -1619,17 +1620,18 @@ Creating the reference (metadata, no value) is allowed.
 **Discovery and configuration.** A server MUST advertise `delegated-tokens` only when it can sign
 and the operator has not switched delegation off, and MUST publish `serviceConfig.delegation`
 (`tokenTtl {defaultSeconds, maxSeconds}`, `grantTtl {defaultSeconds, maxSeconds}`,
-`revocationLatencySeconds`; the reference values are 900/900, 3600/2,592,000 and 0). **Until it
-advertises the token, every route in this section answers `404` and authentication refuses every
-delegated token with `401`**, so no grant or client secret can be minted before its enforcement
-exists. The paths `tokens/grants` (and everything beneath it) and `tokens/exchange` under `/v1/`
-are reserved on every server, whether or not it advertises delegation, as `/v1/tokens/sub` is. A
-server that switches delegation off MUST fail closed: every grant is not live, and a server that
-boots with delegation off MUST revoke every stored grant before serving a request, so that
-switching it back on revives nothing. If that revocation cannot be committed the server MUST refuse
-to boot. On a multi-node backend the revocation is made in the shared store, and a node running
-with delegation off treats every grant as not live, even one another node created after it booted.
-A pending asynchronous operation started under delegation is not resumed.
+`revocationLatencySeconds`; the reference values are 900/900, 3600/2,592,000 and 0).
+
+**Until it advertises the token, every route in this section answers `404` and authentication
+refuses every delegated token with `401`**, so no grant or client secret can be minted before its
+enforcement exists. The paths `tokens/grants` (and everything beneath it) and `tokens/exchange`
+under `/v1/` are reserved on every server, whether or not it advertises delegation, as
+`/v1/tokens/sub` is. A server that switches delegation off MUST fail closed: every grant is not
+live, and a server that boots with delegation off MUST revoke every stored grant before serving a
+request, so that switching it back on revives nothing. If that revocation cannot be committed the
+server MUST refuse to boot. On a multi-node backend the revocation is made in the shared store, and
+a node running with delegation off treats every grant as not live, even one another node created
+after it booted. A pending asynchronous operation started under delegation is not resumed.
 
 ## Client actors (OPTIONAL, feature `delegated-client-actors`) {#client-actors}
 
@@ -1825,16 +1827,18 @@ MUST carry:
   `kind` (`function`/`action`) and, where declared, its `binding`, `callGraph`, and a
   `capabilities` object.
 
-**Per-caller listing.** The `verbs` array lists a verb only when its policy admits the caller
-for `read` or `execute`, or the caller is its owner ({{authz}}), decided against current state.
-A server authenticates a discovery request as it does any other request: with no credential the
-caller is anonymous, and a credential that fails verification is refused with `401`. A path-scoped
-sub-token ({{path-scoped-tokens}}) is listed no verbs. The `service` object does not depend on
-the caller. A server MUST NOT let a shared cache replay the document to a different caller: it
-marks a response computed for an authenticated caller `Cache-Control: private`, and every
-response `Vary` with the request header fields it reads identity from (at least
-`Authorization`). A verb missing from the document may still be deployed: a client MUST NOT
-infer from its absence that none is ({{resolution}}).
+**Per-caller listing.** The `verbs` array lists a verb only when its policy admits the caller for
+`read` or `execute`, or the caller is its owner ({{authz}}), decided against current state. A server
+authenticates a discovery request as it does any other request: with no credential the caller is
+anonymous, and a credential that fails verification is refused with `401`.
+
+A path-scoped sub-token ({{path-scoped-tokens}}) is listed no verbs.
+
+The `service` object does not depend on the caller. A server MUST NOT let a shared cache replay the
+document to a different caller: it marks a response computed for an authenticated caller
+`Cache-Control: private`, and every response `Vary` with the request header fields it reads identity
+from (at least `Authorization`). A verb missing from the document may still be deployed: a client
+MUST NOT infer from its absence that none is ({{resolution}}).
 
 A `capabilities` object (a verb's, or the service's `defaultCapabilities`) carries the capability
 envelope — `world` (the WIT world the component targets), `interfaces` (the imported capability interface ids), `networkAccess`
