@@ -251,6 +251,10 @@ ever turn an `allow` into a `deny`, never the reverse:
 Expiry is enforced exactly as for any other bearer of the same underlying credential mechanism; a
 sub-token past its `exp` MUST be refused like any other expired bearer.
 
+**Reach of the denials.** These denials apply to every authorization decision the server makes for
+a request authenticated by a sub-token, whether {{RESTACT}}, this document or another extension the
+server advertises defines that decision. They are bounds at extension point E3 of {{RESTACT}}.
+
 **Reachability from an opaque origin.** The primary motivating consumer is a sandboxed, opaque-origin
 browsing context ({{HTMLIFRAME}}, `sandbox="allow-scripts"` without `allow-same-origin`) whose fetches to
 the server are cross-origin with `Origin: null`. A server that also implements CORS (the "Security Considerations" section of {{RESTACT}}) MAY
@@ -436,6 +440,10 @@ other method with `403` `delegation-bound`, decided from the request and the gra
 policy or existence is consulted, so the refusal is no existence oracle. Inside a frame, the guest
 sees the same error a policy denial gives it, with no new error case. Read-only blocks changes
 only: it does not block what a read or a function reaches without changing anything.
+
+**Reach of the bounds.** The bounds apply to every authorization decision the server makes for a
+delegated request, whether {{RESTACT}}, this document or another extension the server advertises
+defines that decision. They are bounds at extension point E3 of {{RESTACT}}.
 
 **The bounds follow the work.** Code installed under a delegation stays bound by it, whoever
 triggers it.
