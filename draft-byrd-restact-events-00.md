@@ -236,7 +236,8 @@ credential. Input a verb receives, such as a hook's payload or a subscription de
 **Reserved host topics.** A server MAY publish its own operational lifecycle events — a checkpoint
 starting and finishing, for instance — on topics in a **reserved namespace** of its own. Such a
 topic is deliberately NOT a client-addressable object path: it is distinguished by a syntactic form
-that the "Addressing" section of {{RESTACT}} reserves and refuses in every client request, so that the rule above ("the topic MUST be a
+that the path grammar cannot produce, or one that the "Addressing" section of {{RESTACT}} reserves
+and refuses in every client request, so that the rule above ("the topic MUST be a
 client-addressable object path") makes the namespace unspeakable by a verb's `publish` and by the
 data plane alike. That is what keeps it a one-way channel — by construction, rather than by an ACL
 that could be misconfigured. For example, a server can use paths whose first segment begins with
