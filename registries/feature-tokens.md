@@ -1,7 +1,9 @@
 # REST:ACT Feature Tokens registry
 
-A *feature token* names an independently-advertised OPTIONAL feature. A conformant server publishes
-the tokens it supports in the `service.features` array of its discovery document (draft
+A *feature token* names a feature that a server advertises. Most tokens name an independently-advertised
+OPTIONAL feature. The [core tokens](#core-tokens) name behavior that the protocol draft requires of
+every conformant server, and every server advertises them, so a client that checks for one finds it.
+A conformant server publishes the tokens it supports in the `service.features` array of its discovery document (draft
 §Conformance and Feature Discovery, §Discovery; [ADR-0015](https://github.com/stackumi/restactd/blob/main/spec/decisions/0015-conformance-minimal-core.md)), and a client
 **MUST NOT assume a feature the server has not advertised** — a token is the only sanctioned way to
 learn that an optional behavior is present (`verb-reference-deployment` is the one registered
@@ -25,6 +27,15 @@ its rows name it as the reference: `presentation-verbs` is registered by
   (the reference host advertises it under its stated conditions); **`reserved`** = the name is held
   by a specification but is not in service on the reference host. Both are draft-era states; on
   publication the surviving entries become the initial IANA registry contents.
+
+## Core tokens
+
+Every conformant server implements and advertises each token in this table. The tokens stay
+registered because clients written while the behavior was optional check for them.
+
+| Token | What a client may rely on when it is advertised | Status | Reference |
+|---|---|---|---|
+| `query-input` | A function accepts its input as a query-string parameter (`?input=`). Every conformant server does, and advertises the token. | provisional | draft §Verb invocation; [ADR-0021](https://github.com/stackumi/restactd/blob/main/spec/decisions/0021-query-string-function-input.md) |
 
 ## Registered tokens
 
@@ -69,7 +80,6 @@ its rows name it as the reference: `presentation-verbs` is registered by
 | `atomic-conditional` | A data-plane conditional write, whether `If-Match` or a create-only `If-None-Match: *`, is evaluated **inside** the object's write lock, so the check and the write are one atomic step: at most one of two racing conditional writers succeeds and the other gets `412`. Strictly stronger than the `conditional` consistency level's best-effort precondition. | provisional | draft §Consistency; [ADR-0061](https://github.com/stackumi/restactd/blob/main/spec/decisions/0061-atomic-conditional-writes-and-cas.md) |
 | `async-operations` | Long-running invocations may return an operation resource the client polls (`/operations/{id}`). | provisional | draft §Asynchronous Operations |
 | `operations-listing` | The owner-scoped listing `GET /operations` exists beside the per-operation item route. | provisional | none yet (stackumi/restact#71); [ADR-0049](https://github.com/stackumi/restactd/blob/main/spec/decisions/0049-operations-listing.md) |
-| `query-input` | A function accepts its input as a query-string parameter (`?input=`). Every conformant server does, and advertises the token. | provisional | draft §Verb invocation; [ADR-0021](https://github.com/stackumi/restactd/blob/main/spec/decisions/0021-query-string-function-input.md) |
 | `lifecycle-hooks` | The data-plane CRUD subset of lifecycle hooks fires: a committed `PUT`/`DELETE` invokes the object's reserved `onCreate`/`onChange`/`onDelete` verb under registrant authority, best-effort, and skips it when that registrant may not read the object (for `onDelete`, as it was just before removal). | provisional | [draft-byrd-restact-events-00](../draft-byrd-restact-events-00.md) §Events; [ADR-0035](https://github.com/stackumi/restactd/blob/main/spec/decisions/0035-lifecycle-hooks-on-crud.md), [ADR-0039](https://github.com/stackumi/restactd/blob/main/spec/decisions/0039-lifecycle-hooks-and-events.md), [ADR-0120](https://github.com/stackumi/restactd/blob/main/spec/decisions/0120-event-and-hook-integrity.md) |
 | `event-subscriptions` | Events exist end to end: a verb may publish through the gated `event` capability and a client may tail a topic over Server-Sent Events. A verb's payload is empty or a JSON object, the names `onCreate`/`onChange`/`onDelete`/`gap` are the server's, and every event's payload carries a server-set `$publisher`. | provisional | [draft-byrd-restact-events-00](../draft-byrd-restact-events-00.md) §Publishing events, §Delivering events to clients; [ADR-0039](https://github.com/stackumi/restactd/blob/main/spec/decisions/0039-lifecycle-hooks-and-events.md), [ADR-0120](https://github.com/stackumi/restactd/blob/main/spec/decisions/0120-event-and-hook-integrity.md) |
 | `verb-subscriptions` | A subscription binding a topic to a target verb is a registered resource (`/v1/subscriptions`), fired under registrant authority. Distinct from the SSE-facing `event-subscriptions`. A server advertising it MUST also advertise `verb-subscriptions-read-gate`; without that companion the server predates the read gate. | provisional | [draft-byrd-restact-events-00](../draft-byrd-restact-events-00.md) §Events, §Verb subscriptions; [ADR-0045](https://github.com/stackumi/restactd/blob/main/spec/decisions/0045-schedules-and-subscriptions.md), [ADR-0110](https://github.com/stackumi/restactd/blob/main/spec/decisions/0110-verb-subscriptions-read-gate.md) |

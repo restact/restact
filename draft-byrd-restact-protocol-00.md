@@ -250,8 +250,8 @@ A conformant server MUST implement:
   resource **limits** ({{limits}}) for any verb it executes;
 * the **runs-as-caller** authority rule ({{exec-identity}});
 * **Problem Details** error responses ({{errors}}); and
-* a **discovery** document ({{discovery}}) advertising which optional features it supports and at
-  what level.
+* a **discovery** document ({{discovery}}) advertising the feature tokens it supports, the core
+  tokens among them, and at what level.
 
 Everything else is OPTIONAL and independently advertised, including: the object **data** plane
 (stored representations and their CRUD); verb **code management** and which non-`application/wasm`
@@ -1395,7 +1395,7 @@ A server MUST support `OPTIONS` on object, verb, and verb-property paths, report
 supports at that path in the `Allow` header field ({{RFC9110}}, Section 10.2.1). A verb property the
 server does not support is a resource that does not exist, so `OPTIONS` on its path answers `404`
 like any other request to it; a client learns a verb's properties by asking about each one. A
-conformant server MUST publish a discovery document at `/.well-known/restact` describing the **optional features it supports**, its **consistency
+conformant server MUST publish a discovery document at `/.well-known/restact` describing the **feature tokens it supports**, its **consistency
 level** ({{conformance}}, {{consistency-txn}}), and its **object-binding mode** (`implicit` unless an advertised extension couples the planes, E8;
 {{conformance}}),
 and the verbs available to the caller — their kind (function/action), binding, declared capabilities and call
@@ -1573,11 +1573,12 @@ This document requests the following registrations (details to be completed in a
   registration policy Specification Required.
 * A **"REST:ACT Source Languages"** registry mapping source media types to handling requirements
   ({{languages}}), registration policy Specification Required.
-* A **"REST:ACT Feature Tokens"** registry naming the optional-feature tokens a server advertises in
+* A **"REST:ACT Feature Tokens"** registry naming the feature tokens a server advertises in
   discovery ({{conformance}}, {{discovery}}), registration policy Specification Required; initial
   entries in `registries/feature-tokens.md`, except the tokens an extension specification defines,
   which that specification registers ({{extensions}}). A token names one independently-observable
-  optional behavior, names are permanent, and a feature whose contract changes incompatibly takes a
+  behavior, optional unless this document requires it of every server (the registry lists those as
+  its core tokens), names are permanent, and a feature whose contract changes incompatibly takes a
   new token rather than redefining an existing one. This document does not list the tokens itself:
   the registry file lists them, and the companion OpenAPI extension's `featureToken` enum mirrors
   that list.
