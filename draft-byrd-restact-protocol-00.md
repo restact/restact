@@ -501,8 +501,8 @@ DELETE /obj:verb/code       remove the verb on this object
 GET    /obj:verb/policy     read the authorization policy
 PUT    /obj:verb/policy     set the authorization policy (omitted actions keep their value)
 GET    /obj:verb/meta       read metadata (owner, limits, caps, graph)
-GET    /obj:verb/history    read deployment history (OPTIONAL; {{verb-history}})
-POST   /obj:verb/rollback   roll code back to a prior deployment (OPTIONAL; {{verb-history}})
+GET    /obj:verb/history    read deployment history (OPTIONAL; verb-history)
+POST   /obj:verb/rollback   roll code back to a prior deployment (OPTIONAL; verb-history)
 ~~~
 
 `code`, `policy`, and `meta` are RECOMMENDED, registered conventional property names; they are NOT
