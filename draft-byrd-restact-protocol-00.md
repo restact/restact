@@ -687,52 +687,41 @@ A server that does not advertise `object-policy-inheritance` MUST ignore an `inh
 ### Refusing a caller who may not read {#non-reader}
 
 A caller **may read** an object when the object-level `read` decision admits it: the object's own
-`$policy`, else a governing anchor's (the "Prefix-inherited object policy" section of {{RESTACT-OBJECTS}}), else the default, evaluated for
-the caller's principal and credential exactly as for a data-plane `GET`, which then returns the
+`$policy`, else the policy an advertised extension makes govern it ({{extensions}}, E6), else the
+default, evaluated for the caller's principal and credential exactly as for a data-plane `GET`, which then returns the
 object rather than not-found.
 
 When a server refuses a request on an object that exists because the caller lacks the authority it
 needs, and the caller may not read that object, the server MUST answer it as it would answer the
-same request if no object were stored at that path. The rule covers a write (a data-plane `PUT`,
-including one with `null` members ({{object-noun}}), `PATCH` or `POST`, or the `object` capability's
-`set`, `set-at`, `set-at-if`, `remove` or `remove-at`, the "Object Data Access" section of {{RESTACT-OBJECTS}}), a
-`DELETE`, and, under a coupled object-binding mode (the "Object Binding" section of {{RESTACT-OBJECTS}}), defining, replacing or
-removing a verb bound to the object. It holds whichever authority is missing: the object's `write` or
-`delete` policy, a declared member's `acl` (the "Declared Data Properties" section of {{RESTACT-OBJECTS}}), the owner's sole right to restate
-`$owner` ({{ownership}}), a coupled `DELETE`'s authority over the verbs it would remove, or a coupled
-mode's authority over the object's verbs. A caller who may read the object receives `forbidden`
+same request if no object were stored at that path. The rule covers every write to the object, every
+delete of it, and every act on a verb that the server ties to the object, made through any
+interface this document or an advertised extension defines. It holds whichever authority is
+missing: the object's `write` or `delete` policy, the owner's sole right to restate `$owner`
+({{ownership}}), or a condition an advertised extension adds to that authority. A caller who may read the object receives `forbidden`
 (`403`). The rule governs only how a refusal is answered: a request the caller is authorized to make
 proceeds whether or not the caller may read the object.
 
 For a path that holds no object, the answers are:
 
 * a `DELETE`: not-found, which is `404` with `restact_code` `not-found` at HTTP;
-* a `remove` or `remove-at` of an `instance`-scoped or undeclared property: an `invocation-error`
-  with code `not-found`, since a removal never creates an object. A data-plane `PUT` whose members
-  are `null` is a write, and gets the answer of the next item;
-* any other write: the answer of the creation rules (the "Prefix-inherited object policy" section of {{RESTACT-OBJECTS}}), since the write would
-  create the object. They refuse it as not-found where a governing anchor's `write` policy refuses
-  the caller and its `read` policy does too, as `forbidden` (`403`) where that anchor's `read` policy
-  admits the caller, and, on a server advertising `governed-creation`, with its `403` where no anchor
-  reaches the path and the write does not carry a `$policy` of its own. At the verb tier the same
-  refusal is an `invocation-error`, with code `not-found` or `forbidden`;
-* a verb definition, or a write to a verb's `code` or `policy` property, under `strict`: `409`
-  (`object-binding`).
+* any other write this document defines: the answer the server gives a write that would create the
+  object there, under first-writer-owns ({{ownership}}) and any creation rule an advertised
+  extension adds;
+* a request an advertised extension defines: the answer that extension gives it at such a path.
 
 Where the request would succeed at a free path, the server cannot give that answer: it would have to
-create an object that already exists. That is a write the creation rules admit (no governing anchor reaches
-the path and first-writer-owns applies, or an anchor's `write` policy admits the caller) and a deploy
-under `auto-create`, which creates the object. The server MUST then refuse the request as not-found,
-and MUST NOT create the object or define the verb. The caller learns that the path is taken, as in
+create an object that already exists. The server MUST then refuse the request as not-found, and
+MUST NOT create the object or perform the request. The caller learns that the path is taken, as in
 any namespace where the first to claim a name holds it, and learns nothing else about the object.
 
 The answer MUST NOT depend on anything stored with the object. Its status, its problem body or error
 message, and its header fields MUST be those the server gives the same request at a path that holds
 no object, or, in the case of the previous paragraph, those of its not-found answer for such a path.
 The server MUST decide the authority it needs over the object (the `write` or `delete` policy, or a
-coupled mode's check on the object's verbs) before it evaluates a precondition ({{consistency-txn}})
-or a compare-and-swap's expected value, checks a `final` member or the object's size limit, or calls
-a backend. A caller who lacks that authority and may not read the object then gets no other answer
+condition an advertised extension adds to it) before it evaluates a precondition
+({{consistency-txn}}) or any check an advertised extension makes on stored state, such as a
+compare-and-swap's expected value or a write-once member, checks the object's size limit, or calls a
+backend. A caller who lacks that authority and may not read the object then gets no other answer
 first, and the response falls in one timing class whatever is stored, apart from the cost of the
 authorization decision itself.
 
@@ -743,8 +732,8 @@ own bounds ({{path-scoped-tokens}}, {{delegated-tokens}}). A server MUST give su
 way whether or not the object exists, so it takes precedence over the answer this rule sets.
 
 The rule holds at every consistency level ({{consistency-txn}}). Where a write is buffered to commit
-with the invocation (a bound-object `set` or `remove`, or any write under `atomic-invocation`), the
-answer is the one the call returns, decided by the same authorization check as an unbuffered write.
+with the invocation (any write under `atomic-invocation`, or a write an advertised extension
+buffers), the answer is the one the call returns, decided by the same authorization check as an unbuffered write.
 
 The rule governs an object that exists. A request to a path that holds no object gets the answers
 listed above, from the `DELETE` semantics, the creation rules and the object-binding mode.

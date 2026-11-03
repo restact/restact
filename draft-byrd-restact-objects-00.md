@@ -222,14 +222,14 @@ wildcard (`{id}:verb`) has no concrete ancestor yet binds to every entity; under
 server MUST refuse it (it owns no object), rather than treat it as exempt. Existence is tested against
 the server's object registry, not against the caller's read authorization: an object the caller may not
 read still exists for this test, so a coupled mode never creates it again or binds a verb to it for
-that caller. Only the answer such a caller receives differs (the "Refusing a caller who may not read" section of {{RESTACT}}).
+that caller. Only the answer such a caller receives differs ({{objects-non-reader}}).
 
 Under a coupled mode, because the object owns its verbs, a server MUST require that the caller is
 authorized to **write** the object before defining, replacing, or removing a verb on an object that
 already exists — whether the verb is created by upload or by writing its `code`/`policy` property
 (the "Verb properties (the program itself)" section of {{RESTACT}}). Defining a verb on an object owned by another principal MUST be refused
 (`403`, or, to a caller who may not read the object, the answer an absent object would get,
-the "Refusing a caller who may not read" section of {{RESTACT}}), and the existence rule above applies equally to these property writes (a `strict` server MUST
+{{objects-non-reader}}), and the existence rule above applies equally to these property writes (a `strict` server MUST
 NOT let `PUT …:verb/code` shadow a verb onto a non-existent object). Creating the first verb on a
 not-yet-existing object under `auto-create` makes the caller its owner. This keeps every verb on an
 object within the authority of that object's owner, so the cascading `DELETE` below can never remove a
@@ -466,7 +466,7 @@ bound to, through a gated `object` capability interface the verb imports:
   and `set-at-if` (including its `expected`), and in the `query` row.
 * `set(name, value) -> result<_, error>` writes a property of the bound object. A write the caller
   is not permitted to make returns `forbidden`; when the caller may not read the object it returns
-  what a write to an absent object would (`not-found`, or the creation refusal, the "Refusing a caller who may not read" section of {{RESTACT}}). A
+  what a write to an absent object would (`not-found`, or the creation refusal, {{objects-non-reader}}). A
   write to an already-set write-once (`final`) property returns `property-final`.
 * `get-at(path, name) -> option<string>` reads a property of another object (an ancestor on the
   inheritance chain, or any other path), gated by that object's `read` policy and the property's read ACL — both must allow. As with
@@ -561,7 +561,7 @@ of the first step that fails. A call that fails removes nothing.
 5. The caller has the authority a `set` of the same name needs: the object's `write` policy and the
    property's write `acl` ({{data-properties}}), or, for a `shared`-scoped name, that `acl` alone,
    as for `set`. A refused caller who may read the object gets `forbidden`, and one who may not
-   gets `not-found` (the "Refusing a caller who may not read" section of {{RESTACT}}).
+   gets `not-found` ({{objects-non-reader}}).
 6. A `final` property that is set gives `property-final`.
 7. The removal is recorded with the invocation's writes (the "Consistency" section of {{RESTACT}}): a `remove` with the
    bound object's buffered writes, and a `remove-at` at the call, as a `set-at` commits. Whether the
@@ -573,6 +573,36 @@ learns neither. The two functions are bound to the `object-remove` feature token
 (the "The guest contract (WIT)" section of {{RESTACT}}). A server that advertises `object-data-access` but not `object-remove` MUST
 refuse at upload a component that imports either function, with `403` (`disallowed-import`), as it
 refuses any import it does not support.
+
+# Refusing a caller who may not read {#objects-non-reader}
+
+The non-reader rule (the "Refusing a caller who may not read" section of {{RESTACT}}) covers the
+requests this document defines: the `object` capability's `set`, `set-at`, `set-at-if`, `remove` and
+`remove-at` ({{object-data}}); a `PUT` with `null` members ({{data-properties}}); a refusal by a
+declared member's `acl` ({{data-properties}}); and, under a coupled object-binding mode
+({{object-binding}}), defining, replacing or removing a verb bound to the object, a coupled
+`DELETE`'s authority over the verbs it would remove, and a coupled mode's authority over the
+object's verbs.
+
+For a path that holds no object, the answers to these requests are:
+
+* a `remove` or `remove-at` of an `instance`-scoped or undeclared property gets an
+  `invocation-error` with code `not-found`, since a removal never creates an object. A data-plane
+  `PUT` with `null` members is a write and gets the answer of the next item;
+* a write that would create the object gets the answer of the creation rules
+  ({{object-policy-inheritance}}). Those rules refuse it as not-found where a governing anchor's
+  `write` policy refuses the caller and its `read` policy does too, as `forbidden` (`403`) where that
+  anchor's `read` policy admits the caller, and, on a server advertising `governed-creation`, with
+  that feature's `403` where no anchor reaches the path and the write does not carry a `$policy` of
+  its own. At the verb tier the same refusal is an `invocation-error` with code `not-found` or
+  `forbidden`;
+* under `strict`, a verb definition or a write to a verb's `code` or `policy` property gets `409`
+  (`object-binding`).
+
+A request that would succeed at a free path, and that the non-reader rule therefore refuses as
+not-found, includes a write the creation rules admit (no governing anchor reaches the path and
+first-writer-owns applies, or an anchor's `write` policy admits the caller) and a deploy under
+`auto-create`, which creates the object. The server MUST NOT define the verb.
 
 # Active Properties (Accessor Verbs) {#active-properties}
 
@@ -691,7 +721,7 @@ the following modifiers:
   refuses. A `shared` property is state of its declaration, not of an object: its writes are gated by
   its ACL and `final`; a read of it through an object path additionally needs that object's `read`. A denied read behaves as if the property is
   absent; a denied write MUST fail with `forbidden` (403), or as for an absent object when the caller
-  may not read the object (the "Refusing a caller who may not read" section of {{RESTACT}}), and MUST NOT mutate state. This version
+  may not read the object ({{objects-non-reader}}), and MUST NOT mutate state. This version
   defines exactly the two property actions `read` and `write`; finer per-property actions (e.g. a
   separate `manage`, or distinct code-vs-value actions) are a reserved increment, and a server MUST
   reject an `acl` naming an unknown action with `400 invalid-input` rather than silently ignoring it.
@@ -723,7 +753,7 @@ section of {{RESTACT}}. A `null` for a property that is not set changes nothing 
 changes no value does, and once admitted it is handled as such a `PUT` is. A `PUT` whose members
 are all `null`, sent to a path that holds no object, creates an empty object as `PUT {}` would,
 under the same creation rules ({{object-policy-inheritance}}, {{object-binding}}) and with the same
-answers to a caller who may not create it (the "Refusing a caller who may not read" section of {{RESTACT}}). A removal never deletes the object, even
+answers to a caller who may not create it ({{objects-non-reader}}). A removal never deletes the object, even
 when it removes the last data member: the object keeps its `$owner`, and only `DELETE` deletes it.
 The rules for a `null` system field follow. A server that does not advertise `put-null-removes`
 refuses every `null` member, as the "Native representation" section of {{RESTACT}} requires.
@@ -740,7 +770,7 @@ path no governing anchor reaches, and the refusal there is that feature's `403`.
 {{RESTACT-CONNECTORS}} names two more such places.)
 
 The server decides these refusals after the authority decision, so a caller without that authority
-gets only the authority answer (the "Refusing a caller who may not read" section of {{RESTACT}}), and it decides them on the path and on the policy
+gets only the authority answer ({{objects-non-reader}}), and it decides them on the path and on the policy
 the write would leave, whatever is stored there. At a path that holds no object there is no policy
 to remove: a `PUT` whose only member is `"$policy": null` is `PUT {}` and gets that request's answer
 there, and a `null` `$policy` never counts as a creating write's own `$policy`
@@ -782,8 +812,8 @@ invocation ran is not a refusal, since there is nothing left to remove.
   route's deepest concrete ancestor may.
 * **Existence of unreadable objects.** The limits in the "Security Considerations" section of
   {{RESTACT}} apply here. A caller who may not read an object gets the answer an absent object would
-  get from the listing ({{object-listing}}) and from a refused coupled-mode verb definition (the
-  "Refusing a caller who may not read" section of {{RESTACT}}). A request that succeeds at a free path includes a write the creation
+  get from the listing ({{object-listing}}) and from a refused coupled-mode verb definition
+  ({{objects-non-reader}}). A request that succeeds at a free path includes a write the creation
   rules admit ({{object-policy-inheritance}}) and a deploy under `auto-create` ({{object-binding}}).
   Under a coupled object-binding mode the discovery document lists the definition path of each verb
   the caller may see, so an object with such a verb bound to it is known to that caller to exist.
@@ -814,7 +844,7 @@ The error codes this document defines, with the HTTP status of each, are:
 
 | `restact_code` | Status | Meaning |
 |---|---|---|
-| `object-binding` | 409 | a coupled object-binding mode ({{object-binding}}) refused the deploy/bind: the object is absent, or the caller may not read it (the "Refusing a caller who may not read" section of {{RESTACT}}) |
+| `object-binding` | 409 | a coupled object-binding mode ({{object-binding}}) refused the deploy/bind: the object is absent, or the caller may not read it ({{objects-non-reader}}) |
 | `invalid-filter` | 400 | a malformed collection/listing `filter` ({{object-listing}}) |
 | `ancestor-claim` | 409 | the object was not created because objects stored below its path might be owned by another principal ({{object-binding}}) |
 | `property-final` | 409 | write to a write-once (`final`) data property, or removal of one that is set |
