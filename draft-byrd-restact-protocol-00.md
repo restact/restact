@@ -398,14 +398,11 @@ feature tokens include `object-data-access`, `object-listing`, `data-properties`
 `object-policy-inheritance`, `object-binding`, `active-properties`, `put-null-removes` and
 `verb-history`. REST:ACT Events {{RESTACT-EVENTS}} defines lifecycle hooks, event publication and
 subscriptions, schedules and targeted invalidation; its feature tokens include `lifecycle-hooks`,
-`event-subscriptions`, `verb-subscriptions`, `schedules` and `targeted-invalidation`.
-
-Planned extension (informative). One further extension is being written, to be cited by the
-reference tag shown here once it is published: REST:ACT Identity and Delegation
-(`RESTACT-DELEGATION`), covering operator ownership recovery, path-scoped and delegated
-credentials, client actors and object provenance. Its feature tokens include `admin-reown`,
-`path-scoped-tokens`, `delegated-tokens`, `delegated-client-actors`, `identity-actor` and
-`object-provenance`.
+`event-subscriptions`, `verb-subscriptions`, `schedules` and `targeted-invalidation`. REST:ACT
+Identity and Delegation {{RESTACT-DELEGATION}} defines operator ownership recovery, path-scoped
+sub-tokens, delegated tokens, client actors and object provenance; its feature tokens include
+`admin-reown`, `path-scoped-tokens`, `delegated-tokens`, `delegated-client-actors`,
+`identity-actor` and `object-provenance`.
 
 # Addressing {#addressing}
 
@@ -690,7 +687,7 @@ user-data members. The defined system fields are:
 | `$create_time`, `$update_time` | RFC 3339 timestamps (output-only) |
 | `$links` | a HATEOAS link object (at minimum a `self` link) |
 | `$verbs` | a map of the object's *effective* (post-resolution) verb names — those for which the caller has `execute` permission — to the URL of each verb's `meta` (the defining object's, when inherited) |
-| `$owner` | the subject recorded as the object's owner (first-writer-owns), backing the `owner` matcher in object and property authorization. Ownership is **fixed** ({{ownership}}): no write changes it. A `PUT` MAY carry `$owner` only to restate the current owner, which only that owner may do and which changes nothing; any other `$owner` member is refused `403` (`forbidden`). Only an operator's recovery act reassigns it (the "Operator ownership recovery (OPTIONAL, feature `admin-reown`)" section of {{RESTACT-DELEGATION}}) |
+| `$owner` | the subject recorded as the object's owner (first-writer-owns), backing the `owner` matcher in object and property authorization. Ownership is **fixed** ({{ownership}}): no write changes it. A `PUT` MAY carry `$owner` only to restate the current owner, which only that owner may do and which changes nothing; any other `$owner` member is refused `403` (`forbidden`). Only an operator act that an advertised extension defines at E1 reassigns it ({{extensions}}), such as the ownership recovery of {{RESTACT-DELEGATION}} |
 | `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}). It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`, unless an advertised extension supplies the policy that governs an object with no `$policy` of its own ({{extensions}}, E6). A server MAY allow the owner to set it (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
 
 A server that implements object-level policy advertises the `object-policy` feature. Because `$policy`
@@ -754,7 +751,8 @@ authorization decision itself.
 A refusal that does not depend on what is stored at the path is not changed by this rule: a
 malformed body or a member no client may write there, an unsupported method or media type, a
 function's side effect ({{taxonomy}}), an anonymous caller's `401` ({{authz}}), or a credential's
-own bounds (the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT-DELEGATION}}, the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}}). A server MUST give such a refusal the same
+own bounds ({{extensions}}, E3), such as those of the sub-tokens and delegated tokens of
+{{RESTACT-DELEGATION}}. A server MUST give such a refusal the same
 way whether or not the object exists, so it takes precedence over the answer this rule sets.
 
 The rule holds at every consistency level ({{consistency-txn}}). Where a write is buffered to commit
@@ -967,8 +965,9 @@ authority-switched invocation ({{exec-identity}}), as an OPTIONAL feature (token
 reading verb, MUST be advertised in that verb's descriptor so callers can inspect it before
 invoking, and MUST return none where it has not been granted.
 
-Apart from this value and the explicitly granted frame originator, a server MUST NOT expose through
-this interface any identity other than the request's runs-as-caller principal. A verb still imports
+Apart from the explicitly granted frame originator and an identity value that an advertised
+extension exposes at E9 ({{extensions}}), such as the delegation actor of {{RESTACT-DELEGATION}}, a
+server MUST NOT expose through this interface any identity other than the request's runs-as-caller principal. A verb still imports
 the interface to use it, so it remains visible in the verb's capability manifest.
 
 # Resource Limits {#limits}
@@ -1133,15 +1132,15 @@ access is denied.
 the server has kept only the subject, dropping its roles, groups, scopes, and claims, before running
 code or evaluating access under it. In this document a server-initiated invocation under its
 registrant ({{exec-identity}}), such as the lifecycle hooks, schedules, and verb subscriptions of
-{{RESTACT-EVENTS}}, a verb that runs as its owner ({{exec-identity}}), and a path-scoped sub-token
-(the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT-DELEGATION}}) run under attenuated principals. An extension that defines another says
-so. On a server that
+{{RESTACT-EVENTS}}, and a verb that runs as its owner ({{exec-identity}}) run under attenuated
+principals. An extension that defines another says so, as {{RESTACT-DELEGATION}} does for a
+path-scoped sub-token. On a server that
 accepts `deny` rules, dropping those attributes could widen access, because a `deny` rule keyed on a
 matcher the attenuated principal no longer carries would stop matching. Such a server MUST treat
 every `deny` rule whose matcher depends on a role, group, scope, or claim as matching every
 attenuated principal, wherever that principal is evaluated, including the read gates evaluated
 against it, so that attenuation only narrows. A server that does not accept `deny` rules
-({{simple-profile}}) is unaffected. Delegated tokens (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}}) are not
+({{simple-profile}}) is unaffected. The delegated tokens of {{RESTACT-DELEGATION}} are not
 attenuated in this sense; their bounds are additional denials.
 
 ## The simple (MOO-style) profile {#simple-profile}
@@ -1192,7 +1191,7 @@ A resource's owner, an object's `$owner` or a verb's policy `owner`, is assigned
 resource is created (first-writer-owns for an object; the deployer for a verb, {{deployment}}),
 and is **fixed** thereafter. A server MUST NOT let any request change it, whoever makes it: not the
 current owner, not a principal the resource's policy admits for `write` or `manage`, not a
-delegated request (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}}), and not a verb. Specifically:
+delegated request (such as those of {{RESTACT-DELEGATION}}), and not a verb. Specifically:
 
 * A data-plane write carrying `$owner` is admitted only when the caller is the object's current
   owner (for this rule, and for a `$policy` write, an object with no recorded owner is treated as owned by the anonymous identity) AND the value equals
@@ -1217,8 +1216,9 @@ create a new one at its path, subject to any creation rule an advertised extensi
 new resource inherits nothing of the old one's ownership or code.
 
 Because nothing can change hands, a resource whose owner can no longer authenticate cannot be
-managed by anyone else. A server MAY offer the operator recovery act of the "Operator ownership recovery (OPTIONAL, feature `admin-reown`)" section of {{RESTACT-DELEGATION}}, which is
-the only way an owner changes.
+managed by anyone else. A server MAY offer an operator act that an advertised extension defines at
+E1 ({{extensions}}), such as the ownership recovery of {{RESTACT-DELEGATION}}; such an act is the
+only way an owner changes.
 
 ## Execution identity {#exec-identity}
 
@@ -1240,7 +1240,7 @@ callee-side opt-in (`runs_as=owner`) under which a verb executes with its **owne
 authority instead of the caller's — the explicitly gated "set-uid" mechanism. Constraints: the
 opt-in MUST be made by the owner at deploy (it is the owner's authority being lent to the code;
 because ownership is fixed, {{ownership}}, the owner who opted in is the owner the verb runs as,
-unless an operator's recovery act withdrew the opt-in, the "Operator ownership recovery (OPTIONAL, feature `admin-reown`)" section of {{RESTACT-DELEGATION}});
+unless an operator act defined at E1 withdrew the opt-in, {{extensions}}, E4);
 the verb's execute policy MUST still be evaluated against the **real caller** (the flag never
 widens who may trigger the verb); the synthesized owner principal MUST be attenuated exactly as a
 server-initiated registrant's (the owning subject only — no roles, groups, scopes, or claims);
@@ -1406,9 +1406,8 @@ MUST carry:
 **Per-caller listing.** The `verbs` array lists a verb only when its policy admits the caller for
 `read` or `execute`, or the caller is its owner ({{authz}}), decided against current state. A server
 authenticates a discovery request as it does any other request: with no credential the caller is
-anonymous, and a credential that fails verification is refused with `401`.
-
-The `service` object does not depend on the caller. A server MUST NOT let a shared cache replay the
+anonymous, and a credential that fails verification is refused with `401`. The `service` object
+does not depend on the caller. A server MUST NOT let a shared cache replay the
 document to a different caller: it marks a response computed for an authenticated caller
 `Cache-Control: private`, and every response `Vary` with the request header fields it reads identity
 from (at least `Authorization`). A verb missing from the document may still be deployed: a client
@@ -1586,12 +1585,8 @@ This document requests the following registrations (details to be completed in a
   policy Specification Required, seeded with the values in the {{errors}} table (including
   `forbidden-side-effect`, `invalid-call-graph`, and the `invalid-input`/`unsupported-feature`
   conditions).
-* The **`delegation-bound`** error code ({{errors}}), and the two provisional token-type URIs
-  `urn:restact:params:oauth:token-type:grant` and
-  `urn:restact:params:oauth:token-type:grant-secret` (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}}); and the reserved object
-  paths `tokens/grants` (and everything beneath it) and `tokens/exchange` under `/v1/`
-  (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}}).
-* The reserved object path `tokens/sub` under `/v1/` (the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT-DELEGATION}}).
+* The reserved object paths `tokens/sub`, `tokens/grants` (and everything beneath it) and
+  `tokens/exchange` under `/v1/`, and the reserved `aud` value `restact-delegated` ({{extensions}}).
 
 If no registrations are ultimately required, this section will state that this document has no IANA
 actions.
