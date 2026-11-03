@@ -331,8 +331,8 @@ E2:
   roles, groups, scopes or claims ({{exec-identity}}).
 
 E3:
-: Bounds on a credential that are narrower than its principal's authority ({{exec-identity}}),
-  whose refusals take precedence over the answer that {{non-reader}} gives a caller who may not
+: Bounds on a credential that are narrower than its principal's authority, such as those of the
+  sub-tokens and delegated tokens of {{RESTACT-DELEGATION}}, whose refusals take precedence over the answer that {{non-reader}} gives a caller who may not
   read.
 
 E4:
