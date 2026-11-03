@@ -292,7 +292,7 @@ CI pins the tool versions in [`.github/workflows/render.yml`](.github/workflows/
 two checks you can run yourself from the repository root:
 
 ```sh
-python3 .github/scripts/check-links.py   # relative links and anchors resolve
+python3 .github/scripts/check-links.py   # every relative link points at an existing file (anchors are not checked)
 python3 .github/scripts/check-xrefs.py   # {{...}} references, quoted section citations and registry cells
 ```
 

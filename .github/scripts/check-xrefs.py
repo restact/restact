@@ -45,7 +45,8 @@ _QUOTED_LIST = _QUOTED + r"(?:(?:\s*,\s*and\s+|\s*,\s*|\s+and\s+)" + _QUOTED + r
 D6 = re.compile(r"(" + _QUOTED_LIST + r")\s+sections?\s+of\s+\{\{([^{}\n]*)\}\}")
 D6_POSSESSIVE = re.compile(r"\{\{([^{}\n]*)\}\}['’]s\s+(" + _QUOTED_LIST + r")\s+sections?")
 QUOTED = re.compile(_QUOTED)
-CODE_SPAN = re.compile(r"(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.S)
+# An inline code span stays inside one paragraph: its text may wrap across lines but never crosses a blank line.
+CODE_SPAN = re.compile(r"(`+)(?!`)((?:(?!\n[ \t]*\n).)+?)(?<!`)\1(?!`)", re.S)
 LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
 FENCE = re.compile(r"^\s*(```+|~~~+)")
 LINK = re.compile(r"\]\(([^)\s]*)\)")
@@ -287,7 +288,8 @@ def check_textual_cite(level, name, n, cell, drafts):
         if not found:
             emit(level, "registry-ref", name, f"line {n}: no draft matches {who!r}")
             continue
-        titles = sorted({t for d in found for _, t, _ in d.headings})
+        # One entry per heading, so two headings with the same text stay two matches.
+        titles = [t for d in found for _, t, _ in d.headings]
         for piece in pieces:
             heading = norm(piece.strip().strip(",").strip("`\"“”' "))
             if not heading:
@@ -329,11 +331,11 @@ def check_registries(root, drafts):
                 continue
             cell = cells[-1]
             targets = [t for t in LINK.findall(cell) if t.startswith("../")]
+            if "\u00a7" in cell:
+                check_textual_cite(level, name, n, cell, drafts)
+            elif not targets:
+                emit(level, "registry-ref", name, f"line {n}: Reference cell cites no draft section")
             if not targets:
-                if "\u00a7" not in cell:
-                    emit(level, "registry-ref", name, f"line {n}: Reference cell cites no draft section")
-                else:
-                    check_textual_cite(level, name, n, cell, drafts)
                 continue
             for t in targets:
                 file, _, anchor = t[3:].partition("#")
