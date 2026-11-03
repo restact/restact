@@ -1140,11 +1140,13 @@ Actions include `read` (with `read-data` / `read-code` refinements), `write`, `e
 granted only if at least one `allow` rule matches and no `deny` rule matches; with no matching rule,
 access is denied.
 
-**Attenuation never escapes a `deny` rule.** Several mechanisms in this document run code under an
-authority derived from a principal by keeping only its subject and dropping its roles, groups,
-scopes, and claims: a server-initiated invocation under its registrant ({{exec-identity}}), such as
-the lifecycle hooks, schedules, and verb subscriptions of {{RESTACT-EVENTS}}; a verb that runs as its
-owner ({{exec-identity}}); and a path-scoped sub-token ({{path-scoped-tokens}}). On a server that
+**Attenuation never escapes a `deny` rule.** An **attenuated principal** is a principal from which
+the server has kept only the subject, dropping its roles, groups, scopes, and claims, before running
+code or evaluating access under it. In this document a server-initiated invocation under its
+registrant ({{exec-identity}}), such as the lifecycle hooks, schedules, and verb subscriptions of
+{{RESTACT-EVENTS}}, a verb that runs as its owner ({{exec-identity}}), and a path-scoped sub-token
+({{path-scoped-tokens}}) run under attenuated principals. An extension that defines another says
+so. On a server that
 accepts `deny` rules, dropping those attributes could widen access, because a `deny` rule keyed on a
 matcher the attenuated principal no longer carries would stop matching. Such a server MUST treat
 every `deny` rule whose matcher depends on a role, group, scope, or claim as matching every
