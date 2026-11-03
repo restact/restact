@@ -32,6 +32,16 @@ normative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
+  RESTACT-OBJECTS:
+    title: "REST:ACT Objects and Data"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-10
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-objects-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-objects-00.md
 informative:
   RFC8126:
 
@@ -346,7 +356,7 @@ data plane, and never written by the server:
 | `totals` | The accrual envelope below, and the only member the server writes. |
 
 Members that change when money is spent live inside `totals`, one JSON-encoded property, because a
-compare-and-swap of a single property (`set-at-if`, the "Object Data Access" section of {{RESTACT}}, or a conditional `PUT`) is the
+compare-and-swap of a single property (`set-at-if`, the "Object Data Access" section of {{RESTACT-OBJECTS}}, or a conditional `PUT`) is the
 only atomic write available to an application sharing the budget. Values are decimal-integer
 strings unless noted.
 
