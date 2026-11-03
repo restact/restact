@@ -29,7 +29,7 @@ normative:
       -
         ins: N. Byrd
         name: Nathan Byrd
-    date: 2026-10
+    date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
