@@ -30,3 +30,21 @@ by a specification but not in service (a planned interface, a deferred language,
 token). On publication the surviving entries become the initial IANA registry contents. User-defined names
 outside a registry are permitted where the spec allows them, but MUST NOT reuse a registered name
 for a different purpose.
+
+## The Reference cell
+
+Where a registry table has a Reference column, its cell names the document that defines the entry
+first. An entry that the core protocol draft defines is cited as `draft §<Heading>`. An entry that
+another draft defines links that draft under its docname, as in
+`[draft-byrd-restact-presentation-00](../draft-byrd-restact-presentation-00.md) §IANA Considerations`,
+or links the draft alone where no one section defines the entry. `<Heading>` is the heading of the
+defining section, written in full or shortened to the heading without a trailing parenthetical, or
+to the text before its first colon or comma. For example, `draft §Verb code` cites the section
+"Verb code: source and executable", and `draft §Deployment history and rollback` cites "Deployment
+history and rollback (OPTIONAL, feature `verb-history`)". Two sections of one document are written
+`draft §A, §B`. Any ADR that records the decision behind the entry follows, after a semicolon.
+
+A registry that the core protocol draft defines also holds the entries that extensions register
+into it, so one table lists every value, whichever document defines it.
+`.github/scripts/check-xrefs.py` resolves each `§` citation against the drafts' headings and warns
+when one matches no heading or more than one.
