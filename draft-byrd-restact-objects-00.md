@@ -201,8 +201,9 @@ The modes are:
 
 * **`implicit`** — the object and the verb plane are independent. Deploying a verb neither requires
   nor creates the object it binds to, and an object's stored data is independent of the verbs defined
-  on it. Supporting it is the only behavior required of a conformant server, and it is the model
-  the rest of this document assumes unless stated otherwise. A server that supports `strict` and has
+  on it. Supporting it is the only behavior that {{RESTACT}} requires of a conformant server (the
+  "Conformance and Feature Discovery" section of {{RESTACT}}), and it is the model {{RESTACT}}
+  assumes. A server that supports `strict` and has
   any authentication configured (the "Authorization and Identity" section of {{RESTACT}}) MUST default to `strict` unless its operator explicitly
   chooses another mode, and SHOULD warn its operator when that choice is `implicit`; a server with no
   authentication configured SHOULD default to `implicit`.
@@ -231,7 +232,7 @@ already exists — whether the verb is created by upload or by writing its `code
 the "Refusing a caller who may not read" section of {{RESTACT}}), and the existence rule above applies equally to these property writes (a `strict` server MUST
 NOT let `PUT …:verb/code` shadow a verb onto a non-existent object). Creating the first verb on a
 not-yet-existing object under `auto-create` makes the caller its owner. This keeps every verb on an
-object within the authority of that object's owner, so the cascading `DELETE` above can never remove a
+object within the authority of that object's owner, so the cascading `DELETE` below can never remove a
 verb the caller could not have removed directly.
 
 **Ancestor creation.** Under a coupled mode, or on a server that advertises
@@ -334,7 +335,7 @@ that already exist, and does not change reads, deletes, ownership (the "Ownershi
 A server MAY offer the JSON:API media type {{JSONAPI}} (`application/vnd.api+json`) as a
 content-negotiated alternative representation, in which child and verb paths are expressed as
 `relationships` links. When serving JSON:API, a server MUST NOT use JSON:API's colon-prefixed
-extension-member mechanism, as `:` is reserved by this protocol as the verb separator.
+extension-member mechanism, as `:` is reserved by {{RESTACT}} as the verb separator.
 
 # Deployment history and rollback (OPTIONAL, feature `verb-history`) {#verb-history}
 
@@ -437,7 +438,7 @@ conditional writers to the same property succeeds.
 
 # Object Data Access {#object-data}
 
-The "world" tier above is an OPTIONAL feature (token `object-data-access`). Its first increment lets
+The "world" tier of the "Capability Model" section of {{RESTACT}} is an OPTIONAL feature (token `object-data-access`). Its first increment lets
 a verb read and write the **declared data properties** ({{data-properties}}) of the object it is
 bound to, through a gated `object` capability interface the verb imports:
 
@@ -541,7 +542,7 @@ of the first step that fails. A call that fails removes nothing.
    or `$owner`; no path that is not client-addressable (the "Addressing" section of {{RESTACT}}); no member the server
    reserves at that path, such as `value` and `version` on a secrets-mount path (the "The mediated secrets mount (OPTIONAL, feature `secrets-management`)" section of {{RESTACT-CONNECTORS}});
    and, for `remove-at`, no `shared`-scoped name. The credential's own bounds
-   (the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT}}, the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT}}) are checked at this step too: they do not depend
+   (extension point E3 of the "Extension specifications" section of {{RESTACT}}) are checked at this step too: they do not depend
    on what is stored, so their refusal is the same whether or not an object exists (the "Refusing a caller who may not read" section of {{RESTACT}}).
 4. For an `instance`-scoped or undeclared name, an object is stored at the target, as the
    invocation sees it with its own buffered writes applied; else `not-found`. The target is the
@@ -618,14 +619,16 @@ server serves the stored representation unchanged. A bare-path request names no 
 answered `verb-not-deployed`; an explicit accessor invocation such as `GET /pet/dog:get` is an
 ordinary invocation. Whether an accessor wraps underlying storage or
 computes a purely virtual representation is determined solely by the capabilities granted to the verb
-(the "Capability Model" section of {{RESTACT}}); this document defines no separate mechanism for it.
+(the "Capability Model" section of {{RESTACT}}); neither {{RESTACT}} nor this document defines a
+separate mechanism for it.
 
-A server MAY instead mediate any of these methods through a defined accessor verb
-({{active-properties}}), in which case the accessor's `execute` policy governs.
+A server MAY mediate any of the data-plane methods on an object (the "Object data (the noun)"
+section of {{RESTACT}}) through a defined accessor verb, in which case the accessor's `execute`
+policy governs.
 
-A request that a server dispatches to an accessor verb ({{active-properties}}) passes its body to
-the verb as it arrived, `null` members included; this rule governs only the server's own handling
-of `PUT`.
+A request that a server dispatches to an accessor verb passes its body to the verb as it arrived,
+`null` members included; the rules for `null` members ({{data-properties}}) govern only the
+server's own handling of `PUT`.
 
 # Declared Data Properties {#data-properties}
 
@@ -701,30 +704,31 @@ meaning a JSON merge patch gives `null` {{RFC7396}}; every other member keeps it
 (the "Representations" section of {{RESTACT}}). The property then reads as one that was never set: absent, or, for an
 `inherit` property, the inherited value or the declared `default` ({{data-properties}}). A `null`
 member is authorized exactly as a write of that member would be, by the object's `write` policy,
-the member's `acl` and the credential's own bounds (the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT}}, the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT}}),
+the member's `acl` and the credential's own bounds (extension point E3 of the "Extension specifications" section of {{RESTACT}}),
 and it gets any refusal such a write would get. A `null` for a `final` member that is set MUST be
 refused with `409` (`property-final`). The server MUST decide that authority before it checks
 `final` or a precondition (the "Consistency" section of {{RESTACT}}), and the "Refusing a caller who may not read" section of {{RESTACT}} applies unchanged.
 
-A `null` for a property that is not set changes nothing for that property, but the `PUT` around it is still a write: it needs write authority, as a `PUT` that
+A `PUT` that mixes sets and removals is one write, under the rule of the "Object data (the noun)"
+section of {{RESTACT}}. A `null` for a property that is not set changes nothing for that property, but the `PUT` around it is still a write: it needs write authority, as a `PUT` that
 changes no value does, and once admitted it is handled as such a `PUT` is. A `PUT` whose members
 are all `null`, sent to a path that holds no object, creates an empty object as `PUT {}` would,
 under the same creation rules ({{object-policy-inheritance}}, {{object-binding}}) and with the same
 answers to a caller who may not create it (the "Refusing a caller who may not read" section of {{RESTACT}}). A removal never deletes the object, even
 when it removes the last data member: the object keeps its `$owner`, and only `DELETE` deletes it.
-The native representation (the "Representations" section of {{RESTACT}}) gives the rules for a `null` system field and for
-a server that does not advertise `put-null-removes`.
+The rules for a `null` system field follow. A server that does not advertise `put-null-removes`
+refuses every `null` member, as the "Native representation" section of {{RESTACT}} requires.
 
 **A `null` system field (feature `put-null-removes`).** On a server that advertises
 `put-null-removes`, `"$policy": null` in a `PUT` removes the object's own policy, and the object
-falls back to its governing anchor's policy ({{object-policy-inheritance}}) or to the defaults
-above. Since that can widen access, the removal needs exactly the authority that writing `$policy`
+falls back to its governing anchor's policy ({{object-policy-inheritance}}) or to the
+omitted-policy defaults of the "Native representation" section of {{RESTACT}}. Since that can widen access, the removal needs exactly the authority that writing `$policy`
 needs there. Removing a governing anchor's own policy changes, in the same way, the effective policy
 of every descendant that stores no policy of its own. A server MUST refuse the removal where it
 requires an object to carry a policy of its own, since the removal would leave an object the server
 would not let anyone create. On a server advertising `governed-creation`, that requirement covers a
-path no governing anchor reaches, and the refusal there is that feature's `403`. {{RESTACT-CONNECTORS}} names
-two more such places.
+path no governing anchor reaches, and the refusal there is that feature's `403`. (Informative:
+{{RESTACT-CONNECTORS}} names two more such places.)
 
 The server decides these refusals after the authority decision, so a caller without that authority
 gets only the authority answer (the "Refusing a caller who may not read" section of {{RESTACT}}), and it decides them on the path and on the policy
@@ -733,7 +737,7 @@ to remove: a `PUT` whose only member is `"$policy": null` is `PUT {}` and gets t
 there, and a `null` `$policy` never counts as a creating write's own `$policy`
 ({{object-policy-inheritance}}).
 
-On the same server, `"$owner": null` MUST be refused with `400` (`invalid-input`). Ownership is
+On a server that advertises `put-null-removes`, `"$owner": null` MUST be refused with `400` (`invalid-input`). Ownership is
 fixed (the "Ownership is fixed" section of {{RESTACT}}) and no request removes it; this refusal depends on nothing stored, so it
 takes the place of the `403` that the "Ownership is fixed" section of {{RESTACT}} gives other `$owner` members. A `null` for any other
 `$`-prefixed name MUST be refused with `400` (`invalid-input`).
