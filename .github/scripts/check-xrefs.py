@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cross-reference checker for the REST:ACT spec drafts.
 
-    python3 check-xrefs.py [--root DIR] [--strict-registries]
+    python3 check-xrefs.py [--root DIR]
 
 Checks every draft-*.md plus registries/*.md under the root (default: the current directory) and prints
 `FAIL <rule> <file>: <message>` or `WARN <rule> <file>: <message>`. Exit 0 with no FAIL line, else 1.
@@ -15,10 +15,9 @@ import sys
 
 import yaml
 
-# Registry Reference cells that cite no draft section, or a missing one, only warn for now, because some rows
-# have no section to cite yet. Set this to True to make them fail; `--strict-registries` does the same from
-# the command line.
-REGISTRY_REF_STRICT = False
+# A registry Reference cell that cites no draft section, or a section that no heading or more than one heading
+# matches, fails. Set this to False to have those findings only warn while a row is being drafted.
+REGISTRY_REF_STRICT = True
 
 # Anchors of the standard sections (introduction, terminology, security, IANA) that the core and the independent
 # drafts each carry. Each draft renders on its own, so these anchors may repeat across drafts. Other tools that
@@ -357,11 +356,7 @@ def check_registries(root, drafts):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=".")
-    ap.add_argument("--strict-registries", action="store_true",
-                    help="make registry-ref findings fail instead of warn")
     args = ap.parse_args()
-    global REGISTRY_REF_STRICT
-    REGISTRY_REF_STRICT = REGISTRY_REF_STRICT or args.strict_registries
     root = pathlib.Path(args.root).resolve()
     drafts = [Draft(p, root) for p in sorted(root.glob("draft-*.md"))]
     check_drafts(drafts)

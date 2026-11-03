@@ -22,4 +22,4 @@ jobs:
       - run: pip install xml2rfc==3.34.1 pyyaml==6.0.3
       - run: for d in draft-*.md; do ./render-draft.sh "$d"; done
       - run: python3 .github/scripts/check-links.py
-      - run: python3 .github/scripts/check-xrefs.py --strict-registries
+      - run: python3 .github/scripts/check-xrefs.py

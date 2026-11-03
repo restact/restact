@@ -51,6 +51,5 @@ history and rollback (OPTIONAL, feature `verb-history`)". Two sections of one do
 
 A registry that the core protocol draft defines also holds the entries that extensions register
 into it, so one table lists every value, whichever document defines it.
-`.github/scripts/check-xrefs.py` resolves each `§` citation against the drafts' headings. Run with
-`--strict-registries`, as CI runs it, it fails when one matches no heading or more than one, or when
-a Reference cell cites no draft section.
+`.github/scripts/check-xrefs.py` resolves each `§` citation against the drafts' headings. It
+fails when one matches no heading or more than one, or when a Reference cell cites no draft section.
