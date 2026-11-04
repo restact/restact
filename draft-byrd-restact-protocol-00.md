@@ -1853,7 +1853,8 @@ owner-gated MUTATION (deploy, verb-property write, or data-plane write), since o
 caller could otherwise seize a resource owned by "anonymous" that another created — reads and
 execute-policy-gated invocation of public verbs remain available; and (3) an `Idempotency-Key` and an
 asynchronous-operation handle are meaningful only with a stable identity, so a server MAY decline to
-honor them for the anonymous principal ({{taxonomy}}, {{operations}}).
+honor an `Idempotency-Key` for the anonymous principal ({{taxonomy}}), and a server that has any
+authentication configured gives it no asynchronous operations ({{operations}}).
 
 Actions include `read` (with `read-data` / `read-code` refinements), `write`, `execute`, and
 `manage` (changing policy; ownership itself is fixed, {{ownership}}). Evaluation is **deny-overrides with default-deny**: access is
@@ -2581,6 +2582,25 @@ cancel it. Any other principal — and a non-existent or expired id — MUST rec
 indistinguishable: the id is not a cross-tenant handle, and the response is no existence oracle). The
 operation id MUST be opaque and SHOULD be unguessable, so a sequential value cannot be used to
 enumerate other callers' operations.
+
+**Unauthenticated callers.** Every unauthenticated caller is the same anonymous principal
+({{authz}}), so owner scoping cannot keep one such caller's operations from another. On a server
+that has any authentication configured, the anonymous principal owns no operations:
+
+* The server MUST NOT create an operation for it. It ignores `Prefer: respond-async` from an
+  anonymous caller and runs the verb synchronously, as a server without async support does, and it
+  does not elect async on its own for that caller.
+* `GET` on an operation MUST return `404`, as for an id the caller does not own. A server that
+  offers the listing `GET /operations` (the `operations-listing` feature token) MUST return an
+  empty list.
+* `DELETE` on an operation MUST be refused with `401`, as an anonymous caller's other changes are
+  ({{authz}}). The server refuses before it looks the id up, so the answer is the same for an
+  existing id and an invented one. For this caller the `401` takes the place of the `404` that
+  access scoping requires above.
+
+An operation that an anonymous caller started before authentication was configured is
+unreachable through these routes. On a server with no authentication configured, the
+anonymous principal owns the operations it starts, as above.
 
 **Retention.** Completed operations are retained for a bounded, server-defined window and MAY be
 evicted; an evicted id reads as `404`. A server SHOULD retain a completed operation long enough for
