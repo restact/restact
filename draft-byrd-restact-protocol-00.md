@@ -272,9 +272,9 @@ and by its verb metadata ({{verb-properties}}); the concrete schema is fixed by 
 OpenAPI extension. A minimal or function-as-a-service server MAY omit the object data plane and code
 management entirely and accept only verbs deployed out of band: verb existence (a mapping from path
 to defined verbs) is independent of whether the server stores object data. This decoupling is the
-`implicit` **object-binding** mode, the one this document defines. An advertised extension MAY
-couple the two planes, treating the object as the entity that owns its verbs ({{extensions}}, E8),
-and a server that couples them advertises the coupling. A server that supports a `strict`
+`implicit` **object-binding** mode, the one this document defines. A server MAY instead couple the
+two planes, treating the object as the entity that owns its verbs, and a server that couples them
+advertises the coupling. A server that supports a `strict`
 object-binding mode (one that refuses to deploy a verb on an object that does not exist, and ties
 the verb to the object's owner) and has any authentication configured ({{authz}}) MUST default to `strict`
 unless its operator explicitly chooses another mode, whatever features it advertises, and SHOULD
@@ -528,7 +528,7 @@ A server MAY instead serve any of these methods through a verb, where an adverti
 defines how ({{extensions}}, E7); the policy that extension names then governs the method.
 
 `DELETE` removes only the object's stored data and leaves the verbs bound to its path in place,
-unless an advertised extension couples the verb and data planes ({{extensions}}, E8).
+unless the server couples the verb and data planes ({{conformance}}).
 
 A `PUT` is one write however many members it carries. The server authorizes and applies it as a
 whole, and it is one mutation to anything that observes writes, such as events and lifecycle hooks
@@ -1396,7 +1396,7 @@ supports at that path in the `Allow` header field ({{RFC9110}}, Section 10.2.1).
 server does not support is a resource that does not exist, so `OPTIONS` on its path answers `404`
 like any other request to it; a client learns a verb's properties by asking about each one. A
 conformant server MUST publish a discovery document at `/.well-known/restact` describing the **feature tokens it supports**, its **consistency
-level** ({{conformance}}, {{consistency-txn}}), and its **object-binding mode** (`implicit` unless an advertised extension couples the planes, E8;
+level** ({{conformance}}, {{consistency-txn}}), and its **object-binding mode** (`implicit` unless the server couples the planes;
 {{conformance}}),
 and the verbs available to the caller — their kind (function/action), binding, declared capabilities and call
 graph, and accepted source languages; it SHOULD also advertise the limits that apply to each verb
