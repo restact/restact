@@ -810,7 +810,8 @@ expressible, so a verb's deployment is portable rather than reference-only.
 **Discovering the reference profile (OPTIONAL).** A server MAY advertise the
 `verb-reference-deployment` feature token ({{discovery}}). A server that advertises it MUST accept
 verb creation and replacement through the reference profile above (`POST /v1/modules` with those
-query parameters and the code as the body). The token states only that the endpoint exists with
+query parameters and the code as the body). A server that serves `POST /v1/modules` MUST advertise
+the `code-management` feature token and this one. The token states only that the endpoint exists with
 this profile: it authorizes nobody, and every deployment through it remains subject to
 authentication, authorization ({{authz}}) and any object-binding gate (the "Object Binding" section of {{RESTACT-OBJECTS}}). Its
 absence does not mean the profile is absent (servers that predate the token offer it unadvertised),
