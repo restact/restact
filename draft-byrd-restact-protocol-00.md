@@ -1418,6 +1418,61 @@ members (the convention of {{JSONAPI}}). For gRPC interoperability a server MAY 
 `restact_grpc_code` member carrying the `google.rpc.Code` name as a string (e.g.
 `RESOURCE_EXHAUSTED`).
 
+# Operator Reset (OPTIONAL, feature `admin-reset`) {#admin-reset}
+
+A server MAY let a configured operator return it, without a restart, to the state of a fresh start
+over empty storage. It advertises the `admin-reset` feature token when the act is available. The
+act belongs to the operator, not to the product's users. A server that offers it:
+
+* MUST admit it only for principals that a list of subject matchers ({{authz}}) in server
+  configuration admits. A matcher that needs a resource, such as `owner` or `prop:`, admits no one
+  there;
+* MUST refuse the anonymous principal with `401` on a server with any authentication configured, as
+  for every mutation ({{authz}}), and MUST refuse a principal the list does not admit with `403`
+  (`forbidden`);
+* MUST NOT admit a credential that carries less than its principal's full authority, such as the
+  path-scoped and delegated tokens of {{RESTACT-DELEGATION}};
+* MUST answer as if the act did not exist when it is not configured, and MUST NOT advertise the
+  token then;
+* MUST refuse with `409` (`conflict`) a request that arrives while another reset, or another
+  operator act that copies or replaces the server's stored state, is in progress. It does not queue
+  the request.
+
+**Effect.** The act discards every resource and record that clients created: deployed verbs and
+their code, object data, asynchronous operations ({{operations}}), idempotency records
+({{taxonomy}}), quota usage, and the state that extensions keep for clients, such as the
+registrations and retained events of {{RESTACT-EVENTS}}. The server then creates again what it
+creates at startup. The result is the state of a fresh start over empty storage under the same
+configuration. The act MUST NOT change that configuration, so discovery advertises the same
+features after a reset as before it.
+
+Some state outlives the act, so that a handle issued before it never names something created after
+it. An operation id issued after a reset MUST differ from every operation id issued before it. On a
+server that delivers events to clients, an event id issued after a reset MUST be greater than every
+id issued before it on the same topic, so that a client resuming a stream with its last id (the
+"Delivering events to clients (SSE)" section of {{RESTACT-EVENTS}}) receives the events published
+since the reset. A stream open at the reset MAY end.
+
+The act is not atomic. A server SHOULD let invocations already running finish before it discards
+state, and a write that races the act MAY survive it. A server that fails partway answers with a
+`5xx` problem and MAY leave state partly discarded; repeating the act completes it.
+
+A server that advertises the token MUST accept the act as a `POST` to `/admin/reset`, which needs no
+request content, and answers success with `200` and a JSON object whose `reset` member is `true`,
+once the startup state is in place. It MAY also offer the act through another operator interface
+with the same semantics.
+
+~~~
+POST /admin/reset
+→ 200 {"reset": true}
+~~~
+
+The act removes every principal's resources although none of their policies admits it: it is the
+in-band form of discarding the server's storage. A deployment SHOULD admit only a dedicated
+operator subject, since every full credential issued for that subject carries the act. A list that
+admits `public` admits every caller of a server with no authentication configured, and every
+authenticated principal of a server with it.
+
 # Discovery {#discovery}
 
 A server MUST support `OPTIONS` on object, verb, and verb-property paths, reporting the methods it
