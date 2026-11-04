@@ -155,7 +155,8 @@ only while the token is advertised:
   verbs, whose `execute` policy then governs the method (E7).
 
 A credential's own bounds, wherever this document checks them, are the bounds that an advertised
-extension sets at E3.
+extension sets on the credential. They only narrow what the credential may do, as any extension may
+(the "Extension specifications" section of {{RESTACT}}).
 
 {::boilerplate bcp14-tagged}
 
@@ -577,7 +578,7 @@ of the first step that fails. A call that fails removes nothing.
    or `$owner`; no path that is not client-addressable (the "Addressing" section of {{RESTACT}}); no member the server
    reserves at that path, such as `value` and `version` on a secrets-mount path (informative example: the "The mediated secrets mount (OPTIONAL, feature `secrets-management`)" section of {{RESTACT-CONNECTORS}});
    and, for `remove-at`, no `shared`-scoped name. The credential's own bounds
-   (extension point E3 of the "Extension specifications" section of {{RESTACT}}) are checked at this step too: they do not depend
+   ({{objects-relationship}}) are checked at this step too: they do not depend
    on what is stored, so their refusal is the same whether or not an object exists (the "Refusing a caller who may not read" section of {{RESTACT}}).
 4. For an `instance`-scoped or undeclared name, an object is stored at the target, as the
    invocation sees it with its own buffered writes applied; else `not-found`. The target is the
@@ -770,7 +771,7 @@ meaning a JSON merge patch gives `null` {{RFC7396}}; every other member keeps it
 (the "Representations" section of {{RESTACT}}). The property then reads as one that was never set: absent, or, for an
 `inherit` property, the inherited value or the declared `default` ({{data-properties}}). A `null`
 member is authorized exactly as a write of that member would be, by the object's `write` policy,
-the member's `acl` and the credential's own bounds (extension point E3 of the "Extension specifications" section of {{RESTACT}}),
+the member's `acl` and the credential's own bounds ({{objects-relationship}}),
 and it gets any refusal such a write would get. A `null` for a `final` member that is set MUST be
 refused with `409` (`property-final`). The server MUST decide that authority before it checks
 `final` or a precondition (the "Consistency" section of {{RESTACT}}), and the "Refusing a caller who may not read" section of {{RESTACT}} applies unchanged.

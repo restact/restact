@@ -326,11 +326,6 @@ E2:
   of the principal that registered it, attenuated to that principal's subject alone, with no
   roles, groups, scopes or claims ({{exec-identity}}).
 
-E3:
-: Bounds on a credential that are narrower than its principal's authority, such as those of the
-  sub-tokens and delegated tokens of {{RESTACT-DELEGATION}}, whose refusals take precedence over the answer that {{non-reader}} gives a caller who may not
-  read.
-
 E4:
 : The withdrawal of a runs-as-owner opt-in by an act defined at E1 ({{exec-identity}}).
 
@@ -754,7 +749,7 @@ authorization decision itself.
 A refusal that does not depend on what is stored at the path is not changed by this rule: a
 malformed body or a member no client may write there, an unsupported method or media type, a
 function's side effect ({{taxonomy}}), an anonymous caller's `401` ({{authz}}), or a credential's
-own bounds ({{extensions}}, E3), such as those of the sub-tokens and delegated tokens of
+own bounds ({{extensions}}), such as those of the sub-tokens and delegated tokens of
 {{RESTACT-DELEGATION}}. A server MUST give such a refusal the same
 way whether or not the object exists, so it takes precedence over the answer this rule sets.
 

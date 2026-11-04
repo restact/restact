@@ -122,11 +122,12 @@ that implements none of this document is still bound by the core's reservation o
 `tokens/sub`, `tokens/grants` (and everything beneath it) and `tokens/exchange` under `/v1/`, and of
 the `aud` value `restact-delegated`.
 
-This document uses four of the extension points that section names. E1 is the operator act of
-{{admin-reown}}, and E4 is that act's withdrawal of a runs-as-owner opt-in. E3 covers the bounds of
-a sub-token and of a delegated token, whose refusals take precedence over the answer the core gives
-a caller who may not read. E9 covers the delegation actor that the `identity` interface exposes
-({{delegated-tokens}}).
+This document uses three of the extension points that section names. E1 is the operator act of
+{{admin-reown}}, and E4 is that act's withdrawal of a runs-as-owner opt-in. E9 covers the delegation
+actor that the `identity` interface exposes ({{delegated-tokens}}). The bounds of a sub-token and of
+a delegated token need no extension point: they only narrow what a credential may do, as that
+section lets any extension do, and their refusals take precedence over the answer the core gives a
+caller who may not read.
 
 A requirement that also names a feature or mechanism of another document, such as a lifecycle
 hook, a schedule, a secrets mount or deployment history, binds a server that this document binds
@@ -257,7 +258,8 @@ sub-token past its `exp` MUST be refused like any other expired bearer.
 
 **Reach of the denials.** These denials apply to every authorization decision the server makes for
 a request authenticated by a sub-token and for the work it causes, whichever document defines that
-decision. They are bounds at extension point E3 of {{RESTACT}}.
+decision. They only narrow what the request may do, as the "Extension specifications" section of
+{{RESTACT}} lets any extension do.
 
 **Reachability from an opaque origin.** The primary motivating consumer is a sandboxed, opaque-origin
 browsing context ({{HTMLIFRAME}}, `sandbox="allow-scripts"` without `allow-same-origin`) whose fetches to
@@ -449,7 +451,9 @@ sees the same error a policy denial gives it, with no new error case. Read-only 
 only: it does not block what a read or a function reaches without changing anything.
 
 **Reach of the bounds.** The bounds apply to every authorization decision the server makes for a
-delegated request and for the work it causes, whichever document defines that decision. They are bounds at extension point E3 of {{RESTACT}}.
+delegated request and for the work it causes, whichever document defines that decision. They only
+narrow what the request may do, as the "Extension specifications" section of {{RESTACT}} lets any
+extension do.
 
 **The bounds follow the work.** Code installed under a delegation stays bound by it, whoever
 triggers it.
