@@ -1669,7 +1669,7 @@ wall-clock / compute / memory limits, an upload pipeline with import allow-listi
 addressing, and host-mediated composition with a declared call graph, cycle detection, and a shared
 budget. Observed behavior informed the kinds of limit {{limits}} requires and recommends. The
 reference meters compute in Wasmtime fuel. A host without fuel metering, such as one on Node, can
-leave compute unmetered and rely on the wall-clock limit, adding interpreter steps where its runner counts them. The
+rely on the wall-clock limit for compute, and meter interpreter steps where its runner counts them. The
 values are each server's own and are advertised per verb in discovery ({{discovery}}).
 
 # Acknowledgments
