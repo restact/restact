@@ -1346,6 +1346,39 @@ enumerate other callers' operations.
 evicted; an evicted id reads as `404`. A server SHOULD retain a completed operation long enough for
 the initiating client to retrieve its result at least once.
 
+## Listing operations (OPTIONAL, feature `operations-listing`) {#operations-listing}
+
+A server MAY let a client enumerate its own operations, so that a client that lost a `Location`
+can still find the result. A server that does so advertises the `operations-listing` token and
+answers `GET /operations` with `200` and a JSON object whose `operations` member is an array with
+one entry per operation the server retains for the caller. Each entry has the form of the operation
+resource and MUST also carry `name`: the string `operations/` followed by the operation id, so that
+the client can poll or cancel it at `/operations/{id}`. Entries are ordered by when the operation
+was started, oldest first. An empty array means the caller has no retained operations.
+
+The listing is owner-scoped like the operation resource. It MUST contain only operations the caller
+started, and it MUST NOT reveal whether another principal has operations, how many, or their ids.
+On a server with any authentication configured, the anonymous principal owns no operations: every
+unauthenticated caller shares that identity, so a listing of its operations would hand one
+unauthenticated caller another's results. Its listing MUST be empty.
+
+The listing is not a read of an object path, so a credential that confines its bearer to part of
+the object tree, such as a path-scoped sub-token of {{RESTACT-DELEGATION}}, does not authorize it.
+A server MUST refuse such a request with `403` (`forbidden`).
+
+A server MAY paginate the listing as {{collections}} describes, and a client MUST follow a
+`nextPageToken` when one is present. A response without a `nextPageToken` is the complete listing
+of the operations the server retains for the caller. Pagination never widens the owner scoping.
+
+The token adds no member to the discovery document. A client MUST NOT rely on `GET /operations`
+unless the token is advertised; a server that does not advertise it answers that request as it
+answers any route it does not serve.
+
+On a server with no authentication configured, every caller is the same anonymous principal, so
+the listing gives any caller the result of every asynchronous invocation made there. Without the
+listing, a caller learns a result only by holding its unguessable id. A deployment that needs
+results kept apart between callers configures authentication.
+
 # Errors {#errors}
 
 Error responses MUST use Problem Details {{RFC9457}} with media type `application/problem+json`.
