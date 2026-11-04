@@ -155,8 +155,8 @@ only while the token is advertised:
   verbs, whose `execute` policy then governs the method (E7).
 
 A credential's own bounds, wherever this document checks them, are the bounds that an advertised
-extension sets on the credential. They only narrow what the credential may do, as any extension may
-(the "Extension specifications" section of {{RESTACT}}).
+extension sets on the credential. Such bounds only narrow what the credential may do, which the
+"Extension specifications" section of {{RESTACT}} lets any extension do.
 
 {::boilerplate bcp14-tagged}
 

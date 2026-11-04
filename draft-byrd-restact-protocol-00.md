@@ -749,9 +749,9 @@ authorization decision itself.
 
 A refusal that does not depend on what is stored at the path is not changed by this rule: a
 malformed body or a member no client may write there, an unsupported method or media type, a
-function's side effect ({{taxonomy}}), an anonymous caller's `401` ({{authz}}), or a credential's
-own bounds ({{extensions}}), such as those of the sub-tokens and delegated tokens of
-{{RESTACT-DELEGATION}}. A server MUST give such a refusal the same
+function's side effect ({{taxonomy}}), an anonymous caller's `401` ({{authz}}), or a bound an
+advertised extension sets on the credential itself ({{extensions}}), such as the bounds of the
+sub-tokens and delegated tokens of {{RESTACT-DELEGATION}}. A server MUST give such a refusal the same
 way whether or not the object exists, so it takes precedence over the answer this rule sets.
 
 The rule holds at every consistency level ({{consistency-txn}}). Where a write is buffered to commit

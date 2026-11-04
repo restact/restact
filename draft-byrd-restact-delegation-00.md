@@ -126,8 +126,8 @@ This document uses three of the extension points that section names. E1 is the o
 {{admin-reown}}, and E4 is that act's withdrawal of a runs-as-owner opt-in. E9 covers the delegation
 actor that the `identity` interface exposes ({{delegated-tokens}}). The bounds of a sub-token and of
 a delegated token need no extension point: they only narrow what a credential may do, as that
-section lets any extension do, and their refusals take precedence over the answer the core gives a
-caller who may not read.
+section lets any extension do. Their refusals take precedence over the answer the core gives a
+caller who may not read (the "Refusing a caller who may not read" section of {{RESTACT}}).
 
 A requirement that also names a feature or mechanism of another document, such as a lifecycle
 hook, a schedule, a secrets mount or deployment history, binds a server that this document binds
