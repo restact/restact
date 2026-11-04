@@ -2579,7 +2579,8 @@ an `error`.
 
 **Access scoping.** An operation is **owner-scoped**: only the principal that started it may poll or
 cancel it. Any other principal — and a non-existent or expired id — MUST receive `404` (absent-
-indistinguishable: the id is not a cross-tenant handle, and the response is no existence oracle). The
+indistinguishable: the id is not a cross-tenant handle, and the response is no existence oracle;
+but see Unauthenticated callers below). The
 operation id MUST be opaque and SHOULD be unguessable, so a sequential value cannot be used to
 enumerate other callers' operations.
 
@@ -2587,15 +2588,15 @@ enumerate other callers' operations.
 ({{authz}}), so owner scoping cannot keep one such caller's operations from another. On a server
 that has any authentication configured, the anonymous principal owns no operations:
 
-* The server MUST NOT create an operation for it. It ignores `Prefer: respond-async` from an
-  anonymous caller and runs the verb synchronously, as a server without async support does, and it
-  does not elect async on its own for that caller.
+* The server MUST NOT create an operation for it: it MUST ignore `Prefer: respond-async` from an
+  anonymous caller and run the verb synchronously, as a server without async support does, and it
+  MUST NOT elect async on its own for that caller.
 * `GET` on an operation MUST return `404`, as for an id the caller does not own. A server that
   offers the listing `GET /operations` (the `operations-listing` feature token) MUST return an
   empty list.
-* `DELETE` on an operation MUST be refused with `401`, as an anonymous caller's other changes are
-  ({{authz}}). The server refuses before it looks the id up, so the answer is the same for an
-  existing id and an invented one. For this caller the `401` takes the place of the `404` that
+* `DELETE` on an operation MUST be refused with `401`, as an anonymous caller's other owner-gated
+  mutations are ({{authz}}). The server MUST refuse before it looks the id up, so the answer is the
+  same for an existing id and an invented one. For this caller the `401` takes the place of the `404` that
   access scoping requires above.
 
 An operation that an anonymous caller started before authentication was configured is
