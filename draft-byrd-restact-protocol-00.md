@@ -2596,8 +2596,8 @@ that has any authentication configured, the anonymous principal owns no operatio
   empty list.
 * `DELETE` on an operation MUST be refused with `401`, as an anonymous caller's other owner-gated
   mutations are ({{authz}}). The server MUST refuse before it looks the id up, so the answer is the
-  same for an existing id and an invented one. For this caller the `401` takes the place of the `404` that
-  access scoping requires above.
+  same for an existing id and an invented one. For this caller the `401` takes the place of the
+  `404` that access scoping requires above.
 
 An operation that an anonymous caller started before authentication was configured is
 unreachable through these routes. On a server with no authentication configured, the
@@ -3200,18 +3200,18 @@ part of the trusted computing base and adopt defense in depth.
   ({{deployment}}), and a browser that renders a response as an active document runs its script as
   the server's origin. A server MUST send `X-Content-Type-Options: nosniff`, and SHOULD send a
   Content-Security-Policy that allows no script, loads no frames and submits no forms, with every
-  response that carries a verb's output, whatever its media type (for example
-  `default-src 'none'; style-src 'unsafe-inline'; img-src http: https:; base-uri 'none';
-  form-action 'none'`, which still allows inline style and remote images). A media type is script-capable when its type and subtype, ignoring parameters
-  and compared case-insensitively, are `text/html`, `application/xhtml+xml`, `image/svg+xml`,
-  `application/xml`, `text/xml`, `text/xsl`, `multipart/x-mixed-replace`, or any `+xml` type. A
-  server MUST NOT serve a verb's output of a script-capable type for inline rendering on its origin,
-  except `text/html` sent with such a policy. It meets this rule by serving the body with
-  `Content-Disposition: attachment`, or by refusing such a type before serving it (a declared type,
-  at deployment). A `Content-Type` that is not exactly one media type (for example a list, a value
-  with a comma anywhere, or a value without a `/`) MUST be handled as script-capable and not
-  `text/html`, so the server fails closed: a browser or an intermediary may read a type in it that
-  the server did not.
+  response whose body is a verb's output, whatever its media type. For example, the policy
+  `default-src 'none'; style-src 'unsafe-inline'; img-src http: https:; base-uri 'none'; form-action
+  'none'` meets this and still allows inline style and remote images. A media type is script-capable
+  when its type and subtype, ignoring parameters and compared case-insensitively, are `text/html`,
+  `application/xhtml+xml`, `image/svg+xml`, `application/xml`, `text/xml`, `text/xsl`,
+  `multipart/x-mixed-replace`, or any `+xml` type. A server MUST NOT serve a verb's output of a
+  script-capable type for inline rendering on its origin, except `text/html` sent with such a
+  policy. It meets this rule by serving the body with `Content-Disposition: attachment`, or by
+  refusing such a type before serving it (a declared type, at deployment). A `Content-Type` that is
+  not exactly one media type (for example a list, a value with a comma anywhere, or a value without
+  a `/`) MUST be handled as script-capable and not `text/html`, so the server fails closed: a
+  browser or an intermediary may read a type in it that the server did not.
 
 Authentication and authorization are as described in {{authz}}; transport MUST be protected with
 TLS.

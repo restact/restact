@@ -104,7 +104,7 @@ Naming convention (non-normative, but used by the reference implementations):
 
 `application/vnd.restact.ui+json` is a `+json` structured-syntax type: the payload is JSON. A view
 verb declares it via `produces`, and the server sends it as the response `Content-Type`, with the
-headers {{RESTACT}} requires of any verb output (`X-Content-Type-Options: nosniff` and a restrictive
+headers {{RESTACT}} specifies for any verb output (`X-Content-Type-Options: nosniff` and a restrictive
 Content-Security-Policy; Security Considerations). The type is not script-capable, so it is served
 inline, without `Content-Disposition: attachment`. The browser
 never renders the payload; the trusted client fetches and interprets it.
