@@ -3198,18 +3198,20 @@ part of the trusted computing base and adopt defense in depth.
   request whose `Host` it does not recognize, as a page reached through DNS rebinding presents one.
 * **Verb output on the server's origin.** A verb's author declares the media type of its response
   ({{deployment}}), and a browser that renders a response as an active document runs its script as
-  the server's origin. A server SHOULD send `X-Content-Type-Options: nosniff` and a
-  Content-Security-Policy that allows no script, loads no frames and submits no forms (for example
-  `default-src 'none'; base-uri 'none'; form-action 'none'`) with every verb response, whatever its
-  media type. A media type is script-capable when its base type, compared case-insensitively, is
-  `text/html`, `application/xhtml+xml`, `image/svg+xml`, `application/xml`, `text/xml`,
-  `text/xsl`, `multipart/x-mixed-replace`, or any `+xml` type. A server MUST NOT serve a verb
-  response of a script-capable type for inline rendering on its origin, except HTML sent with
-  such a policy. It meets this rule by serving the body with `Content-Disposition: attachment`, or
-  by refusing the declared type at deployment. A `Content-Type` that is not exactly one media type
-  (a comma-separated list, or a value without a `/`) MUST be handled as script-capable and not
-  HTML, so the server fails closed: a browser or an intermediary may read a type in it that the
-  server did not.
+  the server's origin. A server MUST send `X-Content-Type-Options: nosniff`, and SHOULD send a
+  Content-Security-Policy that allows no script, loads no frames and submits no forms, with every
+  response that carries a verb's output, whatever its media type (for example
+  `default-src 'none'; style-src 'unsafe-inline'; img-src http: https:; base-uri 'none';
+  form-action 'none'`, which still allows inline style and remote images). A media type is script-capable when its type and subtype, ignoring parameters
+  and compared case-insensitively, are `text/html`, `application/xhtml+xml`, `image/svg+xml`,
+  `application/xml`, `text/xml`, `text/xsl`, `multipart/x-mixed-replace`, or any `+xml` type. A
+  server MUST NOT serve a verb's output of a script-capable type for inline rendering on its origin,
+  except `text/html` sent with such a policy. It meets this rule by serving the body with
+  `Content-Disposition: attachment`, or by refusing such a type before serving it (a declared type,
+  at deployment). A `Content-Type` that is not exactly one media type (for example a list, a value
+  with a comma anywhere, or a value without a `/`) MUST be handled as script-capable and not
+  `text/html`, so the server fails closed: a browser or an intermediary may read a type in it that
+  the server did not.
 
 Authentication and authorization are as described in {{authz}}; transport MUST be protected with
 TLS.
