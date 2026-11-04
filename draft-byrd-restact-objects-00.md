@@ -144,7 +144,7 @@ behavior of this document from a server that does not advertise its token.
 | `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
 | `object-binary`, `binary-values` | none: the registry entries describe them |
 
-Most of these features only add requirements. Five of their tokens change a rule of {{RESTACT}},
+Most of these features only add requirements. Four of their tokens change a rule of {{RESTACT}},
 each at the extension point that the "Extension specifications" section of {{RESTACT}} names for it, and
 only while the token is advertised:
 
@@ -153,8 +153,6 @@ only while the token is advertised:
   that of its nearest governing anchor (E6).
 * `active-properties` and `bare-path-accessor-dispatch` serve data-plane methods through accessor
   verbs, whose `execute` policy then governs the method (E7).
-* `object-binding` couples the verb and data planes, so that an object owns the verbs bound to it
-  (E8).
 
 A credential's own bounds, wherever this document checks them, are the bounds that an advertised
 extension sets at E3.

@@ -349,10 +349,6 @@ E7:
   method, or by passing a member's value to a system outside the server without storing it, in
   which case the object's own policy still governs the method ({{object-noun}}).
 
-E8:
-: Coupling the verb and data planes, so that a verb's binding depends on its object
-  ({{object-noun}}, {{conformance}}).
-
 E9:
 : Exposing through the `identity` interface an identity value other than the runs-as-caller
   principal ({{caller-identity}}).
