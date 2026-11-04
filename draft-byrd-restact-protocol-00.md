@@ -3202,16 +3202,17 @@ part of the trusted computing base and adopt defense in depth.
   Content-Security-Policy that allows no script, loads no frames and submits no forms, with every
   response whose body is a verb's output, whatever its media type. For example, the policy
   `default-src 'none'; style-src 'unsafe-inline'; img-src http: https:; base-uri 'none'; form-action
-  'none'` meets this and still allows inline style and remote images. A media type is script-capable
-  when its type and subtype, ignoring parameters and compared case-insensitively, are `text/html`,
-  `application/xhtml+xml`, `image/svg+xml`, `application/xml`, `text/xml`, `text/xsl`,
-  `multipart/x-mixed-replace`, or any `+xml` type. A server MUST NOT serve a verb's output of a
-  script-capable type for inline rendering on its origin, except `text/html` sent with such a
-  policy. It meets this rule by serving the body with `Content-Disposition: attachment`, or by
-  refusing such a type before serving it (a declared type, at deployment). A `Content-Type` that is
-  not exactly one media type (for example a list, a value with a comma anywhere, or a value without
-  a `/`) MUST be handled as script-capable and not `text/html`, so the server fails closed: a
-  browser or an intermediary may read a type in it that the server did not.
+  'none'; frame-ancestors 'self'` meets this and still allows inline style, remote images, and
+  framing by the server's own pages. A media type is script-capable when its type and subtype,
+  ignoring parameters and compared case-insensitively, are `text/html`, `application/xhtml+xml`,
+  `image/svg+xml`, `application/xml`, `text/xml`, `text/xsl`, `multipart/x-mixed-replace`, or any
+  `+xml` type. A server MUST NOT serve a verb's output of a script-capable type for inline rendering
+  on its origin, except `text/html` sent with such a policy. It meets this rule by serving the body
+  with `Content-Disposition: attachment`, or by refusing such a type before serving it (a declared
+  type, at deployment). A `Content-Type` that is not exactly one media type (for example a list, a
+  value with a comma anywhere, or a value without a `/`) MUST be handled as script-capable and not
+  `text/html`, so the server fails closed: a browser or an intermediary may read a type in it that
+  the server did not.
 
 Authentication and authorization are as described in {{authz}}; transport MUST be protected with
 TLS.
