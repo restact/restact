@@ -103,10 +103,11 @@ Naming convention (non-normative, but used by the reference implementations):
 # The media type {#media-type}
 
 `application/vnd.restact.ui+json` is a `+json` structured-syntax type: the payload is JSON. A view
-verb declares it via `produces`; the host stamps it as the response `Content-Type` and adds
-`x-content-type-options: nosniff` (as for any verb output). It is **not** `text/html`, so the host's
-HTML-only Content-Security-Policy and `Content-Disposition: attachment` hardening do **not** apply —
-the browser never renders the payload; the trusted client fetches and interprets it.
+verb declares it via `produces`; the host stamps it as the response `Content-Type` and, as for any
+verb output, SHOULD add `x-content-type-options: nosniff` and the restrictive
+Content-Security-Policy that {{RESTACT}} describes under Security Considerations. The type is not
+script-capable, so it is served inline, without `Content-Disposition: attachment`. The browser
+never renders the payload; the trusted client fetches and interprets it.
 
 # The component catalog (the trust boundary) {#catalog}
 
