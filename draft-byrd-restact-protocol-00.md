@@ -811,10 +811,10 @@ expressible, so a verb's deployment is portable rather than reference-only.
 server that advertises the `verb-reference-deployment` feature token ({{discovery}}) MUST accept
 verb creation and replacement through the reference profile above (`POST /v1/modules` with those
 query parameters and the code as the body). A server that serves `POST /v1/modules` MUST advertise
-the `code-management` feature token and this one. The token states only that the endpoint exists with
+both `verb-reference-deployment` and `code-management`. The `verb-reference-deployment` token states only that the endpoint exists with
 this profile: it authorizes nobody, and every deployment through it remains subject to
 authentication, authorization ({{authz}}) and any object-binding gate (the "Object Binding" section of {{RESTACT-OBJECTS}}). A
-client that does not see the token MAY still attempt the reference profile; if the server
+client that does not see `verb-reference-deployment` MAY still attempt the reference profile; if the server
 refuses it as unsupported (for example `404`, `405` or `501`), the client MUST surface that
 refusal to its user plainly, as this server not accepting deployment through the reference profile,
 and MUST NOT treat it as a transient failure to retry.
