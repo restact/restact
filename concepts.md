@@ -309,8 +309,8 @@ Host-mediated, deny-by-default:
 2. **Authority attenuates, never escalates** — the callee runs with a subset of the caller's
    authority (consistent with runs-as-caller), except for the gated `runs-as-owner` switch (§7),
    under which an opted-in callee runs with its owner's attenuated authority.
-3. **One shared budget for the whole call tree** — sub-invocations debit a single pool (the
-   primary denial-of-wallet defense for chains).
+3. **One shared budget for the whole call tree** — sub-invocations share one deadline and, where
+   the server meters compute, debit a single pool (the primary denial-of-wallet defense for chains).
 4. **Limits** — max depth, max fan-out, host-side cycle detection.
 5. **Side-effect rule (OData)** — functions chain freely; actions chain only when declared.
 6. **Cross-server composition = REST:ACT calling REST:ACT over HTTP** (the protocol is recursive)

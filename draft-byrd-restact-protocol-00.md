@@ -799,7 +799,7 @@ invocation response. A server MUST provide an interface to set these at deployme
 them faithfully in discovery ({{discovery}}); a deployer and a second implementation MUST be able to
 declare them identically. These declarations are part of a verb's authoritative `meta`
 ({{verb-properties}}). The reference deployment profile (`POST /v1/modules`) carries them as query
-parameters on the upload — `verb` (the route id), `kind`, `calls`, the limits `fuel`/`mem_mb`/`wall_ms`,
+parameters on the upload — `verb` (the route id), `kind`, `calls`, the limits `fuel` (the compute limit, in the server's unit), `mem_mb` and `wall_ms`,
 the per-capability grant flags (`compose`/`object`/`event`/`llm`, each set to `deny` to WITHHOLD an
 otherwise granted import; {{RESTACT-OBJECTS}}, {{RESTACT-EVENTS}} and {{RESTACT-CONNECTORS}} define
 the `object`, `event` and `llm` capabilities), `exec` (the `execute`-action shorthand, below), `produces`, and the source `lang` —
@@ -1006,10 +1006,10 @@ server that permits composition MUST enforce all of the following:
    is still evaluated against the real caller, and cost still lands on the real caller. Absent such
    an opt-in on the callee itself, this rule is unconditional; a caller can never confer authority
    it does not hold.
-3. **Shared budget.** All invocations in a single request tree MUST draw from one shared bound: one
+3. **Shared budget.** All invocations in a single request tree MUST share one bound: one
    wall-clock deadline for the whole tree and, where the server enforces a compute limit
-   ({{limits}}), one compute budget in its unit. A sub-invocation MUST NOT receive a fresh deadline
-   or budget. A tree that exceeds the deadline ends with `408`, and one that exhausts the compute
+   ({{limits}}), one compute budget in its unit. A sub-invocation runs within what remains of them
+   and MUST NOT receive a fresh deadline or budget. A tree that exceeds the deadline ends with `408`, and one that exhausts the compute
    budget with `429`. This is the primary defense against amplification and denial-of-wallet via
    deep or wide call trees.
 4. **Bounds.** A server MUST bound call-tree depth and per-invocation fan-out, and MUST detect
@@ -1669,7 +1669,7 @@ wall-clock / compute / memory limits, an upload pipeline with import allow-listi
 addressing, and host-mediated composition with a declared call graph, cycle detection, and a shared
 budget. Observed behavior informed the kinds of limit {{limits}} requires and recommends. The
 reference meters compute in Wasmtime fuel. A host without fuel metering, such as one on Node, can
-bound a request by wall clock alone, adding interpreter steps where its runner counts them. The
+leave compute unmetered and rely on the wall-clock limit, adding interpreter steps where its runner counts them. The
 values are each server's own and are advertised per verb in discovery ({{discovery}}).
 
 # Acknowledgments

@@ -4,7 +4,8 @@ REST:ACT is an HTTP protocol for adding code to a server at runtime. A client up
 called a verb, to a path in the server's object tree, and clients call it with an ordinary
 request: `GET` for a verb without side effects, `POST` for one with them. The server runs each verb
 as a WebAssembly component that can reach only the host interfaces it imports. It runs with the
-caller's own permissions, under per-call limits on wall-clock time, compute and memory.
+caller's own permissions, under per-call limits on wall-clock time and memory, and usually on
+compute too.
 
 ```http
 PUT  /v1/notes/42                 the object's data
