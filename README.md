@@ -70,9 +70,11 @@ See the draft's section on execution identity.
 
 ### Limits and the shared budget
 
-A server enforces wall-clock, compute and memory limits on every call and reports a breach as
-`408`, `429` or `507` respectively. When verbs call other verbs, the declared call graph is checked, each callee
-gets at most the authority of its caller, and the whole call tree draws on one budget. Depth,
+A server enforces wall-clock and memory limits on every call, should also meter compute in a
+deterministic unit, and reports a breach of the wall-clock, compute or memory limit as `408`, `429`
+or `507`. When verbs call other verbs, the declared call graph is checked, each callee gets at most
+the authority of its caller, and the whole call tree draws on one deadline and, where compute is
+metered, one budget. Depth,
 fan-out and cycles are bounded (`508` for depth and cycles), and a function may not call an action
 (`403 forbidden-side-effect`), so a `GET` stays free of side effects. See the draft's sections on
 resource limits and composition.

@@ -300,7 +300,7 @@ that a connector's `limits` ({{mediated-egress}}) names; nothing raises them.
 * `max-output-tokens` clamped to at most 4096, never raised; absent, the connector's or the
   server's default applies.
 * At most 4 calls per invocation tree, counted across the whole composition tree under its one
-  shared budget (the "Composition" section of {{RESTACT}}), every attempt included (`llm-calls-exceeded`). The cap is fixed,
+  shared bound (the "Composition" section of {{RESTACT}}), every attempt included (`llm-calls-exceeded`). The cap is fixed,
   not configurable, so no configuration turns a bounded tree into an agent loop.
 * The wall-clock bound of a mediated call ({{mediated-egress}}). The call also counts against
   the server's limit on mediated calls in flight.

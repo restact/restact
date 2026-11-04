@@ -247,7 +247,8 @@ A conformant server MUST implement:
 * the addressing grammar ({{addressing}}) and verb **invocation** with the function/action method
   semantics ({{taxonomy}});
 * **capability confinement** (deny-by-default; {{capabilities}}) and enforced per-invocation
-  resource **limits** ({{limits}}) for any verb it executes;
+  resource **limits**, at least a wall-clock limit and a memory limit ({{limits}}), for any verb it
+  executes;
 * the **runs-as-caller** authority rule ({{exec-identity}});
 * **Problem Details** error responses ({{errors}}); and
 * a **discovery** document ({{discovery}}) advertising the feature tokens it supports, the core
@@ -971,12 +972,13 @@ the interface to use it, so it remains visible in the verb's capability manifest
 
 # Resource Limits {#limits}
 
-A server MUST enforce, per invocation, at minimum: a wall-clock time limit, a CPU/compute limit,
-and a memory limit; and MUST terminate a verb that exceeds any of them. Servers SHOULD enforce
-independent wall-clock and compute limits, because a compute (instruction) limit does not bound a
-verb that stalls without consuming compute, and a wall-clock limit alone is non-deterministic. A
-verb terminated for exceeding a time limit results in `408`; for memory, `507`; for compute
-budget, `429`. Servers SHOULD advertise applicable limits in verb metadata and MAY apply per-tenant
+A server MUST enforce, per invocation, at minimum a wall-clock time limit and a memory limit, and
+MUST terminate a verb that exceeds either. A server SHOULD also enforce a compute limit counted in a
+deterministic unit, such as fuel, instructions or interpreter steps, because a wall-clock limit
+alone is non-deterministic: the same verb on the same input can finish on one run and be terminated
+on the next. The wall-clock limit still bounds a verb that stalls without consuming compute. A verb
+terminated for exceeding the wall-clock limit results in `408`; for memory, `507`; for a compute
+limit, `429`. Servers SHOULD advertise applicable limits in verb metadata and MAY apply per-tenant
 quotas; see {{security}} for denial-of-wallet considerations.
 
 # Composition {#composition}
@@ -1004,9 +1006,12 @@ server that permits composition MUST enforce all of the following:
    is still evaluated against the real caller, and cost still lands on the real caller. Absent such
    an opt-in on the callee itself, this rule is unconditional; a caller can never confer authority
    it does not hold.
-3. **Shared budget.** All invocations in a single request tree MUST draw from one shared resource
-   budget; a sub-invocation MUST NOT receive a fresh budget. This is the primary defense against
-   amplification and denial-of-wallet via deep or wide call trees.
+3. **Shared budget.** All invocations in a single request tree MUST draw from one shared bound: one
+   wall-clock deadline for the whole tree and, where the server enforces a compute limit
+   ({{limits}}), one compute budget in its unit. A sub-invocation MUST NOT receive a fresh deadline
+   or budget. A tree that exceeds the deadline ends with `408`, and one that exhausts the compute
+   budget with `429`. This is the primary defense against amplification and denial-of-wallet via
+   deep or wide call trees.
 4. **Bounds.** A server MUST bound call-tree depth and per-invocation fan-out, and MUST detect
    cycles. Exceeding depth or detecting a cycle results in `508`.
 5. **Side effects.** Every invoked verb MUST appear in the caller's declared call graph (rule 1); a
@@ -1031,7 +1036,7 @@ code describes only the route the calling verb named: when a verb that ran retur
 Composition MAY cross servers: invoking a verb on a remote REST:ACT server is itself a REST:ACT
 request, and the same rules apply at each server boundary. A cross-server hop starts a fresh budget
 and call stack on the remote server, so the intra-server cycle and depth bounds (rules 4–5) do NOT
-see a cycle that crosses servers (A→B→A) and the shared compute budget does NOT propagate across the
+see a cycle that crosses servers (A→B→A) and the shared bound does NOT propagate across the
 hop. A server SHOULD therefore propagate a bounded **hop count** (decremented at each boundary,
 refusing at zero) to cap distributed depth, and MAY propagate a budget hint; absent that, the remote
 request's own request timeout ({{limits}}) and the caller's per-tenant quota are the backstops against
@@ -1351,7 +1356,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `restact_code` | Status | Meaning |
 |---|---|---|
 | `timeout` | 408 | wall-clock deadline exceeded |
-| `cpu-budget` | 429 | compute/fuel budget exhausted |
+| `cpu-budget` | 429 | compute budget exhausted, in the server's unit (fuel, instructions or steps) |
 | `quota` | 429 | per-tenant quota or rate exceeded |
 | `memory-limit` | 507 | memory limit exceeded |
 | `composition-cycle` | 508 | composition cycle or depth limit |
@@ -1415,7 +1420,8 @@ MUST NOT infer from its absence that none is ({{resolution}}).
 A `capabilities` object (a verb's, or the service's `defaultCapabilities`) carries the capability
 envelope — `world` (the WIT world the component targets), `interfaces` (the imported capability interface ids), `networkAccess`
 (`none`/`outbound`/`full`) and `sideEffects` — and the resource limits ({{limits}}) as optional
-members: `maxDurationSeconds` (wall clock, seconds), `maxComputeUnits` (compute budget),
+members: `maxDurationSeconds` (wall clock, seconds), `maxComputeUnits` (compute budget,
+in the server's unit; absent when the server enforces no compute limit),
 `maxMemoryBytes`, `maxInputBytes` and `maxOutputBytes`. A server SHOULD advertise the limits it
 enforces. All members are optional.
 
@@ -1454,15 +1460,16 @@ part of the trusted computing base and adopt defense in depth.
   process or virtual-machine level and SHOULD reduce timer precision exposed to verbs.
 * **Resource exhaustion and denial-of-wallet.** Unbounded compute, memory, fan-out, or
   outbound requests can exhaust the host or run up costs, an effect amplified by autoscaling
-  back ends. Servers MUST enforce per-invocation limits ({{limits}}) and a single shared budget
+  back ends. Servers MUST enforce per-invocation limits ({{limits}}) and a single shared bound
   across composition trees ({{composition}}), and SHOULD enforce per-tenant quotas with
   fail-closed circuit breakers and spending caps applied before dispatch to any metered back end.
 * **Autonomous execution.** Server-initiated invocations ({{exec-identity}}), such as the lifecycle
   hooks, subscriptions and schedules of {{RESTACT-EVENTS}}, run without a connected client and are a denial-of-wallet and amplification vector (event storms, runaway
   schedules). A server MUST bound them by the registering principal's quota and the per-invocation
   limits, and SHOULD rate-limit event fan-out and scheduled firings.
-* **Metering evasion.** Instruction-level compute accounting correlates imperfectly with wall-clock
-  cost; servers SHOULD enforce an independent wall-clock limit as a backstop.
+* **Metering evasion.** Compute accounting in a deterministic unit correlates imperfectly with
+  wall-clock cost, so the wall-clock limit ({{limits}}), which every server enforces, is the
+  backstop.
 * **Confused deputy.** Granting a verb authority broader than its task risks misuse. The
   runs-as-caller rule ({{exec-identity}}) and capability attenuation ({{composition}}) bound a
   verb to the caller's own authority and its declared capabilities.
@@ -1660,8 +1667,10 @@ A reference implementation (a Rust host on the Wasmtime engine) and a security-f
 have demonstrated the core execution and safety model: capability-denied execution, enforced
 wall-clock / compute / memory limits, an upload pipeline with import allow-listing and content
 addressing, and host-mediated composition with a declared call graph, cycle detection, and a shared
-budget. Observed behavior informed the kinds of limit {{limits}} requires. The values are each
-server's own and are advertised per verb in discovery ({{discovery}}).
+budget. Observed behavior informed the kinds of limit {{limits}} requires and recommends. The
+reference meters compute in Wasmtime fuel. A host without fuel metering, such as one on Node, can
+bound a request by wall clock alone, adding interpreter steps where its runner counts them. The
+values are each server's own and are advertised per verb in discovery ({{discovery}}).
 
 # Acknowledgments
 
