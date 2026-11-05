@@ -492,7 +492,7 @@ The codes a refusal of `complete` carries, with the HTTP status class of each, a
 | `budget-unconfigured` | 422 | the connector has no budget, or its `state` is absent, malformed or owned by someone else |
 | `budget-ungoverned` | 403 | the budget's `state` is writable by someone other than its owner, or its ledger refuses the owner's row |
 | `budget-exhausted` | 429 | a root or per-principal ceiling would be exceeded; the detail names which. Transient: the caller backs off, and the server does not retry |
-| `typed-call-unavailable-under-isolation` | 503 | the frame runs where no secret may be resolved |
+| `typed-call-unavailable-under-isolation` | 501 | the server runs the frame where no secret may be resolved, a fixed property of its configuration |
 | `llm-upstream-error` | 502 | the provider answered with an error |
 
 A refusal under a rule this section takes from {{mediated-egress}} (authorization, destination
