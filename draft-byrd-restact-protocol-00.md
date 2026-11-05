@@ -168,6 +168,12 @@ HTTP. REST:ACT keeps the HTTP uniform interface (methods, status codes, headers,
 negotiation, caching) and adds a small grammar and a set of conventions for addressing,
 inheriting, invoking, authorizing, and composing verbs.
 
+A REST:ACT server is meant to grow from the inside: a client deploys a verb through the same HTTP
+interface it uses to invoke one, because a verb is an object and its code is one of its properties
+({{deployment}}). Deployment is an optional feature, and a server whose verbs arrive by other means
+still conforms, but a client with the authority to deploy can extend a server without leaving the
+protocol.
+
 ## Design goals
 
 1. **A small normative core, with layered conventions.** The mandatory grammar is tiny; richer
