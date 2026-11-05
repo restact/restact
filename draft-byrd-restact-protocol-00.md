@@ -368,19 +368,20 @@ E11:
   that an advertised extension lets set them rather than by the server. The point covers a status
   that the extension admits and, for a status of `400` or more, content other than Problem Details
   ({{errors}}), including the tool result that the facet of {{mcp-facet}} returns for it. It never
-  extends to content of the media type `application/problem+json`, which stays the server's, so a
-  client can tell the server's own refusals from a verb's response.
+  extends to content of the media type `application/problem+json` or `application/problem+xml`,
+  which stay the server's, so a client can tell the server's own refusals from a verb's response.
 
 E12:
 : The principal that the compute cost of an invocation, and of the call tree beneath it
-  ({{composition}}), is attributed to, in place of the caller ({{exec-identity}}), for an
-  invocation that reaches a verb through a mechanism an advertised extension defines. That
-  principal accepted the cost through an act the extension defines, such as deploying the verb
-  with an option of that extension, and is never one that the request names or its sender
-  chooses. The extension states how a server bounds the cost that such invocations attribute to
-  that principal, so that they cannot exhaust the quota its own requests draw on. Only the
-  attribution of cost changes: the authority the invocation runs with, and the principal its
-  `execute` policy is evaluated against, stay as {{exec-identity}} sets them.
+  ({{composition}}), is attributed to, in place of the caller ({{exec-identity}}), for an invocation
+  that reaches a verb through a mechanism an advertised extension defines. That principal accepted
+  the cost by an act of its own that the extension defines, such as its own deployment of the verb
+  with an option of that extension (a replacement that keeps or sets that option MUST be performed
+  by that principal), and is never one that the request names or its sender chooses. The extension
+  states how a server bounds the cost that such invocations attribute to that principal, so that
+  they cannot exhaust the quota its own requests draw on. Only the attribution of cost changes: the
+  authority the invocation runs with, and the principal its `execute` policy is evaluated against,
+  stay as {{exec-identity}} sets them.
 
 This document reserves the following names, each for the meaning that this document, or the
 extension that defines it, gives it:
@@ -850,18 +851,21 @@ and MUST NOT treat it as a transient failure to retry.
 
 **Unrecognized parameters.** A server MUST refuse a deployment through the reference profile that
 carries a query parameter it does not recognize, with `400` (`invalid-input`) and a detail that
-names the parameter, and deploys nothing. A server recognizes a parameter only when it implements
-the declaration that the parameter carries, as this document, an extension whose feature token the
-server advertises ({{extensions}}), or the server's own documentation defines it. A server never
-ignores a parameter, so a declaration it does not implement is refused rather than dropped.
+names the parameter, and deploys nothing; the refusal SHOULD carry an `errors` entry whose `source`
+has a `parameter` member naming it ({{errors}}). A server recognizes a parameter only when it
+implements the declaration that the parameter carries, as this document, an extension whose feature
+token the server advertises ({{extensions}}), or the server's own documentation defines it. A server
+never ignores a parameter, so a declaration it does not implement is refused rather than dropped.
 
 **Required features.** The reference profile's `requires` parameter declares the feature tokens a
-verb requires ({{conformance}}), as a comma-separated list. A server that serves the reference
-profile MUST accept it. It MUST refuse the deployment, deploying nothing, with `400`
-(`invalid-input`) when the value is not a comma-separated list of feature-token names, and with
-`501` (`unsupported-feature`), naming the token, when it does not advertise a listed token. It
-MUST reflect the list in the verb's discovery entry and `meta` ({{discovery}}, {{verb-properties}})
-as the member `requiresFeatures`, and omits the member when none was declared. While the server
+verb requires ({{conformance}}), as a comma-separated list; an empty value declares none. A server
+that serves the reference profile MUST accept it. It MUST refuse the deployment, deploying nothing,
+with `400` (`invalid-input`) when the value is not a comma-separated list of feature-token names,
+and with `501` (`unsupported-feature`), naming the token, when it does not advertise a listed token.
+It MUST reflect the list in the verb's discovery entry and `meta` ({{discovery}},
+{{verb-properties}}) as the member `requiresFeatures`, and omits the member when none was declared.
+A replacement of the verb's code alone (`PUT …:verb/code`, or a rollback) preserves the list, and a
+deployment through a profile that declares the verb's properties re-declares it. While the server
 does not advertise a token that a deployed verb requires, it refuses to invoke the verb
 ({{conformance}}).
 
@@ -1500,15 +1504,19 @@ alone.
 **Codes only the server attests.** A registered code is **guest-raisable** when its registry entry
 says so ({{iana}}). Of the codes in the table above, `invalid-input`, `forbidden`, `not-found` and
 `conflict` are guest-raisable, and a code that another document registers is not unless that
-document says so. Every other registered code, and every unregistered code that a server uses for
-a condition of its own, names a condition that only the server attests. When a verb returns such a
-code in its `invocation-error`, a server MUST NOT answer with that code unless the server itself
-raised a refusal with that code in the same invocation tree ({{composition}}) and the verb passed
-it on. It MUST answer instead exactly as it answers a verb that returns `invalid-input`, so with
-none of the header fields that the code's own condition carries (such as `WWW-Authenticate` or
-`Retry-After`), and with a detail that names the code the verb returned. This holds whatever
-capability interfaces the verb imports, and in every answer that carries the invocation's outcome,
-an operation's `error` ({{operations}}) included. For a verb in a source-only language ({{languages}}), the
+document says so. Every other registered code, and every unregistered code that a server uses for a
+condition of its own, names a condition that only the server attests. A server SHOULD document the
+unregistered codes it uses for conditions of its own. When a verb returns such a code in its
+`invocation-error`, a server MUST NOT answer with that code unless the server itself raised a
+refusal with that code in the same invocation tree ({{composition}}). A composed call or a call to a
+capability interface that the server refuses raises its refusal's code in the tree; a code that a
+called verb returns does not. The server MUST answer instead, except for `verb-not-deployed`, which
+{{composition}} answers as `not-found`, exactly as it answers a verb that returns `invalid-input`,
+so with none of the header fields that the code's own condition carries (such as `WWW-Authenticate`
+or `Retry-After`), and with a detail that names the code the verb returned. This holds whatever
+capability interfaces the verb imports, and in every answer that carries the invocation's outcome: a
+response, an operation's `error` ({{operations}}), and the result that a composed call returns to
+its calling verb ({{composition}}). For a verb in a source-only language ({{languages}}), the
 server's runtime component is part of the server, and the script it runs is the verb. A code that
 the registry does not list and that the server does not use for a condition of its own stays the
 verb's own.
@@ -1873,9 +1881,9 @@ This document requests the following registrations (details to be completed in a
   `forbidden-side-effect`, `invalid-call-graph`, and the `invalid-input`/`unsupported-feature`
   conditions). Each entry gives the code's HTTP status, or none for a code that appears only in an
   operation's `error` (`cancelled`), and whether the code is guest-raisable ({{errors}}): `yes`
-  for `invalid-input`, `forbidden`, `not-found` and `conflict`, and `no` for every other code,
-  which is also the value of an entry that does not state one. An extension specification
-  registers the codes it defines ({{extensions}}).
+  for `invalid-input`, `forbidden`, `not-found` and `conflict`, and `no` for every other code this
+  document registers, which is also the value of an entry that does not state one. An extension
+  specification registers the codes it defines ({{extensions}}).
 * The reserved object paths `tokens/sub`, `tokens/grants` (and everything beneath it) and
   `tokens/exchange` under `/v1/`, and the reserved `aud` value `restact-delegated` ({{extensions}}).
 
