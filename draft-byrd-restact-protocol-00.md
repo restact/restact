@@ -1129,7 +1129,8 @@ owner-gated MUTATION (deploy, verb-property write, or data-plane write), since o
 caller could otherwise seize a resource owned by "anonymous" that another created — reads and
 execute-policy-gated invocation of public verbs remain available; and (3) an `Idempotency-Key` and an
 asynchronous-operation handle are meaningful only with a stable identity, so a server MAY decline to
-honor them for the anonymous principal ({{taxonomy}}, {{operations}}).
+honor an `Idempotency-Key` for the anonymous principal ({{taxonomy}}), and a server that has any
+authentication configured gives it no asynchronous operations ({{operations}}).
 
 Actions include `read` (with `read-data` / `read-code` refinements), `write`, `execute`, and
 `manage` (changing policy; ownership itself is fixed, {{ownership}}). Evaluation is **deny-overrides with default-deny**: access is
@@ -1342,9 +1343,28 @@ an `error`.
 
 **Access scoping.** An operation is **owner-scoped**: only the principal that started it may poll or
 cancel it. Any other principal — and a non-existent or expired id — MUST receive `404` (absent-
-indistinguishable: the id is not a cross-tenant handle, and the response is no existence oracle). The
+indistinguishable: the id is not a cross-tenant handle, and the response is no existence oracle;
+but see Unauthenticated callers below). The
 operation id MUST be opaque and SHOULD be unguessable, so a sequential value cannot be used to
 enumerate other callers' operations.
+
+**Unauthenticated callers.** Every unauthenticated caller is the same anonymous principal
+({{authz}}), so owner scoping cannot keep one such caller's operations from another. On a server
+that has any authentication configured, the anonymous principal owns no operations:
+
+* The server MUST NOT create an operation for it: it MUST ignore `Prefer: respond-async` from an
+  anonymous caller and run the verb synchronously, as a server without async support does, and it
+  MUST NOT elect async on its own for that caller.
+* `GET` on an operation MUST return `404`, as for an id the caller does not own. A server that
+  offers the listing ({{operations-listing}}) MUST return an empty list.
+* `DELETE` on an operation MUST be refused with `401`, as an anonymous caller's other owner-gated
+  mutations are ({{authz}}). The server MUST refuse before it looks the id up, so the answer is the
+  same for an existing id and an invented one. For this caller the `401` takes the place of the
+  `404` that access scoping requires above.
+
+An operation that an anonymous caller started before authentication was configured is
+unreachable through these routes. On a server with no authentication configured, the
+anonymous principal owns the operations it starts, as above.
 
 **Retention.** Completed operations are retained for a bounded, server-defined window and MAY be
 evicted; an evicted id reads as `404`. A server SHOULD retain a completed operation long enough for
@@ -1362,9 +1382,9 @@ first, by when each operation started. An empty array means the caller has no re
 
 The listing is owner-scoped like the operation resource. It MUST contain only operations the caller
 started, and it MUST NOT reveal whether another principal has operations, how many, or their ids.
-On a server with any authentication configured, the listing for the anonymous principal MUST be
-empty: every unauthenticated caller shares that identity, so a listing of its operations would hand
-one unauthenticated caller another's results.
+On a server with any authentication configured, the anonymous principal's listing is empty, as
+{{operations}} requires: every unauthenticated caller shares that identity, so a listing
+of its operations would hand one unauthenticated caller another's results.
 
 The listing is not a read of an object path, so a credential that confines its bearer to part of
 the object tree, such as a path-scoped sub-token of {{RESTACT-DELEGATION}}, does not authorize it.
@@ -1715,6 +1735,23 @@ part of the trusted computing base and adopt defense in depth.
   evidence that a request is same-origin. Comparing the origin with the request's authority is
   meaningful only for a name the server recognizes as its own, so a server SHOULD also refuse a
   request whose `Host` it does not recognize, as a page reached through DNS rebinding presents one.
+* **Verb output on the server's origin.** A verb's author declares the media type of its response
+  ({{deployment}}), and a browser that renders a response as an active document runs its script as
+  the server's origin. A server MUST send `X-Content-Type-Options: nosniff`, and SHOULD send a
+  Content-Security-Policy that allows no script, loads no frames and submits no forms, with every
+  response whose body is a verb's output, whatever its media type. For example, the policy
+  `default-src 'none'; style-src 'unsafe-inline'; img-src http: https:; base-uri 'none'; form-action
+  'none'; frame-ancestors 'self'` meets this and still allows inline style, remote images, and
+  framing by the server's own pages. A media type is script-capable when its type and subtype,
+  ignoring parameters and compared case-insensitively, are `text/html`, `application/xhtml+xml`,
+  `image/svg+xml`, `application/xml`, `text/xml`, `text/xsl`, `multipart/x-mixed-replace`, or any
+  `+xml` type. A server MUST NOT serve a verb's output of a script-capable type for inline rendering
+  on its origin, except `text/html` sent with such a policy. It meets this rule by serving the body
+  with `Content-Disposition: attachment`, or by refusing such a type before serving it (a declared
+  type, at deployment). A `Content-Type` that is not exactly one media type (for example a list, a
+  value with a comma anywhere, or a value without a `/`) MUST be handled as script-capable and not
+  `text/html`, so the server fails closed: a browser or an intermediary may read a type in it that
+  the server did not.
 * **The MCP facet.** The facet of {{mcp-facet}} authenticates every call on its own and carries no
   decision from one request to the next, so a credential that stops verifying stops working at the
   next call. Without its origin rule, any web page a user opens could call tools on a server that
