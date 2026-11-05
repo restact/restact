@@ -630,7 +630,8 @@ registration's representation:
   `delegated-tokens`)" section of {{RESTACT-DELEGATION}}). Absent until the first outcome.
 * `lastError` (object): `{"code": <string>, "at": <integer>}` for the latest firing that ended
   `error` or `skipped`, where `at` is the time the server took that firing (for a schedule, its
-  `firedAt`). Absent until a firing ends `error` or `skipped`. A later `ok` does not clear it: a
+  `firedAt`); for consecutive `skipped` firings with the same code, `at` MAY stay at the first of
+  them. Absent until a firing ends `error` or `skipped`. A later `ok` does not clear it: a
   server MUST keep `lastError` until a later `error` or `skipped` firing replaces it, so the
   registrant can see when and how the target last failed.
 * `consecutiveFailures` (integer): the number of firings that ended `error` since the latest `ok`.
@@ -654,7 +655,9 @@ carries neither.
 NOT change any of these members, since a change would tell the registrant that a topic it may not
 read had an event. Nor does an event the server drops before taking a firing for it, such as one
 inside a minimum interval between deliveries, change them. When firings of one registration
-overlap, a server MUST NOT let the outcome of one replace the outcome of a firing it took later.
+overlap, a server SHOULD NOT let the outcome of one replace the outcome of a firing it took later.
+A server that shares registrations across nodes and writes nothing for an `ok` that follows an
+`ok` cannot always tell; the next firing's outcome corrects the members.
 
 **Read-only.** Only the server writes these members. A create request carrying one is refused like
 any member the request does not define ({{registrations}}), and no request sets them.
