@@ -131,7 +131,8 @@ value. A `GET` serves metadata only. A reference created this way MUST be born w
 owner-only `$policy` established in its creating write, so it is never world-readable for an instant.
 
 **Failure.** When the backend cannot be reached, the server MUST refuse with `503` (`restact_code`
-`unavailable`) and MUST NOT fall back to storing the value.
+`unavailable`, which the "Errors" section of {{RESTACT}} registers) and MUST NOT fall back to
+storing the value.
 
 **`null` members.** On a mount path the reserved members keep their rules: a server MUST refuse
 `"value": null` with `400` (`invalid-input`), `version` stays refused on every client write, `null`
@@ -214,7 +215,39 @@ scrub at all. A server SHOULD refuse to splice a value shorter than whatever flo
 protect, rather than send one it could not recover if echoed. Every call, including every refusal,
 SHOULD be audited by reference PATH — never by value, and never by value length.
 
+On a server that also advertises `llm-connector`, a mediated call through a connector that carries
+a `kind` ({{llm}}) is refused (`connector-kind-mismatch`), since a typed connector is reached only
+through its own interface.
+
 **Discovery.** A server supporting this profile MUST advertise `mediated-egress`.
+
+## Codes of the mediated call {#egress-codes}
+
+The codes a refusal of a mediated call carries, with the HTTP status class of each and the feature
+tokens that cover it (the "Extension specifications" section of {{RESTACT}}), are below. A code
+that `llm-connector` also covers is one a refusal of `complete` ({{llm}}) can carry.
+
+| Code | Status | Covered by | Meaning |
+|---|---|---|---|
+| `egress-denied` | 403 | `mediated-egress`, `llm-connector` | the principal may not use the connector: it is anonymous or holds a path-scoped sub-token, or it lacks `read` in the connector's own `$policy`. A connector that does not exist is refused the same way |
+| `egress-connector-ungoverned` | 403 | `mediated-egress`, `llm-connector` | the connector carries no `$policy` of its own, or its `write` or `delete` list is not exactly `["owner"]` |
+| `egress-not-allowed` | 403 | `mediated-egress`, `llm-connector` | the destination is outside what the operator's configuration admits, or the request path is outside the connector's `pathPrefixes` |
+| `egress-blocked-address` | 403 | `mediated-egress`, `llm-connector` | an address the destination's name resolves to is in a range no mediated call may reach |
+| `egress-connector-invalid` | 422 | `mediated-egress`, `llm-connector` | a connector member is absent or malformed, such as an address-literal `host` or a `tls` other than `"required"` |
+| `egress-bounds-exceeded` | 413 | `mediated-egress`, `llm-connector` | the request is over a byte or header bound |
+| `egress-redirect-refused` | 502 | `mediated-egress`, `llm-connector` | the destination answered with a redirect (`3xx`), which the server does not follow |
+| `egress-upstream-error` | 502 | `mediated-egress`, `llm-connector` | the destination could not be reached: name resolution, connection or TLS failed, or the wall-clock bound ran out |
+| `connector-birth-ungoverned` | 422 | `mediated-egress` | a write that creates an object under the prefix the server declares for connectors carries no `$policy` of its own, or one whose `write` or `delete` list is not exactly `["owner"]` |
+| `splice-slot-conflict` | 422 | `mediated-egress` | a caller header collides with a splice slot, or the caller's body occupies a body slot |
+| `splice-body-not-json` | 422 | `mediated-egress` | the connector declares body slots and the caller's body is not JSON |
+| `placeholder-in-caller-data` | 403 | `mediated-egress` | the literal `${secret:` appears in the caller's headers, body or request target |
+| `secret-not-declared` | 403 | `mediated-egress` | a placeholder names a reference that the connector does not declare in `secretRefs` |
+| `secret-not-bound` | 403 | `mediated-egress`, `llm-connector` | the reference's `connectors` member does not list the connector |
+| `secret-not-mount` | 403 | `mediated-egress`, `llm-connector` | the reference is not under the secrets mount |
+| `secret-denied` | 403 | `mediated-egress`, `llm-connector` | the principal may not read the reference |
+| `secret-too-short` | 403 | `mediated-egress`, `llm-connector` | a resolved value is shorter than the floor the server's scrub can protect |
+| `secret-unresolvable` | 503 | `mediated-egress`, `llm-connector` | a declared reference did not resolve |
+| `secret-not-utf8` | 422 | `mediated-egress`, `llm-connector` | a resolved value is not UTF-8 text, so it cannot be placed into a header or a JSON string unchanged. It stays unusable until its owner rewrites it |
 
 # Model Completion (OPTIONAL, feature `llm-connector`) {#llm}
 
@@ -449,7 +482,7 @@ The codes a refusal of `complete` carries, with the HTTP status class of each, a
 |---|---|---|
 | `forbidden` | 403 | the verb does not hold the `llm` capability |
 | `forbidden-side-effect` | 403 | a `function` called `complete` |
-| `connector-kind-mismatch` | 422 | the connector's `kind` is not `llm` |
+| `connector-kind-mismatch` | 422 | the connector's `kind` does not fit the call: a `complete` through a connector whose `kind` is not `llm`, or a mediated call through a connector that has a `kind` ({{mediated-egress}}) |
 | `llm-provider-unsupported` | 422 | the connector names a registered provider the server does not implement |
 | `llm-model-not-allowed` | 403 | the model is outside `models.allowed`, or none was named and the connector has no default |
 | `llm-request-too-large` | 413 | too many messages, or too many request bytes |
@@ -461,7 +494,7 @@ The codes a refusal of `complete` carries, with the HTTP status class of each, a
 | `llm-upstream-error` | 502 | the provider answered with an error |
 
 A refusal under a rule this section takes from {{mediated-egress}} (authorization, destination
-affinity, reach, or bounds) carries the code the server uses for that rule on a mediated call.
+affinity, reach, or bounds) carries that rule's code from the table of {{egress-codes}}.
 
 A server SHOULD audit every call as {{mediated-egress}} describes, adding the connector's kind and
 provider, the model, the metering tier, the token counts, and the reconciled figure with its
@@ -518,8 +551,8 @@ new registry.
 
 * In the "REST:ACT Feature Tokens" registry: `secrets-management` ({{secrets-mount}}),
   `mediated-egress` ({{mediated-egress}}) and `llm-connector` ({{llm}}).
-* In the "REST:ACT Error Codes" registry: the codes in the table of {{llm-discovery}}, except
-  `forbidden` and `forbidden-side-effect`, which {{RESTACT}} registers.
+* In the "REST:ACT Error Codes" registry: the codes in the tables of {{egress-codes}} and
+  {{llm-discovery}}, except `forbidden` and `forbidden-side-effect`, which {{RESTACT}} registers.
 * In the "REST:ACT Capability Interfaces" registry: `rest-act:plugin/llm` ({{llm}}).
 * A **"REST:ACT LLM Providers"** registry of the versioned wire-protocol identifiers an `llm`
   connector names in `provider` ({{llm}}), registration policy Specification Required {{RFC8126}};
