@@ -1399,7 +1399,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `unauthorized` | 401 | authentication required (or invalid credential) |
 | `unsupported-feature` | 501 | optional feature/level not supported |
 | `unsupported-consistency` | 501 | operation not admitted at the server's consistency level (e.g. `object-cas` under `atomic-invocation`) |
-| `conflict` | 409 | unresolved write conflict (transactional level) |
+| `conflict` | 409 | unresolved write conflict (transactional level), or another operator act in progress ({{admin-reset}}) |
 | `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed |
 | `object-too-large` | 413 | object data exceeds a per-object size/key cap |
 | `not-found` | 404 | no such verb, object, or operation, or an object the caller may not read ({{representations}}, {{non-reader}}). On a server that advertises `verb-not-deployed`, an invocation or composed call of a route that resolves to no verb is answered with that code instead ({{composition}}) |
@@ -1424,12 +1424,12 @@ act belongs to the operator, not to the product's users. A server that offers it
 
 * MUST admit it only for principals that a list of subject matchers ({{authz}}) in server
   configuration admits. A matcher that needs a resource, such as `owner` or `prop:`, admits no one
-  there;
+  there, and a server MAY refuse a list that holds one;
 * MUST refuse the anonymous principal with `401` on a server with any authentication configured, as
   for every mutation ({{authz}}), and MUST refuse a principal the list does not admit with `403`
   (`forbidden`);
-* MUST NOT admit a credential that carries less than its principal's full authority, such as the
-  path-scoped and delegated tokens of {{RESTACT-DELEGATION}};
+* MUST refuse with `403` a credential that carries less than its principal's full authority, such
+  as the path-scoped and delegated tokens of {{RESTACT-DELEGATION}};
 * MUST answer as if the act did not exist when it is not configured, and MUST NOT advertise the
   token then;
 * MUST refuse with `409` (`conflict`) a request that arrives while another reset, or another
@@ -1464,12 +1464,6 @@ with the same semantics.
 POST /admin/reset
 → 200 {"reset": true}
 ~~~
-
-The act removes every principal's resources although none of their policies admits it: it is the
-in-band form of discarding the server's storage. A deployment SHOULD admit only a dedicated
-operator subject, since every full credential issued for that subject carries the act. A list that
-admits `public` admits every caller of a server with no authentication configured, and every
-authenticated principal of a server with it.
 
 # Discovery {#discovery}
 
@@ -1681,6 +1675,15 @@ part of the trusted computing base and adopt defense in depth.
   an operator act that an extension defines at E1 changes an owner, and E4 lets that act withdraw
   a runs-as-owner opt-in ({{extensions}}). The extension that defines such an act says how the act
   avoids pushing authority, as the "Security Considerations" section of {{RESTACT-DELEGATION}} does.
+* **Operator reset.** The act of {{admin-reset}} removes every principal's resources although none
+  of their policies admits it: it is the in-band form of discarding the server's storage. A
+  deployment SHOULD admit only a dedicated operator subject, since every full credential issued for
+  that subject carries the act. A list that admits `public` admits every caller of a server with no
+  authentication configured, and every authenticated principal of a server with it. A narrowed
+  credential is refused because its bounds say nothing about an act that touches every resource. A
+  request that arrives during another operator act is refused rather than queued, so repeated
+  requests cannot stack destructive work. The act is not atomic: a write that races it can survive,
+  and a reset that fails partway leaves state partly discarded until it is repeated.
 
 
 * **CORS is not authorization.** Cross-Origin Resource Sharing ({{FETCH}}) decides only whether a
