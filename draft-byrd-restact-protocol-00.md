@@ -323,9 +323,9 @@ that feature's token:
 
 * the rules the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}} sets for a server that implements delegated tokens but does not
   advertise `delegated-tokens`;
-* the rule that a server that implements targeted invalidation but does not advertise
-  `targeted-invalidation` emits neither of the response header fields that feature defines, which
-  this section reserves (below).
+* the rule that a server that implements targeted invalidation or webhook verification but does
+  not advertise that feature's token (`targeted-invalidation` or `webhook-verification`) emits none
+  of the response header fields that feature defines, which this section reserves (below).
 
 A server that offers anything an extension defines, whether an endpoint, a verb, a capability
 function, a request parameter or member, a response member, a header field, an error code or a
@@ -408,6 +408,8 @@ extension that defines it, gives it:
 
 This document reserves the response header fields `Restact-Read-Set` and `Restact-Read-Set-Coarse`
 (the "The read set of an invocation" section of {{RESTACT-EVENTS}}). A server MUST NOT emit either unless it advertises `targeted-invalidation`.
+It also reserves the response header field `Restact-Webhook-Replay` (the "Replay" section of
+{{RESTACT-HTTP-VERBS}}). A server MUST NOT emit it unless it advertises `webhook-verification`.
 
 A server MUST NOT give a reserved name any other meaning, whether or not it advertises the
 extension that defines the name. This rule binds what the server itself does with the name.
