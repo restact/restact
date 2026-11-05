@@ -596,7 +596,9 @@ with a list body `{"subscriptions":[…]}`. Both collections follow these rules:
   route, not a verb definition: each firing resolves the route again and is authorized against the
   target's execute policy in force at that firing.
 * **A bound per principal.** A server SHOULD bound the number of registrations of each kind that
-  one principal holds, and refuses a create beyond the bound with `429` `quota`.
+  one principal holds, and refuses a create beyond the bound with `429` `quota`. That response
+  carries no `Retry-After`: the bound does not lapse with time, only when the principal deletes a
+  registration.
 * **Times.** Every time in a representation or a firing's input is an integer number of seconds
   since 1970-01-01T00:00:00Z, leap seconds not counted (Unix time).
 * **The representation.** Every registration's representation carries `id` (string), the last
