@@ -39,6 +39,10 @@ normative:
   JSON-SCHEMA-VALIDATION:
     title: "JSON Schema Validation: A Vocabulary for Structural Validation of JSON (draft 2020-12)"
     target: https://json-schema.org/draft/2020-12/json-schema-validation
+  MCP:
+    title: "Model Context Protocol Specification, Revision 2025-06-18"
+    date: 2025-06-18
+    target: https://modelcontextprotocol.io/specification/2025-06-18
 informative:
   RFC8126:
   RFC7519:
@@ -1352,8 +1356,7 @@ that has any authentication configured, the anonymous principal owns no operatio
   anonymous caller and run the verb synchronously, as a server without async support does, and it
   MUST NOT elect async on its own for that caller.
 * `GET` on an operation MUST return `404`, as for an id the caller does not own. A server that
-  offers the listing `GET /operations` (the `operations-listing` feature token) MUST return an
-  empty list.
+  offers the listing ({{operations-listing}}) MUST return an empty list.
 * `DELETE` on an operation MUST be refused with `401`, as an anonymous caller's other owner-gated
   mutations are ({{authz}}). The server MUST refuse before it looks the id up, so the answer is the
   same for an existing id and an invented one. For this caller the `401` takes the place of the
@@ -1366,6 +1369,34 @@ anonymous principal owns the operations it starts, as above.
 **Retention.** Completed operations are retained for a bounded, server-defined window and MAY be
 evicted; an evicted id reads as `404`. A server SHOULD retain a completed operation long enough for
 the initiating client to retrieve its result at least once.
+
+## Listing operations (OPTIONAL, feature `operations-listing`) {#operations-listing}
+
+A server MAY let a client enumerate its own operations, so that a client that lost a `Location`
+can still find the result. A server that does so advertises the `operations-listing` token and
+answers `GET /operations` with `200` and a JSON object whose `operations` member is an array with
+one entry per operation the server retains for the caller. Each entry has the form of the operation
+resource and MUST also carry `name`: the string `operations/` followed by the operation id, so that
+the client can poll or cancel it at `/operations/{id}`. A server SHOULD list the entries oldest
+first, by when each operation started. An empty array means the caller has no retained operations.
+
+The listing is owner-scoped like the operation resource. It MUST contain only operations the caller
+started, and it MUST NOT reveal whether another principal has operations, how many, or their ids.
+On a server with any authentication configured, the anonymous principal's listing is empty, as
+{{operations}} requires: every unauthenticated caller shares that identity, so a listing
+of its operations would hand one unauthenticated caller another's results.
+
+The listing is not a read of an object path, so a credential that confines its bearer to part of
+the object tree, such as a path-scoped sub-token of {{RESTACT-DELEGATION}}, does not authorize it.
+A server MUST refuse such a request with `403` (`forbidden`).
+
+A server MAY paginate the listing as {{collections}} describes. A response that carries a
+`nextPageToken` holds part of the listing; one without it holds every operation the server retains
+for the caller. Pagination never widens the owner scoping.
+
+The token adds no member to the discovery document. A client MUST NOT rely on `GET /operations`
+unless the token is advertised; a server that does not advertise it answers that request as it
+answers any route it does not serve.
 
 # Errors {#errors}
 
@@ -1389,7 +1420,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `unauthorized` | 401 | authentication required (or invalid credential) |
 | `unsupported-feature` | 501 | optional feature/level not supported |
 | `unsupported-consistency` | 501 | operation not admitted at the server's consistency level (e.g. `object-cas` under `atomic-invocation`) |
-| `conflict` | 409 | unresolved write conflict (transactional level) |
+| `conflict` | 409 | unresolved write conflict (transactional level), or another operator act in progress ({{admin-reset}}) |
 | `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed |
 | `object-too-large` | 413 | object data exceeds a per-object size/key cap |
 | `not-found` | 404 | no such verb, object, or operation, or an object the caller may not read ({{representations}}, {{non-reader}}). On a server that advertises `verb-not-deployed`, an invocation or composed call of a route that resolves to no verb is answered with that code instead ({{composition}}) |
@@ -1405,6 +1436,55 @@ include an `errors` array whose entries carry a `source` object with `pointer` a
 members (the convention of {{JSONAPI}}). For gRPC interoperability a server MAY include a
 `restact_grpc_code` member carrying the `google.rpc.Code` name as a string (e.g.
 `RESOURCE_EXHAUSTED`).
+
+# Operator Reset (OPTIONAL, feature `admin-reset`) {#admin-reset}
+
+A server MAY let a configured operator return it, without a restart, to the state of a fresh start
+over empty storage. It advertises the `admin-reset` feature token when the act is available. The
+act belongs to the operator, not to the product's users. A server that offers it:
+
+* MUST admit it only for principals that a list of subject matchers ({{authz}}) in server
+  configuration admits. A matcher that needs a resource, such as `owner` or `prop:`, admits no one
+  there, and a server MAY refuse a list that holds one;
+* MUST refuse the anonymous principal with `401` on a server with any authentication configured, as
+  for every mutation ({{authz}}), and MUST refuse a principal the list does not admit with `403`
+  (`forbidden`);
+* MUST refuse with `403` a credential that carries less than its principal's full authority, such
+  as the path-scoped and delegated tokens of {{RESTACT-DELEGATION}};
+* MUST answer as if the act did not exist when it is not configured, and MUST NOT advertise the
+  token then;
+* MUST refuse with `409` (`conflict`) a request that arrives while another reset, or another
+  operator act that copies or replaces the server's stored state, is in progress. It does not queue
+  the request.
+
+**Effect.** The act discards every resource and record that clients created: deployed verbs and
+their code, object data, asynchronous operations ({{operations}}), idempotency records
+({{taxonomy}}), quota usage, and the state that extensions keep for clients, such as the
+registrations and retained events of {{RESTACT-EVENTS}}. The server then creates again what it
+creates at startup. The result is the state of a fresh start over empty storage under the same
+configuration. The act MUST NOT change that configuration, so discovery advertises the same
+features after a reset as before it.
+
+Some state outlives the act, so that a handle issued before it never names something created after
+it. An operation id issued after a reset MUST differ from every operation id issued before it. On a
+server that delivers events to clients, an event id issued after a reset MUST be greater than every
+id issued before it on the same topic, so that a client resuming a stream with its last id (the
+"Delivering events to clients (SSE)" section of {{RESTACT-EVENTS}}) receives the events published
+since the reset. A stream open at the reset MAY end.
+
+The act is not atomic. A server SHOULD let invocations already running finish before it discards
+state, and a write that races the act MAY survive it. A server that fails partway answers with a
+`5xx` problem and MAY leave state partly discarded; repeating the act completes it.
+
+A server that advertises the token MUST accept the act as a `POST` to `/admin/reset`, which needs no
+request content, and answers success with `200` and a JSON object whose `reset` member is `true`,
+once the startup state is in place. It MAY also offer the act through another operator interface
+with the same semantics.
+
+~~~
+POST /admin/reset
+→ 200 {"reset": true}
+~~~
 
 # Discovery {#discovery}
 
@@ -1467,6 +1547,68 @@ service-level manifest and the caller's verb listing (and MAY be cached, as abov
 ({{representations}}) is a convenience link map into each verb's **`meta`** ({{verb-properties}}),
 which is the per-verb authoritative record.
 
+# Model Context Protocol Facet (OPTIONAL, feature `mcp-facet`) {#mcp-facet}
+
+A server MAY expose its verbs and objects to Model Context Protocol {{MCP}} clients through a fixed
+set of tools. A server that does so advertises the `mcp-facet` feature token and serves the MCP
+Streamable HTTP transport at `/mcp`, on the same origin as the rest of its interface. It MUST NOT
+negotiate a revision earlier than the one {{MCP}} specifies, the first with structured tool results;
+which later revisions it offers is its choice. The token adds no member to the discovery document.
+The facet is another way to reach the interface this document defines, as the OpenAPI document of
+{{discovery}} is another way to describe it, and grants no authority of its own. While the facet is
+off, a server does not advertise the token and answers requests to `/mcp` as for a path it does not
+serve.
+
+**Requests.** The facet sends no server-initiated messages, so a server answers `GET /mcp` with
+`405`. A server MUST authenticate each `tools/call` request on its own, as it does an HTTP request
+({{authz}}), and run the call as the resulting principal; the anonymous principal is treated as on
+the HTTP interface. A server MUST NOT carry an authentication or authorization decision from one
+request to another, and SHOULD keep no session state between requests. Because the tool list does
+not depend on the caller, a server MAY answer `initialize` and `tools/list` without authenticating
+them. A server MUST refuse a call whose credential fails verification, with a tool error carrying a
+`401` problem or with an HTTP `401` response. It MUST refuse, for every tool, a credential that
+carries less than its principal's full authority, such as the path-scoped and delegated tokens of
+{{RESTACT-DELEGATION}}, with a tool error carrying a `403` problem.
+
+**Tools.** `tools/list` MUST return these four tools, the same for every caller and connection. Each
+tool's input schema admits only the members listed for it.
+
+* `invoke_verb` takes `route`, the route of one verb with every path segment concrete
+  (`<object path>:<verb>`, the object path empty for an unbound verb, never a `{id}` pattern), and
+  an optional object `input`. The server resolves the route as for an HTTP invocation
+  ({{resolution}}) and invokes a function as `GET` and an action as `POST` would, with `input` as
+  the verb's input.
+* `list_verbs` takes no arguments and returns `{"verbs": [...]}`: the `verbs` array of the caller's
+  discovery document ({{discovery}}).
+* `list_objects` takes an optional `prefix`, `pageSize` and `pageToken`. On a server that
+  advertises the `object-listing` feature it returns the object listing `GET /v1` would return the
+  caller, limited to objects whose path begins with `prefix`; a page MAY hold fewer entries than
+  `pageSize`, or none, while a `nextPageToken` remains. On a server that does not, it answers with
+  a tool error carrying a `501` (`unsupported-feature`) problem. (Informative: the listing is the
+  "Object collection listing" section of {{RESTACT-OBJECTS}}.)
+* `get_object` takes `path` and returns the object's stored representation ({{representations}}),
+  as a `GET` of its path served from storage would. It runs no verb. (Informative: an accessor verb
+  of {{RESTACT-OBJECTS}} is reached through `invoke_verb`.)
+
+A server MUST NOT list a tool per verb or per route. Further tools, such as tools that write object
+data or deploy verbs, and other MCP features such as resources and prompts, come only with a
+feature token of their own.
+
+**Parity.** Each tool's outcome MUST be that of the equivalent HTTP request made by the same
+principal: the same policies decide it and the same quotas are charged. A successful result whose
+content is JSON is returned as the tool's structured content where the negotiated revision admits
+that value there, and all other content as text. A refusal is a tool error (`isError` true) whose
+structured content is the Problem Details object ({{errors}}) that the HTTP request would have
+received. A server MAY refuse arguments that do not match a tool's input schema, with a tool error
+carrying a `400` (`invalid-input`) problem or with the JSON-RPC invalid-parameters error. A server
+MUST NOT rewrite a verb's output.
+
+**Origin.** A server MUST refuse with `403` (`forbidden`) a cross-origin `POST` to `/mcp`
+({{security}}) unless its origin is one the server names as allowed, or the server allows every
+origin and the request is one a browser sends only after a successful preflight. It SHOULD refuse
+any other cross-origin request to `/mcp` the same way, and SHOULD refuse a request whose `Host` it
+does not recognize.
+
 # Security Considerations {#security}
 
 REST:ACT servers execute untrusted, possibly malicious code on behalf of clients. The following
@@ -1516,6 +1658,14 @@ part of the trusted computing base and adopt defense in depth.
   names a route can still learn whether a verb is deployed there: `OPTIONS` answers without
   credentials, and an invocation is refused rather than answered as absent ({{resolution}}). A verb
   is protected by its policy, not by its name.
+* **Listing asynchronous operations.** The listing of {{operations-listing}} is owner-scoped like
+  each operation, so it reveals nothing about another principal's operations. On a server with no
+  authentication configured, every caller is the same anonymous principal, so the listing gives any
+  caller the result of every asynchronous invocation made there; without the listing, a caller
+  learns a result only by holding its unguessable id. A deployment that needs results kept apart
+  between callers configures authentication, and the anonymous principal's listing is then empty.
+  A credential confined to part of the object tree is refused the listing, since an operation has
+  no object path to confine it to.
 * **Memory-unsafe source languages.** Compiling C/C++ to WebAssembly does not confer memory safety
   within the verb's own linear memory; servers handling security-sensitive verbs SHOULD prefer
   memory-safe languages or additional analysis.
@@ -1548,6 +1698,15 @@ part of the trusted computing base and adopt defense in depth.
   an operator act that an extension defines at E1 changes an owner, and E4 lets that act withdraw
   a runs-as-owner opt-in ({{extensions}}). The extension that defines such an act says how the act
   avoids pushing authority, as the "Security Considerations" section of {{RESTACT-DELEGATION}} does.
+* **Operator reset.** The act of {{admin-reset}} removes every principal's resources although none
+  of their policies admits it: it is the in-band form of discarding the server's storage. A
+  deployment SHOULD admit only a dedicated operator subject, since every full credential issued for
+  that subject carries the act. A list that admits `public` admits every caller of a server with no
+  authentication configured, and every authenticated principal of a server with it. A narrowed
+  credential is refused because its bounds say nothing about an act that touches every resource. A
+  request that arrives during another operator act is refused rather than queued, so repeated
+  requests cannot stack destructive work. The act is not atomic: a write that races it can survive,
+  and a reset that fails partway leaves state partly discarded until it is repeated.
 
 
 * **CORS is not authorization.** Cross-Origin Resource Sharing ({{FETCH}}) decides only whether a
@@ -1593,6 +1752,14 @@ part of the trusted computing base and adopt defense in depth.
   value with a comma anywhere, or a value without a `/`) MUST be handled as script-capable and not
   `text/html`, so the server fails closed: a browser or an intermediary may read a type in it that
   the server did not.
+* **The MCP facet.** The facet of {{mcp-facet}} authenticates every call on its own and carries no
+  decision from one request to the next, so a credential that stops verifying stops working at the
+  next call. Without its origin rule, any web page a user opens could call tools on a server that
+  admits callers without a credential, such as one on the user's own machine. Verb output, object
+  values and the descriptors `list_verbs` returns are written by other principals, possibly by an
+  attacker who uploaded a verb, and can carry text aimed at a model. A fixed tool list keeps that
+  text out of tool names and descriptions, which a client shows its model as instructions; a tool
+  per verb or route would put it there. A client SHOULD treat every tool result as untrusted data.
 
 Authentication and authorization are as described in {{authz}}; transport MUST be protected with
 TLS.
