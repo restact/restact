@@ -244,6 +244,7 @@ Demos in the restactd repository:
 | [`draft-byrd-restact-objects-00.md`](draft-byrd-restact-objects-00.md) | Normative, optional extension | This repository |
 | [`draft-byrd-restact-events-00.md`](draft-byrd-restact-events-00.md) | Normative, optional extension | This repository |
 | [`draft-byrd-restact-delegation-00.md`](draft-byrd-restact-delegation-00.md) | Normative, optional extension | This repository |
+| [`draft-byrd-restact-http-verbs-00.md`](draft-byrd-restact-http-verbs-00.md) | Normative, optional extension | This repository |
 | [`registries/`](registries/) | Normative initial contents | This repository |
 | [`concepts.md`](concepts.md) | Explanatory | This repository |
 | WIT package `rest-act:plugin@0.1.0` | Normative (draft appendix) | [`wit/`](https://github.com/stackumi/restactd/tree/main/wit) in restactd |
@@ -259,9 +260,9 @@ The registries' registration policy is in [`registries/README.md`](registries/RE
 A draft cites a section of another draft by its heading, never by its number, in the form
 `the "<Heading>" section of {{TAG}}`. `TAG` is the reference that the citing draft declares for
 the other document: `RESTACT` for the core protocol draft, `RESTACT-PRESENTATION` for REST:ACT
-Presentation Verbs, and `RESTACT-OBJECTS`, `RESTACT-EVENTS`, `RESTACT-DELEGATION` and
-`RESTACT-CONNECTORS` for the Objects and Data, Events, Identity and Delegation, and Connectors
-extensions. A draft cites one of its own sections by its anchor, `{{anchor}}`. The core protocol
+Presentation Verbs, and `RESTACT-OBJECTS`, `RESTACT-EVENTS`, `RESTACT-DELEGATION`,
+`RESTACT-CONNECTORS` and `RESTACT-HTTP-VERBS` for the Objects and Data, Events, Identity and
+Delegation, Connectors, and HTTP Verbs extensions. A draft cites one of its own sections by its anchor, `{{anchor}}`. The core protocol
 draft and the extensions taken out of it keep their explicit anchors unique among themselves, so a
 section that moves from one to another keeps its anchor; only the anchors of the standard sections
 every draft carries (introduction, terminology, security, IANA) repeat. The core cites an extension

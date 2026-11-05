@@ -136,6 +136,16 @@ informative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-delegation-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-delegation-00.md
+  RESTACT-HTTP-VERBS:
+    title: "REST:ACT HTTP Verbs"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-http-verbs-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-http-verbs-00.md
 
 --- abstract
 
@@ -424,7 +434,10 @@ subscriptions, schedules and targeted invalidation; its feature tokens include `
 Identity and Delegation {{RESTACT-DELEGATION}} defines operator ownership recovery, path-scoped
 sub-tokens, delegated tokens, client actors and object provenance; its feature tokens include
 `admin-reown`, `path-scoped-tokens`, `delegated-tokens`, `delegated-client-actors`,
-`identity-actor` and `object-provenance`.
+`identity-actor` and `object-provenance`. REST:ACT HTTP Verbs {{RESTACT-HTTP-VERBS}} defines verbs
+that read declared request header fields and set their own response status, header fields and
+content type, and webhook verification, advertised by the `verb-http-handler` and
+`webhook-verification` feature tokens.
 
 # Addressing {#addressing}
 
