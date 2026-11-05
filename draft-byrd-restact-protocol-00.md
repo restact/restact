@@ -1412,6 +1412,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `quota` | 429 | per-tenant quota or rate exceeded |
 | `memory-limit` | 507 | memory limit exceeded |
 | `composition-cycle` | 508 | composition cycle or depth limit |
+| `application-error` | none | a registration's target failed in a way that arose in the verb and that no registered code names, such as an error code of the verb's own choosing. It appears only in a firing outcome (the "Firing outcomes (OPTIONAL, feature `registration-outcomes`)" section of {{RESTACT-EVENTS}}), never as the code of a response |
 | `disallowed-import` | 403 | module imports a forbidden capability |
 | `not-declared` | 403 | undeclared composition target |
 | `forbidden` | 403 | caller not authorized for the action |
