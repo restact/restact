@@ -779,7 +779,8 @@ declares the source language:
   WebAssembly component subject to the same capability confinement and limits, and the source
   representation is retained for `GET …:verb/code`.
 
-If the server does not support the supplied language it MUST return `415`. On `GET …:verb/code`,
+If the server does not support the supplied language it MUST return `415` (`unsupported-language`).
+On `GET …:verb/code`,
 the server selects the representation by `Accept` (for a source-only language, the source
 representation is the one available).
 
@@ -1339,7 +1340,7 @@ and runs the verb synchronously.
 (boolean); while running, `done` is false; on completion `done` is true with either a `result` or an
 `error` (Problem Details, {{errors}}), plus OPTIONAL `metadata`. A client polls with `GET`. `DELETE`
 requests **best-effort cancellation** and returns `200`; a cancelled operation completes `done` with
-an `error`.
+an `error` whose `restact_code` is `cancelled`.
 
 **Access scoping.** An operation is **owner-scoped**: only the principal that started it may poll or
 cancel it. Any other principal — and a non-existent or expired id — MUST receive `404` (absent-
@@ -1422,16 +1423,26 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `unsupported-consistency` | 501 | operation not admitted at the server's consistency level (e.g. `object-cas` under `atomic-invocation`) |
 | `conflict` | 409 | unresolved write conflict (transactional level), or another operator act in progress ({{admin-reset}}) |
 | `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed |
-| `object-too-large` | 413 | object data exceeds a per-object size/key cap |
+| `object-too-large` | 413 | object data exceeds a per-object size/key cap, or the objects one invocation writes exceed a per-invocation cap |
+| `payload-too-large` | 413 | the request content exceeds a server size cap |
 | `not-found` | 404 | no such verb, object, or operation, or an object the caller may not read ({{representations}}, {{non-reader}}). On a server that advertises `verb-not-deployed`, an invocation or composed call of a route that resolves to no verb is answered with that code instead ({{composition}}) |
 | `verb-not-deployed` | 404 | the invoked route, or a composed call's target, resolves to no verb definition ({{resolution}}); no verb ran for that route. Answered only by a server that advertises the `verb-not-deployed` feature, and never passed up from a verb that ran ({{composition}}) |
 | `method-not-allowed` | 405 | the method does not match the verb kind, or is unsupported on a bare object |
 | `invalid-component` | 400 | the uploaded bytes are not a valid Wasm component |
 | `verb-unlinkable` | 500 | a stored verb no longer links against the host; the host never ran it |
+| `internal` | 500 | the server failed in a way the request did not cause |
+| `unavailable` | 503 | the server cannot serve the request now, because a store or backend failed or a server-wide capacity is full; a later retry may succeed |
 | `invalid-source` | 422 | source rejected by the runtime (parse/validation) |
+| `unsupported-language` | 415 | the server does not support the source language of uploaded verb code ({{languages}}) |
 | `invalid-input` | 400/422 | malformed or rejected input |
+| `cancelled` | none | the operation ended because a client cancelled it ({{operations}}). It appears only as the code of an operation's `error`, never as the code of a response |
 
-Additional values MAY be registered ({{iana}}). For multi-field validation failures, a response MAY
+Additional values MAY be registered ({{iana}}). A server MUST NOT answer with an unregistered
+`restact_code` for a condition that a registered code names. A code that an extension defines names
+its condition only on a server that advertises the feature token covering it ({{extensions}}). A
+client that does not recognize a `restact_code` SHOULD act on the HTTP status alone.
+
+For multi-field validation failures, a response MAY
 include an `errors` array whose entries carry a `source` object with `pointer` and/or `parameter`
 members (the convention of {{JSONAPI}}). For gRPC interoperability a server MAY include a
 `restact_grpc_code` member carrying the `google.rpc.Code` name as a string (e.g.
@@ -1788,7 +1799,9 @@ This document requests the following registrations (details to be completed in a
 * A **"REST:ACT Error Codes"** registry for the `restact_code` tokens ({{errors}}), registration
   policy Specification Required, seeded with the values in the {{errors}} table (including
   `forbidden-side-effect`, `invalid-call-graph`, and the `invalid-input`/`unsupported-feature`
-  conditions).
+  conditions). Each entry gives the code's HTTP status, or none for a code that appears only in an
+  operation's `error` (`cancelled`). An extension specification registers the codes it defines
+  ({{extensions}}).
 * The reserved object paths `tokens/sub`, `tokens/grants` (and everything beneath it) and
   `tokens/exchange` under `/v1/`, and the reserved `aud` value `restact-delegated` ({{extensions}}).
 
