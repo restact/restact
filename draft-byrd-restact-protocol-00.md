@@ -40,8 +40,9 @@ normative:
     title: "JSON Schema Validation: A Vocabulary for Structural Validation of JSON (draft 2020-12)"
     target: https://json-schema.org/draft/2020-12/json-schema-validation
   MCP:
-    title: "Model Context Protocol Specification"
-    target: https://modelcontextprotocol.io/specification
+    title: "Model Context Protocol Specification, Revision 2025-06-18"
+    date: 2025-06-18
+    target: https://modelcontextprotocol.io/specification/2025-06-18
 informative:
   RFC8126:
   RFC7519:
@@ -1530,11 +1531,13 @@ which is the per-verb authoritative record.
 
 A server MAY expose its verbs and objects to Model Context Protocol {{MCP}} clients through a fixed
 set of tools. A server that does so advertises the `mcp-facet` feature token and serves the MCP
-Streamable HTTP transport at `/mcp`, on the same origin as the rest of its interface. It chooses the
-protocol revisions it negotiates. The token adds no member to the discovery document. The facet is
-another way to reach the interface this document defines, as the OpenAPI document of {{discovery}}
-is another way to describe it, and grants no authority of its own. While the facet is off, a server
-does not advertise the token and answers requests to `/mcp` as for a path it does not serve.
+Streamable HTTP transport at `/mcp`, on the same origin as the rest of its interface. It MUST NOT
+negotiate a revision earlier than the one {{MCP}} specifies, the first with structured tool results;
+which later revisions it offers is its choice. The token adds no member to the discovery document.
+The facet is another way to reach the interface this document defines, as the OpenAPI document of
+{{discovery}} is another way to describe it, and grants no authority of its own. While the facet is
+off, a server does not advertise the token and answers requests to `/mcp` as for a path it does not
+serve.
 
 **Requests.** The facet sends no server-initiated messages, so a server answers `GET /mcp` with
 `405`. A server MUST authenticate each `tools/call` request on its own, as it does an HTTP request
@@ -1557,12 +1560,15 @@ tool's input schema admits only the members listed for it.
   the verb's input.
 * `list_verbs` takes no arguments and returns `{"verbs": [...]}`: the `verbs` array of the caller's
   discovery document ({{discovery}}).
-* `list_objects` takes an optional `prefix`, `pageSize` and `pageToken`, and returns the object
-  listing (the "Object collection listing" section of {{RESTACT-OBJECTS}}) for the caller, limited
-  to objects whose path begins with `prefix`. A page MAY hold fewer entries than `pageSize`, or
-  none, while a `nextPageToken` remains.
-* `get_object` takes `path` and returns the object's representation ({{representations}}), as `GET`
-  on that object's path would.
+* `list_objects` takes an optional `prefix`, `pageSize` and `pageToken`. On a server that
+  advertises the `object-listing` feature it returns the object listing `GET /v1` would return the
+  caller, limited to objects whose path begins with `prefix`; a page MAY hold fewer entries than
+  `pageSize`, or none, while a `nextPageToken` remains. On a server that does not, it answers with
+  a tool error carrying a `501` (`unsupported-feature`) problem. (Informative: the listing is the
+  "Object collection listing" section of {{RESTACT-OBJECTS}}.)
+* `get_object` takes `path` and returns the object's stored representation ({{representations}}),
+  as a `GET` of its path served from storage would. It runs no verb. (Informative: an accessor verb
+  of {{RESTACT-OBJECTS}} is reached through `invoke_verb`.)
 
 A server MUST NOT list a tool per verb or per route. Further tools, such as tools that write object
 data or deploy verbs, and other MCP features such as resources and prompts, come only with a
@@ -1570,21 +1576,18 @@ feature token of their own.
 
 **Parity.** Each tool's outcome MUST be that of the equivalent HTTP request made by the same
 principal: the same policies decide it and the same quotas are charged. A successful result whose
-content is JSON is returned as the tool's structured content, and other content as text. A refusal
-is a tool error (`isError` true) whose structured content is the Problem Details object ({{errors}})
-that the HTTP request would have received. Arguments that do not match a tool's input schema are
-refused with a tool error carrying a `400` (`invalid-input`) problem, or with the JSON-RPC
-invalid-parameters error. A server MUST NOT rewrite a verb's output.
+content is JSON is returned as the tool's structured content where the negotiated revision admits
+that value there, and all other content as text. A refusal is a tool error (`isError` true) whose
+structured content is the Problem Details object ({{errors}}) that the HTTP request would have
+received. A server MAY refuse arguments that do not match a tool's input schema, with a tool error
+carrying a `400` (`invalid-input`) problem or with the JSON-RPC invalid-parameters error. A server
+MUST NOT rewrite a verb's output.
 
-**Origin.** A server MUST refuse with `403` a cross-origin request ({{security}}) to `/mcp`, whatever
-its method, unless its origin is one the server names as allowed, and SHOULD refuse a request whose
-`Host` it does not recognize. Otherwise any web page a user opens could call tools on a server that
-admits callers without a credential, such as one on the user's own machine.
-
-Verb output, object values, and the descriptors `list_verbs` returns are written by other
-principals, possibly by an attacker who uploaded a verb, and can carry text aimed at a model. The
-fixed tool list keeps that text out of tool names and descriptions. A client SHOULD treat every tool
-result as untrusted data.
+**Origin.** A server MUST refuse with `403` (`forbidden`) a cross-origin `POST` to `/mcp`
+({{security}}) unless its origin is one the server names as allowed, or the server allows every
+origin and the request is one a browser sends only after a successful preflight. It SHOULD refuse
+any other cross-origin request to `/mcp` the same way, and SHOULD refuse a request whose `Host` it
+does not recognize.
 
 # Security Considerations {#security}
 
@@ -1712,6 +1715,14 @@ part of the trusted computing base and adopt defense in depth.
   evidence that a request is same-origin. Comparing the origin with the request's authority is
   meaningful only for a name the server recognizes as its own, so a server SHOULD also refuse a
   request whose `Host` it does not recognize, as a page reached through DNS rebinding presents one.
+* **The MCP facet.** The facet of {{mcp-facet}} authenticates every call on its own and carries no
+  decision from one request to the next, so a credential that stops verifying stops working at the
+  next call. Without its origin rule, any web page a user opens could call tools on a server that
+  admits callers without a credential, such as one on the user's own machine. Verb output, object
+  values and the descriptors `list_verbs` returns are written by other principals, possibly by an
+  attacker who uploaded a verb, and can carry text aimed at a model. A fixed tool list keeps that
+  text out of tool names and descriptions, which a client shows its model as instructions; a tool
+  per verb or route would put it there. A client SHOULD treat every tool result as untrusted data.
 
 Authentication and authorization are as described in {{authz}}; transport MUST be protected with
 TLS.
