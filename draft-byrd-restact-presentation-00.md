@@ -87,8 +87,8 @@ A **presentation verb** (informally a *view verb*) is an ordinary REST:ACT verb 
    exactly like [examples/render-html](https://github.com/stackumi/restactd/tree/main/examples/render-html).
 
 Nothing else is special. A view verb links against only the already-frozen `object` (+ `log`)
-interfaces; `wit/world.wit` is unchanged. It runs under the same sandbox, fuel/epoch/memory limits,
-and run-as-caller identity as any verb, so a view sees only what the caller may read.
+interfaces; `wit/world.wit` is unchanged. It runs under the same sandbox, resource limits and
+run-as-caller identity as any verb, so a view sees only what the caller may read.
 
 Naming convention (non-normative, but used by the reference implementations):
 

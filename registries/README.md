@@ -1,9 +1,14 @@
 # REST:ACT registries
 
 The IANA-style registries requested in the IANA Considerations of the protocol draft
-([`../draft-byrd-restact-protocol-00.md`](../draft-byrd-restact-protocol-00.md) §IANA) and of REST:ACT
+([`../draft-byrd-restact-protocol-00.md`](../draft-byrd-restact-protocol-00.md) §IANA Considerations) and of REST:ACT
 Presentation Verbs ([`../draft-byrd-restact-presentation-00.md`](../draft-byrd-restact-presentation-00.md)
-§IANA Considerations), which requests the UI Catalog Node Types registry. They are maintained here
+§IANA Considerations), which requests the UI Catalog Node Types registry, and of REST:ACT Connectors
+([`../draft-byrd-restact-connectors-00.md`](../draft-byrd-restact-connectors-00.md) §IANA
+Considerations), which requests the LLM Providers registry. REST:ACT Objects and Data
+([`../draft-byrd-restact-objects-00.md`](../draft-byrd-restact-objects-00.md) §IANA Considerations)
+requests no registry of its own and registers its values in these, as does REST:ACT Events
+([`../draft-byrd-restact-events-00.md`](../draft-byrd-restact-events-00.md) §IANA Considerations). They are maintained here
 in the repository ahead of any formal IANA action; on publication these tables become the initial
 contents of the corresponding IANA registries.
 
@@ -13,8 +18,8 @@ contents of the corresponding IANA registries.
 | REST:ACT Capability Interfaces | [`capability-interfaces.md`](capability-interfaces.md) | draft §Capability Model; `x-restact-verb.capabilities.interfaces`; the frozen `wit/world.wit` |
 | REST:ACT Source Languages | [`source-languages.md`](source-languages.md) | draft §Verb code; `x-restact-verb.sourceMediaType` |
 | REST:ACT UI Catalog Node Types | [`ui-catalog-nodes.md`](ui-catalog-nodes.md) | [`../draft-byrd-restact-presentation-00.md`](../draft-byrd-restact-presentation-00.md); `application/vnd.restact.ui+json` documents |
-| REST:ACT LLM Providers | [`llm-providers.md`](llm-providers.md) | [ADR-0095](https://github.com/stackumi/restactd/blob/main/spec/decisions/0095-typed-connectors-llm.md); a `kind:"llm"` connector object's `provider` member |
-| REST:ACT Feature Tokens | [`feature-tokens.md`](feature-tokens.md) | draft §Conformance, §Discovery; `service.features`; the `featureToken` enum in [`openapi/x-restact-extension.schema.json`](https://github.com/stackumi/restactd/blob/main/openapi/x-restact-extension.schema.json) |
+| REST:ACT LLM Providers | [`llm-providers.md`](llm-providers.md) | [draft-byrd-restact-connectors-00](../draft-byrd-restact-connectors-00.md) §IANA Considerations; [ADR-0095](https://github.com/stackumi/restactd/blob/main/spec/decisions/0095-typed-connectors-llm.md); a `kind:"llm"` connector object's `provider` member |
+| REST:ACT Feature Tokens | [`feature-tokens.md`](feature-tokens.md) | draft §Conformance and Feature Discovery, §Discovery; `service.features`; the `featureToken` enum in [`openapi/x-restact-extension.schema.json`](https://github.com/stackumi/restactd/blob/main/openapi/x-restact-extension.schema.json) |
 
 ## Registration policy
 
@@ -30,3 +35,23 @@ by a specification but not in service (a planned interface, a deferred language,
 token). On publication the surviving entries become the initial IANA registry contents. User-defined names
 outside a registry are permitted where the spec allows them, but MUST NOT reuse a registered name
 for a different purpose.
+
+## The Reference cell
+
+Where a registry table has a Reference column, its cell names the document that defines the entry
+first. An entry that the core protocol draft defines is cited as `draft §<Heading>`. An entry that
+another draft defines links that draft under its docname, as in
+`[draft-byrd-restact-presentation-00](../draft-byrd-restact-presentation-00.md) §IANA Considerations`,
+or links the draft alone where no one section defines the entry. `<Heading>` is the heading of the
+defining section, written in full or shortened to the heading without a trailing parenthetical, or
+to the text before its first colon or comma. For example, `draft §Verb code` cites the section
+"Verb code: source and executable", and `draft §Deployment history and rollback` cites "Deployment
+history and rollback (OPTIONAL, feature `verb-history`)". Two sections of one document are written
+`draft §A, §B`. Any ADR that records the decision behind the entry follows, after a semicolon.
+A row whose defining section is not written yet cites `none yet (stackumi/restact#<issue>)` in its
+place, naming the issue that tracks the section.
+
+A registry that the core protocol draft defines also holds the entries that extensions register
+into it, so one table lists every value, whichever document defines it.
+`.github/scripts/check-xrefs.py` resolves each `§` citation against the drafts' headings. It
+fails when one matches no heading or more than one, or when a Reference cell cites no draft section.
