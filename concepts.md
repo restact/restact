@@ -1,8 +1,9 @@
 # REST:ACT — Conceptual Model
 
 This document is the canonical, implementation-facing description of the REST:ACT protocol's
-ideas. The normative wire format lives in the Internet-Draft ([`draft-byrd-restact-protocol-00.md`](draft-byrd-restact-protocol-00.md)); this file
-explains *why* the protocol is shaped the way it is. Decisions marked **[ADR-NNNN]** have a
+ideas. The normative text is in the Internet-Drafts: the core protocol
+([`draft-byrd-restact-protocol-00.md`](draft-byrd-restact-protocol-00.md)) and the drafts that
+extend it, listed in the [README](README.md#specification-documents). This file explains *why* the protocol is shaped the way it is. Decisions marked **[ADR-NNNN]** have a
 record in the ADRs in [`stackumi/restactd`](https://github.com/stackumi/restactd/tree/main/spec/decisions).
 
 > **Design north star.** A *small normative grammar* + *layered conventions*. The core protocol
@@ -118,7 +119,8 @@ header naming where it is defined.
 ### The grammar is recursive
 `:verb` and `/<property>` **compose** with no new syntax — a verb is an object, its properties
 are objects, and so on. One parse rule (`segment = name [":" verb] / ":" verb`, never empty,
-applied left-to-right) generates the whole space:
+applied left-to-right) can spell paths of any depth, but the core gives meaning only down to
+`/obj:verb/<property>`. An extension could define deeper forms such as these (none does today):
 
 ```
 /fido:bark/code:compile     invoke `compile` on bark's code
@@ -127,8 +129,9 @@ applied left-to-right) generates the whole space:
 /fido:bark/meta:seal        mark the verb final / non-overridable
 ```
 
-These deeper forms are **optional conventions** a host MAY support and advertise; the core only
-defines the recursive grammar. Simple cases never go past `/obj:verb`.
+These deeper forms are an **extension point**: the core addresses paths down to
+`/obj:verb/<property>`, and a host MAY serve a deeper form only where an extension it advertises
+defines one. Simple cases never go past `/obj:verb`.
 
 ### Relationship to Google AIP-136
 The `:verb` convention is adopted **verbatim from Google AIP-136** (custom methods): the colon,
@@ -306,8 +309,8 @@ Host-mediated, deny-by-default:
 2. **Authority attenuates, never escalates** — the callee runs with a subset of the caller's
    authority (consistent with runs-as-caller), except for the gated `runs-as-owner` switch (§7),
    under which an opted-in callee runs with its owner's attenuated authority.
-3. **One shared budget for the whole call tree** — sub-invocations debit a single pool (the
-   primary denial-of-wallet defense for chains).
+3. **One shared budget for the whole call tree** — sub-invocations share one deadline and, where
+   the server meters compute, debit a single pool (the primary denial-of-wallet defense for chains).
 4. **Limits** — max depth, max fan-out, host-side cycle detection.
 5. **Side-effect rule (OData)** — functions chain freely; actions chain only when declared.
 6. **Cross-server composition = REST:ACT calling REST:ACT over HTTP** (the protocol is recursive)
@@ -461,3 +464,12 @@ compatibility; HAL's `_links` is the outlier). **User data MUST NOT use `$`-pref
 
 Net effect: this covers optimistic concurrency, pagination, partial responses, and HATEOAS
 links, all in scope for the Internet-Draft.
+
+**In short.** REST:ACT is a compatible extension of the Google API Design Guide: its
+object/collection model follows AIP-122; its data-method semantics follow the standard methods; its
+verb invocation adopts AIP-136 custom methods, extending them by treating the colon-verb as a
+traversable object rather than a terminal token (AIP-136 is silent on what follows a custom method,
+so this is a non-conflicting superset). Pagination (AIP-158), filtering (AIP-160), field masks
+(AIP-161), and operations (AIP-151) are adopted as the drafts describe them. From JSON:API, REST:ACT
+borrows the optional relationship/HATEOAS representation and the `source.pointer` error convention.
+REST:ACT does not adopt JSON:API as its native representation, nor gRPC-style status objects.
