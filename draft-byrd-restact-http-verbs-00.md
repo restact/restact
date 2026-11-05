@@ -497,7 +497,7 @@ is the list of origins, which is empty unless the operator fills it.
 
 Test vectors. The request's origin is `https://h.example`, and the grant "listed" is
 `listed-origins` with `https://partner.example` on the operator's list. The last vector passes the
-origin check of {{WHATWG-URL}}, which reads `\` as `/`, while other URL parsers send it to
+origin check of {{WHATWG-URL}}, which reads `\` as `/`, while some other URL parsers send it to
 `evil.example`:
 
 | Location | Grant | Result |
