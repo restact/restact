@@ -215,17 +215,19 @@ scrub at all. A server SHOULD refuse to splice a value shorter than whatever flo
 protect, rather than send one it could not recover if echoed. Every call, including every refusal,
 SHOULD be audited by reference PATH — never by value, and never by value length.
 
-On a server that also advertises `llm-connector`, a mediated call through a connector that carries
-a `kind` ({{llm}}) is refused (`connector-kind-mismatch`), since a typed connector is reached only
-through its own interface.
+On a server that also advertises `llm-connector`, a mediated call through a typed connector, one
+whose `kind` is `llm` ({{llm}}), is refused (`connector-kind-mismatch`): a typed connector is
+reached only through its own interface.
 
 **Discovery.** A server supporting this profile MUST advertise `mediated-egress`.
 
 ## Codes of the mediated call {#egress-codes}
 
-The codes a refusal of a mediated call carries, with the HTTP status class of each and the feature
-tokens that cover it (the "Extension specifications" section of {{RESTACT}}), are below. A code
-that `llm-connector` also covers is one a refusal of `complete` ({{llm}}) can carry.
+The codes that the refusals of {{mediated-egress}} carry, with the HTTP status class of each and the
+feature tokens that cover it (the "Extension specifications" section of {{RESTACT}}), are below.
+Each refuses a mediated call, except `connector-birth-ungoverned`, which refuses a creating write. A
+code that `llm-connector` also covers is one a refusal of `complete` ({{llm}}) can carry. A mediated
+call through a typed connector carries `connector-kind-mismatch` ({{llm-discovery}}).
 
 | Code | Status | Covered by | Meaning |
 |---|---|---|---|
@@ -233,7 +235,7 @@ that `llm-connector` also covers is one a refusal of `complete` ({{llm}}) can ca
 | `egress-connector-ungoverned` | 403 | `mediated-egress`, `llm-connector` | the connector carries no `$policy` of its own, or its `write` or `delete` list is not exactly `["owner"]` |
 | `egress-not-allowed` | 403 | `mediated-egress`, `llm-connector` | the destination is outside what the operator's configuration admits, or the request path is outside the connector's `pathPrefixes` |
 | `egress-blocked-address` | 403 | `mediated-egress`, `llm-connector` | an address the destination's name resolves to is in a range no mediated call may reach |
-| `egress-connector-invalid` | 422 | `mediated-egress`, `llm-connector` | a connector member is absent or malformed, such as an address-literal `host` or a `tls` other than `"required"` |
+| `egress-connector-invalid` | 422 | `mediated-egress`, `llm-connector` | the call names a connector path that is not an object path, or a connector member is absent or malformed, such as an address-literal `host` or a `tls` other than `"required"` |
 | `egress-bounds-exceeded` | 413 | `mediated-egress`, `llm-connector` | the request is over a byte or header bound |
 | `egress-redirect-refused` | 502 | `mediated-egress`, `llm-connector` | the destination answered with a redirect (`3xx`), which the server does not follow |
 | `egress-upstream-error` | 502 | `mediated-egress`, `llm-connector` | the destination could not be reached: name resolution, connection or TLS failed, or the wall-clock bound ran out |
@@ -482,7 +484,7 @@ The codes a refusal of `complete` carries, with the HTTP status class of each, a
 |---|---|---|
 | `forbidden` | 403 | the verb does not hold the `llm` capability |
 | `forbidden-side-effect` | 403 | a `function` called `complete` |
-| `connector-kind-mismatch` | 422 | the connector's `kind` does not fit the call: a `complete` through a connector whose `kind` is not `llm`, or a mediated call through a connector that has a `kind` ({{mediated-egress}}) |
+| `connector-kind-mismatch` | 422 | the connector's `kind` does not fit the call: a `complete` through a connector whose `kind` is not `llm`, or a mediated call through a connector whose `kind` is `llm` ({{mediated-egress}}) |
 | `llm-provider-unsupported` | 422 | the connector names a registered provider the server does not implement |
 | `llm-model-not-allowed` | 403 | the model is outside `models.allowed`, or none was named and the connector has no default |
 | `llm-request-too-large` | 413 | too many messages, or too many request bytes |

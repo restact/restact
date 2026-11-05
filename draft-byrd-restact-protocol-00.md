@@ -780,9 +780,8 @@ declares the source language:
   representation is retained for `GET …:verb/code`.
 
 If the server does not support the supplied language it MUST return `415` (`unsupported-language`).
-On `GET …:verb/code`,
-the server selects the representation by `Accept` (for a source-only language, the source
-representation is the one available).
+On `GET …:verb/code`, the server selects the representation by `Accept` (for a source-only language,
+the source representation is the one available).
 
 For a **source-only (interpreted) language**, the component that actually runs is the server's shared
 runtime, whose imports are the union of capabilities any script might use — so a script's capability
@@ -1438,15 +1437,17 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `cancelled` | none | the operation ended because a client cancelled it ({{operations}}). It appears only as the code of an operation's `error`, never as the code of a response |
 
 Additional values MAY be registered ({{iana}}). A server MUST NOT answer with an unregistered
-`restact_code` for a condition that a registered code names. A code that an extension defines names
-its condition only on a server that advertises the feature token covering it ({{extensions}}). A
-client that does not recognize a `restact_code` SHOULD act on the HTTP status alone.
+`restact_code` for a condition that a registered code names. This rule binds the codes a server
+chooses. A code that a verb returns in its `invocation-error` is the verb's own, and a server MAY
+answer with it except where this document requires another ({{composition}}). A code that an
+extension defines names its condition only on a server that advertises a feature token that covers
+it ({{extensions}}). A client that does not recognize a `restact_code` SHOULD act on the HTTP status
+alone.
 
-For multi-field validation failures, a response MAY
-include an `errors` array whose entries carry a `source` object with `pointer` and/or `parameter`
-members (the convention of {{JSONAPI}}). For gRPC interoperability a server MAY include a
-`restact_grpc_code` member carrying the `google.rpc.Code` name as a string (e.g.
-`RESOURCE_EXHAUSTED`).
+For multi-field validation failures, a response MAY include an `errors` array whose entries carry a
+`source` object with `pointer` and/or `parameter` members (the convention of {{JSONAPI}}). For gRPC
+interoperability a server MAY include a `restact_grpc_code` member carrying the `google.rpc.Code`
+name as a string (e.g. `RESOURCE_EXHAUSTED`).
 
 # Operator Reset (OPTIONAL, feature `admin-reset`) {#admin-reset}
 
