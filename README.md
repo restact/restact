@@ -4,7 +4,8 @@ REST:ACT is an HTTP protocol for adding code to a server at runtime. A client up
 called a verb, to a path in the server's object tree, and clients call it with an ordinary
 request: `GET` for a verb without side effects, `POST` for one with them. The server runs each verb
 as a WebAssembly component that can reach only the host interfaces it imports. It runs with the
-caller's own permissions, under per-call limits on wall-clock time, compute and memory.
+caller's own permissions, under per-call limits on wall-clock time and memory, and usually on
+compute too.
 
 ```http
 PUT  /v1/notes/42                 the object's data
@@ -14,12 +15,13 @@ GET  /v1/notes/42:archive/meta    the verb's own metadata: kind, capabilities, l
 ```
 
 This repository is the specification. [`stackumi/restactd`](https://github.com/stackumi/restactd)
-is the reference server. The normative text is the Internet-Draft
-[`draft-byrd-restact-protocol-00.md`](draft-byrd-restact-protocol-00.md), and
-[`concepts.md`](concepts.md) explains the model in prose.
+is the reference server. The normative text is the core Internet-Draft
+[`draft-byrd-restact-protocol-00.md`](draft-byrd-restact-protocol-00.md) and the drafts that extend
+it ([Specification documents](#specification-documents)), and [`concepts.md`](concepts.md) explains
+the model in prose.
 
-The draft is written as an individual Internet-Draft, intended category Experimental, for the
-independent stream. It has not been submitted to the IETF yet, and it is not a standard.
+Each draft is written as an individual Internet-Draft, intended category Experimental, for the
+independent stream. None has been submitted to the IETF yet, and none is a standard.
 
 ## The problem
 
@@ -69,9 +71,11 @@ See the draft's section on execution identity.
 
 ### Limits and the shared budget
 
-A server enforces wall-clock, compute and memory limits on every call and reports a breach as
-`408`, `429` or `507` respectively. When verbs call other verbs, the declared call graph is checked, each callee
-gets at most the authority of its caller, and the whole call tree draws on one budget. Depth,
+A server enforces wall-clock and memory limits on every call, should also meter compute in a
+deterministic unit, and reports a breach of the wall-clock, compute or memory limit as `408`, `429`
+or `507`. When verbs call other verbs, the declared call graph is checked, each callee gets at most
+the authority of its caller, and the whole call tree draws on one deadline and, where compute is
+metered, one budget. Depth,
 fan-out and cycles are bounded (`508` for depth and cycles), and a function may not call an action
 (`403 forbidden-side-effect`), so a `GET` stays free of side effects. See the draft's sections on
 resource limits and composition.
@@ -188,7 +192,8 @@ surface and authority rules for that job. The draft allows such sandboxes as exe
 ships in-process and process isolation only. A function platform gives code outbound network
 access and any library. A verb gets no socket interface; with the optional `llm-connector` feature
 it can ask the server for one bounded model completion through an owner-governed connector, and
-its descriptor then reports `networkAccess: "outbound"`.
+its descriptor then reports `networkAccess: "outbound"`. That feature is specified in REST:ACT
+Connectors ([`draft-byrd-restact-connectors-00.md`](draft-byrd-restact-connectors-00.md)).
 
 ### Wasm platforms
 
@@ -235,6 +240,10 @@ Demos in the restactd repository:
 |---|---|---|
 | [`draft-byrd-restact-protocol-00.md`](draft-byrd-restact-protocol-00.md) | Normative | This repository |
 | [`draft-byrd-restact-presentation-00.md`](draft-byrd-restact-presentation-00.md) | Normative, optional extension | This repository |
+| [`draft-byrd-restact-connectors-00.md`](draft-byrd-restact-connectors-00.md) | Normative, optional extension | This repository |
+| [`draft-byrd-restact-objects-00.md`](draft-byrd-restact-objects-00.md) | Normative, optional extension | This repository |
+| [`draft-byrd-restact-events-00.md`](draft-byrd-restact-events-00.md) | Normative, optional extension | This repository |
+| [`draft-byrd-restact-delegation-00.md`](draft-byrd-restact-delegation-00.md) | Normative, optional extension | This repository |
 | [`registries/`](registries/) | Normative initial contents | This repository |
 | [`concepts.md`](concepts.md) | Explanatory | This repository |
 | WIT package `rest-act:plugin@0.1.0` | Normative (draft appendix) | [`wit/`](https://github.com/stackumi/restactd/tree/main/wit) in restactd |
@@ -244,6 +253,20 @@ Demos in the restactd repository:
 The registries' registration policy is in [`registries/README.md`](registries/README.md).
 
 <!-- TODO(stackumi/restactd#357): link the rendered draft -->
+
+### Cross-references
+
+A draft cites a section of another draft by its heading, never by its number, in the form
+`the "<Heading>" section of {{TAG}}`. `TAG` is the reference that the citing draft declares for
+the other document: `RESTACT` for the core protocol draft, `RESTACT-PRESENTATION` for REST:ACT
+Presentation Verbs, and `RESTACT-OBJECTS`, `RESTACT-EVENTS`, `RESTACT-DELEGATION` and
+`RESTACT-CONNECTORS` for the Objects and Data, Events, Identity and Delegation, and Connectors
+extensions. A draft cites one of its own sections by its anchor, `{{anchor}}`. The core protocol
+draft and the extensions taken out of it keep their explicit anchors unique among themselves, so a
+section that moves from one to another keeps its anchor; only the anchors of the standard sections
+every draft carries (introduction, terminology, security, IANA) repeat. The core cites an extension
+only informatively, and an extension cites the core normatively. `check-xrefs.py` (below) checks
+that every reference resolves. It checks the presentation draft against itself only.
 
 ## Implementations and tools
 
@@ -273,19 +296,30 @@ Contributions are accepted under the repository's licence, CC BY 4.0. Every comm
 be submitted to the IETF as part of that draft, under BCP 78 and BCP 79 and the IETF Trust's Legal
 Provisions.
 
-## Rendering the draft
+## Rendering the drafts
 
 ```sh
-./render-draft.sh                                         # the protocol draft
-./render-draft.sh draft-byrd-restact-presentation-00.md   # REST:ACT Presentation Verbs
+( set -e; for d in draft-*.md; do ./render-draft.sh "$d"; done )   # every draft, stopping at the first failure
+./render-draft.sh draft-byrd-restact-presentation-00.md            # one draft
 ```
 
 This needs `kramdown-rfc` (a Ruby gem) on `PATH` and `xml2rfc` on `PATH` or in the venv named by
 `RESTACT_RFC_VENV`. It writes `<docname>.{xml,txt,html}` next to the source, and those are
 gitignored. kramdown-rfc fetches cited references from bib.ietf.org into a gitignored `.refcache/`,
-so the first render needs network access. CI pins the tool versions in
-[`.github/workflows/render.yml`](.github/workflows/render.yml) and checks relative links with
-[`.github/scripts/check-links.py`](.github/scripts/check-links.py).
+so the first render needs network access.
+
+The protocol draft currently renders with xml2rfc warnings, about long lines and wide artwork and
+tables. CI fails only on errors.
+
+CI pins the tool versions in [`.github/workflows/render.yml`](.github/workflows/render.yml) and runs
+two checks you can run yourself from the repository root:
+
+```sh
+python3 .github/scripts/check-links.py   # every relative link points at an existing file (anchors are not checked)
+python3 .github/scripts/check-xrefs.py   # {{...}} references, section citations, registry cells
+```
+
+`check-xrefs.py` needs PyYAML (`pip install pyyaml`).
 
 ## License
 

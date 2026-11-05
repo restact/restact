@@ -1,0 +1,528 @@
+---
+title: "REST:ACT Connectors"
+abbrev: "REST:ACT Connectors"
+docname: draft-byrd-restact-connectors-00
+category: exp
+submissiontype: independent
+ipr: trust200902
+area: "Applications"
+keyword:
+  - REST
+  - WebAssembly
+  - capability security
+  - credentials
+  - language models
+stand_alone: yes
+pi: [toc, sortrefs, symrefs, comments]
+author:
+  -
+    ins: N. Byrd
+    name: Nathan Byrd
+    email: techy1@gmail.com
+normative:
+  RESTACT:
+    title: "The REST:ACT Protocol: Invoking Sandboxed Functionality over REST"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-protocol-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
+informative:
+  RESTACT-DELEGATION:
+    title: "REST:ACT Identity and Delegation"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-delegation-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-delegation-00.md
+  RESTACT-OBJECTS:
+    title: "REST:ACT Objects and Data"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-objects-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-objects-00.md
+  RFC8126:
+
+--- abstract
+
+This document specifies an optional extension to REST:ACT, the protocol for invoking sandboxed
+verbs over HTTP. It defines how a server uses a credential that belongs to one of its users on that
+user's behalf without releasing it. A secrets mount passes a credential written to it to an
+external secrets backend and never returns it. A mediated outbound call is one bounded HTTP request
+that the server makes through an owner-governed connector object, placing a mounted credential
+into the request as it sends it. Model completion lets a verb ask a language model for one bounded,
+text-only completion through such a connector, metered against a budget that the connector's owner
+sets. A server advertises each feature with its own token: `secrets-management`, `mediated-egress`
+and `llm-connector`. This document also creates the REST:ACT LLM Providers registry.
+
+--- middle
+
+# Introduction {#connectors-introduction}
+
+An application often calls services outside the server for its users, with credentials that belong
+to them: an API key for a model provider, or a token for a ticketing system. REST:ACT {{RESTACT}}
+gives a verb no network access. A verb reaches an outside service only through a host interface
+that names the operation (the "Capability Model" section of {{RESTACT}}). This document defines
+three features for that, each optional and each advertised by its own feature token:
+
+* The mediated secrets mount ({{secrets-mount}}, `secrets-management`): object paths at which a
+  credential written by a client goes to an external secrets backend. The server stores only
+  metadata there, and no path on the server returns the value.
+* The mediated outbound call ({{mediated-egress}}, `mediated-egress`): one bounded outbound HTTP
+  request that the server makes as the request's principal through a governed **connector**
+  object, placing a mounted credential into the request at the moment of sending. It belongs to
+  the server's embedding surface and defines no HTTP route.
+* Model completion ({{llm}}, `llm-connector`): the `llm` capability interface, through which a verb
+  asks a language model for one bounded, text-only completion over a connector, billed to the
+  caller against a budget that the connector's owner controls.
+
+Each builds on the one before it. An outbound call places only credentials held in the mount, and
+a model completion is made under the rules of the outbound call, through a connector of kind
+`llm`. The tokens are still advertised separately; {{llm-discovery}} says when a server advertises
+`llm-connector`.
+
+The decision records for this document are
+[ADR-0087](https://github.com/stackumi/restactd/blob/main/spec/decisions/0087-secrets-backend-and-mediated-mount.md),
+[ADR-0094](https://github.com/stackumi/restactd/blob/main/spec/decisions/0094-mediated-outbound-call.md)
+and [ADR-0095](https://github.com/stackumi/restactd/blob/main/spec/decisions/0095-typed-connectors-llm.md)
+in the reference implementation.
+
+## Relationship to REST:ACT {#connectors-relationship}
+
+This document is a REST:ACT extension, as described in the "Extension specifications" section of
+{{RESTACT}}. The server requirements of each section bind only a server that advertises the token
+that section names: `secrets-management` for {{secrets-mount}}, `mediated-egress` for
+{{mediated-egress}}, and `llm-connector` for {{llm}}. A requirement that also names a feature or
+mechanism of another document, such as the refusal of a path-scoped sub-token, binds a server that
+this document binds when that server also offers that feature or mechanism. A client does not assume any behavior of this document from a server
+that does not advertise its token.
+
+A secrets mount serves a `PUT` on a mount path by passing its `value` member to a system outside
+the server without storing it. That is extension point E7 of the "Extension specifications"
+section of {{RESTACT}}, and the object's own policy still governs the `PUT`.
+
+{::boilerplate bcp14-tagged}
+
+# The mediated secrets mount (OPTIONAL, feature `secrets-management`) {#secrets-mount}
+
+An application often holds a credential belonging to a workspace owner — an API key, a token — that
+must be governable, rotatable and auditable as a resource without ever being readable as data. A
+server MAY designate an operator-configured **mount** (a route pattern over the object grammar, e.g.
+`ws/{ws}/secrets/{name}`) at which object writes are natively **mediated**: a `PUT` carrying a
+`value` member forwards that value to an external secrets backend and persists metadata only, and no
+path on the server ever returns it.
+
+**The reference object.** An object under the mount is an ordinary governed object in every respect a
+client can observe — it has a `$policy`, an `$owner`, lifecycle events, Problem Details — except that
+two of its members are **reserved to the mediation**: `value` is write-only and never persisted or
+returned, and `version` is mediation-owned and MUST be refused on any client write. A server MUST
+refuse a non-JSON (binary) `PUT` on a mount path, since a content-addressed blob IS a persisted
+value. A `GET` serves metadata only. A reference created this way MUST be born with an explicit
+owner-only `$policy` established in its creating write, so it is never world-readable for an instant.
+
+**Failure.** When the backend cannot be reached, the server MUST refuse with `503` (`restact_code`
+`unavailable`) and MUST NOT fall back to storing the value.
+
+**`null` members.** On a mount path the reserved members keep their rules: a server MUST refuse
+`"value": null` with `400` (`invalid-input`), `version` stays refused on every client write, `null`
+included, and a server MUST refuse a `PUT` that carries `value` together with a `null` member. On a
+server that also advertises `put-null-removes`, a `"$policy": null` member on a mount path would
+leave a reference without the policy it must carry, so the server refuses it with `422`
+(`invalid-input`) instead of removing the policy.
+
+**Discovery.** A server supporting this profile MUST advertise `secrets-management`; absent it, a
+client MUST NOT assume a mount exists, and MUST treat a `value` member as ordinary data.
+
+# The mediated outbound call (OPTIONAL, feature `mediated-egress`) {#mediated-egress}
+
+A credential held under the mount above is only useful if something can SPEND it. A server MAY
+support performing one bounded outbound HTTP request **on the caller's behalf**, splicing the
+owner's credential in server-side at the moment of sending — so the credential is used without ever
+being released. This profile defines no HTTP route: it is a capability of the server's own embedding
+surface, which an embedder exposes through a route of its own. Absent the feature token, a client
+MUST NOT assume any such route behind it performs a credentialed call.
+
+**The connector.** The destination is named by an ordinary governed object — a **connector** — whose
+server-read members are: `destination` (JSON `{"host", "port", "tls": "required"}`, where `host` is a
+DNS name and MUST NOT be an address literal), optional `secretRefs` (JSON array of reference-object
+paths), `splice` (required exactly when `secretRefs` is non-empty: JSON `{"headers": {…}, "body":
+{…}}` whose values are owner-written templates), optional `pathPrefixes`, and optional `limits`. A
+connector is a **capability**: holding `read` on one means the server will splice its owner's
+credential on the reader's behalf. A server MUST therefore refuse a call through a connector that
+does not carry its own `$policy` — an inherited one is never a use-grant — or whose `write` and
+`delete` matcher lists are not each exactly `["owner"]`, since those members ARE the capability. A
+server MAY additionally declare a prefix under which connectors are created and refuse a creating
+write there that is not born so governed.
+
+On a server that also advertises `put-null-removes`, a `"$policy": null` member under a prefix where
+the server requires a connector to be born governed would leave a connector without the policy it
+must carry. The server refuses it in the same way as it refuses a creating write there that
+carries no `$policy`.
+
+**Authorization.** The call executes as the principal the server's own identity chain resolved for
+the inbound request; the embedder's handler MUST NOT be able to name a principal. An anonymous
+principal and a path-scoped sub-token (the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT-DELEGATION}}) MUST both be refused. The use-grant
+is `read` on the connector's own policy — evaluated by the server's one policy engine, with a
+refusal indistinguishable from "no such connector" — and, for each spliced reference, `read` on that
+reference as well.
+
+**Destination affinity.** A `${secret:<path>}` placeholder is honored ONLY inside the connector's own
+`splice` templates. It MUST name a reference the connector declares in `secretRefs`, that reference
+MUST list the connector's own path in its `connectors` member (both sides, byte-for-byte), and the
+reference MUST live under the secrets mount ({{secrets-mount}}). The caller's own headers, body and
+request target are data: no placeholder in them is ever honored, and the literal `${secret:`
+appearing in any of them MUST be refused rather than passed through. A caller header colliding with a
+splice slot, an occupied body slot, and a non-JSON body when body slots are declared MUST each be
+refused. Every declared reference resolves or the call is refused: there is never a partial send with
+an empty credential.
+
+**Reach.** Destinations are bounded by operator configuration, never by the connector alone. A server
+MUST resolve the declared name, verify EVERY resolved address against the ranges no such call may
+reach (loopback, private, link-local, unique-local, multicast, unspecified, and cloud-metadata
+addresses), refuse the call if ANY of them is blocked rather than choosing among them, and connect to
+exactly one verified address without a second lookup. TLS MUST be used and verified against the
+declared name — except a destination an operator has explicitly acknowledged as a deterministic test
+harness, which a server MAY admit despite failing the range check above and MAY reach over plain
+`http` instead of TLS; absent that explicit acknowledgement, such a destination MUST be refused. A
+`3xx` response MUST be returned to the caller as a refusal and MUST NOT be followed: a redirect names
+a destination the owner never declared.
+
+**Bounds.** Request and response bytes, header count and header bytes, and wall-clock time MUST be
+bounded; a response cut at its bound MUST be reported as truncated rather than served as if complete;
+returned response headers MUST be a fixed allowlist that excludes cookies and authorization echoes.
+
+**The invariant.** A server MUST NOT format a resolved value into any string it could return, log,
+audit, or persist — the value MUST be carried as opaque bytes through substitution and never
+concatenated into a request line, header name, path, or diagnostic message of its own. This
+structural rule, not after-the-fact recognition, is what a response, log line, audit record, or
+stored object being free of the value depends on. Servers SHOULD ALSO scrub responses for a resolved
+value as a backstop against an upstream that echoes it back (an error page quoting a header it
+received, a `Location` built from the request); this is advisory, not a MUST, because no fixed scrub
+granularity or encoding list can catch every re-encoding an upstream might apply, and a value short
+enough that scrubbing it would also redact ordinary text of the same length cannot be protected by a
+scrub at all. A server SHOULD refuse to splice a value shorter than whatever floor its own scrub can
+protect, rather than send one it could not recover if echoed. Every call, including every refusal,
+SHOULD be audited by reference PATH — never by value, and never by value length.
+
+**Discovery.** A server supporting this profile MUST advertise `mediated-egress`.
+
+# Model Completion (OPTIONAL, feature `llm-connector`) {#llm}
+
+A server MAY let a verb ask a language model for a completion through an `llm` capability interface
+the verb imports. The verb never reaches the network. It names a governed **connector** object, and
+the server makes the call itself under the rules of the mediated outbound call
+({{mediated-egress}}), placing the connector owner's credential from the secrets mount
+({{secrets-mount}}) into the request and returning a typed result. The verb sees no socket, no
+request or response on the wire, and never the credential. The interface has one operation:
+
+* `complete(request) -> result<completion, invocation-error>` performs one bounded, non-streaming,
+  text-only completion. The request carries `connector` (the connector's object path), an optional
+  `system` prompt, `messages` (each a `role`, `user` or `assistant`, and a string `content`), and
+  an optional `model`, `max-output-tokens` and `temperature`. The completion carries the model's
+  `text`; a `stop-reason` normalized to `end`, `max-tokens`, `stop-sequence` or `other`; the `model`
+  the provider reports having used; and `usage`: input, output and cache-read token counts, an
+  optional `estimated-usd-micros`, and the `meter-tier` that produced them ({{llm-budget}}).
+
+Every refusal is an `invocation-error` carrying a stable code ({{llm-discovery}}), never a trap, so
+a verb can degrade.
+
+The capability is gated the same way as composition and object-data access: a server links it only
+for a component that imports it, a deployment MAY withhold it from a verb that declares it
+(the "Verb declaration (deployment profile)" section of {{RESTACT}}), and it is attenuated down a composition tree, so a called verb never holds it when
+its caller's frame does not (the "Composition" section of {{RESTACT}}). A call from a verb that does not hold it is refused
+with `forbidden`.
+
+**Purity.** `complete` is effectful by construction: it spends money, its result is not
+deterministic, and the prompt leaves the server for a third party. A `function` (the "Verb invocation (the bare verb)" section of {{RESTACT}}) MUST
+NOT call it; a server refuses the call with `403` `forbidden-side-effect`. A server MUST also reject
+at deployment, with `400` `forbidden-side-effect`, a `function` whose component imports `llm`,
+wherever the verb's own imports are known to it. A source-language verb whose runner serves every
+verb of its language (the "Verb code: source and executable" section of {{RESTACT}}) has no imports of its own, so for it the runtime refusal is the
+only one. A completion that has been sent is an external effect outside the invocation's atomic
+write set (the "Consistency" section of {{RESTACT}}): a later trap rolls back the verb's object writes but not the spend,
+which the budget ledger records regardless. A connector's `purity` member (below) cannot make
+`complete` safe.
+
+**The connector.** A connector used through `llm` is a connector of {{mediated-egress}}, under every
+rule there for its own `$policy`, its owner-only `write` and `delete`, reach, TLS, redirects and
+bounds, with these members in addition (string values, JSON-encoded where structured):
+
+* `kind` (required): `"llm"`. A call naming a connector of another kind is refused
+  (`connector-kind-mismatch`).
+* `provider` (required): a registered, versioned identifier from the REST:ACT LLM Providers
+  registry ({{connectors-iana}}), such as `anthropic-messages/v1`. The registry row fixes the wire format, the
+  request path under the connector's `destination`, the request header that carries the
+  credential, and how the provider's usage and stop reason map onto `usage` and `stop-reason`. An
+  unregistered or unversioned value makes the connector invalid. A server MAY decline to implement
+  a registered provider, and then refuses a connector that names it (`llm-provider-unsupported`).
+* `secretRefs` (required): exactly one reference, whose value the server places in the header the
+  provider's row names. A typed connector MUST NOT carry `splice`: the registry row fixes where the
+  credential goes, so there is no owner-written template and nothing a caller could collide with.
+* `budget` (required): the path of a budget root ({{llm-budget}}) whose `state` object has the same
+  stored `$owner` as the connector, so that nobody bills a ceiling someone else owns.
+* `models` (optional): `{"default": "<id>", "allowed": ["<id>", …]}`. A request naming a model
+  outside `allowed`, when `allowed` is present, is refused, and so is a request that names no model
+  to a connector with no `default` (`llm-model-not-allowed`). A request naming none otherwise uses
+  `default`.
+* `pricing` (optional): `{"inputPerMTok", "outputPerMTok", "cacheReadPerMTok"}`, the owner's
+  statement of the provider's prices in US-dollar micros per million tokens, used to reconcile at
+  tier 2.
+* `meterTier` (optional): `"0"`, `"1"` or `"2"` ({{llm-budget}}); absent is `"0"`.
+* `estimateUsdMicrosPerCall` (required at tier 1 or 2): the conservative amount reserved per call.
+* `purity` (optional): `"safe"` or `"effectful"`, absent meaning `"effectful"`. A server only ever
+  narrows with it: an operation the server knows to be effectful stays effectful whatever the member
+  says. It exists for later typed interfaces whose operations can be safe.
+
+**Authorization.** The server evaluates the use-grant for the principal the calling frame runs as
+(the "Execution identity" section of {{RESTACT}}): `read` in the connector's own `$policy`, and `read` on the secret reference,
+which MUST be mount-resident and MUST name the connector in its own `connectors` member
+({{mediated-egress}}). An anonymous principal and a path-scoped sub-token
+(the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT-DELEGATION}}) are refused. Under an authority switch the use-grant is evaluated for the
+owner's frame while the spend is billed to the real caller ({{llm-budget}}), so a verb that runs as
+its owner and imports `llm` spends its owner's connector for every principal its `execute` policy
+admits. That policy, not the connector's `read` list, is then the effective spend policy, and an
+owner SHOULD narrow it to the principals meant to use the credential.
+
+**Bounds.** A server MUST hold every call within these ceilings. A server MAY apply lower bounds
+that a connector's `limits` ({{mediated-egress}}) names; nothing raises them.
+
+* At most 64 `messages`, and at most 64 KiB of serialized request (`llm-request-too-large`).
+* `max-output-tokens` clamped to at most 4096, never raised; absent, the connector's or the
+  server's default applies.
+* At most 4 calls per invocation tree, counted across the whole composition tree under its one
+  shared bound (the "Composition" section of {{RESTACT}}), every attempt included (`llm-calls-exceeded`). The cap is fixed,
+  not configurable, so no configuration turns a bounded tree into an agent loop.
+* The wall-clock bound of a mediated call ({{mediated-egress}}). The call also counts against
+  the server's limit on mediated calls in flight.
+
+Text is the only content. Images, documents, tool definitions and tool results, structured-output
+schemas, streaming, and multi-turn continuation handles are not part of `complete`; each would be a
+new method or a new interface (the "The guest contract (WIT)" section of {{RESTACT}}), never an overload of this one.
+
+**Output.** The completion `text` is opaque, untrusted data to the verb and to everything
+downstream. The server never interprets, parses or executes it, and a verb that renders it does so
+under the same rules as any other string. Text a verb stores carries no mark of where it came from,
+so an application that needs to tell model output apart keeps that record itself. An error answered
+by the provider is returned as `llm-upstream-error`, carrying the provider's status
+and a bounded excerpt scrubbed as {{mediated-egress}} recommends.
+
+**Execution locus.** A credentialed call runs only in the server process. A server that runs a
+verb's frame in a separate worker process (the "Security Considerations" section of {{RESTACT}}) MUST NOT resolve a secret value in that
+worker. It refuses `complete` there with `typed-call-unavailable-under-isolation` before any policy
+read, budget reservation or network I/O, rather than handing the credential to a weaker locus.
+
+## The budget {#llm-budget}
+
+Every `llm` connector names a budget, and the server meters every call against it. A budget is two
+kinds of ordinary governed object under a root path `<b>`: `<b>/state`, the aggregate, and
+`<b>/ledger/<seq>`, one row per charge. An application that also spends on the owner's behalf
+(its own model calls, for example) keeps its spend in the same budget, so one ceiling covers both.
+
+The owner creates `<b>/state`; the server never does, and refuses a call whose budget state is
+absent (`budget-unconfigured`). `<b>/state` MUST carry its own `$policy` whose `write` and `delete`
+lists are exactly `["owner"]`; otherwise the server refuses to use it (`budget-ungoverned`), since a
+principal able to write it could raise the ceiling. The calling principal needs no authority over
+the budget: its authority is `read` on the connector.
+
+**Metering tiers.** The connector's `meterTier` decides how a call is costed.
+
+| Tier | Source of the figure | What it bounds |
+|---|---|---|
+| `0` | what the server observes: calls, bytes, wall time | Safety: the call ceiling and the principal's quota. Needs nothing from the provider and records no dollar figure. |
+| `1` | the connector's `estimateUsdMicrosPerCall` | A spending cap applied before dispatch: each call reserves the estimate and settles at it. |
+| `2` | the provider's reported token usage times the connector's `pricing` | Accuracy: the reconciled figure, rounded up to the micro, replaces the estimate. |
+
+Bounds never depend on the provider's cooperation; only accuracy does. Every dollar figure a server
+records is an estimate built from the provider's reported usage and the owner's stated prices, and
+is marked as one; the server never knows what is really billed. At tiers 1 and 2 a server MUST
+reserve before it sends and reconcile afterwards: the estimate is debited before the request leaves
+and the real figure replaces it after, so the next call is gated on what was spent, and a crash in
+between leaves a conservative reservation rather than an unrecorded spend.
+
+**`<b>/state`.** Members the owner decides on are top-level, written only by the owner through the
+data plane, and never written by the server:
+
+| Member | Meaning |
+|---|---|
+| `ceilingUsdMicros` | The period's ceiling for the whole root. |
+| `ceilingCalls` | The period's call ceiling, which also bounds a tier-0 connector. |
+| `periodSeconds` | The period length. |
+| `subCeilings` | JSON `{"<principal>": {"ceilingUsdMicros": "<n>"}, …}`. A principal absent from it is bounded by the root ceiling only. |
+| `totals` | The accrual envelope below, and the only member the server writes. |
+
+Members that change when money is spent live inside `totals`, one JSON-encoded property, because a
+compare-and-swap of a single property (`set-at-if`, the "Object Data Access" section of {{RESTACT-OBJECTS}}, or a conditional `PUT`) is the
+only atomic write available to an application sharing the budget. Values are decimal-integer
+strings unless noted.
+
+| Sub-member | Meaning |
+|---|---|
+| `periodStart` | The start of the current period, in epoch milliseconds. |
+| `spentUsdMicros`, `calls` | The period's running totals. |
+| `reservedUsdMicros` | Open reservations. Written by the server only. |
+| `lastPeriodSpentUsdMicros` | The previous period's spend. |
+| `bySubject` | An object `{"<principal>": {"spentUsdMicros", "reservedUsdMicros", "calls"}}`, an entry created at zero when first touched. Only the server writes `reservedUsdMicros`. |
+| `nextLedgerSeq` | The key of the next ledger row, taken and incremented in the same write. |
+| `openReservations`, `foldedReservations` | The server's record of reservations in flight and of expired ones (below). Written by the server only. |
+
+A server refuses a `state` whose `totals` is absent, is not a JSON object, or lacks a usable
+`periodStart` or `nextLedgerSeq`, and one that carries `periodStart`, `spentUsdMicros`, `calls` or
+`bySubject` at the top level instead of inside `totals` (`budget-unconfigured`). It never defaults
+`periodStart` or `nextLedgerSeq`: a default would invent a period or renumber a ledger.
+
+**Every writer carries through what it does not own.** A writer that rewrites `totals` MUST read
+it, change only the sub-members it is entitled to, and write back every other sub-member, and
+every other key inside a `bySubject` entry, unchanged. A writer that rebuilt the envelope from a
+fixed list of keys would erase the other writer's members: an application that erased a server
+reservation would over-admit, and a server that erased an application's member would lose its data.
+A writer admitting its own spend MUST compare the ceiling against `spentUsdMicros +
+reservedUsdMicros` plus the new charge, never against `spentUsdMicros` alone. Inside `totals` the
+server writes only the sub-members above; outside it, only ledger rows.
+
+**Write authority.** The server's budget writes pass through the same policy gate as any data-plane
+write, evaluated as the stored `$owner` of `<b>/state`, and each is one conditional write of
+`totals` (`If-Match` on the representation just read, the "Consistency" section of {{RESTACT}}) retried from a fresh
+read on `412`. An application writes as the owner in the same way, so the two writers are
+serialized by the ordinary conditional-write mechanism.
+
+**Reserve.** Before any I/O the server reads `state`, settles expired reservations and rolls the
+period over if it has ended (below). It then refuses `budget-exhausted`, naming the ceiling that
+bound, when `calls + 1` exceeds `ceilingCalls`; or, at tier 1 or 2, when `spentUsdMicros +
+reservedUsdMicros` plus the estimate exceeds `ceilingUsdMicros`; or, where `subCeilings` names the
+billed principal, when that principal's own spent and reserved figures plus the estimate exceed
+its ceiling. Otherwise, in one conditional write, it adds the estimate to `reservedUsdMicros`,
+increments `calls` (and both for the principal in `bySubject`), takes `nextLedgerSeq` as the row key
+and increments it, and records the reservation; then it creates the ledger row. A row the policy
+gate refuses is `budget-ungoverned`, and the server releases the reservation before refusing.
+
+**Reconcile, release and expiry.** After the call the server replaces the reservation with the
+actual figure: at tier 2 the reported usage times `pricing`; at tier 1, or at tier 2 when the
+response has no usage, the estimate; at tier 0, zero. A call that failed after the request was sent
+and reported no usage settles at the estimate, never at zero. A failure after the reservation but
+before any byte is sent is released instead: the row is written terminal with no spend, and the
+reservation and its count in `calls` are removed. A reservation still open three times the
+mediated-call wall-clock bound after it was made is presumed lost to a crash and is folded into
+`spentUsdMicros` at its estimate; a reconcile that arrives later corrects that figure once. A ledger
+row becomes terminal at most once and is never rewritten afterwards.
+
+**Rows.** Every row carries `kind`, `principal` (the billed subject), `usdMicros`, `calls`,
+`estimate` (whether the figure is an estimate), `reservedAt` (epoch milliseconds) and optionally
+`connector`. A row the server writes has `kind` `"verb-llm"` and also carries `verb`, `meterTier`
+and, at tier 2, the token counts. A row is created with the `$owner` of `<b>/state` and an explicit
+`$policy` whose `read` list is that of `state` at the time and whose `write` and `delete` lists are
+`["owner"]`: whoever may read the aggregate may read its rows, and only the owner edits history. A
+server places no meaning on a `kind` it did not write. No row carries the prompt or the completion.
+
+**Rollover.** The server, on every reserve, and an application, on each of its own writes to
+`totals`, that finds `now ≥ periodStart + periodSeconds × 1000` MUST, in the same write and before
+its own changes, set `lastPeriodSpentUsdMicros` to `spentUsdMicros`; set `spentUsdMicros`, `calls`,
+and each `bySubject` entry's `spentUsdMicros` and `calls` to zero; and set `periodStart` to the
+start of the period that contains `now` on the owner's grid,
+`periodStart + ⌊(now − periodStart) / (periodSeconds × 1000)⌋ × periodSeconds × 1000`, not to `now`
+itself, which would lengthen every quiet period by the gap. Reservations, `nextLedgerSeq` and the
+server's reservation records carry over. Rollover happens lazily, on the first of those writes that
+finds the period over, needs no timer, and is idempotent.
+
+**Billing.** The billed principal is always the real caller, also under an authority switch
+(the "Execution identity" section of {{RESTACT}}): a row's `principal` and the sub-ceiling consulted are the caller's, as for
+quota.
+
+**Out of scope.** A server does not create `state`, prune the ledger (deleting rows is the owner's
+business), reconcile rows it did not write, convert currencies, know real prices, or enforce one
+ceiling across several budget roots.
+
+## Codes and discovery {#llm-discovery}
+
+The codes a refusal of `complete` carries, with the HTTP status class of each, are:
+
+| Code | Status | Meaning |
+|---|---|---|
+| `forbidden` | 403 | the verb does not hold the `llm` capability |
+| `forbidden-side-effect` | 403 | a `function` called `complete` |
+| `connector-kind-mismatch` | 422 | the connector's `kind` is not `llm` |
+| `llm-provider-unsupported` | 422 | the connector names a registered provider the server does not implement |
+| `llm-model-not-allowed` | 403 | the model is outside `models.allowed`, or none was named and the connector has no default |
+| `llm-request-too-large` | 413 | too many messages, or too many request bytes |
+| `llm-calls-exceeded` | 429 | the invocation tree has used its calls |
+| `budget-unconfigured` | 422 | the connector has no budget, or its `state` is absent, malformed or owned by someone else |
+| `budget-ungoverned` | 403 | the budget's `state` is writable by someone other than its owner, or its ledger refuses the owner's row |
+| `budget-exhausted` | 429 | a root or per-principal ceiling would be exceeded; the detail names which. Transient: the caller backs off, and the server does not retry |
+| `typed-call-unavailable-under-isolation` | 503 | the frame runs where no secret may be resolved |
+| `llm-upstream-error` | 502 | the provider answered with an error |
+
+A refusal under a rule this section takes from {{mediated-egress}} (authorization, destination
+affinity, reach, or bounds) carries the code the server uses for that rule on a mediated call.
+
+A server SHOULD audit every call as {{mediated-egress}} describes, adding the connector's kind and
+provider, the model, the metering tier, the token counts, and the reconciled figure with its
+estimate flag. Neither an audit record nor a ledger row ever carries the prompt or the completion:
+they record that a call happened and what it cost.
+
+**The interface.** The `llm` interface of the WIT package `rest-act:plugin` has one function,
+`complete(completion-request) -> result<completion, invocation-error>` (feature `llm-connector`,
+gated): one bounded, text-only model completion through a connector object. The "Guest Contract
+(WIT package `rest-act:plugin`)" section of {{RESTACT}} lists it with the package's other
+interfaces.
+
+**Discovery.** A server that implements the `llm` interface and can place a mediated credential (a
+secrets mount in service and a destination allowlist configured, {{mediated-egress}}) MUST advertise
+`llm-connector`. The token is independent of `mediated-egress`: a server can offer the mediated call
+without linking `llm`, and a server that links `llm` advertises its token whether or not it offers
+the mediated call to embedders. A server that refuses `complete` in worker processes still
+advertises it, since the interface links; the refusal is per call. A component that imports `llm` on
+a server without the token is refused at upload (the "The guest contract (WIT)" section of {{RESTACT}}). A verb that holds the capability
+reports `networkAccess` `"outbound"` in its descriptor (the "Discovery" section of {{RESTACT}}), which here means outbound
+calls the server itself makes through connector objects, never a socket the verb holds, and lists
+`rest-act:plugin/llm` among its `interfaces`. Its reported `world` MAY be the one it would target
+without `llm`.
+
+# Security Considerations {#connectors-security}
+
+The requirements that keep a credential from leaking are in the sections that define each feature.
+This section adds no requirement. It lists them by the party they constrain: the verb, the caller,
+and the owner of a connector or a mount.
+
+* A verb never holds a socket or a credential value. It can ask for a completion only through a
+  connector whose use-grant its frame's principal holds, within the call cap of its invocation tree
+  and the ceilings of the connector's budget, and the text it gets back is untrusted data ({{llm}},
+  {{llm-budget}}). A verb that runs as its owner spends the owner's connector for every principal
+  its `execute` policy admits, so that policy is then the effective spend policy ({{llm}}).
+* A caller's headers, body and request target are data. A `${secret:` placeholder is honored only
+  in the connector owner's `splice` templates, a reference is used only when it lists the connector
+  back, and the server connects only to a destination that the operator's configuration
+  admits, at an address that passes the range check unless the operator has explicitly acknowledged
+  that destination as a deterministic test harness, without following a redirect ({{mediated-egress}}). Holding `read` on a connector lets a caller have the server splice the
+  owner's credential into a call; it never lets the caller see the credential.
+* A value written to a mount path goes to the secrets backend and is never persisted or returned
+  ({{secrets-mount}}). The server refuses a call through a connector whose own `$policy` does not
+  limit `write` and `delete` to its owner, and refuses to use a budget `state` whose own `$policy`
+  does not, since those objects decide where a credential goes and how much may be spent
+  ({{mediated-egress}}, {{llm-budget}}).
+
+The security considerations of {{RESTACT}} apply.
+
+# IANA Considerations {#connectors-iana}
+
+This document requests the following registrations in registries that {{RESTACT}} creates, and one
+new registry.
+
+* In the "REST:ACT Feature Tokens" registry: `secrets-management` ({{secrets-mount}}),
+  `mediated-egress` ({{mediated-egress}}) and `llm-connector` ({{llm}}).
+* In the "REST:ACT Error Codes" registry: the codes in the table of {{llm-discovery}}, except
+  `forbidden` and `forbidden-side-effect`, which {{RESTACT}} registers.
+* In the "REST:ACT Capability Interfaces" registry: `rest-act:plugin/llm` ({{llm}}).
+* A **"REST:ACT LLM Providers"** registry of the versioned wire-protocol identifiers an `llm`
+  connector names in `provider` ({{llm}}), registration policy Specification Required {{RFC8126}};
+  initial entry `anthropic-messages/v1`, in `registries/llm-providers.md`. A row pins the provider's
+  wire format at a fixed API version, so a changed format is a new identifier, never an edit to a
+  registered one.
