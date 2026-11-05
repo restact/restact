@@ -86,7 +86,10 @@ features under which a server also runs verbs on its own, and publishes and deli
 * the read set, which tells a client which objects a rendered view depends on
   ({{read-set-headers}});
 * delivery of a topic's events to clients over Server-Sent Events ({{event-sse}});
-* verb subscriptions, which deliver a topic's events to a verb ({{verb-subscriptions}}).
+* verb subscriptions, which deliver a topic's events to a verb ({{verb-subscriptions}});
+* schedules, which run a verb on a recurrence ({{schedules}});
+* the rules that subscriptions and schedules share as registered resources, and how a server
+  reports how their firings ended ({{registrations}}, {{registration-outcomes}}).
 
 Each is optional, and a server advertises each one it implements with its own feature token
 ({{events-relationship}}).
@@ -99,19 +102,22 @@ these feature tokens covers advertises the token and is bound by what this docum
 that mechanism, and a requirement on a mechanism no token covers, such as a lifecycle hook outside
 the data-plane CRUD subset, binds every server that offers the mechanism. The tokens are
 `lifecycle-hooks`, `event-subscriptions`, `verb-subscriptions`, `verb-subscriptions-read-gate`,
-`schedules`, `targeted-invalidation` and `admin-checkpoint`. The token `events` is registered and
-reserved; no server advertises it. A requirement that also names a feature or mechanism of another
+`schedules`, `registration-outcomes`, `targeted-invalidation` and `admin-checkpoint`. The token
+`events` is registered and reserved; no server advertises it. A requirement that also names a
+feature or mechanism of another
 document, such as a delegated credential or a presentation verb, binds a server that this document
 binds when that server also offers that feature or mechanism. A client does not assume any behavior of this document from a server that does not
 advertise its token.
 
 | Feature tokens | Section |
 |---|---|
-| `lifecycle-hooks` (data-plane CRUD subset), `schedules` | {{events}} |
+| `lifecycle-hooks` (data-plane CRUD subset) | {{events}} |
+| `schedules` | {{events}}, {{schedules}}, {{registrations}} |
 | `event-subscriptions` | {{event-publish}}, {{event-sse}} |
 | `admin-checkpoint` | {{event-publish}} (reserved host topics) |
 | `targeted-invalidation` | {{event-publish}}, {{read-set-headers}}, {{event-sse}} |
-| `verb-subscriptions`, `verb-subscriptions-read-gate` | {{verb-subscriptions}} |
+| `verb-subscriptions`, `verb-subscriptions-read-gate` | {{verb-subscriptions}}, {{registrations}} |
+| `registration-outcomes` | {{registration-outcomes}} |
 | `events` | none: registered and reserved |
 
 Every invocation this document starts without a request caller (a lifecycle hook, a subscription
@@ -177,7 +183,7 @@ reusing existing constructs:
   ({{event-sse}}), against the registering principal, both when it is created and at every delivery
   ({{verb-subscriptions}}).
 * **Schedules** bind a time or recurrence to a target verb in the same way, providing timer and
-  heartbeat behavior.
+  heartbeat behavior ({{schedules}}).
 
 A server-initiated invocation has no request caller; it executes with the **authority of the
 principal that registered** the trigger or schedule, captured at registration time and attenuated
@@ -454,14 +460,209 @@ A server that advertises `verb-subscriptions` MUST implement both gates and MUST
 `verb-subscriptions-read-gate` is talking to a server that predates this rule and MUST NOT assume
 that subscriptions are read-gated.
 
-The input a server passes to the target for an event MUST include the event's payload with its
-`$publisher` member ({{event-publish}}). It is informational: any principal that may invoke the
-target directly can supply the same input, so a target can rely on `$publisher` only when its
-execute policy admits no such caller.
+### The subscription resource {#subscription-resource}
 
-The wire representations of subscription and schedule resources (the request and response bodies
-binding a topic or a time to a target verb) are server-defined; a server that advertises
-`verb-subscriptions` or `schedules` MUST document their schemas.
+A subscription is a registration ({{registrations}}) in the collection `/v1/subscriptions`. The
+body of a request creating one is a JSON object with these members and no others:
+
+* `target` (string, REQUIRED): the route of the action to invoke ({{registrations}}).
+* `topic` (string, REQUIRED): an object path (the "Addressing" section of {{RESTACT}}) or a
+  reserved host topic ({{event-publish}}). A server MUST refuse any other value with `400`
+  `invalid-input`; for a topic it accepts, the read gate at registration (above) applies.
+* `event` (string, OPTIONAL): an event name. When it is present, only events of that name are
+  delivered; when it is absent, every event on the topic is.
+
+An event matches a subscription when it is published on the subscription's topic itself, not on a
+descendant of it, and has the subscription's `event` name if one was given. The representation of a
+subscription carries the members {{registrations}} gives every registration, with `topic`, and
+`event` when one was given.
+
+**The input of a delivery.** A server MUST pass the target, as its input, a JSON object with
+these members:
+
+| Member | Value |
+|---|---|
+| `event` | the event's name |
+| `topic` | the topic the event was published on |
+| `data` | a JSON string holding the text of the event's payload, `$publisher` member included ({{event-publish}}) |
+| `seq` | the event's id: the value an SSE stream gives the event in its `id` field ({{event-sse}}) |
+| `subscription` | the subscription's `id` |
+
+The payload travels as text and unchanged, so the target receives exactly what an SSE client of the
+topic does. The input is informational: any principal that may invoke the target directly can
+supply the same input, so a target can rely on `$publisher` only when its execute policy admits no
+such caller.
+
+## Schedules (OPTIONAL, feature `schedules`) {#schedules}
+
+A **schedule** binds a recurrence to a target action ({{events}}): each time the schedule falls
+due, the server invokes the target as a server-initiated invocation under the authority of the
+principal that registered it (the **registrant**), attenuated as {{events}} requires and billed to
+that principal. A schedule is a registration ({{registrations}}) in the collection
+`/v1/schedules`. A server that supports schedules advertises the `schedules` feature token (the
+"Discovery" section of {{RESTACT}}).
+
+**The create request.** Its body is a JSON object with these members and no others:
+
+* `target` (string, REQUIRED): the route of the action to invoke ({{registrations}}).
+* `intervalSeconds` (integer, REQUIRED): the period in seconds. A server MUST refuse with `400`
+  `invalid-input` a period shorter than its floor, the shortest period it accepts. The floor is
+  server-defined and SHOULD be documented; it bounds how fast one registration can spend its
+  registrant's resources.
+
+**The representation** carries the members {{registrations}} gives every registration, with
+`intervalSeconds` as registered, and:
+
+* `lastFiredAt` (integer): the time of the schedule's latest firing, which is that firing's
+  `firedAt` (below). It is absent until the schedule first fires.
+* `nextFireAt` (integer): the time the schedule next falls due. It is a due time, not a promise:
+  the schedule fires at or after it, and it is in the past while a due firing waits.
+
+**When a schedule fires.** A schedule falls due one interval after it is created, and then one
+interval after each firing's `firedAt`. A server MUST NOT fire a schedule before it is due, SHOULD
+fire it promptly once it is, and MAY fire it later, for example under load or while an earlier
+firing of the same schedule is still running. Firing is **at most once**:
+
+* A due time yields at most one firing, even on a server of several nodes, and a firing is never
+  retried, whether its target fails or the server stops while it runs. The next firing is the one
+  for the next due time.
+* When one or more due times pass while the server cannot fire the schedule (it is stopped, or the
+  firing waits), the server fires the schedule once, not once per due time missed, and the
+  schedule next falls due one interval after that firing.
+
+**The input of a firing.** A server MUST pass the target, as its input, a JSON object with these
+members:
+
+| Member | Value |
+|---|---|
+| `event` | the string `schedule` |
+| `schedule` | the schedule's `id` |
+| `target` | the schedule's `target` |
+| `firedAt` | the time the server took this firing, which becomes the schedule's `lastFiredAt` |
+| `dueAt` | the due time this firing serves, never later than `firedAt`; for a firing that covers several due times, the earliest |
+
+A target that must tell a late firing from a punctual one compares `firedAt` with `dueAt`. The
+input is informational ({{registrations}}).
+
+## Registration resources {#registrations}
+
+Subscriptions ({{verb-subscriptions}}) and schedules ({{schedules}}) are **registrations**: each
+binds a trigger to a target action, is created and removed with the standard methods, and fires as
+a server-initiated invocation ({{events}}). A server that advertises `schedules` serves these
+requests:
+
+| Request | Result |
+|---|---|
+| `POST /v1/schedules` | `201` with the new schedule's representation, and a `Location` header naming its item `/v1/schedules/{id}` |
+| `GET /v1/schedules` | `200`, the caller's own schedules, in a body `{"schedules":[…]}` |
+| `GET /v1/schedules/{id}` | `200` with the representation, or `404` `not-found` when the schedule is absent or is not the caller's: one answer for both |
+| `DELETE /v1/schedules/{id}` | `204`; the schedule is removed. Absent, or another's: `404` as for `GET`. |
+
+A server that advertises `verb-subscriptions` serves the same four requests on `/v1/subscriptions`,
+with a list body `{"subscriptions":[…]}`. Both collections follow these rules:
+
+* **Owned by the registrant.** The principal that creates a registration is its registrant. Only
+  the registrant can list, read or delete it; any other principal, and an id that does not exist,
+  gets the same `404`, so an id is no existence oracle. An id is opaque and SHOULD be unguessable.
+* **No anonymous registrations.** On a deployment where authentication is configured, a server
+  MUST refuse an anonymous caller's create or delete with `401` (the "Authorization and Identity"
+  section of {{RESTACT}}), and the anonymous principal owns no registration: its list is empty and
+  every item answers `404`.
+* **No sub-tokens.** A server MUST refuse a path-scoped sub-token (the "Path-scoped sub-tokens
+  (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT-DELEGATION}}) with `403`
+  `forbidden` on every request in this section: each firing would run with the authority of the
+  principal that minted the token, not with the token's own, and would outlive it. A request made
+  under delegation is bound by the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)"
+  section of {{RESTACT-DELEGATION}}, which also governs the firings of a registration it creates.
+* **Immutable.** A registration has no update. A server MUST answer `PUT` and `PATCH` on a
+  registration with `405` (`method-not-allowed`) and `Allow: GET, DELETE`; a client changes a
+  registration by deleting it and creating another.
+* **Strict create bodies.** A server MUST refuse with `400` `invalid-input`, creating nothing, a
+  create body that is not a JSON object {{RFC8259}}, that lacks a REQUIRED member, that has a member
+  whose value is not of the type its definition gives (`null` included), or that has a member this
+  document does not define for that resource. A member of the representation that the server
+  writes, such as `id` or `createdAt`, is not a member of the request, and neither is a member
+  defined by an optional feature the server does not advertise. A client can therefore send a
+  member that a later feature adds: a server that does not know it refuses the request rather than
+  creating a registration that ignores it. An integer member is a JSON number written without a
+  fraction or an exponent.
+* **The target.** `target` is a verb route (the "Addressing" section of {{RESTACT}}). A firing is a
+  side effect, so the target is an action (the "Verb invocation (the bare verb)" section of
+  {{RESTACT}}): a server MUST refuse with `400` `invalid-input` a target whose object part is not an
+  addressable object path, one that resolves to no verb (the "Verb Resolution and Inheritance"
+  section of {{RESTACT}}), and one that resolves to a function. A server SHOULD refuse with `403`
+  `forbidden` a target whose execute policy does not admit the registrant as attenuated for a
+  server-initiated invocation ({{events}}), since no firing of it could run. A registration binds a
+  route, not a verb definition: each firing resolves the route again and is authorized against the
+  target's execute policy in force at that firing.
+* **A bound per principal.** A server SHOULD bound the number of registrations of each kind that
+  one principal holds, and refuses a create beyond the bound with `429` `quota`. That response
+  carries no `Retry-After`: the bound does not lapse with time, only when the principal deletes a
+  registration.
+* **Times.** Every time in a representation or a firing's input is an integer number of seconds
+  since 1970-01-01T00:00:00Z, leap seconds not counted (Unix time).
+* **The representation.** Every registration's representation carries `id` (string), the last
+  segment of its item path; `target` as registered; `createdAt` (integer), the time it was created;
+  and the members its own section adds. It MAY carry other members, and a client MUST ignore a
+  member it does not recognize.
+* **Firing.** Each firing is a distinct invocation of the target as an action, through the server's
+  ordinary invocation path, under the registrant's attenuated authority, billed to the registrant
+  and bound by the usual limits ({{events}}; the "Resource Limits" section of {{RESTACT}}). The
+  input its section defines is informational: any principal that may invoke the target directly
+  can supply the same input. A firing that fails is not retried; how it ended is recorded only
+  where the server advertises firing outcomes ({{registration-outcomes}}).
+* **Removal.** Once a `DELETE` of a registration answers `204`, the server MUST NOT start another
+  firing of it, on any node and after any restart. A firing already started MAY finish.
+* **Switched off.** A server that implements one of these resources but does not advertise its
+  feature token, for example because an operator has switched the feature off, MUST refuse a create
+  with `501` `unsupported-feature` and MUST NOT fire a registration of that kind.
+
+### Firing outcomes (OPTIONAL, feature `registration-outcomes`) {#registration-outcomes}
+
+A server that advertises the `registration-outcomes` feature token (the "Discovery" section of
+{{RESTACT}}), which it does only alongside `schedules` or `verb-subscriptions`, records how the
+latest firing of each schedule and subscription it serves ended, in three members of the
+registration's representation:
+
+* `lastOutcome` (string): `ok` when the target ran and succeeded; `error` when the server took the
+  firing and it failed, because the target returned an error, trapped or exceeded a limit, or
+  because the server could not run it; `skipped` when the server took the firing but did not invoke
+  the target, because the registrant was over its quota or because the delegation grant the
+  registration follows did not allow it (the "Delegated tokens (OPTIONAL, feature
+  `delegated-tokens`)" section of {{RESTACT-DELEGATION}}). Absent until the first outcome.
+* `lastError` (object): `{"code": <string>, "at": <integer>}` for the latest firing that ended
+  `error` or `skipped`, where `at` is the time the server took that firing (for a schedule, its
+  `firedAt`); for consecutive `skipped` firings with the same code, `at` MAY stay at the first of
+  them. Absent until a firing ends `error` or `skipped`. A later `ok` does not clear it: a
+  server MUST keep `lastError` until a later `error` or `skipped` firing replaces it, so the
+  registrant can see when and how the target last failed.
+* `consecutiveFailures` (integer): the number of firings that ended `error` since the latest `ok`.
+  An `ok` resets it to 0 and a `skipped` leaves it unchanged. A client MUST read an absent member
+  as 0.
+
+**The code.** `code` names the failure from a closed vocabulary, the values of the "REST:ACT Error
+Codes" registry (the "Errors" section of {{RESTACT}}). When the code the server would give the same
+failure on a direct invocation is a registered value, `code` is that value; a skip records `quota`
+or `delegation-bound`. Otherwise `code` is `application-error` for a failure that arose in the verb,
+such as an error code of the verb's own choosing, and `internal` for any other failure, such as a
+fault in the server itself. Both are core codes; `application-error` appears only in a firing
+outcome, never in a response. A server MUST NOT store or return any other text about a failure: not
+the error's message or detail, not an unregistered code the target chose, and not the target's
+output. The registrant is not always the target's author (the target can be another principal's
+verb, or run as its owner, the "Execution identity" section of {{RESTACT}}), and an error's text can
+carry data the registrant may not read, or the server's own internals; a code from a closed list
+carries neither.
+
+**Firings only.** A delivery the read gate refuses ({{verb-subscriptions}}) is not a firing and MUST
+NOT change any of these members, since a change would tell the registrant that a topic it may not
+read had an event. Nor does an event the server drops before taking a firing for it, such as one
+inside a minimum interval between deliveries, change them. When firings of one registration
+overlap, a server SHOULD NOT let the outcome of one replace the outcome of a firing it took later.
+A server that shares registrations across nodes and writes nothing for an `ok` that follows an
+`ok` cannot always tell; the next firing's outcome corrects the members.
+
+**Read-only.** Only the server writes these members. A create request carrying one is refused like
+any member the request does not define ({{registrations}}), and no request sets them.
 
 # Security Considerations {#events-security}
 
@@ -483,6 +684,10 @@ binding a topic or a time to a target verb) are server-defined; a server that ad
   publisher of every event ({{event-publish}}). A client that acts on an event's content checks `$publisher` first, and a
   verb that consumes events through its input remembers that its input can come from any caller
   its execute policy admits.
+* **Firing outcomes.** The outcome of a firing is shown to the registrant, who is not always the
+  target's author and may not read what the target read. A server therefore records a code from
+  a closed list, never the target's text, and records nothing for a delivery the read gate
+  refuses ({{registration-outcomes}}).
 
 The security considerations of {{RESTACT}} apply.
 
