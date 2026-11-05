@@ -404,7 +404,7 @@ using the token. `grant_secret` is present for a client actor only. Errors are P
 (the "Errors" section of {{RESTACT}}) with one added member, `error`, carrying the RFC 6749 §5.2 code (`invalid_request`,
 `invalid_grant`); status codes follow the error table of the "Errors" section of {{RESTACT}}, so an `invalid_grant` is `401`.
 
-A successful exchange MUST record `exchanged_at`, if it is unset, before it returns the token. The write MUST be conditional on the grant still being stored and live, so it never revives a revoked grant, and on a multi-node backend it MUST be committed to the shared store. If it cannot be committed, the exchange MUST fail `500` and issue no token.
+A successful exchange MUST record `exchanged_at`, if it is unset, before it returns the token. The write MUST be conditional on the grant still being stored and live, so it never revives a revoked grant, and on a multi-node backend it MUST be committed to the shared store. If the grant is no longer stored and live when the write is made, the exchange MUST issue no token and answer as step 4 does. If the write cannot be committed for another reason, such as a store failure, the exchange MUST fail with `503` (`restact_code` `unavailable`, which the "Errors" section of {{RESTACT}} registers) and issue no token.
 
 **The delegated token and the delegated principal.** The token is signed with the server's ordinary
 bearer key and MUST carry NO `kid` header (a `kid` would route it to an external identity
