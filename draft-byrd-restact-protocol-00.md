@@ -934,6 +934,11 @@ has a `parameter` member naming it ({{errors}}). A server recognizes a parameter
 implements the declaration that the parameter carries, as this document, an extension whose feature
 token the server advertises ({{extensions}}), or the server's own documentation defines it. A server
 never ignores a parameter, so a declaration it does not implement is refused rather than dropped.
+One declaration is refused differently: a server that enforces no compute limit it can set per verb
+({{limits}}) MUST refuse a deployment that sets one (`fuel` in the reference profile, or its
+manifest equivalent) with `501` (`unsupported-feature`) rather than `400`, naming the parameter,
+because the compute limit is an optional part of this document rather than an unknown declaration.
+It deploys nothing, so no deployer is left believing that a limit applies when it does not.
 
 **Required features.** The reference profile's `requires` parameter declares the feature tokens a
 verb requires ({{conformance}}), as a comma-separated list; an empty value declares none. A server
@@ -1151,6 +1156,15 @@ server that permits composition MUST enforce all of the following:
    and MUST NOT receive a fresh deadline or budget. A tree that exceeds the deadline ends with `504`, and one that exhausts the compute
    budget with `429`. This is the primary defense against amplification and denial-of-wallet via
    deep or wide call trees.
+   A server MAY, in place of one compute budget for the tree, give each invocation in the tree its
+   own fixed compute cap, such as a step cap inside its runner, when all of the following hold: it
+   runs the tree's invocations one at a time, so a caller makes no progress while its callee runs;
+   it terminates a running invocation when the tree's deadline passes, not only one that next calls
+   the server; and it advertises no `maxComputeUnits` ({{discovery}}). The tree's one wall-clock
+   deadline still binds, and it bounds the tree's compute to its length on one processor; a
+   per-invocation cap only ends an invocation sooner. Such a server answers an invocation its cap
+   ends with `429` (`cpu-budget`). It offers no deterministic compute bound for the tree
+   ({{limits}}).
 4. **Bounds.** A server MUST bound call-tree depth and per-invocation fan-out, and MUST detect
    cycles. Exceeding depth or detecting a cycle results in `508`.
 5. **Side effects.** Every invoked verb MUST appear in the caller's declared call graph (rule 1); a
@@ -1706,9 +1720,11 @@ A `capabilities` object (a verb's, or the service's `defaultCapabilities`) carri
 envelope — `world` (the WIT world the component targets), `interfaces` (the imported capability interface ids), `networkAccess`
 (`none`/`outbound`/`full`) and `sideEffects` — and the resource limits ({{limits}}) as optional
 members: `maxDurationSeconds` (wall clock, seconds), `maxComputeUnits` (compute budget,
-in the server's unit, {{limits}}; absent when the server enforces no compute limit),
+in the server's unit, {{limits}}; absent when the server enforces no compute limit, or only the
+per-invocation cap that {{composition}} rule 3 permits a sequential server),
 `maxMemoryBytes`, `maxInputBytes` and `maxOutputBytes`. A server SHOULD advertise the limits it
-enforces. All members are optional.
+enforces. All members are optional. A client that finds `maxComputeUnits` absent plans against
+`maxDurationSeconds` alone, and can still receive `429` (`cpu-budget`) from such a cap.
 
 A server MAY add further fields; clients MUST ignore unknown ones. The full schema (including each
 optional feature's fields) is defined by the companion OpenAPI extension ({{iana}}), which extends
