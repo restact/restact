@@ -595,11 +595,11 @@ do so for an HTTP verb's frame or any frame beneath it. Likewise, a server holds
 HTTP verb's frame publishes until the frame returns, and publishes them, in the order of the calls,
 only when the frame's writes commit. It still checks each event when the verb calls `publish` (the
 "Publishing events" section of {{RESTACT-EVENTS}}), so the verb learns of a refused event at once.
-A server MUST NOT publish such an event across a replay floor (the "Delivering events to clients
-(SSE)" section of {{RESTACT-EVENTS}}) that a change established after the frame began; it drops
-the event instead. A status below `400` is a successful return, and the frame's writes commit as
-for any successful return. A verb can therefore never tell its caller that a request failed while
-the request's writes persist.
+A server MUST NOT publish such an event across a delivery floor (the "Delivering events to clients
+(SSE)" section of {{RESTACT-EVENTS}}) that a change established after the invocation began,
+including a change the invocation itself commits; it drops the event instead. A status below `400`
+is a successful return, and the frame's writes commit as for any successful return. A verb can
+therefore never tell its caller that a request failed while the request's writes persist.
 
 A server that cannot include a conditional write, such as the compare-and-swap of `object-cas`
 (the "Object Data Access" section of {{RESTACT-OBJECTS}}), in the commit of an HTTP verb's frame
