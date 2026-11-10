@@ -158,7 +158,7 @@ REST:ACT endpoint.** See §13.
 - **Status codes:** reuse standard HTTP — `200/202` success · `400` bad input · `401/403`
   authn/authz · `429` quota / rate / budget · `404` no such verb/property · `504` verb timeout ·
   `409` idempotency conflict · `412` precondition (etag) failed · `413` oversized module/input ·
-  `415` unsupported source language · `508` composition cycle / depth.
+  `415` unsupported source language · `508` composition cycle / depth / fan-out.
 
 ## 6. Execution & capability model **[ADR-0002]**
 
