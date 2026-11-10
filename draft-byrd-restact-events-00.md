@@ -364,7 +364,7 @@ object's representation (content negotiation on the data-plane `GET`). The strea
 the same authorization as reading the object** (the "Authorization and Identity" section of {{RESTACT}}): a client that could not `GET` the
 object's representation MUST NOT receive its events. A server MUST evaluate that gate when the
 stream opens and again for each event it delivers afterwards; the retained events it sends as the
-stream opens MAY rely on the evaluation made at open. Each of the topic's OWN events carries a
+stream opens, all published before that evaluation, MAY rely on it. Each of the topic's OWN events carries a
 monotonic id; a client MAY request **replay** of the topic's own retained events it missed by sending
 `Last-Event-ID` (or an equivalent query parameter), and the server resumes after that id. A
 subscriber that sends no cursor is making no claim about what it has already seen: a server MAY
@@ -385,11 +385,13 @@ has since changed:
 * a write that sets, replaces or removes the object's own `$policy`, or that reassigns its
   `$owner`;
 * a write that changes a property that a `prop:` matcher reads in a rule of the object's own
-  `$policy` that covers `read` (the "Authorization policy" section of {{RESTACT}});
+  `$policy` that covers `read` (the "Authorization policy" section of {{RESTACT}}), including, for
+  an inherited value, a write to the object that holds it;
 * on a server that advertises `object-policy-inheritance` ({{RESTACT-OBJECTS}}), a write or
   deletion that sets, replaces or removes the `$policy`, or reassigns the `$owner`, of an ancestor
   that was the object's governing anchor before the change or is after it, and a write that changes
-  a member of the governing anchor that a `prop:` matcher in the anchor's policy reads.
+  a member of the governing anchor that a `prop:` matcher reads in a rule of the anchor's `$policy`
+  that covers `read`.
 
 "Before" is the topic's own event order: the floor falls after every event the server accepted for
 the topic before the change committed, and before every event it accepts after. The floor applies
@@ -438,7 +440,8 @@ the gate must describe the authority over that past state, not the object's abse
 A topic's own `onDelete` event on a stream opened on the topic itself is gated the same way: a server
 MUST evaluate the gate against the authorization the object had immediately before its removal. A
 subscriber that could have read the object just before the deletion receives the event, and one that
-could not does not, as for every other delivery of `onDelete`.
+could not does not, as for every other delivery of `onDelete`. If the server cannot establish that
+authorization, it MUST NOT deliver the event.
 
 ## Verb subscriptions (OPTIONAL, feature `verb-subscriptions`) {#verb-subscriptions}
 
@@ -737,7 +740,9 @@ any member the request does not define ({{registrations}}), and no request sets 
   the object, such as issuing or revoking a delegation grant. A subscriber denied and later
   re-admitted in either way can replay events published in between; a deployment that relies on
   such revocations SHOULD keep retention short, since a subscriber that sends an old cursor can
-  replay whatever is retained.
+  replay whatever is retained since the last change the floor records. The gap a floor causes
+  carries no content or count, but tells a re-admitted subscriber that the topic had events it does
+  not receive.
 * **Forged events.** Publishing needs no authority over the topic, so any verb that may publish can
   reach any topic it can address, and the topic's readers act on what arrives. A server therefore
   keeps the lifecycle and gap names to itself (the "Grammar" section of {{RESTACT}}) and attests the
