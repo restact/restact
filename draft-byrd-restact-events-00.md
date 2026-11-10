@@ -374,11 +374,15 @@ observed, and SHOULD coalesce or discard them rather than treating each as a dis
 Retention is bounded and server-defined; a server MAY drop the oldest events and SHOULD signal a gap to a
 lagging subscriber. A server MAY bound the number and lifetime of concurrent subscriptions.
 
-**Replay floor.** A server MUST NOT send a subscriber an event published before the most recent of
-the following on the topic's object, whether by a replay, with or without a cursor, or by a
-catch-up after a lost connection or a restart, so that the read gate a subscriber passes today
-never admits it to events published under a different object, or under an authorization the server
-has since changed:
+**Delivery floor.** A server MUST NOT deliver an event published before the most recent of the
+following on the topic's object, however the event reaches the delivery: by a replay with or
+without a cursor, by a catch-up after a lost connection or a restart, as an arrival from another
+node, as a republish of an event a worker process captured, from a subscription's backlog, or as a
+subtree frame. A late delivery, one decided after the event was produced, is held to the floor
+exactly as a replay is, so that the read gate a subscriber passes today never admits an event
+published under a different object, or under an authorization the server has since changed, and a
+reader admitted between an event's publication and its late delivery does not receive it. The floor
+is the most recent of:
 
 * the object's deletion: an event published while an earlier object existed at the path is never
   sent to a subscriber of a later one;
@@ -404,6 +408,13 @@ object's `onCreate`, which needs no gap signal for what came before it. A server
 floor before the deletion or authorization change takes effect, so that no replay served after the
 change crosses it; a server that cannot record it refuses the change with `503` (`unavailable`)
 rather than making it without one.
+
+An event the floor hides from a late delivery is dropped without being counted. Where the delivery
+has a gap signal, the server SHOULD send one without a `missed` member; a subtree frame has none and
+is suppressed without a stand-in, and a verb subscription skips it as a delivery the read gate
+refuses. The per-event read gate above still applies to every delivery the floor admits.
+An event delivered live at the moment it is published needs no floor check, because no change can
+precede it.
 
 **Deletion ends a topic's history.** Each event on an object's topic belongs to the object that
 existed at that path when the event was produced, and the floor's deletion term binds live delivery
@@ -431,7 +442,8 @@ are **not** subject to the replay guarantee above — that guarantee covers only
 delivered on its own subscription. Delivery of a subtree event is gated exactly as an ordinary
 subscription would gate a direct subscription to the mutated object — the same read-authorization
 rule stated above, evaluated per delivered object, not merely once at subscribe time against the
-topic. For a deletion, a server MUST evaluate that gate against the authorization the deleted object
+topic. A late subtree frame is also held to the delivery floor of the object it reports.
+For a deletion, a server MUST evaluate that gate against the authorization the deleted object
 would have had **immediately before** its removal (the object's own policy if it had one, else its
 governing context, precisely as a `GET` issued an instant earlier would have been gated) rather than
 refusing outright merely because the object no longer exists — the event describes a past state, and
@@ -730,15 +742,19 @@ any member the request does not define ({{registrations}}), and no request sets 
   the target verb's execution identity would let any principal route a topic into a runs-as-owner
   verb whose owner can read it. A lifecycle hook is the same kind of channel, which is why it is
   read-gated against its registrant ({{events}}).
-* **Replay after a revocation.** Retained events outlive the authorization they were published
-  under, so replay discloses the history of a topic, not only its current state. The replay floor
+* **Late delivery after a revocation.** Retained events outlive the authorization they were published
+  under, so replay discloses the history of a topic, not only its current state, and so does any
+  delivery decided after the event was produced: an arrival from another node, a republish after
+  process isolation, a subscription backlog. The delivery floor
   ({{event-sse}}) cuts that history at a deletion and at every change the server makes to what
   governs a read of the object: its own or its governing policy and owner, and a property that a
-  `prop:` matcher in that policy reads. It cannot see a change made elsewhere: a role, group, scope
+  `prop:` matcher in that policy reads, and it binds every such delivery, so a reader admitted
+  between an event's publication and its late delivery does not receive it. The per-event read gate
+  alone would not do this, because it is evaluated at delivery time. The floor cannot see a change made elsewhere: a role, group, scope
   or claim that an identity provider removes from a subscriber and later restores, or a change to
   the server's default policy. Nor does it cover a change that concerns the subscriber rather than
   the object, such as issuing or revoking a delegation grant. A subscriber denied and later
-  re-admitted in either way can replay events published in between; a deployment that relies on
+  re-admitted in either way can receive events published in between; a deployment that relies on
   such revocations SHOULD keep retention short, since a subscriber that sends an old cursor can
   replay whatever is retained since the last change the floor records. The gap a floor causes
   carries no content or count, but tells a re-admitted subscriber that the topic had events it does
