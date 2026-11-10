@@ -204,7 +204,8 @@ gated on any delegation token.
 
 The **event-publish capability** is a gated host capability (the "Capability Model" section of {{RESTACT}}), granted to a verb the
 same way as composition and object-data access (deny-by-default; a deployment MAY withhold it from a
-verb that declares it). It exposes one operation, `publish(topic, name, data)`, which appends an
+verb that declares it). It exposes one operation,
+`publish(topic, name, data) -> result<_, invocation-error>`, which appends an
 event (a name and a payload) to the named topic's event log. The topic MUST be a
 client-addressable object path. Because publishing is an observable side effect, a **function MUST
 NOT publish** (the "Verb invocation (the bare verb)" section of {{RESTACT}}); a server MUST refuse a publish attempt by a function with `403`
@@ -373,33 +374,48 @@ observed, and SHOULD coalesce or discard them rather than treating each as a dis
 Retention is bounded and server-defined; a server MAY drop the oldest events and SHOULD signal a gap to a
 lagging subscriber. A server MAY bound the number and lifetime of concurrent subscriptions.
 
+**Replay floor.** A server MUST NOT send a subscriber an event published before the most recent of
+the following on the topic's object, whether by a replay, with or without a cursor, or by a
+catch-up after a lost connection or a restart, so that the read gate a subscriber passes today
+never admits it to events published under a different object, or under an authorization the server
+has since changed:
+
+* the object's deletion: an event published while an earlier object existed at the path is never
+  sent to a subscriber of a later one;
+* a write that sets, replaces or removes the object's own `$policy`, or that reassigns its
+  `$owner`;
+* a write that changes a property that a `prop:` matcher reads in a rule of the object's own
+  `$policy` that covers `read` (the "Authorization policy" section of {{RESTACT}});
+* on a server that advertises `object-policy-inheritance` ({{RESTACT-OBJECTS}}), a write or
+  deletion that sets, replaces or removes the `$policy`, or reassigns the `$owner`, of an ancestor
+  that was the object's governing anchor before the change or is after it, and a write that changes
+  a member of the governing anchor that a `prop:` matcher in the anchor's policy reads.
+
+"Before" is the topic's own event order: the floor falls after every event the server accepted for
+the topic before the change committed, and before every event it accepts after. The floor applies
+whether the change widened or narrowed access: a server cannot tell which subscribers a change
+admitted and which it shut out, so every such change ends the history a replay may cross. A server
+MUST NOT count an event the floor hides in a gap's `missed`, and resumes a cursor older than the
+floor from the floor. When the floor hides retained events from a subscriber that sent a cursor,
+the server SHOULD signal a gap without a `missed` member, unless the replay starts at a later
+object's `onCreate`, which needs no gap signal for what came before it. A server MUST establish the
+floor before the deletion or authorization change takes effect, so that no replay served after the
+change crosses it; a server that cannot record it refuses the change with `503` (`unavailable`)
+rather than making it without one.
+
+**Deletion ends a topic's history.** Each event on an object's topic belongs to the object that
+existed at that path when the event was produced, and the floor's deletion term binds live delivery
+too: once the object is deleted, a server MUST NOT deliver any of its events to a subscriber of a
+later object at the same path, live or otherwise. A server MAY meet this by purging the topic's
+retained events at the deletion, by recording a deletion boundary among them, or by an incarnation
+identifier. An event produced at the path while no object existed there belongs to no object; a
+server SHOULD NOT deliver it to a subscriber of a later object, and a replay that starts at that
+object's `onCreate` does not.
+
 Each frame's data is the event's payload: a JSON object carrying the `$publisher` member of
 {{event-publish}}. A server signals a gap with an event named `gap`, whose payload carries
 `$publisher` with `kind` `host` and MAY carry a `missed` member giving the number of events the
 subscriber did not receive.
-
-**Deletion ends a topic's history.** Each event on an object's topic belongs to the object that
-existed at that path when the event was produced. Once the object is deleted, a server MUST NOT
-deliver any of its events to a subscriber of a later object at the same path, whether by replay, a
-cursorless start, a catch-up after a lost connection or a restart, or live, and MUST NOT count them
-in a gap's `missed`. A server MAY meet this by purging the topic's retained events at the deletion,
-by recording a deletion boundary among them, or by an incarnation identifier. A replay that starts
-at the later object's `onCreate` needs no gap signal for what came before it. An event produced at
-the path while no object existed there belongs to no object; a server SHOULD NOT deliver it to a
-subscriber of a later object, and a replay that starts at that object's `onCreate` does not.
-
-**An authorization change ends replay.** A server MUST NOT send a subscriber an event published
-before the most recent change the server made to the authorization that governs a read of the
-object, whether by replay, a cursorless start, or a catch-up after a lost connection or a restart,
-and MUST NOT count such an event in a gap's `missed`. Such a change is a write of the object's
-`$policy` or `$owner`, or of the access policy or the `$owner` of an object whose policy governs the
-object's read before or after the write (the "Prefix-inherited object policy" section of
-{{RESTACT-OBJECTS}}), including creating or removing such a policy, and the deletion of such an
-object. It is also a write that changes a property that a `prop:` matcher reads in a rule of the
-object's own `$policy` that covers `read` (the "Authorization policy" section of {{RESTACT}}). Under
-policy inheritance it is also a write that changes a member of a governing anchor that a `prop:`
-matcher in the anchor's policy reads, for each object that anchor's policy governs. When this rule
-withholds retained events from a subscriber that sent a cursor, the server SHOULD signal a gap without a `missed` member.
 
 A server that advertises **`targeted-invalidation`** MAY additionally accept a `?scope=subtree`
 parameter (or an equivalent mechanism) on the subscribe request: an opted-in connection additionally
@@ -710,14 +726,18 @@ any member the request does not define ({{registrations}}), and no request sets 
   alone would let a revoked reader keep receiving a topic's events indefinitely, and a gate keyed to
   the target verb's execution identity would let any principal route a topic into a runs-as-owner
   verb whose owner can read it. A lifecycle hook is the same kind of channel, which is why it is
-  read-gated against its registrant ({{events}}). Replay discloses the history of a topic, not only
-  its current state. The rules of {{event-sse}} keep that history from crossing an object's deletion
-  or a change to its read authorization. A server cannot see a change to a subscriber's roles,
-  groups or claims made at its identity provider, and those rules do not cover a change that
-  concerns the subscriber rather than the object, such as issuing or revoking a delegation grant. A
-  subscriber denied and later re-admitted in either way can replay events published in between; a
-  deployment where that matters SHOULD bound retention, since a subscriber that sends an old cursor
-  can replay whatever is retained.
+  read-gated against its registrant ({{events}}).
+* **Replay after a revocation.** Retained events outlive the authorization they were published
+  under, so replay discloses the history of a topic, not only its current state. The replay floor
+  ({{event-sse}}) cuts that history at a deletion and at every change the server makes to what
+  governs a read of the object: its own or its governing policy and owner, and a property that a
+  `prop:` matcher in that policy reads. It cannot see a change made elsewhere: a role, group, scope
+  or claim that an identity provider removes from a subscriber and later restores, or a change to
+  the server's default policy. Nor does it cover a change that concerns the subscriber rather than
+  the object, such as issuing or revoking a delegation grant. A subscriber denied and later
+  re-admitted in either way can replay events published in between; a deployment that relies on
+  such revocations SHOULD keep retention short, since a subscriber that sends an old cursor can
+  replay whatever is retained.
 * **Forged events.** Publishing needs no authority over the topic, so any verb that may publish can
   reach any topic it can address, and the topic's readers act on what arrives. A server therefore
   keeps the lifecycle and gap names to itself (the "Grammar" section of {{RESTACT}}) and attests the

@@ -33,19 +33,17 @@ normative:
   RFC8785:
   RFC6901:
   RFC7493:
+  RFC6839:
   JSON-SCHEMA:
     title: "JSON Schema: A Media Type for Describing JSON Documents (draft 2020-12)"
     target: https://json-schema.org/draft/2020-12/json-schema-core
   JSON-SCHEMA-VALIDATION:
     title: "JSON Schema Validation: A Vocabulary for Structural Validation of JSON (draft 2020-12)"
     target: https://json-schema.org/draft/2020-12/json-schema-validation
-  MCP:
-    title: "Model Context Protocol Specification, Revision 2025-06-18"
-    date: 2025-06-18
-    target: https://modelcontextprotocol.io/specification/2025-06-18
 informative:
   RFC8126:
   RFC7519:
+  RFC8693:
   OIDC:
     title: "OpenID Connect Core 1.0"
     target: https://openid.net/specs/openid-connect-core-1_0.html
@@ -136,6 +134,16 @@ informative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-delegation-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-delegation-00.md
+  RESTACT-MCP:
+    title: "REST:ACT Model Context Protocol Facet"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-mcp-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-mcp-00.md
 
 --- abstract
 
@@ -264,8 +272,12 @@ binds the servers its own wording names. A requirement stated for a server that 
 feature, offers a mechanism, or does something this document permits but does not require binds
 such a server, whether or not it advertises a feature token. A requirement stated for a server that
 advertises a feature token binds only a server that advertises it. A requirement on a server stated
-with no such condition binds every conformant server, in whichever section it is stated. In summary, and
-not exhaustively, the mandatory core is:
+with no such condition binds every conformant server, in whichever section it is stated. A
+requirement stated for a client binds every client that uses the mechanism or feature it concerns,
+and a page or program that calls a server on a user's behalf is such a client. A server's
+conformance does not depend on its clients'.
+
+In summary, and not exhaustively, the mandatory core of a server is:
 
 * the addressing grammar ({{addressing}}) and verb **invocation** with the function/action method
   semantics ({{taxonomy}}), including a function's input in the `?input=` query parameter;
@@ -291,9 +303,13 @@ requests** on the data plane and a **consistency level** above `eventual` ({{con
 ({{caller-identity}}); and collection **pagination/filtering/field masks**. The features that the
 extension documents define are optional in the same way ({{extensions}}).
 
-A client MUST NOT assume an unadvertised feature is present. A verb MAY declare the features and the
-minimum consistency level it requires; a server that cannot satisfy a verb's requirements MUST
-refuse to deploy or invoke it and SHOULD respond `501` for an unsupported feature. The same verb can
+A client MUST NOT assume an unadvertised feature is present. A verb MAY declare, in its verb
+metadata ({{verb-properties}}), the features and the minimum consistency level it requires; a server
+that cannot satisfy a requirement declared there MUST refuse to deploy or invoke the verb and SHOULD
+respond `501` (`unsupported-feature`). The capabilities a verb uses are declared differently, by the
+interfaces its component imports, and a server refuses at upload a component that imports an
+interface or method it does not permit or does not implement, with `403` (`disallowed-import`)
+({{capabilities}}). The same verb can
 thus run unchanged on any server meeting its declared requirements, while a minimal server stays
 minimal.
 
@@ -367,7 +383,9 @@ E5:
 E6:
 : The policy that governs an object with no `$policy` of its own, which this document otherwise
   sets to `read: [public]`, `write: [owner]`, `delete: [owner]` ({{representations}},
-  {{non-reader}}).
+  {{non-reader}}); and, where the extension lets one object's policy govern other objects, the
+  owner who may set the `$policy` of each of them, whether or not it stores one, which this
+  document otherwise makes the object's own owner.
 
 E7:
 : Serving a data-plane method on an object other than by reading or writing its stored data:
@@ -383,12 +401,20 @@ E10:
 : A path deeper than a verb property: a `/name` segment after `/obj:verb/<property>`, or a second
   `:verb` segment ({{grammar}}).
 
+E11:
+: How an endpoint that an extension defines to carry another protocol's messages answers a
+  refusal: in a message of that protocol, as the extension states, rather than as the HTTP status
+  and Problem Details response this document requires ({{authz}}, {{errors}}).
+
+The labels E3 and E8 are not assigned.
+
 This document reserves the following names, each for the meaning that this document, or the
 extension that defines it, gives it:
 
 * the object path `tokens/sub` under `/v1/` (the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT-DELEGATION}});
-* the object paths `tokens/grants`, every path beneath `tokens/grants`, and `tokens/exchange`, each
+* the object paths `tokens/grants` and `tokens/exchange`, and every path beneath either, each
   under `/v1/` (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}});
+* the path `/mcp`, relative to the base URL ({{base-url}}), for the endpoint of {{RESTACT-MCP}};
 * object member names that begin with `$` or `@`, and the `inherit` member of `$policy`
   ({{representations}});
 * the verb names `get`, `list`, `create`, `update`, `set` and `delete`, and the verb names that
@@ -425,7 +451,9 @@ subscriptions, schedules and targeted invalidation; its feature tokens include `
 Identity and Delegation {{RESTACT-DELEGATION}} defines operator ownership recovery, path-scoped
 sub-tokens, delegated tokens, client actors and object provenance; its feature tokens include
 `admin-reown`, `path-scoped-tokens`, `delegated-tokens`, `delegated-client-actors`,
-`identity-actor` and `object-provenance`.
+`identity-actor` and `object-provenance`. REST:ACT Model Context Protocol Facet {{RESTACT-MCP}}
+defines a fixed set of Model Context Protocol tools over a server's verbs and objects, advertised
+by the `mcp-facet` feature token.
 
 # Addressing {#addressing}
 
@@ -462,7 +490,7 @@ server, whether by removing path segments or by asking the root of the origin.
   prefix: the `route` of a discovery entry ({{discovery}}), the `$name` of an object
   ({{representations}}), the path of a `readers:<path>` matcher ({{authz}}), a path a verb passes
   to a capability interface or composes ({{composition}}), an argument of an MCP tool
-  ({{mcp-facet}}), and an event topic. A stored policy or object therefore reads the same wherever
+  ({{RESTACT-MCP}}), and an event topic. A stored policy or object therefore reads the same wherever
   the server is mounted, and a client that wants the URL joins the path to the base URL as above.
 * A **URI reference** names a URL, and its reader resolves it as {{RFC3986}} and {{RFC9110}} direct:
   a `Location` header field ({{operations}}), a `Link` header field and the values of `$links` and
@@ -471,7 +499,7 @@ server, whether by removing path segments or by asking the root of the origin.
   the prefix: under the base URL above an operation is at `Location: /restact/operations/{id}`.
   A value of `$links` or `$verbs` MUST be an absolute URI or begin with `/`: a representation also
   reaches its reader where it has no URL of its own to resolve against, as in a tool result of
-  {{mcp-facet}}.
+  {{RESTACT-MCP}}.
 
 A server cannot always learn its prefix from the request, for instance behind a proxy that removes
 it, and then has to be configured with it. A server MUST NOT take its prefix from a request header
@@ -613,8 +641,8 @@ which. `PATCH` and `POST` member-level semantics on a bare object are OPTIONAL: 
 not support them on the data plane directly returns `405` (and a client uses `PUT`,
 or a verb that serves the method as below). These operations are gated by the object's authorization policy
 ({{representations}}, the `$policy` system field): `GET` by `read`, `PUT`/`PATCH`/`POST` by `write`
-(for every member; a condition an advertised extension adds for a single member can only narrow
-this gate),
+(for every member but `$policy`, which only the owner writes, {{representations}}; a condition an
+advertised extension adds for a single member can only narrow this gate),
 and `DELETE` by `delete`. A refused write or delete is `403` (`forbidden`) to a caller who may read
 the object; one who may not gets the answer an absent object would get ({{non-reader}}).
 
@@ -628,6 +656,15 @@ A `PUT` is one write however many members it carries. The server authorizes and 
 whole, and it is one mutation to anything that observes writes, such as events and lifecycle hooks
 (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) and provenance (the "The provenance facet (OPTIONAL, feature `object-provenance`)" section of {{RESTACT-DELEGATION}}). If any member is refused, the server MUST refuse the whole `PUT`
 and MUST NOT write any of it.
+
+The body of a `PUT` of object data is JSON when its `Content-Type` is `application/json`,
+`text/json` or a media type with the structured syntax suffix `+json` {{RFC6839}}. A server MUST
+refuse with `415` (`invalid-input`) a `PUT` whose body is not empty and whose `Content-Type` is
+absent or is not exactly one media type, so that an unlabeled body is never applied as JSON. A
+server that does not advertise `binary-values` MUST also refuse with `415` (`invalid-input`) a `PUT`
+whose body is not empty and whose media type is not one of those JSON types; a server that
+advertises it stores such a body as the object's binary value (informative: the "Binary values
+(OPTIONAL, feature `binary-values`)" section of {{RESTACT-OBJECTS}}).
 
 ## Verb invocation (the bare verb) {#taxonomy}
 
@@ -798,7 +835,21 @@ user-data members. The defined system fields are:
 | `$links` | a HATEOAS link object (at minimum a `self` link) |
 | `$verbs` | a map of the object's *effective* (post-resolution) verb names — those for which the caller has `execute` permission — to the URL of each verb's `meta` (the defining object's, when inherited) |
 | `$owner` | the subject recorded as the object's owner (first-writer-owns), backing the `owner` matcher in object and property authorization. Ownership is **fixed** ({{ownership}}): no write changes it. A `PUT` MAY carry `$owner` only to restate the current owner, which only that owner may do and which changes nothing; any other `$owner` member is refused `403` (`forbidden`). Only an operator act that an advertised extension defines at E1 reassigns it ({{extensions}}), such as the ownership recovery of {{RESTACT-DELEGATION}} |
-| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}). It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`, unless an advertised extension supplies the policy that governs an object with no `$policy` of its own ({{extensions}}, E6). A server MAY allow the owner to set it (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
+| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}). It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member but `$policy` itself (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`, unless an advertised extension supplies the policy that governs an object with no `$policy` of its own ({{extensions}}, E6). Only the object's owner sets it, as described below (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
+
+Writing an object's `$policy` (setting, replacing or removing it) is the `manage` action
+({{authz}}), and only the object's owner holds it. The `write` policy does not grant it, and no
+`$policy` can. A server MUST refuse a write that carries a `$policy` member from any other caller
+with `403` (`forbidden`), or, to a caller who may not read the object, with the answer for an absent
+object ({{non-reader}}), and MUST NOT write any of it. This is the one member the `write` policy
+does not gate: the owner needs no `write` grant to write `$policy`, so an owner that its own `write`
+list leaves out can still change the policy, while every other member of the same write needs
+`write` as usual. Because `$policy` is not part of the representation, a server that implements
+`PUT` as a full replace ({{object-noun}}) MUST NOT treat a `PUT` without a `$policy` member as
+removing the policy, and MUST apply a `PUT` whose only member is `$policy` to the policy alone,
+leaving the object's other members as they are. A write that creates the object makes its caller the owner ({{ownership}}) and so
+MAY carry `$policy`. Where an advertised extension lets one object's policy govern other objects,
+that extension names the owner who holds this authority over each of them ({{extensions}}, E6).
 
 A server that implements object-level policy advertises the `object-policy` feature. Because `$policy`
 is not part of the representation, a server MAY additionally offer a read-back through a metadata channel
@@ -806,11 +857,16 @@ is not part of the representation, a server MAY additionally offer a read-back t
 `{ owner, read, write, delete }` (subject tokens, {{authz}}), so a manager can inspect it before
 replacing it; `?meta=policy&raw=1` returns instead only the dimensions explicitly set (unset stay
 empty), distinguishing a default-by-omission from an explicit default. The read is gated on **manage
-authority** — the same `write` policy that authorizes
-*setting* `$policy` — and an unauthorized caller, like a non-existent object, MUST receive a not-found
+authority**, held by whoever may set the object's `$policy` (above) and by no one else: any other
+caller, like a non-existent object, MUST receive a not-found
 response (no existence or authorization oracle), consistent with the object read gate. Note that
 `$policy` and `$owner`, even on a server that surfaces other system fields, are NOT returned in the
 representation (they are authorization metadata, read back only through the gated channel above).
+They are nonetheless covered by the object's entity tag ({{consistency-txn}}), so a conditional
+write detects a concurrent change to either. The read-back carries no entity tag: a manager that
+replaces `$policy` conditionally reads the object, and its `ETag`, before the read-back, and sends
+that tag in `If-Match`. A tag read after the read-back could already describe a later policy than
+the one being edited.
 Servers MAY additionally convey links via the HTTP `Link` header field {{RFC8288}}. Concurrency metadata (e.g.
 `ETag`) is carried in HTTP headers rather than the body (see {{consistency-txn}}).
 
@@ -829,10 +885,21 @@ needs, and the caller may not read that object, the server MUST answer it as it 
 same request if no object were stored at that path. The rule covers every write to the object, every
 delete of it, and every act on a verb that the server ties to the object, made through any
 interface this document or an advertised extension defines. It holds whichever authority is
-missing: the object's `write` or `delete` policy, the owner's sole right to restate `$owner`
-({{ownership}}), or a condition an advertised extension adds to that authority. A caller who may read the object receives `forbidden`
+missing: the object's `write` or `delete` policy, the owner's sole right to set `$policy`
+({{representations}}) or to restate `$owner` ({{ownership}}), or a condition an advertised extension adds to that authority. A caller who may read the object receives `forbidden`
 (`403`). The rule governs only how a refusal is answered: a request the caller is authorized to make
 proceeds whether or not the caller may read the object.
+
+A precondition on such a request ({{consistency-txn}}) is evaluated without the object's entity
+tag. A caller who may not read the object has no representation of it, and so no entity tag of it:
+the server MUST NOT send that caller the object's `ETag`, and MUST NOT compare an entity tag the
+caller sends with the object's tag or with anything else stored with the object. An `If-Match`
+from that caller therefore fails with `412` (`precondition-failed`) whatever it carries, `*`
+included, and an `If-None-Match` that lists entity tags never matches, so it does not stop the
+request. `If-None-Match: *` is evaluated against whether the object exists, as for any caller; that
+is all it discloses, and a caller who may write the object is not kept from learning it. Were the
+tags compared, a failed precondition, which changes nothing, would let the caller test guesses at
+the content of an object it may not read.
 
 For a path that holds no object, the answers are:
 
@@ -850,8 +917,8 @@ any namespace where the first to claim a name holds it, and learns nothing else 
 The answer MUST NOT depend on anything stored with the object. Its status, its problem body or error
 message, and its header fields MUST be those the server gives the same request at a path that holds
 no object, or, in the case of the previous paragraph, those of its not-found answer for such a path.
-The server MUST decide the authority it needs over the object (the `write` or `delete` policy, or a
-condition an advertised extension adds to it) before it evaluates a precondition
+The server MUST decide the authority it needs over the object (the `write` or `delete` policy, the
+owner's right to set `$policy`, or a condition an advertised extension adds to it) before it evaluates a precondition
 ({{consistency-txn}}) or any check an advertised extension makes on stored state, such as a
 compare-and-swap's expected value or a write-once member, checks the object's size limit, or calls a
 backend. A caller who lacks that authority and may not read the object then gets no other answer
@@ -1052,8 +1119,12 @@ grants per policy:
   network access: an outside service is reached only through an interface that names the
   operation.
 
-On upload, a server MUST reject a component that imports an interface the server does not permit
-(for example, raw network or filesystem access), returning `403`. The set of permitted interfaces
+On upload, a server MUST reject, with `403` (`disallowed-import`), a component that imports an
+interface or a separately tokened method that the server does not permit (for example, raw network
+or filesystem access) or does not implement ({{wit-contract}}). A server that implements such an
+import but does not advertise its feature token in its current configuration MAY accept the
+component; a call through the import then behaves as that feature's own section says. The set of
+permitted interfaces
 and the policy for granting them are implementation-defined; this document defines only the
 declaration-and-granting mechanism and reserves a registry for standard capability interfaces
 ({{iana}}).
@@ -1061,7 +1132,8 @@ declaration-and-granting mechanism and reserves a registry for standard capabili
 ### The guest contract (WIT) {#wit-contract}
 
 The standard host interfaces are defined as a WebAssembly Interface Types (WIT) package,
-`rest-act:plugin`, normatively given in {{appendix-wit}}. A verb's imported interfaces ARE its
+`rest-act:plugin`, given in {{appendix-wit}} and, for an interface that an extension defines, in
+that extension. A verb's imported interfaces ARE its
 capability manifest, statically inspectable from the component without running it. The package
 **evolves additively**: a new capability is a NEW interface (and a NEW WIT *world* composing it) added
 to the package WITHOUT removing or changing any existing interface, so a component built against an
@@ -1073,10 +1145,11 @@ merely use, on the method's presence. Whether an ability arrives as a new interf
 method on an existing one is a question of where it belongs, not of what the additivity rule permits.
 Each interface, and each separately tokened method, is bound to a **feature token** ({{iana}}); a
 server advertises the interfaces it grants in discovery ({{discovery}}), so a client can determine
-**before upload** whether a component's imported interfaces are all supported (an unsupported import
-is rejected with `403` at upload, never a silent link failure). A server MUST NOT make a
-breaking change under the same package version; a breaking change requires a new package version and
-a new feature token.
+**before upload** whether a component's imported interfaces are all supported (an import the server
+does not permit or does not implement is rejected with `403` (`disallowed-import`) at upload, never
+a silent link failure). A server MUST
+NOT make a breaking change under the same package version; a breaking change requires a new package
+version and a new feature token.
 
 ## Caller Identity {#caller-identity}
 
@@ -1224,6 +1297,13 @@ it runs as and answers for that choice. A mechanism that turns a request away an
 redirect to a sign-in page. A mechanism that accepts a credential a browser attaches on its own,
 such as an application's session cookie, brings the server under the refusal of cross-origin
 requests ({{security}}).
+
+**Actor claims.** An `act` claim {{RFC8693}} names a party that acts for the credential's subject.
+On a credential that the server did not itself issue under an extension it advertises that gives
+the claim a meaning (informative: the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)"
+section of {{RESTACT-DELEGATION}}), the claim confers no identity and no authority: the server
+authenticates the credential as its subject, exactly as it would without the claim, and MUST NOT
+expose the claim to a verb or match a policy on it.
 
 **Subjects are unique.** The `owner`, `sub:<id>` and `prop:<name>` matchers compare the subject
 alone, so two identities given one subject own and reach each other's resources. A deployment MUST
@@ -1462,9 +1542,19 @@ claim a level it does not provide. From weakest to strongest:
 * **eventual** — operations are subject only to the guarantees of the backing store; a read may not
   immediately reflect a prior write.
 * **conditional** — single-resource operations are immediately consistent and support optimistic
-  concurrency: a representation carries an `ETag` ({{RFC9110}}, Section 8.8.3; a strong tag over the RFC 8785 canonical form
-  {{RFC8785}} of the caller-readable member map), a data-plane write (`PUT`, `PATCH` or
-  `DELETE`) MAY carry `If-Match` / `If-None-Match`, and a precondition failure results in `412`. A
+  concurrency: a representation carries an `ETag` ({{RFC9110}}, Section 8.8.3), a data-plane write
+  (`PUT`, `PATCH` or `DELETE`) MAY carry `If-Match` / `If-None-Match`, and a precondition failure
+  results in `412`. A precondition from a caller who may write or delete the object but may not
+  read it is evaluated as {{non-reader}} requires. An object's entity tag is a strong tag computed over the RFC 8785 canonical form
+  {{RFC8785}} of the caller-readable member map (for a binary value, also over its content and
+  content type) together with the object's own stored `$owner` and `$policy` ({{representations}}),
+  so it changes when any of them changes, including on a write that sets or removes only `$policy`
+  and on an operator reassignment of `$owner` ({{ownership}}). It does not cover a policy that
+  governs the object without being stored on it ({{extensions}}, E6). Because `$owner` and
+  `$policy` are not part of the representation, the tag MUST NOT disclose anything about either
+  beyond whether it changed: a caller MUST NOT be able to confirm a guessed owner or policy from a
+  tag, or learn by comparing two objects' tags whether theirs are equal. (Informative: the reference
+  host uses a keyed MAC bound to the object's path.) A
   precondition on an action is refused instead, as the paragraph after this list requires. At this level the precondition is **best-effort**: the check and the write are not
   guaranteed to be one atomic compare-and-swap, so two concurrent writers MAY both pass `If-Match` and
   the later write wins (last-writer-wins under the precondition). A guaranteed atomic CAS — where at
@@ -1606,7 +1696,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `composition-cycle` | 508 | composition cycle or depth limit |
 | `trap` | 500 | the verb's code faulted while it ran (a WebAssembly trap not caused by one of the limits above); the server ended the invocation |
 | `application-error` | none | a registration's target failed in a way that arose in the verb and that no registered code names, such as an error code of the verb's own choosing. It appears only in a firing outcome (the "Firing outcomes (OPTIONAL, feature `registration-outcomes`)" section of {{RESTACT-EVENTS}}), never as the code of a response |
-| `disallowed-import` | 403 | module imports a forbidden capability |
+| `disallowed-import` | 403 | the component imports a capability the server does not permit or does not implement |
 | `not-declared` | 403 | undeclared composition target |
 | `forbidden` | 403 | caller not authorized for the action |
 | `forbidden-side-effect` | 403 | a function attempted a side effect (write/publish/action call) |
@@ -1627,7 +1717,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `unavailable` | 503 | the server cannot serve the request now, because a store or backend failed or a server-wide capacity is full; a later retry may succeed |
 | `invalid-source` | 422 | source rejected by the runtime (parse/validation) |
 | `unsupported-language` | 415 | the server does not support the source language of uploaded verb code ({{languages}}) |
-| `invalid-input` | 400/422 | malformed or rejected input |
+| `invalid-input` | 400/415/422 | malformed or rejected input; `415` for a request body whose media type the server does not accept |
 | `cancelled` | none | the operation ended because a client cancelled it ({{operations}}). It appears only as the code of an operation's `error`, never as the code of a response |
 
 Additional values MAY be registered ({{iana}}). A server MUST NOT answer with an unregistered
@@ -1767,9 +1857,11 @@ per-invocation cap that {{composition}} rule 3 permits a sequential server),
 enforces. All members are optional. A client that finds `maxComputeUnits` absent plans against
 `maxDurationSeconds` alone, and can still receive `429` (`cpu-budget`) from such a cap.
 
-A server MAY add further fields; clients MUST ignore unknown ones. The full schema (including each
-optional feature's fields) is defined by the companion OpenAPI extension ({{iana}}), which extends
-but does not contradict this minimum.
+A server MAY add further fields; clients MUST ignore unknown ones. An extension document MAY define
+a member of the `service` object for a feature it defines; its schema is part of the companion
+OpenAPI extension, and a client relies on the member only while the server advertises that
+feature's token. The full schema (including each optional feature's fields) is defined by the
+companion OpenAPI extension ({{iana}}), which extends but does not contradict this minimum.
 
 A server MAY additionally advertise a `service.openapi` member: a URI reference, resolved relative to
 the discovery document's own URL, naming an OpenAPI document that describes the server's live surface
@@ -1791,69 +1883,6 @@ specific path (mandatory, evaluated live); the **`/.well-known/restact`** docume
 service-level manifest and the caller's verb listing (and MAY be cached, as above); the **`$verbs`** representation field
 ({{representations}}) is a convenience link map into each verb's **`meta`** ({{verb-properties}}),
 which is the per-verb authoritative record.
-
-# Model Context Protocol Facet (OPTIONAL, feature `mcp-facet`) {#mcp-facet}
-
-A server MAY expose its verbs and objects to Model Context Protocol {{MCP}} clients through a fixed
-set of tools. A server that does so advertises the `mcp-facet` feature token and serves the MCP
-Streamable HTTP transport at `/mcp`, under the same base URL as the rest of its interface
-({{base-url}}). It MUST NOT
-negotiate a revision earlier than the one {{MCP}} specifies, the first with structured tool results;
-which later revisions it offers is its choice. The token adds no member to the discovery document.
-The facet is another way to reach the interface this document defines, as the OpenAPI document of
-{{discovery}} is another way to describe it, and grants no authority of its own. While the facet is
-off, a server does not advertise the token and answers requests to `/mcp` as for a path it does not
-serve.
-
-**Requests.** The facet sends no server-initiated messages, so a server answers `GET /mcp` with
-`405`. A server MUST authenticate each `tools/call` request on its own, as it does an HTTP request
-({{authz}}), and run the call as the resulting principal; the anonymous principal is treated as on
-the HTTP interface. A server MUST NOT carry an authentication or authorization decision from one
-request to another, and SHOULD keep no session state between requests. Because the tool list does
-not depend on the caller, a server MAY answer `initialize` and `tools/list` without authenticating
-them. A server MUST refuse a call whose credential fails verification, with a tool error carrying a
-`401` problem or with an HTTP `401` response. It MUST refuse, for every tool, a credential that
-carries less than its principal's full authority, such as the path-scoped and delegated tokens of
-{{RESTACT-DELEGATION}}, with a tool error carrying a `403` problem.
-
-**Tools.** `tools/list` MUST return these four tools, the same for every caller and connection. Each
-tool's input schema admits only the members listed for it.
-
-* `invoke_verb` takes `route`, the route of one verb with every path segment concrete
-  (`<object path>:<verb>`, the object path empty for an unbound verb, never a `{id}` pattern), and
-  an optional object `input`. The server resolves the route as for an HTTP invocation
-  ({{resolution}}) and invokes a function as `GET` and an action as `POST` would, with `input` as
-  the verb's input.
-* `list_verbs` takes no arguments and returns `{"verbs": [...]}`: the `verbs` array of the caller's
-  discovery document ({{discovery}}).
-* `list_objects` takes an optional `prefix`, `pageSize` and `pageToken`. On a server that
-  advertises the `object-listing` feature it returns the object listing `GET /v1` would return the
-  caller, limited to objects whose path begins with `prefix`; a page MAY hold fewer entries than
-  `pageSize`, or none, while a `nextPageToken` remains. On a server that does not, it answers with
-  a tool error carrying a `501` (`unsupported-feature`) problem. (Informative: the listing is the
-  "Object collection listing" section of {{RESTACT-OBJECTS}}.)
-* `get_object` takes `path` and returns the object's stored representation ({{representations}}),
-  as a `GET` of its path served from storage would. It runs no verb. (Informative: an accessor verb
-  of {{RESTACT-OBJECTS}} is reached through `invoke_verb`.)
-
-A server MUST NOT list a tool per verb or per route. Further tools, such as tools that write object
-data or deploy verbs, and other MCP features such as resources and prompts, come only with a
-feature token of their own.
-
-**Parity.** Each tool's outcome MUST be that of the equivalent HTTP request made by the same
-principal: the same policies decide it and the same quotas are charged. A successful result whose
-content is JSON is returned as the tool's structured content where the negotiated revision admits
-that value there, and all other content as text. A refusal is a tool error (`isError` true) whose
-structured content is the Problem Details object ({{errors}}) that the HTTP request would have
-received. A server MAY refuse arguments that do not match a tool's input schema, with a tool error
-carrying a `400` (`invalid-input`) problem or with the JSON-RPC invalid-parameters error. A server
-MUST NOT rewrite a verb's output.
-
-**Origin.** A server MUST refuse with `403` (`forbidden`) a cross-origin `POST` to `/mcp`
-({{security}}) unless its origin is one the server names as allowed, or the server allows every
-origin and the request is one a browser sends only after a successful preflight. It SHOULD refuse
-any other cross-origin request to `/mcp` the same way, and SHOULD refuse a request whose `Host` it
-does not recognize.
 
 # Security Considerations {#security}
 
@@ -1882,6 +1911,11 @@ part of the trusted computing base and adopt defense in depth.
 * **Confused deputy.** Granting a verb authority broader than its task risks misuse. The
   runs-as-caller rule ({{exec-identity}}) and capability attenuation ({{composition}}) bound a
   verb to the caller's own authority and its declared capabilities.
+* **Tokens that name an actor.** An identity provider that issues a token naming an actor (an
+  `act` claim, {{authentication}}) may expect the resource server to bound that actor. A REST:ACT
+  server bounds only the actors of tokens it issued itself under an extension, and serves any other
+  token that names an actor as a bearer of its subject's full authority. A deployment SHOULD accept
+  such tokens only when it intends them as bearers of their subject.
 * **Cross-principal interaction.** When a verb runs in response to another principal's action, the
   platform MUST NOT expose that principal's credentials or private data to the verb beyond what its
   policy and the verb's declared capabilities permit.
@@ -1900,6 +1934,14 @@ part of the trusted computing base and adopt defense in depth.
   that caller the object exists. And the time the authorization decision takes varies with the
   policy that governs the object. (Informative: the "Security Considerations" section of
   {{RESTACT-OBJECTS}} applies these limits to listing and binding.)
+* **Entity tags and authorization metadata.** An object's entity tag covers its `$owner` and
+  `$policy` ({{consistency-txn}}). A caller who may read the object but not its policy therefore
+  learns when its owner or policy changes, though not what changed; the provenance facet of
+  {{RESTACT-DELEGATION}}, where advertised, already tells such a caller when any write happened.
+  A tag computed as an unkeyed hash of those members would let that caller confirm a guessed
+  owner or policy offline, which {{consistency-txn}} rules out. A caller who may write an object
+  but not read it is sent no entity tag, and none it sends is compared ({{non-reader}}), so a
+  conditional write cannot confirm a guess at the object's content.
 * **Verb routes are not secrets.** Discovery lists only the verbs a caller may see, but a caller who
   names a route can still learn whether a verb is deployed there: `OPTIONS` answers without
   credentials, and an invocation is refused rather than answered as absent ({{resolution}}). A verb
@@ -1937,6 +1979,10 @@ part of the trusted computing base and adopt defense in depth.
   rule of {{RESTACT-OBJECTS}} mitigate this, as its "Security Considerations" section describes.)
   Creating an object below an
   existing one still accepts that ancestor's owner as an authority over it.
+* **Policy authority.** If the `write` policy admitted a write of `$policy`, any writer could
+  replace the policy and admit itself to `read` and `delete`: a drop box (`read: [owner]`,
+  `write: [public]`) would be readable by anyone. Setting `$policy`, and reading it back, therefore
+  takes the owner's authority, which no `write` grant confers ({{representations}}).
 * **Pushed authority (ownership reassignment).** Code that runs under its owner's authority, a
   lifecycle hook or a runs-as-owner verb, must run only as a principal that chose it. A server that
   let a resource's owner be reassigned would let any principal able to deploy code make another
@@ -2009,9 +2055,10 @@ part of the trusted computing base and adopt defense in depth.
   with every response whose body is a verb's output, where a server that owns its origin SHOULD.
   It MUST apply that item's rules in the same way to every other response whose body is content a
   client supplied, such as a verb's source, or stored bytes served with the media type they were
-  written with (informative: the `binary-values` feature of {{RESTACT-OBJECTS}}). Those rules
-  govern a response a browser renders as a document. They do not stop a page of the application
-  from loading the server's responses as script or style, and a policy of the application that
+  written with (informative: the "Binary values (OPTIONAL, feature `binary-values`)" section of
+  {{RESTACT-OBJECTS}}). Those rules govern a response a browser renders as a document. They do not
+  stop a page of the application from loading the server's responses as script or style, and a
+  policy of the application that
   admits `'self'` admits them, so an application that mounts a server cannot rely on such a policy
   to contain injected markup.
   The `frame-ancestors 'self'` of that example admits the application's pages as well as the
@@ -2021,14 +2068,6 @@ part of the trusted computing base and adopt defense in depth.
   A browser sends the application's cookies to the server's paths, a cookie's `Path` attribute
   being no security boundary, so a server that takes a principal from them accepts a credential the
   browser attaches on its own and MUST apply that refusal.
-* **The MCP facet.** The facet of {{mcp-facet}} authenticates every call on its own and carries no
-  decision from one request to the next, so a credential that stops verifying stops working at the
-  next call. Without its origin rule, any web page a user opens could call tools on a server that
-  admits callers without a credential, such as one on the user's own machine. Verb output, object
-  values and the descriptors `list_verbs` returns are written by other principals, possibly by an
-  attacker who uploaded a verb, and can carry text aimed at a model. A fixed tool list keeps that
-  text out of tool names and descriptions, which a client shows its model as instructions; a tool
-  per verb or route would put it there. A client SHOULD treat every tool result as untrusted data.
 
 Authentication and authorization are as described in {{authz}}; transport MUST be protected with
 TLS, except a connection over a loopback interface, which never leaves the host: for example, from
@@ -2064,8 +2103,9 @@ This document requests the following registrations (details to be completed in a
   for `invalid-input`, `forbidden`, `not-found` and `conflict`, and `no` for every other code this
   document registers, which is also the value of an entry that does not state one. An extension
   specification registers the codes it defines ({{extensions}}).
-* The reserved object paths `tokens/sub`, `tokens/grants` (and everything beneath it) and
-  `tokens/exchange` under `/v1/`, and the reserved `aud` value `restact-delegated` ({{extensions}}).
+* The reserved object paths `tokens/sub`, and `tokens/grants` and `tokens/exchange` with
+  everything beneath each, under `/v1/`, the reserved path `/mcp`, and the reserved `aud` value
+  `restact-delegated` ({{extensions}}).
 
 If no registrations are ultimately required, this section will state that this document has no IANA
 actions.
@@ -2077,52 +2117,25 @@ actions.
 This appendix is normative. The standard host interfaces a verb may import are defined by the WIT
 package `rest-act:plugin@0.1.0`. The full WIT text is the authoritative artifact (carried in the
 reference distribution as `wit/*.wit`); this appendix summarizes its interfaces and worlds, which a
-component targets to declare its capability manifest. The package comprises:
+component targets to declare its capability manifest. An interface that an extension defines is
+named here so that the package is listed whole; that extension gives its functions and the feature
+token of each. The package comprises:
 
 * `types` — shared types (`payload = list<u8>`, the structured `invocation-error`, `log-level`).
 * `host` — the ambient minimal interface: `log(level, message)`. Always granted.
 * `identity` — the ambient read-only caller view (feature `caller-identity`):
-  `subject`/`is-anonymous`/`roles`/`scopes`/`claim`. Ungated; grants no authority.
+  `subject`/`is-anonymous`/`roles`/`scopes`/`claim`, plus the separately-advertised `groups`
+  (feature `caller-groups`), `invoker` (feature `identity-invoker`, which needs a grant at deploy,
+  {{caller-identity}}) and `actor` (feature `identity-actor`, the "Delegated tokens (OPTIONAL,
+  feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}}). Ungated apart from `invoker`;
+  grants no authority.
 * `compose` — `invoke(verb, input) -> result<payload, invocation-error>` (feature `composition`,
   gated; deny-by-default per the declared call graph and {{composition}}).
-* `object` — the object-data capability (feature `object-data-access`, gated):
-  `get`/`set`/`get-at`/`set-at`/`shape`/`shape-at`, plus the separately-advertised
-  `set-at-if` (feature `object-cas`), `query` (feature `verb-object-query`), `path` (feature
-  `object-self-path`) and `remove`/`remove-at` (feature `object-remove`) (the "Object Data Access" section of {{RESTACT-OBJECTS}}).
-* `event` — `publish(topic, name, data) -> result<_, invocation-error>` (feature
-  `event-subscriptions`, gated; `data` is empty or a JSON object; the "Publishing events" section of {{RESTACT-EVENTS}}).
-* `llm` — `complete(completion-request) -> result<completion, invocation-error>` (feature
-  `llm-connector`, gated; one bounded, text-only model completion through a connector object;
-  {{RESTACT-CONNECTORS}}).
-
-The `object` interface declares the two removal functions as follows:
-
-~~~ wit
-/// Remove a data property of `this` (feature `object-remove`).
-/// Afterwards it reads as a property that was never set: none, or,
-/// for an `inherit` property, the inherited value or its default.
-/// Authorized exactly as `set` of the same name. Returns an error on
-/// a write-ACL denial (`forbidden`), a `final` property that is set
-/// (`property-final`), or an instance-scoped name on a `this` that
-/// holds no data (`not-found`). A `shared`-scoped name is removed
-/// from the verb's shared state, where `set` writes it. Removing a
-/// property that is not set succeeds and changes nothing. The host
-/// persists the removal only if the whole invocation succeeds.
-remove: func(name: string) -> result<_, invocation-error>;
-
-/// Remove a data property of ANOTHER object by path (feature
-/// `object-remove`), under the same cross-object write-policy
-/// intersection as `set-at`: permitted only if the caller could have
-/// removed it through the data plane, so a verb is never a confused
-/// deputy. Like `set-at`, it commits synchronously at the call
-/// (buffered at the `atomic-invocation` level), and a `remove-at` of
-/// the verb's OWN bound object is equivalent to `remove`. Returns
-/// `not-found` when no object is stored at `path`: a removal never
-/// creates one. Rejects the reserved `@`/`$` namespaces and
-/// `shared`-scoped properties.
-remove-at: func(path: string, name: string)
-    -> result<_, invocation-error>;
-~~~
+* `object` — the object-data capability (feature `object-data-access`, gated). The "Object Data
+  Access" section of {{RESTACT-OBJECTS}} defines its functions and the feature token of each.
+* `event` — event publication (feature `event-subscriptions`, gated), defined in the "Publishing
+  events" section of {{RESTACT-EVENTS}}.
+* `llm` — model completion (feature `llm-connector`, gated), defined in {{RESTACT-CONNECTORS}}.
 
 Worlds compose these for a component to target, exactly as in `wit/*.wit`:
 
