@@ -53,7 +53,7 @@ that applies; "verifies" means the signature matches.
 | `github` | no `X-Hub-Signature-256` field, with `X-Hub-Signature: sha1=abc` present | `missing-header` |
 | `github` | `sha256=` followed by the row's hex in uppercase, or by its first 63 digits, or `SHA256=` followed by the row's hex | `malformed-header` |
 | `github` | `X-Hub-Signature-256` on two field lines, each holding the row's value | `malformed-header` |
-| `github` | the row's delivery again, within 72 hours after the first was accepted | a replay: `200` with `Restact-Webhook-Replay: 1`, and the verb does not run |
+| `github` | the row's delivery again, within 72 hours after the first was accepted | `replay`: `200` with `Restact-Webhook-Replay: 1`, and the verb does not run |
 | `slack` | `X-Slack-Request-Timestamp: not-a-number`, and no `X-Slack-Signature` | `missing-header` |
 | `slack` | `X-Slack-Request-Timestamp: 12ab` with the row's signature | `malformed-header` |
 | `slack` | `X-Slack-Signature: v0=` followed by the row's hex in uppercase | `malformed-header` |
@@ -69,10 +69,10 @@ that applies; "verifies" means the signature matches.
 | `stripe` | `t=1614265330,v1=<the row's hex>,note=a=b` | verifies |
 | `stripe` | `t=01614265330,v1=187d843e0bf2aef8938a9753a7e0a200ba04d5bf656333f69877bd906a449da2` | verifies: the timestamp is signed as received |
 | `stripe` | `t=1614265330,v1=187d843e0bf2aef8938a9753a7e0a200ba04d5bf656333f69877bd906a449da2` | `mismatch` |
-| `stripe` | the row's header, with the key `test_secret_0123xxxxx` | `mismatch`: the key is the stored value, `whsec_` included |
+| `stripe` | `t=1614265330,v1=ea6ffc3529dc2b04c10bb47f7798868eb1d1687a0ba95aa40927e9d6dfa5087a`, the MAC under the row's key without its `whsec_` prefix | `mismatch`: the key is the stored value, `whsec_` included |
 | `standard-webhooks` | `webhook-signature: v1` | `malformed-header` |
 | `standard-webhooks` | `webhook-signature: v2,abcd` | `malformed-header` |
-| `standard-webhooks` | `webhook-signature: v2,xxxx  v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE= v0,yyyy` | verifies |
+| `standard-webhooks` | `webhook-signature: v2,xxxx  v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE= v0,yyyy` (two spaces before `v1`, so an empty entry lies between) | verifies |
 | `standard-webhooks` | `v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE` (unpadded), or `v1,g0hM9SsE-OTPJTGt_tmIKtSyZlE3uFJELVlNIOLJ1OE=` (URL-safe alphabet) | `mismatch` |
 | `standard-webhooks` | the row's values in `svix-id`, `svix-timestamp` and `svix-signature` only | `missing-header` |
 | `standard-webhooks` | the key `whsec_!!!!not base64!!!!`, or the 16-byte key `whsec_AQEBAQEBAQEBAQEBAQEBAQ` written without its `==` padding | `key-too-short` (a `503` to the sender) |
