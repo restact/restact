@@ -122,6 +122,12 @@ that implements none of this document is still bound by the core's reservation o
 `tokens/sub`, `tokens/grants` (and everything beneath it) and `tokens/exchange` under `/v1/`, and of
 the `aud` value `restact-delegated`.
 
+Path-scoped sub-tokens, delegated tokens and client actors are bearer credentials or are carried
+on them. A server that accepts no bearer credential, for instance one that establishes principals
+only through the authentication of an application it is mounted in or a trusted proxy's header
+field (the "Authentication" section of {{RESTACT}}), does not offer them and does not advertise
+`path-scoped-tokens`, `delegated-tokens`, `identity-actor` or `delegated-client-actors`.
+
 This document uses three of the extension points that section names. E1 is the operator act of
 {{admin-reown}}, and E4 is that act's withdrawal of a runs-as-owner opt-in. E9 covers the delegation
 actor that the `identity` interface exposes ({{delegated-tokens}}). The bounds of a sub-token and of
@@ -415,9 +421,11 @@ fresh exchange.
 
 * A server treats a credential as delegated only if it issued it through the exchange. An `act`
   claim on any other credential MUST be ignored.
-* A request that carries both a trusted identity header and a bearer whose `aud` contains
-  `restact-delegated` MUST be refused `401`, so the proxy's identity cannot silently drop the
-  grant's bounds. Reading `aud` for this refusal needs no verification, because it can only refuse.
+* A request that carries a bearer whose `aud` contains `restact-delegated` together with an
+  identity any other mechanism establishes (a trusted identity header, or the session of an
+  application the server is mounted in) MUST be refused `401`, so that other identity cannot
+  silently drop the grant's bounds. Reading `aud` for this refusal needs no verification, because
+  it can only refuse.
 * **Per request**, the server verifies the signature and `exp`; loads the grant and checks that it
   is live and has a recorded exchange, that `grant.subject == sub` and that `grant.actor == act.sub`
   (otherwise `401` `unauthorized`; so no delegated request is served under a grant whose exchange

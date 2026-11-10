@@ -220,7 +220,9 @@ Property (of a verb):
   RECOMMENDED conventional property names (see {{verb-properties}}).
 
 Principal:
-: An authenticated identity, established by an OAuth 2.0 / OIDC bearer token (see {{authz}}).
+: An authenticated identity: a subject and the claims that policy reads, which the server
+  establishes for a request through an authentication mechanism such as an OAuth 2.0 / OIDC bearer
+  token or the authentication of an application the server is mounted in (see {{authentication}}).
 
 Caller:
 : The principal that invoked a verb. In this version a verb executes with the caller's authority
@@ -404,7 +406,8 @@ verb names.
 
 This document reserves the value `restact-delegated` of the `aud` claim of a bearer credential
 (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}}). A server that does not advertise `delegated-tokens` MUST refuse with `401`
-every bearer credential whose `aud` contains that value.
+every bearer credential whose `aud` contains that value, whichever of its authentication mechanisms
+({{authentication}}) accepts the credential, an application's own included.
 
 Known extensions (informative): REST:ACT Presentation Verbs {{RESTACT-PRESENTATION}}, which defines
 presentation verbs, the `application/vnd.restact.ui+json` media type, and the UI catalog node
@@ -1198,11 +1201,48 @@ left to a future revision.
 
 # Authorization and Identity {#authz}
 
-## Authentication
+## Authentication {#authentication}
 
-A client authenticates with an OAuth 2.0 {{RFC6749}} bearer token {{RFC6750}}, typically an OIDC
-{{OIDC}} ID token or access token carrying a subject and OPTIONAL scopes and claims (a JWT
-{{RFC7519}}). Requests without acceptable credentials for a protected operation MUST receive `401`;
+A server establishes a **principal** for each authenticated request: a subject (`sub`) and the
+roles, groups, scopes and other claims that the subject matchers of {{authz}} read. It does so
+through one or more authentication mechanisms its operator configures, and this document defines
+none of its own. Two are common:
+
+* An OAuth 2.0 {{RFC6749}} bearer token {{RFC6750}}, typically an OIDC {{OIDC}} ID token or access
+  token carrying a subject and OPTIONAL scopes and claims (a JWT {{RFC7519}}).
+* The authentication of an application the server is mounted in ({{base-url}}): the application's
+  own sessions, cookies or API keys, which the application resolves into a subject and claims, so
+  a user signed in to the application is not asked to sign in again.
+
+Policy is evaluated on the subject and claims, never on the mechanism that established them, so a
+policy reads the same under every mechanism. A principal comes only from the mechanisms the
+operator configures, and never from content of a request that no mechanism authenticates, such as
+a header field naming a user that a client can set. A header field that a proxy the operator trusts
+sets, on a server that is reachable only through that proxy, is a mechanism. An application that
+starts an invocation itself, outside any client request (a scheduled job, say), names the principal
+it runs as and answers for that choice. A mechanism that turns a request away answers `401`, not a
+redirect to a sign-in page. A mechanism that accepts a credential a browser attaches on its own,
+such as an application's session cookie, brings the server under the refusal of cross-origin
+requests ({{security}}).
+
+**Subjects are unique.** The `owner`, `sub:<id>` and `prop:<name>` matchers compare the subject
+alone, so two identities given one subject own and reach each other's resources. A deployment MUST
+give each identity one subject, the same on every request and through every mechanism that reaches
+it, and MUST NOT give two identities the same subject: two identities, whether from two issuers or
+from two kinds of account in one application (an administrator and a customer, say), never share
+a `sub`. Where the identities' own identifiers can coincide, the deployment keeps the mechanisms'
+subjects apart: it qualifies them, for instance by issuer or by kind of account (`admin:123`,
+`customer:123`), or it reserves a subject prefix for one mechanism and refuses a subject with that
+prefix from every other. A server that supports more than one mechanism SHOULD provide a means to
+do so.
+
+**Anonymous.** A client request that no mechanism authenticates carries the anonymous principal
+({{authz}}), including one the application the server is mounted in leaves unauthenticated. A
+server that establishes principals for client requests through any mechanism, an application's
+authentication included, has authentication configured in the sense this document uses. An
+application that names the principal of invocations it starts itself does not, by that alone.
+
+Requests without acceptable credentials for a protected operation MUST receive `401`;
 authenticated requests lacking permission MUST receive `403`, except where this document answers a
 refusal as it would answer for an absent resource, so that it does not reveal whether the resource
 exists (among them a denied read of an object, {{representations}}, and a refused write, delete or
@@ -1214,7 +1254,8 @@ Authorization is governed by a **policy** attached to an object or verb: a set o
 Each rule has an effect (`allow` or `deny`; `deny` rules are OPTIONAL, {{simple-profile}}), a set
 of subject matchers, and a set of actions.
 Subject matchers bind to the subject, roles, groups, scopes and claims that the authentication
-mechanism establishes for the principal. The table names them as a bearer token carries them:
+mechanism establishes for the principal ({{authentication}}). The table names them as a bearer
+token carries them, and any other mechanism gives them the same names and forms:
 
 | Matcher | Matches | Bound to |
 |---------|---------|----------|

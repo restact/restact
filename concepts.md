@@ -246,8 +246,10 @@ which verb published it.
 
 ## 7. Authorization & identity **[ADR-0007, ADR-0008]**
 
-**Authentication** uses standard OAuth 2.0 / OIDC bearer tokens (RFC 6749/6750) carrying a
-principal and (optionally) scopes/claims.
+**Authentication** establishes a principal: a subject plus (optionally) roles, groups, scopes and
+claims. Usually it comes from a standard OAuth 2.0 / OIDC bearer token (RFC 6749/6750). A server
+mounted inside another application can take it from that application's own sign-in instead, and
+each identity keeps one subject that no other identity shares.
 
 **Authorization** is a single canonical **policy model**, expressive enough for any case, that
 binds directly to the JWT:
