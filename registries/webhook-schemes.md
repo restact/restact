@@ -77,7 +77,7 @@ that applies; "verifies" means the signature matches.
 | `standard-webhooks` | the row's values in `svix-id`, `svix-timestamp` and `svix-signature` only | `missing-header` |
 | `standard-webhooks` | the key `whsec_!!!!not base64!!!!`, or the 16-byte key `whsec_AQEBAQEBAQEBAQEBAQEBAQ` written without its `==` padding | `key-too-short` (a `503` to the sender) |
 | every scheme | a key of 15 bytes, with a signature computed under it | `key-too-short` (a `503` to the sender) |
-| every scheme | a signature field holding a byte other than visible ASCII, space or tab | `malformed-header` |
+| `github`, `slack` | a signature field holding a byte other than visible ASCII, space or tab | `malformed-header` |
 
 ## Notes
 

@@ -1848,7 +1848,9 @@ it. An operation id issued after a reset MUST differ from every operation id iss
 server that delivers events to clients, an event id issued after a reset MUST be greater than every
 id issued before it on the same topic, so that a client resuming a stream with its last id (the
 "Delivering events to clients (SSE)" section of {{RESTACT-EVENTS}}) receives the events published
-since the reset. A stream open at the reset MAY end.
+since the reset. A stream open at the reset MAY end. An extension can name other state that
+outlives the act, such as the webhook replay identities of {{RESTACT-HTTP-VERBS}}, which a reset
+keeps so that a delivery accepted before it does not run again.
 
 The act is not atomic. A server SHOULD let invocations already running finish before it discards
 state, and a write that races the act MAY survive it. A server that fails partway answers with a

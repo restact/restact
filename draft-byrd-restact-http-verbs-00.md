@@ -499,8 +499,8 @@ otherwise:
    `?` and a query and by `#` and a fragment, each as {{RFC3986}} defines them; its second
    character, when it has one, is not `/`; it holds no `\`, no space or control character, and no
    `%2F` or `%5C` in either case; and it is at most 2048 bytes. The server then resolves it with
-   the URL parser of {{WHATWG-URL}} against an `https` origin: the request's own, or, when the
-   server does not know its public origin, as behind a proxy that ends TLS, any fixed origin of its
+   the URL parser of {{WHATWG-URL}} against the request's own origin or, when the server does not
+   know its public origin, as behind a proxy that ends TLS, any fixed `https` origin of its
    choosing. It accepts the value only when the result has that origin and its path, as serialized,
    does not begin with `//`. Every such origin gives the same result for a value of this form.
    Browsers remove tab and newline and read `\` as `/` before resolving, so the check of the text
@@ -574,9 +574,10 @@ against it, only when the status is `200`. For any other status it ignores both 
 verb's response. For a status that is not `2xx` that is the rule of {{RFC9110}}, Section 13.2.1. A
 `204` carries no representation for a precondition to compare, so the rule of the "Verb invocation
 (the bare verb)" section of {{RESTACT}} for a function that sends no entity tag does not apply to
-it. The validator covers the body and the values of
-`Content-Type`, `Content-Language` and `Content-Disposition`, so two responses with the same body
-and different header fields never share one. A verb cannot set `ETag` or `Last-Modified`.
+it, as E12 of the "Extension specifications" section of {{RESTACT}} permits. The validator covers
+the body and the values of `Content-Type`, `Content-Language` and `Content-Disposition`, so two
+responses with the same body and different header fields never share one. A verb cannot set `ETag`
+or `Last-Modified`.
 
 A server that lets cross-origin scripts read response header fields SHOULD expose
 `Content-Disposition` and `Location`, and MUST NOT vary the exposed list with the verb.
