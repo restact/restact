@@ -1702,10 +1702,23 @@ opaque origin under this envelope; clients SHOULD prefer `blob:`).
 `postMessage` from the embedder: the embedder MUST NOT post anything until the frame first
 posts a `ready` message; on `ready` the embedder validates **source identity**
 (`event.source === frame.contentWindow` — the origin string is `"null"` for an opaque frame, so
-source identity, not origin string, is the guard), then posts **exactly** the [ADR-0092]
-sub-token and nothing else — never the embedder's primary bearer, shell state, storage
-contents, or DOM references. The frame fetches its scoped data cross-origin (`Origin: null`)
-under that credential. The node is renderable **only** where such a credential is obtainable
+source identity, not origin string, is the guard), then posts **exactly** one object with two
+members and nothing else — never the embedder's primary bearer, shell state, storage
+contents, or DOM references:
+
+- `token`: the [ADR-0092] sub-token.
+- `baseUrl` (Since v0.21): the server's base URL (core draft §Base URL) as an absolute URL with
+  no `/` at its end, for example `https://shop.example/restact`, or `https://shop.example` for a
+  server with the empty prefix. The embedder posts the base URL it is itself configured with for
+  that server, never one taken from the view document, the payload or the frame. It is not a
+  secret and grants nothing: the frame already learns the origin from the message.
+
+The frame fetches its scoped data cross-origin (`Origin: null`) under that credential, at URLs
+it forms by joining an object path to `baseUrl` as text, as the core draft's §Base URL directs.
+It has no other conformant way to learn the base URL: stored bytes read the same wherever the
+server is mounted, so a payload never embeds it. A payload written before v0.21 ignores
+`baseUrl` and keeps working on a server with the empty prefix, where the origin is the base URL.
+The node is renderable **only** where such a credential is obtainable
 (`path-scoped-tokens` advertised and the mint succeeds); otherwise it renders inert. There is
 **no** posture where the frame runs on the embedder's primary bearer.
 
@@ -1724,7 +1737,8 @@ so that the payload's own inline script and style still run (the policy limits w
 send, not what it runs); `connect-src` (and `img-src` and `media-src` where the payload needs
 them) naming that origin or base URL explicitly, because `'self'` is not a reliable name for it inside an
 opaque-origin document; and `frame-src` and `worker-src` set to `'none'` so that no nested context
-escapes the policy. A `srcdoc` or `blob:` document inherits the
+escapes the policy. The origin or base URL the policy names is the one the handoff's `baseUrl`
+carries, so the frame can fetch only under the URL it was handed. A `srcdoc` or `blob:` document inherits the
 embedding document's policy and also enforces any policy declared in its own markup; each policy
 can only narrow the other. A client can therefore confine the frame by putting
 `<!doctype html>`, a `<meta charset>` element and a `<meta http-equiv="Content-Security-Policy">`
@@ -1744,9 +1758,12 @@ own merits.
 
 Old-client degradation: a pre-v0.14 client renders the whole node as an inert placeholder
 naming the unknown type — strictly safer than rendering; no discovery token of its own, no
-gate (the credential dependency above is [ADR-0092]'s token, not this node's).
+gate (the credential dependency above is [ADR-0092]'s token, not this node's). A v0.14 to v0.20
+client posts `{token}` alone; a payload that needs `baseUrl` finds it absent there and works
+only on a server with the empty prefix, where it can take the base URL to be the message's
+origin.
 
-Since: v0.14. Status: provisional.
+Since: v0.14 (`baseUrl` in the handoff: v0.21). Status: provisional.
 
 ### `cell`
 
