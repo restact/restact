@@ -227,7 +227,11 @@ The codes that the refusals of {{mediated-egress}} carry, with the HTTP status c
 feature tokens that cover it (the "Extension specifications" section of {{RESTACT}}), are below.
 Each refuses a mediated call, except `connector-birth-ungoverned`, which refuses a creating write. A
 code that `llm-connector` also covers is one a refusal of `complete` ({{llm}}) can carry. A mediated
-call through a typed connector carries `connector-kind-mismatch` ({{llm-discovery}}).
+call through a typed connector carries `connector-kind-mismatch` ({{llm-discovery}}). Another
+extension MAY carry `secret-not-bound`, `secret-denied` or `secret-too-short` in a refusal of its
+own feature's use of a secret reference: that extension defines the refusal, which names the same
+kind of fault as the code's row, and a feature token of that extension then also covers the code
+and is listed in the row's Covered by cell.
 
 | Code | Status | Covered by | Meaning |
 |---|---|---|---|

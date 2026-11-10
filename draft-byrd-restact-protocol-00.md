@@ -257,22 +257,35 @@ function-as-a-service gateway to a monolithic, transactional, real-time server. 
 possible the **mandatory core is small**, and nearly everything else is an **optional feature** that
 a server implements independently and **advertises** in its discovery document ({{discovery}}).
 
-A conformant server MUST implement:
+A conformant server MUST satisfy every requirement of this document that binds it. Each requirement
+binds the servers its own wording names. A requirement stated for a server that implements a
+feature, offers a mechanism, or does something this document permits but does not require binds
+such a server, whether or not it advertises a feature token. A requirement stated for a server that
+advertises a feature token binds only a server that advertises it. A requirement on a server stated
+with no such condition binds every conformant server, in whichever section it is stated. In summary, and
+not exhaustively, the mandatory core is:
 
 * the addressing grammar ({{addressing}}) and verb **invocation** with the function/action method
-  semantics ({{taxonomy}});
+  semantics ({{taxonomy}}), including a function's input in the `?input=` query parameter;
 * **capability confinement** (deny-by-default; {{capabilities}}) and enforced per-invocation
   resource **limits**, at least a wall-clock limit and a memory limit ({{limits}}), for any verb it
   executes;
 * the **runs-as-caller** authority rule ({{exec-identity}});
-* **Problem Details** error responses ({{errors}}); and
-* a **discovery** document ({{discovery}}) advertising the feature tokens it supports, the core
-  tokens among them, and at what level.
+* **Problem Details** error responses ({{errors}});
+* `OPTIONS` on object, verb and verb-property paths ({{discovery}});
+* a **discovery** document ({{discovery}}) carrying the feature tokens it supports (the core tokens
+  among them), its consistency level ({{consistency-txn}}), its object-binding mode when that is not
+  `implicit`, and the verbs available to the caller;
+* the `strict` default under authentication, below, on a server that supports a `strict`
+  object-binding mode;
+* the refusal of a cross-origin request ({{security}}) on a server that accepts a credential a
+  browser attaches on its own or lets an anonymous caller change state; and
+* TLS on its transport, except over a loopback interface ({{security}}).
 
-Everything else is OPTIONAL and independently advertised, including: the object **data** plane
+Optional features, each implemented and advertised independently, include: the object **data** plane
 (stored representations and their CRUD); verb **code management** and which non-`application/wasm`
 source languages are accepted; **composition**; **asynchronous operations**; **conditional
-requests** and the **consistency level** ({{consistency-txn}}); the read-only **caller identity**
+requests** on the data plane and a **consistency level** above `eventual` ({{consistency-txn}}); the read-only **caller identity**
 ({{caller-identity}}); and collection **pagination/filtering/field masks**. The features that the
 extension documents define are optional in the same way ({{extensions}}).
 
@@ -524,9 +537,9 @@ Because a verb is an object, a `:verb` segment MAY be followed by one `/name` se
 addresses a property of the verb ({{verb-properties}}). A path that goes further, with another
 `/name` segment after a verb property or a second `:verb` segment, is an extension point (E10,
 {{extensions}}). Unless an advertised extension defines such a path, a server MUST answer a path
-with a second `:verb` segment with `501` (`unsupported-feature`), and a path with a further `/name`
-segment after a verb property with `404` (`not-found`), never `405`, once the request has passed
-authentication and authorization ({{authz}}). Examples:
+with a second `:verb` segment with `501` (`unsupported-feature`); and it MUST answer a path with a
+further `/name` segment after a verb property, once the request has passed authentication and
+authorization ({{authz}}), with `404` (`not-found`), never `405`. Examples:
 
 ~~~
 /animals/dogs/fido             the object 'fido'
@@ -534,6 +547,23 @@ authentication and authorization ({{authz}}). Examples:
 /animals/dogs/fido:noise/code  the 'code' property of the verb
 /:bulkImport                   an unbound verb on the service root
 ~~~
+
+**Order of refusals.** A request whose path carries a `:verb` segment can draw more than one of the
+refusals that this section, {{authz}} and {{RESTACT-DELEGATION}} define. When more than one of the
+following refusals applies to such a request, a server MUST answer with the earliest in this order;
+the order does not rank them against other refusals:
+
+1. an object path with a `.`, `..` or `@`-prefixed segment, refused as above;
+2. a second `:verb` segment, refused with `501` as above, whatever the method;
+3. `401`: a credential that fails verification, or an owner-gated mutation by the anonymous
+   principal on a server with authentication configured ({{authz}});
+4. `403` because the request falls outside the bounds of the credential itself, such as the prefix
+   of a path-scoped sub-token or the methods that a read-only delegated token admits
+   ({{RESTACT-DELEGATION}});
+5. a further `/name` segment after a verb property, answered with `404` as above.
+
+A server that answers `OPTIONS` without authenticating the request ({{security}}) applies only
+steps 1, 2 and 5 to it.
 
 Verb names follow {{AIP136}}: an **application** verb name SHOULD be a verb optionally followed by a
 noun, MUST match the `verb` production above (`lalpha *( ALPHA / DIGIT )`, i.e. `camelCase`), and
@@ -606,9 +636,12 @@ Invoking a verb uses the bare `:verb` form. The method MUST follow the function/
   response be cached by a SHARED cache and replayed to a different caller: it marks such a response
   `Cache-Control: private` (or `no-store`) and `Vary: Authorization`. A response a server can prove is
   caller-independent MAY be marked publicly cacheable. A weak `ETag` over the output SHOULD be emitted
-  so a client revalidates with `If-None-Match`. A server evaluates a precondition on a function
-  against that output tag ({{RFC9110}}, Section 13): a matching `If-None-Match` yields `304`, and a
-  failed `If-Match` yields `412`. A server MUST NOT permit a `GET` invocation to mutate
+  so a client revalidates with `If-None-Match`. A server MUST evaluate a precondition on a function
+  against the entity tag of its output, as {{RFC9110}}, Section 13 requires of an origin server: a
+  matching `If-None-Match` yields `304`, and a failed `If-Match` yields `412`. This holds whether or
+  not the server advertises the `conditional-requests` feature token ({{discovery}}). On a server
+  that sends no entity tag with a function's output, an `If-None-Match` that lists entity tags never
+  matches, and an `If-Match` that lists them fails with `412`. A server MUST NOT permit a `GET` invocation to mutate
   observable state. A server enforces this at runtime over the whole call tree: a function — whether
   the request root or composed beneath one (a function may compose only functions, see
   {{composition}} rule 5) — that attempts an observable side effect (writing object data via the
@@ -617,10 +650,16 @@ Invoking a verb uses the bare `:verb` form. The method MUST follow the function/
   Because a `GET` always resolves to a function and a function's tree is function-only, a `GET` is
   therefore side-effect-free end to end. A function reads its input from the `?input=` query
   parameter, because a browser cannot attach a body to a `GET` (the Fetch standard forbids it), and
-  a server MUST accept it there. A server MAY also accept the input in the request body. When both
-  are present the **body wins**. A server MUST advertise the `query-input` feature token ({{discovery}}), which names
-  this input form, so that a client that checks for the token finds it; the input is part of the
-  cache key, so two `GET`s with different `?input=` are distinct cacheable resources.
+  a server MUST accept it there. A server MAY also accept the input in the request content. The
+  input is part of the cache key, so two `GET`s with different `?input=` are distinct cacheable
+  resources. A server MUST therefore refuse a function request that carries both an `input` query
+  parameter, whatever its value, and content of non-zero length, with `400` (`invalid-input`), and
+  the verb does not run. If the content won, a cache keyed on the URL could store a response
+  computed from the content under a key that names the query; if the query won, the server would
+  discard input the client sent. (Informative: this covers a data method that a `get` or `list`
+  accessor serves, as in the "Active Properties (Accessor Verbs)" section of {{RESTACT-OBJECTS}}.)
+  A server MUST advertise the `query-input` feature token ({{discovery}}), which names
+  this input form, so that a client that checks for the token finds it.
 * A verb declared as an **action** (possible side effects) is invoked with `POST`. The request
   body is the verb's input. Actions are not cacheable.
 
@@ -871,7 +910,7 @@ declare them identically. These declarations are part of a verb's authoritative 
 parameters on the upload — `verb` (the route id), `kind`, `calls`, the limits `fuel` (the compute limit, in the server's unit), `mem_mb` and `wall_ms`,
 the per-capability grant flags (`compose`/`object`/`event`/`llm`, each set to `deny` to WITHHOLD an
 otherwise granted import; {{RESTACT-OBJECTS}}, {{RESTACT-EVENTS}} and {{RESTACT-CONNECTORS}} define
-the `object`, `event` and `llm` capabilities), `exec` (the `execute`-action shorthand, below), `produces`, and the source `lang` —
+the `object`, `event` and `llm` capabilities), `exec` (the `execute`-action shorthand, below), `produces`, `requires` (the features the verb requires, below), and the source `lang` —
 alongside the code body; a server MAY offer an
 equivalent manifest form, but MUST document a profile through which every declaration above is
 expressible, so a verb's deployment is portable rather than reference-only.
@@ -887,6 +926,26 @@ client that does not see `verb-reference-deployment` MAY still attempt the refer
 refuses it as unsupported (for example `404`, `405` or `501`), the client MUST surface that
 refusal to its user plainly, as this server not accepting deployment through the reference profile,
 and MUST NOT treat it as a transient failure to retry.
+
+**Unrecognized parameters.** A server MUST refuse a deployment through the reference profile that
+carries a query parameter it does not recognize, with `400` (`invalid-input`) and a detail that
+names the parameter, and deploys nothing; the refusal SHOULD carry an `errors` entry whose `source`
+has a `parameter` member naming it ({{errors}}). A server recognizes a parameter only when it
+implements the declaration that the parameter carries, as this document, an extension whose feature
+token the server advertises ({{extensions}}), or the server's own documentation defines it. A server
+never ignores a parameter, so a declaration it does not implement is refused rather than dropped.
+
+**Required features.** The reference profile's `requires` parameter declares the feature tokens a
+verb requires ({{conformance}}), as a comma-separated list; an empty value declares none. A server
+that serves the reference profile MUST accept it. It MUST refuse the deployment, deploying nothing,
+with `400` (`invalid-input`) when the value is not a comma-separated list of feature-token names,
+and with `501` (`unsupported-feature`), naming the token, when it does not advertise a listed token.
+It MUST reflect the list in the verb's discovery entry and `meta` ({{discovery}},
+{{verb-properties}}) as the member `requiresFeatures`, and omits the member when none was declared.
+A replacement of the verb's code alone (`PUT …:verb/code`, or a rollback) preserves the list, and a
+deployment through a profile that declares the verb's properties re-declares it. While the server
+does not advertise a token that a deployed verb requires, it refuses to invoke the verb
+({{conformance}}).
 
 **Description (OPTIONAL).** A deployment MAY also declare a **description**: prose, for people and
 for models, stating what the verb does and what input it expects. It is documentation, not a
@@ -927,8 +986,9 @@ or `outputSchema`, with the same JSON value it accepted as I-JSON {{RFC7493}} re
 order and number spelling aside), and omits a member that was not declared. The description's
 lifecycle applies to both: a replacement of the verb's code alone (`PUT …:verb/code`, or a
 rollback, the "Deployment history and rollback (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}) preserves them, and a deployment through a profile that declares the
-verb's properties re-declares them. A server that does not advertise the token may ignore these
-parameters, so a client MUST NOT send them to such a server expecting them to be honored. Schemas
+verb's properties re-declares them. A server that does not implement these parameters refuses them
+as unrecognized parameters (above), so a client MUST NOT send them to a server that does not
+advertise the token expecting them to be honored. Schemas
 are disclosed wherever discovery is, to every caller who may see the verb ({{discovery}}), and are authored by
 the verb's deployer: a client that presents one to a model SHOULD attribute it to that deployer
 and treat it, including every `title` and `description` inside it, as untrusted input.
@@ -1030,13 +1090,13 @@ beyond what the caller already holds (the verb executes *as* this caller), so a 
 without a separate grant or attenuation, and the value flows unchanged to composed sub-invocations.
 A server MAY additionally expose, through this interface, the **frame originator** of an
 authority-switched invocation ({{exec-identity}}), as an OPTIONAL feature (token
-`identity-invoker`). This exposure is NOT ambient: it MUST be granted at deploy time on the
-reading verb, MUST be advertised in that verb's descriptor so callers can inspect it before
-invoking, and MUST return none where it has not been granted.
+`identity-invoker`). This exposure is NOT ambient: a server that offers it MUST require a grant at
+deploy time on the reading verb, MUST advertise that grant in the verb's descriptor so callers can
+inspect it before invoking, and MUST return none where it has not been granted.
 
 Apart from the explicitly granted frame originator and an identity value that an advertised
 extension exposes at E9 ({{extensions}}), such as the delegation actor of {{RESTACT-DELEGATION}}, a
-server MUST NOT expose through this interface any identity other than the request's runs-as-caller principal. A verb still imports
+server that implements this interface MUST NOT expose through it any identity other than the request's runs-as-caller principal. A verb still imports
 the interface to use it, so it remains visible in the verb's capability manifest.
 
 # Resource Limits {#limits}
@@ -1046,9 +1106,19 @@ MUST terminate a verb that exceeds either. A server SHOULD also enforce a comput
 deterministic unit, such as fuel, instructions or interpreter steps, because a wall-clock limit
 alone is non-deterministic: the same verb on the same input can finish on one run and be terminated
 on the next. The wall-clock limit still bounds a verb that stalls without consuming compute. A verb
-terminated for exceeding the wall-clock limit results in `408`; for memory, `507`; for a compute
-limit, `429`. Servers SHOULD advertise applicable limits in verb metadata and MAY apply per-tenant
+terminated for exceeding the wall-clock limit results in `504` (`timeout`), not `408`, which reports
+a client that was too slow to send its request ({{RFC9110}}, Section 15.5.9); for memory, `507`; for a compute
+limit, `429`. A server that ends any other request because its own deadline for handling it passed answers `504`
+(`timeout`) in the same way, or `408` if it was still waiting for the request's content. Servers SHOULD advertise applicable limits in verb metadata and MAY apply per-tenant
 quotas; see {{security}} for denial-of-wallet considerations.
+
+The compute unit is implementation-defined. A server that enforces a compute limit MUST count the
+compute that verb code consumes in its sandbox in one unit of its own choosing, and the same work
+MUST count as the same number of units whatever the timing, load or scheduling. Every compute limit and budget the server advertises
+(`maxComputeUnits`, {{discovery}}) or accepts at deployment ({{deployment}}) is a count of that
+unit. A count is meaningful only on the server that reports it: a client MUST NOT assume that a
+number of units names the same amount of work on another server, and can compare a verb's limit
+only with that server's own default (`defaultCapabilities`, {{discovery}}).
 
 # Composition {#composition}
 
@@ -1078,7 +1148,7 @@ server that permits composition MUST enforce all of the following:
 3. **Shared budget.** All invocations in a single request tree MUST share one bound: one
    wall-clock deadline for the whole tree and, where the server enforces a compute limit
    ({{limits}}), one compute budget in its unit. A sub-invocation runs within what remains of them
-   and MUST NOT receive a fresh deadline or budget. A tree that exceeds the deadline ends with `408`, and one that exhausts the compute
+   and MUST NOT receive a fresh deadline or budget. A tree that exceeds the deadline ends with `504`, and one that exhausts the compute
    budget with `429`. This is the primary defense against amplification and denial-of-wallet via
    deep or wide call trees.
 4. **Bounds.** A server MUST bound call-tree depth and per-invocation fan-out, and MUST detect
@@ -1354,7 +1424,8 @@ claim a level it does not provide. From weakest to strongest:
   that omits it remains conformant at the best-effort behavior described above. (Informative: the
   `object-cas` feature of {{RESTACT-OBJECTS}} exposes the same guarantee to verb code.)
 * **atomic-invocation** — additionally, all data a single verb invocation mutates is atomic: it
-  commits on normal return and is discarded on trap or limit failure.
+  commits on a successful return and is discarded on an error return, a trap or a limit failure. A
+  verb's error return is its return of an `invocation-error` ({{appendix-wit}}).
 * **transactional** — additionally, a same-server composition tree ({{composition}}) executes as one
   atomic, serializable transaction (mirroring the single shared budget); a conflict between
   concurrent invocations is resolved by aborting and optionally retrying one, and an unresolved
@@ -1473,7 +1544,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 
 | `restact_code` | Status | Meaning |
 |---|---|---|
-| `timeout` | 408 | wall-clock deadline exceeded |
+| `timeout` | 504/408 | a deadline passed: `504` when a verb, its call tree or the server's handling of a request ran past it ({{limits}}, {{composition}}); `408` only when the server stopped waiting for the request's content ({{RFC9110}}, Section 15.5.9) |
 | `cpu-budget` | 429 | compute budget exhausted, in the server's unit (fuel, instructions or steps) |
 | `quota` | 429 | per-tenant quota or rate exceeded |
 | `memory-limit` | 507 | memory limit exceeded |
@@ -1488,7 +1559,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `unauthorized` | 401 | authentication required (or invalid credential) |
 | `unsupported-feature` | 501 | optional feature/level not supported |
 | `unsupported-consistency` | 501 | operation not admitted at the server's consistency level (e.g. `object-cas` under `atomic-invocation`) |
-| `conflict` | 409 | unresolved write conflict (transactional level), or another operator act in progress ({{admin-reset}}) |
+| `conflict` | 409 | unresolved write conflict (transactional level), another operator act in progress ({{admin-reset}}), or a duplicate of a request still in flight that the server runs at most once (single-flight), such as a retry under the same `Idempotency-Key` ({{taxonomy}}) |
 | `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed |
 | `object-too-large` | 413 | object data exceeds a per-object size/key cap, or the objects one invocation writes exceed a per-invocation cap |
 | `payload-too-large` | 413 | the request content exceeds a server size cap |
@@ -1507,10 +1578,34 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 Additional values MAY be registered ({{iana}}). A server MUST NOT answer with an unregistered
 `restact_code` for a condition that a registered code names. This rule binds the codes a server
 chooses. A code that a verb returns in its `invocation-error` is the verb's own, and a server MAY
-answer with it except where this document requires another ({{composition}}). A code that an
+answer with it except where this document requires another ({{composition}}, and the codes only
+the server attests, below). A code that an
 extension defines names its condition only on a server that advertises a feature token that covers
 it ({{extensions}}). A client that does not recognize a `restact_code` SHOULD act on the HTTP status
 alone.
+
+**Codes only the server attests.** A registered code is **guest-raisable** when its registry entry
+says so ({{iana}}). Of the codes in the table above, `invalid-input`, `forbidden`, `not-found` and
+`conflict` are guest-raisable, and a code that another document registers is not unless that
+document says so. Because a verb may return `conflict`, a `409` with that code does not show that the
+server holds a duplicate of the request in flight: a client that retries on it, as a retry under
+the same `Idempotency-Key` may, MUST bound its retries, since a verb's own `conflict` can recur on
+every attempt. Every other registered code, and every unregistered code that a server uses for a
+condition of its own, names a condition that only the server attests. A server SHOULD document the
+unregistered codes it uses for conditions of its own. When a verb returns such a code in its
+`invocation-error`, a server MUST NOT answer with that code unless the server itself raised a
+refusal with that code in the same invocation tree ({{composition}}). A composed call or a call to a
+capability interface that the server refuses raises its refusal's code in the tree; a code that a
+called verb returns does not. The server MUST answer instead, except for `verb-not-deployed`, which
+{{composition}} answers as `not-found`, exactly as it answers a verb that returns `invalid-input`,
+so with none of the header fields that the code's own condition carries (such as `WWW-Authenticate`
+or `Retry-After`), and with a detail that names the code the verb returned. This holds whatever
+capability interfaces the verb imports, and in every answer that carries the invocation's outcome: a
+response, an operation's `error` ({{operations}}), and the result that a composed call returns to
+its calling verb ({{composition}}). For a verb in a source-only language ({{languages}}), the
+server's runtime component is part of the server, and the script it runs is the verb. A code that
+the registry does not list and that the server does not use for a condition of its own stays the
+verb's own.
 
 For multi-field validation failures, a response MAY include an `errors` array whose entries carry a
 `source` object with `pointer` and/or `parameter` members (the convention of {{JSONAPI}}). For gRPC
@@ -1583,7 +1678,9 @@ MUST carry:
 
 * a `service` object with a `version` string (the version of the companion extension the document
   targets), a `features` array (the advertised feature tokens, from the registry in {{iana}}), a
-  `consistency` string, and a `defaultCapabilities` object: the capability and resource envelope
+  `consistency` string, an `objectBinding` string naming its object-binding mode whenever that mode
+  is not `implicit` (a document without it describes `implicit`; {{conformance}}),
+  and a `defaultCapabilities` object: the capability and resource envelope
   applied to verbs that do not override it; and
 * a `verbs` array, each entry naming a verb's `route` and a `verb` object giving its `name` and
   `kind` (`function`/`action`) and, where declared, its `binding`, `callGraph`, and a
@@ -1609,7 +1706,7 @@ A `capabilities` object (a verb's, or the service's `defaultCapabilities`) carri
 envelope — `world` (the WIT world the component targets), `interfaces` (the imported capability interface ids), `networkAccess`
 (`none`/`outbound`/`full`) and `sideEffects` — and the resource limits ({{limits}}) as optional
 members: `maxDurationSeconds` (wall clock, seconds), `maxComputeUnits` (compute budget,
-in the server's unit; absent when the server enforces no compute limit),
+in the server's unit, {{limits}}; absent when the server enforces no compute limit),
 `maxMemoryBytes`, `maxInputBytes` and `maxOutputBytes`. A server SHOULD advertise the limits it
 enforces. All members are optional.
 
@@ -1877,7 +1974,8 @@ part of the trusted computing base and adopt defense in depth.
   per verb or route would put it there. A client SHOULD treat every tool result as untrusted data.
 
 Authentication and authorization are as described in {{authz}}; transport MUST be protected with
-TLS.
+TLS, except a connection over a loopback interface, which never leaves the host: for example, from
+a client on the same host, or from a proxy on the same host that terminates TLS for remote clients.
 
 # IANA Considerations {#iana}
 
@@ -1905,8 +2003,10 @@ This document requests the following registrations (details to be completed in a
   policy Specification Required, seeded with the values in the {{errors}} table (including
   `forbidden-side-effect`, `invalid-call-graph`, and the `invalid-input`/`unsupported-feature`
   conditions). Each entry gives the code's HTTP status, or none for a code that appears only in an
-  operation's `error` (`cancelled`). An extension specification registers the codes it defines
-  ({{extensions}}).
+  operation's `error` (`cancelled`), and whether the code is guest-raisable ({{errors}}): `yes`
+  for `invalid-input`, `forbidden`, `not-found` and `conflict`, and `no` for every other code this
+  document registers, which is also the value of an entry that does not state one. An extension
+  specification registers the codes it defines ({{extensions}}).
 * The reserved object paths `tokens/sub`, `tokens/grants` (and everything beneath it) and
   `tokens/exchange` under `/v1/`, and the reserved `aud` value `restact-delegated` ({{extensions}}).
 

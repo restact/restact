@@ -726,7 +726,13 @@ the following modifiers:
   that has no locally-stored value for the property returns the value stored on the **nearest
   ancestor** object on the inheritance chain (the "Verb Resolution and Inheritance" section of {{RESTACT}}), and if no ancestor holds one, the
   declared `default`. When false the property never inherits a value (an absent value reads as absent),
-  preserving plain stored-representation behavior. `inherit` applies only to `instance` scope — a
+  preserving plain stored-representation behavior. Inheritance and the declared `default` apply only to an object that
+  exists, that is, one holding stored data of its own: an object that does not exist yields neither,
+  whether it is read through the object data plane (`not-found`) or through a verb's object-data
+  capability (the value is absent), so a verb invoked on a path where no object exists reads no
+  inherited value. Within one invocation, the writes the invocation has made and not yet committed
+  count toward existence, so once a verb has written to the object it is bound to, its reads of
+  that object inherit. `inherit` applies only to `instance` scope — a
   `shared` property already resolves to a single value — and a server SHOULD reject `inherit` on a
   `shared` declaration. Inheritance MUST be applied identically whether the property is read through
   the object data plane or through a verb's object-data capability (the "Capability Model" section of {{RESTACT}}), and is gated by

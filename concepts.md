@@ -156,7 +156,7 @@ REST:ACT endpoint.** See §13.
   also says whether the verb has that property), plus a `/.well-known/restact` manifest of verbs,
   kinds, limits, declared capabilities, accepted source languages, and the declared call graph.
 - **Status codes:** reuse standard HTTP — `200/202` success · `400` bad input · `401/403`
-  authn/authz · `429` quota / rate / budget · `404` no such verb/property · `408` timeout ·
+  authn/authz · `429` quota / rate / budget · `404` no such verb/property · `504` verb timeout ·
   `409` idempotency conflict · `412` precondition (etag) failed · `413` oversized module/input ·
   `415` unsupported source language · `508` composition cycle / depth.
 
