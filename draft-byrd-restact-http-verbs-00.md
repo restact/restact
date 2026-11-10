@@ -326,7 +326,8 @@ offers:
   declares none.
 * `http_produces`: the media types the verb may set besides its `produces` type, as a
   comma-separated list. Each MUST be exactly one media type, with no comma and no control
-  character, and MUST NOT be one that only the server writes ({{http-content-type}}).
+  character, and MUST NOT be one that only the server writes ({{http-content-type}}). At most 16
+  types.
 * `redirects`: the verb's redirect grant ({{http-location}}): `none` (the default),
   `same-origin` or `listed-origins`.
 * `verify` and `verify_secret`: webhook verification, under `webhook-verification` only
@@ -403,7 +404,10 @@ declared, or the fixed deny comes to include it, a server MUST NOT serve the fie
 answers each route entry of the verb with `501` (`unsupported-feature`) before the verb runs. The
 detail names the field and the configuration that removed it, except a field on the fixed deny,
 which the detail does not name; the server SHOULD tell its operator which verbs and fields are
-affected when it starts.
+affected when it starts. A server SHOULD keep listing such a verb in its discovery document and its
+OpenAPI document, with its descriptor unchanged. A client tells that its route entry will answer
+`501` by a name in the verb's `httpVerb.requestHeaders` that `service.httpVerbs.requestHeaders`
+does not hold ({{http-discovery}}).
 
 **Query.** A verb reads no query parameter through these interfaces. A function's `?input=` is its
 input, as for any verb.
@@ -494,11 +498,14 @@ otherwise:
 1. **A path.** The value matches the `path-absolute` rule of {{RFC3986}}, optionally followed by
    `?` and a query and by `#` and a fragment, each as {{RFC3986}} defines them; its second
    character, when it has one, is not `/`; it holds no `\`, no space or control character, and no
-   `%2F` or `%5C` in either case; and it is at most 2048 bytes. The server then resolves it against
-   the request's own origin with the URL parser of {{WHATWG-URL}}, and accepts it only when the
-   result has that origin and its path, as serialized, does not begin with `//`. Browsers remove
-   tab and newline and read `\` as `/` before resolving, so the check of the text alone is not
-   enough, and the resolution alone is not enough for clients that do not use that parser.
+   `%2F` or `%5C` in either case; and it is at most 2048 bytes. The server then resolves it with
+   the URL parser of {{WHATWG-URL}} against an `https` origin: the request's own, or, when the
+   server does not know its public origin, as behind a proxy that ends TLS, any fixed origin of its
+   choosing. It accepts the value only when the result has that origin and its path, as serialized,
+   does not begin with `//`. Every such origin gives the same result for a value of this form.
+   Browsers remove tab and newline and read `\` as `/` before resolving, so the check of the text
+   alone is not enough, and the resolution alone is not enough for clients that do not use that
+   parser.
 2. **A listed origin.** The verb holds the `listed-origins` grant; the value matches
    `absolute-URI` of {{RFC3986}}, optionally followed by `#` and a fragment, with the scheme
    `https`, an authority and no `userinfo`, and holds no `\`, space or control character and no
@@ -515,7 +522,7 @@ and 2. The default grant, `none`, admits no redirect. A `201` admits form 1 unde
 form 2 under `listed-origins`. There is no server-wide switch for redirects; the operator's control
 is the list of origins, which is empty unless the operator fills it.
 
-Test vectors. The request's origin is `https://h.example`, and the grant "listed" is
+Test vectors. Form 1 values are resolved against `https://h.example`, and the grant "listed" is
 `listed-origins` with `https://partner.example` on the operator's list. The last vector passes the
 origin check of {{WHATWG-URL}}, which reads `\` as `/`, while some other URL parsers send it to
 `evil.example`:
@@ -563,7 +570,11 @@ and no directive a verb sets is proof that a response is independent of the call
 mark an action's response `Cache-Control: no-store`.
 
 A server emits a validator for a function's response, and evaluates `If-None-Match` and `If-Match`
-against it, only when the status is `200`. The validator covers the body and the values of
+against it, only when the status is `200`. For any other status it ignores both fields and sends the
+verb's response. For a status that is not `2xx` that is the rule of {{RFC9110}}, Section 13.2.1. A
+`204` carries no representation for a precondition to compare, so the rule of the "Verb invocation
+(the bare verb)" section of {{RESTACT}} for a function that sends no entity tag does not apply to
+it. The validator covers the body and the values of
 `Content-Type`, `Content-Language` and `Content-Disposition`, so two responses with the same body
 and different header fields never share one. A verb cannot set `ETag` or `Last-Modified`.
 
@@ -579,9 +590,15 @@ write of the frame that set it and of the frames beneath it, stores no result un
 `Idempotency-Key`, publishes no event the frame published, fires no lifecycle hook for a discarded
 write, and releases a webhook replay claim ({{http-replay}}). A server that otherwise keeps a
 verb's writes before the verb returns, as the `eventual` and `conditional` levels permit, MUST NOT
-do so for an HTTP verb's frame or any frame beneath it. A status below `400` is a successful
-return, and the frame's writes commit as for any successful return. A verb can therefore never
-tell its caller that a request failed while the request's writes persist.
+do so for an HTTP verb's frame or any frame beneath it. Likewise, a server holds the events that an
+HTTP verb's frame publishes until the frame returns, and publishes them, in the order of the calls,
+only when the frame's writes commit. It still checks each event when the verb calls `publish` (the
+"Publishing events" section of {{RESTACT-EVENTS}}), so the verb learns of a refused event at once.
+A server MUST NOT publish such an event across a replay floor (the "Delivering events to clients
+(SSE)" section of {{RESTACT-EVENTS}}) that a change established after the frame began; it drops
+the event instead. A status below `400` is a successful return, and the frame's writes commit as
+for any successful return. A verb can therefore never tell its caller that a request failed while
+the request's writes persist.
 
 A server that cannot include a conditional write, such as the compare-and-swap of `object-cas`
 (the "Object Data Access" section of {{RESTACT-OBJECTS}}), in the commit of an HTTP verb's frame
@@ -668,6 +685,7 @@ server; it is informative.
 | `Location` grammar and length | fixed | {{http-location}}; 2048 bytes |
 | File name length | fixed | 255 bytes |
 | Declared request header names per verb | fixed | at most 16 |
+| Declared media types in `http_produces` per verb | fixed | at most 16 |
 | The fixed deny | portable minimum | the categories of {{http-request}} |
 | The ceiling | server's own | reference default in {{http-reference-defaults}} |
 | Redirect origins | server's own | empty by default |
@@ -704,6 +722,9 @@ grant and kind admit and with its declared request header fields as header param
 
 A client that offers verbs to a language model as tools SHOULD NOT offer a verify-gated verb, and
 SHOULD show it as reachable only by a signed delivery.
+
+Such a client SHOULD likewise not offer, or SHOULD mark as unavailable, an HTTP verb that declares
+a request header field the server's `service.httpVerbs.requestHeaders` does not list.
 
 # Codes {#http-codes}
 
@@ -849,7 +870,10 @@ verb runs. Each step's failure ends the request with the answer given.
 A server MUST NOT compute with the key in any way except step 6, and MUST NOT let the key or any
 value derived from it reach a verb, a response, a log or an audit record. It MUST compare decoded
 bytes, never header text. Steps 1 to 8 do not depend on the executor that runs the verb, so a
-server that runs verbs in more than one way verifies identically for each.
+server that runs verbs in more than one way verifies identically for each. A server reads the
+fields a scheme names from the request whatever its ceiling and fixed deny hold ({{http-request}});
+those govern only what a verb may read, so a ceiling without a scheme's fields neither disables
+verification nor lets a verb read them.
 
 ## Scheme rules {#http-schemes}
 
@@ -883,9 +907,10 @@ stored, as bytes.
   with no `v1` entry is malformed. A `v1` signature is the padded base64 encoding ({{RFC4648}},
   Section 4) of 32 bytes; one in any other form never matches. The signed content is the
   `webhook-id` value, `.`, the timestamp as received, `.`, and the request's content. The
-  reference's value is `whsec_` followed by the base64 encoding of the key, or that encoding alone,
-  and the key is the decoded bytes; a value that does not decode is handled as a key below the
-  floor. The fields `svix-id`, `svix-timestamp` and `svix-signature` are not read.
+  reference's value is `whsec_` followed by the base64 encoding ({{RFC4648}}, Section 4) of the
+  key, or that encoding alone, and the key is the decoded bytes; a value that does not decode is
+  handled as a key below the floor. The fields `svix-id`, `svix-timestamp` and `svix-signature`
+  are not read.
 
 **The key floor.** A server MUST refuse a key shorter than 16 bytes, and MUST NOT refuse a longer
 one for its length, so a key that verifies on one server verifies on all.
@@ -901,11 +926,15 @@ defined, not the text of the request target. A server MUST NOT run an accepted d
 time while it retains its identity, and MUST retain it at least:
 
 * for a scheme with a timestamp, until the delivery's timestamp is more than 300 seconds in the
-  past, after which step 4 refuses the delivery;
+  past, after which step 4 refuses the delivery; a server on more than one node retains it until
+  step 4 would refuse it on every node, allowing for the difference between their clocks;
 * for `github`, for 72 hours after the server accepted it.
 
 A server MAY retain an identity longer. A server that runs on more than one node over shared
-storage MUST share these identities among its nodes, and a server MUST keep them across a restart.
+storage MUST share these identities among its nodes, and a server MUST keep them across a restart
+and across an operator reset (the "Operator Reset (OPTIONAL, feature `admin-reset`)" section of
+{{RESTACT}}), since a reset discards the verbs but not the secrets or the senders that sign with
+them.
 
 **Claims.** A server claims a delivery's identity before the verb runs. While the first delivery is
 in flight, a server MUST answer a second with the same identity at once with `409` (`conflict`),
@@ -919,8 +948,8 @@ still commit, or when it cannot tell whether the verb committed. A claim that a 
 release, because the process holding it ended, MAY lapse, but not while the first delivery could
 still be running.
 
-**Capacity.** When a server cannot record another identity, it MUST answer `503` (`unavailable`)
-and MUST NOT discard an identity it is required to retain.
+**Capacity.** When a server cannot record another identity, for the route's owner or at all, it
+MUST answer `503` (`unavailable`) and MUST NOT discard an identity it is required to retain.
 
 **Anti-replay, not deduplication.** A sender whose scheme signs a timestamp signs again with a new
 timestamp when it retries, and some senders send the same event more than once by design, so a
@@ -1157,8 +1186,11 @@ are left out: no use of this version needs them, the first is a fingerprinting s
 forwarding fields are spoofable unless a proxy overwrites them, and `referer` can carry a token
 from the previous page. The fixed deny includes the proxy fields listed in {{http-request}}.
 
-The server verifies at most 12 MiB of content and keeps delivery identities for the minimum
-retention. It sizes each limit of a webhook account as the owner's own where the operator sets
+The server verifies at most 12 MiB of content. It keeps a delivery's identity until the delivery's
+signed timestamp is 360 seconds old, the minimum plus a minute for the difference between a node's
+clock and its store's, and a `github` delivery's for 72 hours from acceptance. It offers webhook
+verification only over a store that survives a restart, and not over its in-memory store. It sizes
+each limit of a webhook account as the owner's own where the operator sets
 that limit, so an owner's total compute is at most twice its own limit, and otherwise as a finite
 default of its own, over the operator's quota window or else a day: 65536 calls, and
 13107200000000 units of fuel, 65536 times the default budget of one invocation, so the count of
