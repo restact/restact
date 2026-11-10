@@ -33,6 +33,7 @@ normative:
   RFC8785:
   RFC6901:
   RFC7493:
+  RFC6839:
   JSON-SCHEMA:
     title: "JSON Schema: A Media Type for Describing JSON Documents (draft 2020-12)"
     target: https://json-schema.org/draft/2020-12/json-schema-core
@@ -628,6 +629,15 @@ A `PUT` is one write however many members it carries. The server authorizes and 
 whole, and it is one mutation to anything that observes writes, such as events and lifecycle hooks
 (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) and provenance (the "The provenance facet (OPTIONAL, feature `object-provenance`)" section of {{RESTACT-DELEGATION}}). If any member is refused, the server MUST refuse the whole `PUT`
 and MUST NOT write any of it.
+
+The body of a `PUT` of object data is JSON when its `Content-Type` is `application/json`,
+`text/json` or a media type with the structured syntax suffix `+json` {{RFC6839}}. A server MUST
+refuse with `415` (`invalid-input`) a `PUT` whose body is not empty and whose `Content-Type` is
+absent or is not exactly one media type, so that an unlabeled body is never applied as JSON. A
+server that does not advertise `binary-values` MUST also refuse with `415` (`invalid-input`) a `PUT`
+whose body is not empty and whose media type is not one of those JSON types; a server that
+advertises it stores such a body as the object's binary value (informative: the "Binary values
+(OPTIONAL, feature `binary-values`)" section of {{RESTACT-OBJECTS}}).
 
 ## Verb invocation (the bare verb) {#taxonomy}
 
@@ -1627,7 +1637,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `unavailable` | 503 | the server cannot serve the request now, because a store or backend failed or a server-wide capacity is full; a later retry may succeed |
 | `invalid-source` | 422 | source rejected by the runtime (parse/validation) |
 | `unsupported-language` | 415 | the server does not support the source language of uploaded verb code ({{languages}}) |
-| `invalid-input` | 400/422 | malformed or rejected input |
+| `invalid-input` | 400/415/422 | malformed or rejected input; `415` for a request body whose media type the server does not accept |
 | `cancelled` | none | the operation ended because a client cancelled it ({{operations}}). It appears only as the code of an operation's `error`, never as the code of a response |
 
 Additional values MAY be registered ({{iana}}). A server MUST NOT answer with an unregistered
@@ -2010,8 +2020,9 @@ part of the trusted computing base and adopt defense in depth.
   It MUST apply that item's rules in the same way to every other response whose body is content a
   client supplied, such as a verb's source, or stored bytes served with the media type they were
   written with (informative: the "Binary values (OPTIONAL, feature `binary-values`)" section of
-  {{RESTACT-OBJECTS}}). Those rules govern a response a browser renders as a document. They do not stop a page of the application
-  from loading the server's responses as script or style, and a policy of the application that
+  {{RESTACT-OBJECTS}}). Those rules govern a response a browser renders as a document. They do not
+  stop a page of the application from loading the server's responses as script or style, and a
+  policy of the application that
   admits `'self'` admits them, so an application that mounts a server cannot rely on such a policy
   to contain injected markup.
   The `frame-ancestors 'self'` of that example admits the application's pages as well as the
