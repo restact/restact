@@ -3,8 +3,8 @@
 A *capability interface* is a host interface a verb's WebAssembly component may import. A verb has
 **no ambient authority**: any interface it does not import is unreachable (draft §Capability Model,
 [ADR-0009](https://github.com/stackumi/restactd/blob/main/spec/decisions/0009-layered-capability-interfaces.md)). This registry names the standard
-interfaces; on upload a server MUST reject a component importing an interface it does not permit
-(`403`, `restact_code=disallowed-import`).
+interfaces; on upload a server MUST reject a component importing an interface it does not permit or
+does not implement (`403`, `restact_code=disallowed-import`).
 
 - Registration policy: **Specification Required** (see [`README.md`](README.md)).
 - Identifiers are WIT interface ids of the form `namespace:package/interface` with an OPTIONAL
