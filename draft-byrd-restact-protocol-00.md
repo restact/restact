@@ -363,26 +363,6 @@ E10:
 : A path deeper than a verb property: a `/name` segment after `/obj:verb/<property>`, or a second
   `:verb` segment ({{grammar}}).
 
-E11:
-: A verb's own response: the status and content of the response to an invocation, set by a verb
-  that an advertised extension lets set them rather than by the server. The point covers a status
-  that the extension admits and, for a status of `400` or more, content other than Problem Details
-  ({{errors}}), including the tool result that the facet of {{mcp-facet}} returns for it. It never
-  extends to content of the media type `application/problem+json` or `application/problem+xml`,
-  which stay the server's, so a client can tell the server's own refusals from a verb's response.
-
-E12:
-: The principal that the compute cost of an invocation, and of the call tree beneath it
-  ({{composition}}), is attributed to, in place of the caller ({{exec-identity}}), for an invocation
-  that reaches a verb through a mechanism an advertised extension defines. That principal accepted
-  the cost by an act of its own that the extension defines, such as its own deployment of the verb
-  with an option of that extension (a replacement that keeps or sets that option MUST be performed
-  by that principal), and is never one that the request names or its sender chooses. The extension
-  states how a server bounds the cost that such invocations attribute to that principal, so that
-  they cannot exhaust the quota its own requests draw on. Only the attribution of cost changes: the
-  authority the invocation runs with, and the principal its `execute` policy is evaluated against,
-  stay as {{exec-identity}} sets them.
-
 This document reserves the following names, each for the meaning that this document, or the
 extension that defines it, gives it:
 
@@ -1054,8 +1034,7 @@ server that permits composition MUST enforce all of the following:
    the caller's. That is not an escape from this rule but the same deliberate, deploy-time,
    descriptor-advertised setuid grant, subject in a composed frame to every constraint
    {{exec-identity}} places on it directly — the owner made the opt-in, the callee's execute policy
-   is still evaluated against the real caller, and cost still lands on the real caller, except as
-   an advertised extension attributes it at E12 ({{extensions}}). Absent such
+   is still evaluated against the real caller, and cost still lands on the real caller. Absent such
    an opt-in on the callee itself, this rule is unconditional; a caller can never confer authority
    it does not hold.
 3. **Shared budget.** All invocations in a single request tree MUST share one bound: one
@@ -1283,8 +1262,7 @@ In this version, a verb executes with the **caller's** principal. A verb's effec
 the intersection of the caller's permissions on the targets it touches, the capabilities the verb
 declared ({{capabilities}}), and the target objects' policies. Consequently a verb can do nothing
 the caller could not do directly, and nothing it did not declare. The compute cost of an
-invocation is attributed to the caller, unless an advertised extension attributes it otherwise
-({{extensions}}, E12).
+invocation is attributed to the caller.
 
 A **server-initiated** invocation (a trigger or schedule; the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) has no request caller and
 instead runs with the attenuated authority of the principal who registered it, its **registrant**. The social-media
@@ -1303,8 +1281,7 @@ the verb's execute policy MUST still be evaluated against the **real caller** (t
 widens who may trigger the verb); the synthesized owner principal MUST be attenuated exactly as a
 server-initiated registrant's (the owning subject only — no roles, groups, scopes, or claims);
 compute cost MUST remain attributed to the real caller (attributing it to the owner would let any
-caller drain the owner's quota), except as an advertised extension attributes it at E12, under the
-bound that point requires ({{extensions}}); and the descriptor MUST advertise the switch (`runsAs: "owner"`)
+caller drain the owner's quota); and the descriptor MUST advertise the switch (`runsAs: "owner"`)
 so callers know the verb does not act as them. The confused-deputy burden falls on the opted-in
 verb: its input is caller-controlled and MUST be treated as untrusted, and a server MUST NOT
 surface the real caller's identity to the verb through a forgeable channel (such as the input
@@ -1340,9 +1317,7 @@ claim a level it does not provide. From weakest to strongest:
   `object-cas` feature of {{RESTACT-OBJECTS}} exposes the same guarantee to verb code.)
 * **atomic-invocation** — additionally, all data a single verb invocation mutates is atomic: it
   commits on a successful return and is discarded on an error return, a trap or a limit failure. A
-  verb's error return is its return of an `invocation-error` ({{appendix-wit}}), or a return that an
-  advertised extension defines as one, such as a status of `400` or more that a verb sets at E11
-  ({{extensions}}).
+  verb's error return is its return of an `invocation-error` ({{appendix-wit}}).
 * **transactional** — additionally, a same-server composition tree ({{composition}}) executes as one
   atomic, serializable transaction (mirroring the single shared budget); a conflict between
   concurrent invocations is resolved by aborting and optionally retrying one, and an unresolved
@@ -1453,8 +1428,7 @@ answers any route it does not serve.
 
 # Errors {#errors}
 
-Error responses MUST use Problem Details {{RFC9457}} with media type `application/problem+json`,
-except a verb's own response that an advertised extension admits at E11 ({{extensions}}).
+Error responses MUST use Problem Details {{RFC9457}} with media type `application/problem+json`.
 REST:ACT defines two extension members: `restact_code`, a stable lower-kebab-case token naming the
 error condition, and `restact_verb`, the verb route in question (the path from the colon onward,
 e.g. `:summarize`). The defined `restact_code` values and their HTTP status codes are:
@@ -1688,9 +1662,7 @@ principal: the same policies decide it and the same quotas are charged. A succes
 content is JSON is returned as the tool's structured content where the negotiated revision admits
 that value there, and all other content as text. A refusal is a tool error (`isError` true) whose
 structured content is the Problem Details object ({{errors}}) that the HTTP request would have
-received, except that an advertised extension sets how a verb's own response that it admits at E11
-is returned ({{extensions}}). A server MAY refuse arguments that do not match a tool's input
-schema, with a tool error
+received. A server MAY refuse arguments that do not match a tool's input schema, with a tool error
 carrying a `400` (`invalid-input`) problem or with the JSON-RPC invalid-parameters error. A server
 MUST NOT rewrite a verb's output.
 
