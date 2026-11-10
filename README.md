@@ -261,9 +261,9 @@ The registries' registration policy is in [`registries/README.md`](registries/RE
 A draft cites a section of another draft by its heading, never by its number, in the form
 `the "<Heading>" section of {{TAG}}`. `TAG` is the reference that the citing draft declares for
 the other document: `RESTACT` for the core protocol draft, `RESTACT-PRESENTATION` for REST:ACT
-Presentation Verbs, and `RESTACT-OBJECTS`, `RESTACT-EVENTS`, `RESTACT-DELEGATION` and
-`RESTACT-CONNECTORS` for the Objects and Data, Events, Identity and Delegation, and Connectors
-extensions. A draft cites one of its own sections by its anchor, `{{anchor}}`. The core protocol
+Presentation Verbs, and `RESTACT-OBJECTS`, `RESTACT-EVENTS`, `RESTACT-DELEGATION`,
+`RESTACT-CONNECTORS` and `RESTACT-MCP` for the Objects and Data, Events, Identity and Delegation,
+Connectors, and Model Context Protocol Facet extensions. A draft cites one of its own sections by its anchor, `{{anchor}}`. The core protocol
 draft and the extensions taken out of it keep their explicit anchors unique among themselves, so a
 section that moves from one to another keeps its anchor; only the anchors of the standard sections
 every draft carries (introduction, terminology, security, IANA) repeat. The core cites an extension

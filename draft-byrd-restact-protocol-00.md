@@ -399,6 +399,11 @@ E10:
 : A path deeper than a verb property: a `/name` segment after `/obj:verb/<property>`, or a second
   `:verb` segment ({{grammar}}).
 
+E11:
+: How an endpoint that an extension defines to carry another protocol's messages answers a
+  refusal: in a message of that protocol, as the extension states, rather than as the HTTP status
+  and Problem Details response this document requires ({{authz}}, {{errors}}).
+
 The labels E3 and E8 are not assigned.
 
 This document reserves the following names, each for the meaning that this document, or the
@@ -407,6 +412,7 @@ extension that defines it, gives it:
 * the object path `tokens/sub` under `/v1/` (the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT-DELEGATION}});
 * the object paths `tokens/grants` and `tokens/exchange`, and every path beneath either, each
   under `/v1/` (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}});
+* the path `/mcp`, relative to the base URL ({{base-url}}), for the endpoint of {{RESTACT-MCP}};
 * object member names that begin with `$` or `@`, and the `inherit` member of `$policy`
   ({{representations}});
 * the verb names `get`, `list`, `create`, `update`, `set` and `delete`, and the verb names that
@@ -1094,7 +1100,8 @@ declaration-and-granting mechanism and reserves a registry for standard capabili
 ### The guest contract (WIT) {#wit-contract}
 
 The standard host interfaces are defined as a WebAssembly Interface Types (WIT) package,
-`rest-act:plugin`, normatively given in {{appendix-wit}}. A verb's imported interfaces ARE its
+`rest-act:plugin`, given in {{appendix-wit}} and, for an interface that an extension defines, in
+that extension. A verb's imported interfaces ARE its
 capability manifest, statically inspectable from the component without running it. The package
 **evolves additively**: a new capability is a NEW interface (and a NEW WIT *world* composing it) added
 to the package WITHOUT removing or changing any existing interface, so a component built against an
@@ -2043,7 +2050,8 @@ This document requests the following registrations (details to be completed in a
   document registers, which is also the value of an entry that does not state one. An extension
   specification registers the codes it defines ({{extensions}}).
 * The reserved object paths `tokens/sub`, and `tokens/grants` and `tokens/exchange` with
-  everything beneath each, under `/v1/`, and the reserved `aud` value `restact-delegated` ({{extensions}}).
+  everything beneath each, under `/v1/`, the reserved path `/mcp`, and the reserved `aud` value
+  `restact-delegated` ({{extensions}}).
 
 If no registrations are ultimately required, this section will state that this document has no IANA
 actions.
@@ -2055,7 +2063,9 @@ actions.
 This appendix is normative. The standard host interfaces a verb may import are defined by the WIT
 package `rest-act:plugin@0.1.0`. The full WIT text is the authoritative artifact (carried in the
 reference distribution as `wit/*.wit`); this appendix summarizes its interfaces and worlds, which a
-component targets to declare its capability manifest. The package comprises:
+component targets to declare its capability manifest. An interface that an extension defines is
+named here so that the package is listed whole; that extension gives its functions and the feature
+token of each. The package comprises:
 
 * `types` — shared types (`payload = list<u8>`, the structured `invocation-error`, `log-level`).
 * `host` — the ambient minimal interface: `log(level, message)`. Always granted.

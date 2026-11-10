@@ -57,6 +57,16 @@ informative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-events-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-events-00.md
+  RESTACT-MCP:
+    title: "REST:ACT Model Context Protocol Facet"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-mcp-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-mcp-00.md
   RESTACT-OBJECTS:
     title: "REST:ACT Objects and Data"
     author:
@@ -516,7 +526,7 @@ refusal.) A **principal that is the actor
 of any live grant it has exchanged** MUST likewise be refused when it creates or renews a grant or mints a sub-token,
 EVEN WITH ITS OWN ORDINARY BEARER; its reading, listing and revoking of its own grants stay
 allowed. A server MUST also refuse a delegated principal, `403` `delegation-bound`, on the surfaces
-whose bounds cannot be shown to hold: SSE subscriptions, a remote MCP facet, embedder custom
+whose bounds cannot be shown to hold: SSE subscriptions, the MCP facet ({{RESTACT-MCP}}), embedder custom
 routes, and the administrative routes. Native (embedder) verbs are not refused; they are invoked
 through the ordinary verb path and a server MUST NOT hand them the raw delegated bearer.
 

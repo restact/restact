@@ -87,10 +87,13 @@ sub-token, binds a server that this document binds when that server also offers 
 mechanism. A client does not assume any behavior of this document from a server that does not
 advertise its token.
 
-This document relaxes no requirement of {{RESTACT}} and uses none of its extension points. The
-`/mcp` endpoint is defined here, so the form of its responses, a tool error that carries a Problem
-Details object included, is set here. For a cross-origin `POST` to `/mcp`, {{mcp-facet}} makes
-mandatory a refusal that {{RESTACT}} recommends.
+This document uses one of the extension points that section names, E11: {{mcp-facet}} answers a
+refusal at `/mcp` in an MCP message, a tool error that carries the Problem Details object or a
+JSON-RPC error, where {{RESTACT}} requires an HTTP status and a Problem Details response. It
+relaxes no other requirement of {{RESTACT}}. For a cross-origin `POST` to `/mcp`, {{mcp-facet}}
+makes mandatory a refusal that {{RESTACT}} recommends.
+
+{{RESTACT}} reserves the path `/mcp` for this endpoint, on every server.
 
 {::boilerplate bcp14-tagged}
 
@@ -103,8 +106,9 @@ Streamable HTTP transport at `/mcp`, under the same base URL as the rest of its 
 negotiate a revision earlier than the one {{MCP}} specifies, the first with structured tool results;
 which later revisions it offers is its choice. The token adds no member to the discovery document.
 The facet is another way to reach the interface {{RESTACT}} defines, as the OpenAPI document of
-the "Discovery" section of {{RESTACT}} is another way to describe it, and grants no authority of its own. While the facet is
-off, a server does not advertise the token and answers requests to `/mcp` as for a path it does not
+the "Discovery" section of {{RESTACT}} is another way to describe it, and grants no authority of its own. {{RESTACT}}
+requires a server that serves the endpoint to advertise the token and forbids any other use of
+`/mcp`, so a server on which the facet is off answers requests to `/mcp` as for a path it does not
 serve.
 
 **Requests.** The facet sends no server-initiated messages, so a server answers `GET /mcp` with

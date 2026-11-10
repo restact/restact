@@ -204,7 +204,8 @@ gated on any delegation token.
 
 The **event-publish capability** is a gated host capability (the "Capability Model" section of {{RESTACT}}), granted to a verb the
 same way as composition and object-data access (deny-by-default; a deployment MAY withhold it from a
-verb that declares it). It exposes one operation, `publish(topic, name, data)`, which appends an
+verb that declares it). It exposes one operation,
+`publish(topic, name, data) -> result<_, invocation-error>`, which appends an
 event (a name and a payload) to the named topic's event log. The topic MUST be a
 client-addressable object path. Because publishing is an observable side effect, a **function MUST
 NOT publish** (the "Verb invocation (the bare verb)" section of {{RESTACT}}); a server MUST refuse a publish attempt by a function with `403`
