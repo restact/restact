@@ -505,21 +505,30 @@ bound to, through a gated `object` capability interface the verb imports:
 * `set-at(path, name, value) -> result<_, error>` writes a property of another object by path. The
   write is permitted only where the **runs-as-caller** principal could have written it directly (the
   cross-object write-policy intersection), so a verb is never a confused deputy; the same
-  `forbidden`/`not-found`/`property-final` rules as `set` apply (as they do to `set-at-if`), and the
-  reserved (`@`/`$`) namespaces and `shared`-scoped properties are refused. `set-at-if` compares its
-  `expected` value with the stored value by stored form: a string byte-for-byte, any other value by
-  its canonical form, and a string never equals a non-string. An `expected` of none matches a
-  property that is not set. The comparison is made only for a principal who may read the property.
-  Where an object is stored at `path` and a `get-at` of the same `path` and `name` would be refused
-  the property by the object's `read` policy or by the property's read `acl`, the server MUST NOT
-  compare `expected` with the stored value or with anything else stored with the object: once the
-  authority the write needs is decided, and before `final` or any other check on stored state, the
-  call MUST fail with `precondition-failed` and write nothing, whatever `expected` is, none
-  included. Were the comparison made, a failed call, which changes nothing, would let a principal
-  who may write a property and may not read it test guesses at its value, and `get-at` does not
-  tell that principal even whether the property is set. At a path that holds no object nothing is
-  stored, and `expected` is evaluated as for any caller; that discloses only whether an object
-  exists there, which a principal who may write it is not kept from learning
+  `forbidden`/`not-found`/`property-final` rules as `set` apply, and the
+  reserved (`@`/`$`) namespaces and `shared`-scoped properties are refused.
+* `set-at-if(path, name, value, expected) -> result<_, error>` writes a property of another object
+  by path only if its stored value equals `expected`; otherwise it fails with `precondition-failed`
+  and writes nothing (OPTIONAL feature, token `object-cas`). It is authorized, and refused, as a
+  `set-at` of the same `path` and `name` is, except where its `expected` is not compared (below).
+  `expected` is compared with the stored value by stored form: a string byte-for-byte, any other
+  value by its canonical form, and a string never equals a non-string. An `expected` of none
+  matches a property that is not set. The comparison is made only for a principal who may read the
+  property. Where an object is stored at `path` and a `get-at` of the same `path` and `name` would
+  withhold the property from the principal for want of read authority (the object's `read` policy,
+  the property's read `acl`, or any other bound on what the principal or its credential may read),
+  the server MUST NOT compare `expected` with the stored value or with anything else stored with
+  the object: once the authority the write needs is decided, and before `final` or any other check
+  on stored state, the call MUST fail with `precondition-failed` and write nothing, whatever
+  `expected` is, none included. The server MUST decide whether the principal may read on the state
+  the comparison would be made against, in one atomic step with it. Were the comparison made, a
+  failed call, which changes nothing, would let a principal who may write a property and may not
+  read it test guesses at its value, and `get-at` does not tell that principal even whether the
+  property is set. This failure does not clear on a retry, so a verb's compare-and-swap loop needs
+  a bound, and a verb that must compare-and-swap for such a principal needs to run under an
+  authority that may read the property. At a path that holds no object nothing is stored, and
+  `expected` is evaluated as for any caller; that discloses only whether an object exists there,
+  which a principal who may write it is not kept from learning
   (the "Refusing a caller who may not read" section of {{RESTACT}}).
 * `remove(name) -> result<_, error>` removes a property of the bound object (OPTIONAL feature, token
   `object-remove`). Afterwards the property reads as one that was never set: absent, or, for an
@@ -655,10 +664,10 @@ declared member's `acl` ({{data-properties}}); and, under a coupled object-bindi
 `DELETE`'s authority over the verbs it would remove, and a coupled mode's authority over the
 object's verbs.
 
-The rule governs only how a refusal is answered, so a `set-at-if` by a principal who may write a
-property and may not read it proceeds. Its `expected` is not compared ({{object-data}}), for the
-reason a precondition from such a caller is evaluated without the object's entity tag
-(the "Refusing a caller who may not read" section of {{RESTACT}}).
+The rule governs only how a refusal is answered, so it does not refuse a `set-at-if` by a principal
+who may write a property and may not read it. That call fails with `precondition-failed` without
+comparing its `expected` ({{object-data}}), as an `If-Match` from such a caller fails without the
+object's entity tag (the "Refusing a caller who may not read" section of {{RESTACT}}).
 
 For a path that holds no object, the answers to these requests are:
 
