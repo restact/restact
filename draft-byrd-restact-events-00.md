@@ -575,8 +575,9 @@ with a list body `{"subscriptions":[…]}`. Both collections follow these rules:
   under delegation is bound by the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)"
   section of {{RESTACT-DELEGATION}}, which also governs the firings of a registration it creates.
 * **Immutable.** A registration has no update. A server MUST answer `PUT` and `PATCH` on a
-  registration with `405` (`method-not-allowed`) and `Allow: GET, DELETE`; a client changes a
-  registration by deleting it and creating another.
+  registration with `405` (`method-not-allowed`) and an `Allow` field that names `GET` and `DELETE`
+  and names neither `PUT` nor `PATCH` (it MAY name others the resource supports, such as `HEAD` and
+  `OPTIONS`); a client changes a registration by deleting it and creating another.
 * **Strict create bodies.** A server MUST refuse with `400` `invalid-input`, creating nothing, a
   create body that is not a JSON object {{RFC8259}}, that lacks a REQUIRED member, that has a member
   whose value is not of the type its definition gives (`null` included), or that has a member this
