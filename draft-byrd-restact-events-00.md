@@ -361,7 +361,9 @@ eventing SHOULD support Server-Sent Events (the WHATWG/W3C `text/event-stream` m
 with `Accept: text/event-stream` opens a live stream of that topic's events instead of returning the
 object's representation (content negotiation on the data-plane `GET`). The stream is **read-gated by
 the same authorization as reading the object** (the "Authorization and Identity" section of {{RESTACT}}): a client that could not `GET` the
-object's representation MUST NOT receive its events. Each of the topic's OWN events carries a
+object's representation MUST NOT receive its events. A server MUST evaluate that gate when the
+stream opens and again for each event it delivers afterwards; the retained events it sends as the
+stream opens MAY rely on the evaluation made at open. Each of the topic's OWN events carries a
 monotonic id; a client MAY request **replay** of the topic's own retained events it missed by sending
 `Last-Event-ID` (or an equivalent query parameter), and the server resumes after that id. A
 subscriber that sends no cursor is making no claim about what it has already seen: a server MAY
@@ -375,6 +377,21 @@ Each frame's data is the event's payload: a JSON object carrying the `$publisher
 {{event-publish}}. A server signals a gap with an event named `gap`, whose payload carries
 `$publisher` with `kind` `host` and MAY carry a `missed` member giving the number of events the
 subscriber did not receive.
+
+**Deletion ends a topic's history.** Each event on an object's topic belongs to the object that
+existed at that path when the event was produced. Once the object is deleted, a server MUST NOT
+deliver any of its events to a subscriber of a later object at the same path, whether by replay, a
+cursorless start, a catch-up after a lost connection or a restart, or live, and MUST NOT count them
+in a gap's `missed`. A server MAY meet this by purging the topic's retained events at the deletion,
+by recording a deletion boundary among them, or by an incarnation identifier. A replay that starts
+at the later object's `onCreate` needs no gap signal for what came before it.
+
+**An authorization change ends replay.** A server MUST NOT replay an event, or count it in a gap's
+`missed`, that was published before the most recent change the server made to the authorization
+that governs a read of the object: a write of the object's `$policy` or `$owner`, or of the access
+policy of an object whose policy the object inherits (the "Prefix-inherited object policy" section
+of {{RESTACT-OBJECTS}}). When this rule withholds retained events from a subscriber that sent a
+cursor, the server SHOULD signal a gap without a `missed` member.
 
 A server that advertises **`targeted-invalidation`** MAY additionally accept a `?scope=subtree`
 parameter (or an equivalent mechanism) on the subscribe request: an opted-in connection additionally
@@ -678,7 +695,12 @@ any member the request does not define ({{registrations}}), and no request sets 
   alone would let a revoked reader keep receiving a topic's events indefinitely, and a gate keyed to
   the target verb's execution identity would let any principal route a topic into a runs-as-owner
   verb whose owner can read it. A lifecycle hook is the same kind of channel, which is why it is
-  read-gated against its registrant ({{events}}).
+  read-gated against its registrant ({{events}}). Replay discloses the history of a topic, not only
+  its current state. The rules of {{event-sse}} keep that history from crossing an object's deletion
+  or a change to its read authorization. A server cannot see a change to a subscriber's roles,
+  groups or claims made at its identity provider, so a subscriber denied and later re-admitted that
+  way can replay events published in between; a deployment where that matters SHOULD bound
+  retention or begin cursorless streams at the live tail.
 * **Forged events.** Publishing needs no authority over the topic, so any verb that may publish can
   reach any topic it can address, and the topic's readers act on what arrives. A server therefore
   keeps the lifecycle and gap names to itself (the "Grammar" section of {{RESTACT}}) and attests the
