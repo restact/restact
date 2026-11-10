@@ -377,12 +377,12 @@ lagging subscriber. A server MAY bound the number and lifetime of concurrent sub
 **Delivery floor.** A server MUST NOT deliver an event published before the most recent of the
 following on the topic's object, however the event reaches the delivery: by a replay with or
 without a cursor, by a catch-up after a lost connection or a restart, as an arrival from another
-node, as a republish of an event a worker process captured, from a subscription's backlog, or as a
-subtree frame. A late delivery, one decided after the event was produced, is held to the floor
-exactly as a replay is, so that the read gate a subscriber passes today never admits an event
-published under a different object, or under an authorization the server has since changed, and a
-reader admitted between an event's publication and its late delivery does not receive it. The floor
-is the most recent of:
+node, as an event a verb published that the server held or deferred until the invocation returned,
+as a retained event a subscription drains after a restart, or as a subtree frame. Any such
+delivery made after the step that accepted the event is held to the floor exactly as a replay is, so
+that the read gate a subscriber passes today never admits an event published under a different
+object, or under an authorization the server has since changed. A reader admitted by a change the
+floor records does not receive an event published before it. The floor is the most recent of:
 
 * the object's deletion: an event published while an earlier object existed at the path is never
   sent to a subscriber of a later one;
@@ -400,21 +400,26 @@ is the most recent of:
 "Before" is the topic's own event order: the floor falls after every event the server accepted for
 the topic before the change committed, and before every event it accepts after. The floor applies
 whether the change widened or narrowed access: a server cannot tell which subscribers a change
-admitted and which it shut out, so every such change ends the history a replay may cross. A server
+admitted and which it shut out, so every such change ends the history a replay or a late delivery may cross. A server
 MUST NOT count an event the floor hides in a gap's `missed`, and resumes a cursor older than the
 floor from the floor. When the floor hides retained events from a subscriber that sent a cursor,
 the server SHOULD signal a gap without a `missed` member, unless the replay starts at a later
 object's `onCreate`, which needs no gap signal for what came before it. A server MUST establish the
-floor before the deletion or authorization change takes effect, so that no replay served after the
-change crosses it; a server that cannot record it refuses the change with `503` (`unavailable`)
+floor before the deletion or authorization change takes effect, so that no replay or late delivery after
+the change crosses it; a server that cannot record it refuses the change with `503` (`unavailable`)
 rather than making it without one.
 
-An event the floor hides from a late delivery is dropped without being counted. Where the delivery
-has a gap signal, the server SHOULD send one without a `missed` member; a subtree frame has none and
-is suppressed without a stand-in, and a verb subscription skips it as a delivery the read gate
-refuses. The per-event read gate above still applies to every delivery the floor admits.
-An event delivered live at the moment it is published needs no floor check, because no change can
-precede it.
+An event a verb published counts as published when the verb called `publish`, not when the server
+releases it: a change committed after the invocation began holds back every event the invocation
+published.
+
+An event the floor hides from a late delivery is dropped and not counted. Where the delivery has a
+gap signal, the server SHOULD send one gap per run of hidden events, without a `missed` member, and
+only to a subscriber that passes the read gate for the topic; a reader that has lost read receives
+nothing. No gap is sent for an event hidden by the deletion term, which belongs to an earlier object.
+A subtree frame has no gap signal and is dropped silently, and a verb subscription skips the
+delivery as one the read gate refuses. The per-event read gate above still applies to every delivery
+the floor admits. An event delivered in the same step that accepts it needs no floor check.
 
 **Deletion ends a topic's history.** Each event on an object's topic belongs to the object that
 existed at that path when the event was produced, and the floor's deletion term binds live delivery
@@ -442,12 +447,13 @@ are **not** subject to the replay guarantee above — that guarantee covers only
 delivered on its own subscription. Delivery of a subtree event is gated exactly as an ordinary
 subscription would gate a direct subscription to the mutated object — the same read-authorization
 rule stated above, evaluated per delivered object, not merely once at subscribe time against the
-topic. A late subtree frame is also held to the delivery floor of the object it reports.
-For a deletion, a server MUST evaluate that gate against the authorization the deleted object
+topic. For a deletion, a server MUST evaluate that gate against the authorization the deleted object
 would have had **immediately before** its removal (the object's own policy if it had one, else its
 governing context, precisely as a `GET` issued an instant earlier would have been gated) rather than
 refusing outright merely because the object no longer exists — the event describes a past state, and
-the gate must describe the authority over that past state, not the object's absence.
+the gate must describe the authority over that past state, not the object's absence. A late subtree frame is also held to the delivery floor of the object
+it reports; the deletion term does not hide a deletion's own frame from a subscriber of the object
+it reports.
 
 A topic's own `onDelete` event on a stream opened on the topic itself is gated the same way: a server
 MUST evaluate the gate against the authorization the object had immediately before its removal. A
@@ -500,7 +506,7 @@ establish that authorization, it MUST NOT deliver. A subscription binds a path, 
 identity: events for an object later re-created at the same path are gated by that object's own
 authorization. The rule of {{event-sse}} that deletion ends a topic's history binds these
 deliveries too, including a catch-up after a lost connection and a restart's drain of retained
-events.
+events, and so does the delivery floor.
 
 **A refused delivery is skipped.** It is not delivered, not retried, and not deferred. The target is
 not invoked, no quota or cost is charged to the registrant, and the skip MUST NOT consume any
@@ -742,23 +748,22 @@ any member the request does not define ({{registrations}}), and no request sets 
   the target verb's execution identity would let any principal route a topic into a runs-as-owner
   verb whose owner can read it. A lifecycle hook is the same kind of channel, which is why it is
   read-gated against its registrant ({{events}}).
-* **Late delivery after a revocation.** Retained events outlive the authorization they were published
-  under, so replay discloses the history of a topic, not only its current state, and so does any
-  delivery decided after the event was produced: an arrival from another node, a republish after
-  process isolation, a subscription backlog. The delivery floor
-  ({{event-sse}}) cuts that history at a deletion and at every change the server makes to what
-  governs a read of the object: its own or its governing policy and owner, and a property that a
-  `prop:` matcher in that policy reads, and it binds every such delivery, so a reader admitted
-  between an event's publication and its late delivery does not receive it. The per-event read gate
-  alone would not do this, because it is evaluated at delivery time. The floor cannot see a change made elsewhere: a role, group, scope
-  or claim that an identity provider removes from a subscriber and later restores, or a change to
-  the server's default policy. Nor does it cover a change that concerns the subscriber rather than
-  the object, such as issuing or revoking a delegation grant. A subscriber denied and later
-  re-admitted in either way can receive events published in between; a deployment that relies on
-  such revocations SHOULD keep retention short, since a subscriber that sends an old cursor can
-  replay whatever is retained since the last change the floor records. The gap a floor causes
-  carries no content or count, but tells a re-admitted subscriber that the topic had events it does
-  not receive.
+* **Late delivery after a revocation.** Retained events outlive the authorization they were
+  published under, so replay discloses the history of a topic, not only its current state, and so
+  does any delivery made after the step that accepted the event: an arrival from another node, a
+  held or deferred publish, a restart's drain. The per-event read gate alone would not stop these,
+  because it is evaluated at delivery time. The delivery floor ({{event-sse}}) cuts that history at
+  a deletion and at every change the server makes to what governs a read of the object: its own or
+  its governing policy and owner, and a property that a `prop:` matcher in that policy reads. A
+  reader admitted by such a change does not receive an event published before it. The floor cannot
+  see a change made elsewhere: a role, group, scope or claim that an identity provider removes from
+  a subscriber and later restores, or a change to the server's default policy. Nor does it cover a
+  change that concerns the subscriber rather than the object, such as issuing or revoking a
+  delegation grant. A subscriber denied and later re-admitted in either way can receive events
+  published in between; a deployment that relies on such revocations SHOULD keep retention short,
+  since a subscriber that sends an old cursor can replay whatever is retained since the last change
+  the floor records. The gap a floor causes carries no content or count, but tells a re-admitted
+  subscriber that the topic had events it does not receive.
 * **Forged events.** Publishing needs no authority over the topic, so any verb that may publish can
   reach any topic it can address, and the topic's readers act on what arrives. A server therefore
   keeps the lifecycle and gap names to itself (the "Grammar" section of {{RESTACT}}) and attests the
