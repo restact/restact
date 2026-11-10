@@ -995,8 +995,11 @@ alongside the code body; a server MAY offer an
 equivalent manifest form, but MUST document a profile through which every declaration above is
 expressible, so a verb's deployment is portable rather than reference-only.
 
-**Discovering the reference profile (OPTIONAL).** A server MAY serve the reference profile. A
-server that advertises the `verb-reference-deployment` feature token ({{discovery}}) MUST accept
+**Discovering the reference profile (OPTIONAL).** A server MAY serve the reference profile.
+Deploying a verb into a running server through its own interface, as this profile does, is the use
+this protocol is designed around; the profile is optional so that a server that deploys verbs
+another way, such as over the verb-property plane ({{verb-properties}}) or from a build pipeline
+outside the protocol, still conforms. A server that advertises the `verb-reference-deployment` feature token ({{discovery}}) MUST accept
 verb creation and replacement through the reference profile above (`POST /v1/modules` with those
 query parameters and the code as the body). A server that serves `POST /v1/modules` MUST advertise
 both `verb-reference-deployment` and `code-management`. The `verb-reference-deployment` token states only that the endpoint exists with
