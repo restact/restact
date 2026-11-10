@@ -47,6 +47,7 @@ normative:
 informative:
   RFC8126:
   RFC7519:
+  RFC8693:
   OIDC:
     title: "OpenID Connect Core 1.0"
     target: https://openid.net/specs/openid-connect-core-1_0.html
@@ -265,8 +266,12 @@ binds the servers its own wording names. A requirement stated for a server that 
 feature, offers a mechanism, or does something this document permits but does not require binds
 such a server, whether or not it advertises a feature token. A requirement stated for a server that
 advertises a feature token binds only a server that advertises it. A requirement on a server stated
-with no such condition binds every conformant server, in whichever section it is stated. In summary, and
-not exhaustively, the mandatory core is:
+with no such condition binds every conformant server, in whichever section it is stated. A
+requirement stated for a client binds every client that uses the mechanism or feature it concerns,
+and a page or program that calls a server on a user's behalf is such a client. A server's
+conformance does not depend on its clients'.
+
+In summary, and not exhaustively, the mandatory core of a server is:
 
 * the addressing grammar ({{addressing}}) and verb **invocation** with the function/action method
   semantics ({{taxonomy}}), including a function's input in the `?input=` query parameter;
@@ -392,7 +397,7 @@ This document reserves the following names, each for the meaning that this docum
 extension that defines it, gives it:
 
 * the object path `tokens/sub` under `/v1/` (the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT-DELEGATION}});
-* the object paths `tokens/grants`, every path beneath `tokens/grants`, and `tokens/exchange`, each
+* the object paths `tokens/grants` and `tokens/exchange`, and every path beneath either, each
   under `/v1/` (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}});
 * object member names that begin with `$` or `@`, and the `inherit` member of `$policy`
   ({{representations}});
@@ -1244,6 +1249,13 @@ redirect to a sign-in page. A mechanism that accepts a credential a browser atta
 such as an application's session cookie, brings the server under the refusal of cross-origin
 requests ({{security}}).
 
+**Actor claims.** An `act` claim {{RFC8693}} names a party that acts for the credential's subject.
+On a credential that the server did not itself issue under an extension it advertises that gives
+the claim a meaning (informative: the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)"
+section of {{RESTACT-DELEGATION}}), the claim confers no identity and no authority: the server
+authenticates the credential as its subject, exactly as it would without the claim, and MUST NOT
+expose the claim to a verb or match a policy on it.
+
 **Subjects are unique.** The `owner`, `sub:<id>` and `prop:<name>` matchers compare the subject
 alone, so two identities given one subject own and reach each other's resources. A deployment MUST
 give each identity one subject, the same on every request and through every mechanism that reaches
@@ -1786,9 +1798,11 @@ per-invocation cap that {{composition}} rule 3 permits a sequential server),
 enforces. All members are optional. A client that finds `maxComputeUnits` absent plans against
 `maxDurationSeconds` alone, and can still receive `429` (`cpu-budget`) from such a cap.
 
-A server MAY add further fields; clients MUST ignore unknown ones. The full schema (including each
-optional feature's fields) is defined by the companion OpenAPI extension ({{iana}}), which extends
-but does not contradict this minimum.
+A server MAY add further fields; clients MUST ignore unknown ones. An extension document MAY define
+a member of the `service` object for a feature it defines; its schema is part of the companion
+OpenAPI extension, and a client relies on the member only while the server advertises that
+feature's token. The full schema (including each optional feature's fields) is defined by the
+companion OpenAPI extension ({{iana}}), which extends but does not contradict this minimum.
 
 A server MAY additionally advertise a `service.openapi` member: a URI reference, resolved relative to
 the discovery document's own URL, naming an OpenAPI document that describes the server's live surface
@@ -1901,6 +1915,11 @@ part of the trusted computing base and adopt defense in depth.
 * **Confused deputy.** Granting a verb authority broader than its task risks misuse. The
   runs-as-caller rule ({{exec-identity}}) and capability attenuation ({{composition}}) bound a
   verb to the caller's own authority and its declared capabilities.
+* **Tokens that name an actor.** An identity provider that issues a token naming an actor (an
+  `act` claim, {{authentication}}) may expect the resource server to bound that actor. A REST:ACT
+  server bounds only the actors of tokens it issued itself under an extension, and serves any other
+  token that names an actor as a bearer of its subject's full authority. A deployment SHOULD accept
+  such tokens only when it intends them as bearers of their subject.
 * **Cross-principal interaction.** When a verb runs in response to another principal's action, the
   platform MUST NOT expose that principal's credentials or private data to the verb beyond what its
   policy and the verb's declared capabilities permit.
@@ -2084,8 +2103,8 @@ This document requests the following registrations (details to be completed in a
   for `invalid-input`, `forbidden`, `not-found` and `conflict`, and `no` for every other code this
   document registers, which is also the value of an entry that does not state one. An extension
   specification registers the codes it defines ({{extensions}}).
-* The reserved object paths `tokens/sub`, `tokens/grants` (and everything beneath it) and
-  `tokens/exchange` under `/v1/`, and the reserved `aud` value `restact-delegated` ({{extensions}}).
+* The reserved object paths `tokens/sub`, and `tokens/grants` and `tokens/exchange` with
+  everything beneath each, under `/v1/`, and the reserved `aud` value `restact-delegated` ({{extensions}}).
 
 If no registrations are ultimately required, this section will state that this document has no IANA
 actions.
