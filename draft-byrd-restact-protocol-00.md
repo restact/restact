@@ -453,6 +453,9 @@ server, whether by removing path segments or by asking the root of the origin.
   `$verbs` ({{representations}}), and the `service.openapi` member ({{discovery}}). A server MUST
   write one that resolves to a URL under its base URL, so a reference that begins with `/` carries
   the prefix: under the base URL above an operation is at `Location: /restact/operations/{id}`.
+  A value of `$links` or `$verbs` MUST be an absolute URI or begin with `/`: a representation also
+  reaches its reader where it has no URL of its own to resolve against, as in a tool result of
+  {{mcp-facet}}.
 
 A server cannot always learn its prefix from the request, for instance behind a proxy that removes
 it, and then has to be configured with it. A server MUST NOT take its prefix from a request header
