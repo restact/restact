@@ -75,6 +75,16 @@ informative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-events-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-events-00.md
+  RESTACT-MCP:
+    title: "REST:ACT Model Context Protocol Facet"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-mcp-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-mcp-00.md
   GITHUB-WEBHOOKS:
     title: "Validating webhook deliveries (GitHub Docs)"
     target: https://github.com/github/docs/blob/44442041dd7f/content/webhooks/using-webhooks/validating-webhook-deliveries.md
@@ -147,10 +157,10 @@ server that does not advertise its token.
 This document relaxes requirements of {{RESTACT}} at two of the extension points that the
 "Extension specifications" section of {{RESTACT}} names, and only while the token is advertised:
 
-* E11, a verb's own response: an HTTP verb sets its status and content, and a status of `400` or
+* E12, a verb's own response: an HTTP verb sets its status and content, and a status of `400` or
   more carries the verb's own content rather than Problem Details ({{http-response}}), including
-  in the tool result of the Model Context Protocol facet ({{http-entries}});
-* E12, cost attribution: the compute cost of a verified delivery is attributed to the verb owner's
+  in the tool result of the Model Context Protocol facet of {{RESTACT-MCP}} ({{http-entries}});
+* E13, cost attribution: the compute cost of a verified delivery is attributed to the verb owner's
   webhook account ({{http-webhook-cost}}).
 
 It also relies on two rules of {{RESTACT}} without relaxing them: the "Consistency" section of
@@ -601,7 +611,7 @@ synthetic request. A status of `400` or more is a failure of the firing, with th
 composition table gives.
 
 **The Model Context Protocol facet.** On a server that also advertises `mcp-facet`, `invoke_verb`
-of an HTTP verb returns the verb's own response, as E11 of the "Extension specifications" section
+of an HTTP verb returns the verb's own response, as E12 of the "Extension specifications" section
 of {{RESTACT}} permits. A status below `400` is a successful result, whose content is the verb's
 body, unchanged, as structured content where it is JSON and the negotiated revision admits it, and
 otherwise as text. A status of `400` or more is a tool error. For a status of `400` or more the
@@ -897,7 +907,7 @@ not the control.
 ## Cost of a delivery {#http-webhook-cost}
 
 The compute cost of a verified delivery's invocation, and of the call tree beneath it, is
-attributed to the webhook account of the verb's owner, the extension point E12 of the "Extension
+attributed to the webhook account of the verb's owner, the extension point E13 of the "Extension
 specifications" section of {{RESTACT}}. The owner accepted the cost by its own deployment of the
 verb with `verify`, and {{http-verify-deploy}} requires every deployment and replacement that sets
 or keeps `verify` to be the owner's own.

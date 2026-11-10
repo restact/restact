@@ -9,8 +9,10 @@ Considerations), which requests the LLM Providers registry, and of REST:ACT HTTP
 ([`../draft-byrd-restact-http-verbs-00.md`](../draft-byrd-restact-http-verbs-00.md) §IANA
 Considerations), which requests the Webhook Schemes registry. REST:ACT Objects and Data
 ([`../draft-byrd-restact-objects-00.md`](../draft-byrd-restact-objects-00.md) §IANA Considerations)
-requests no registry of its own and registers its values in these, as does REST:ACT Events
-([`../draft-byrd-restact-events-00.md`](../draft-byrd-restact-events-00.md) §IANA Considerations). They are maintained here
+requests no registry of its own and registers its values in these, as do REST:ACT Events
+([`../draft-byrd-restact-events-00.md`](../draft-byrd-restact-events-00.md) §IANA Considerations) and the
+REST:ACT Model Context Protocol Facet
+([`../draft-byrd-restact-mcp-00.md`](../draft-byrd-restact-mcp-00.md) §IANA Considerations). They are maintained here
 in the repository ahead of any formal IANA action; on publication these tables become the initial
 contents of the corresponding IANA registries.
 

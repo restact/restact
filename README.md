@@ -72,7 +72,7 @@ See the draft's section on execution identity.
 ### Limits and the shared budget
 
 A server enforces wall-clock and memory limits on every call, should also meter compute in a
-deterministic unit, and reports a breach of the wall-clock, compute or memory limit as `408`, `429`
+deterministic unit, and reports a breach of the wall-clock, compute or memory limit as `504`, `429`
 or `507`. When verbs call other verbs, the declared call graph is checked, each callee gets at most
 the authority of its caller, and the whole call tree draws on one deadline and, where compute is
 metered, one budget. Depth,
@@ -84,7 +84,8 @@ resource limits and composition.
 
 The mandatory core is the addressing grammar and verb invocation, capability confinement with
 per-invocation limits, the runs-as-caller rule, Problem Details errors, and the discovery
-document. Everything else, including the object data plane, events, schedules and object queries,
+document. Every path is relative to the server's base URL, so a server can own its origin or be
+mounted under a prefix inside another application. Everything else, including the object data plane, events, schedules and object queries,
 is a feature token in the `service.features` list of `/.well-known/restact`.
 Clients do not assume a feature the server does not advertise, and a server answers `501` for a
 verb that requires one it lacks. The tokens are listed in
@@ -244,6 +245,7 @@ Demos in the restactd repository:
 | [`draft-byrd-restact-objects-00.md`](draft-byrd-restact-objects-00.md) | Normative, optional extension | This repository |
 | [`draft-byrd-restact-events-00.md`](draft-byrd-restact-events-00.md) | Normative, optional extension | This repository |
 | [`draft-byrd-restact-delegation-00.md`](draft-byrd-restact-delegation-00.md) | Normative, optional extension | This repository |
+| [`draft-byrd-restact-mcp-00.md`](draft-byrd-restact-mcp-00.md) | Normative, optional extension | This repository |
 | [`draft-byrd-restact-http-verbs-00.md`](draft-byrd-restact-http-verbs-00.md) | Normative, optional extension | This repository |
 | [`registries/`](registries/) | Normative initial contents | This repository |
 | [`concepts.md`](concepts.md) | Explanatory | This repository |
@@ -261,8 +263,8 @@ A draft cites a section of another draft by its heading, never by its number, in
 `the "<Heading>" section of {{TAG}}`. `TAG` is the reference that the citing draft declares for
 the other document: `RESTACT` for the core protocol draft, `RESTACT-PRESENTATION` for REST:ACT
 Presentation Verbs, and `RESTACT-OBJECTS`, `RESTACT-EVENTS`, `RESTACT-DELEGATION`,
-`RESTACT-CONNECTORS` and `RESTACT-HTTP-VERBS` for the Objects and Data, Events, Identity and
-Delegation, Connectors, and HTTP Verbs extensions. A draft cites one of its own sections by its anchor, `{{anchor}}`. The core protocol
+`RESTACT-CONNECTORS`, `RESTACT-MCP` and `RESTACT-HTTP-VERBS` for the Objects and Data, Events,
+Identity and Delegation, Connectors, Model Context Protocol Facet, and HTTP Verbs extensions. A draft cites one of its own sections by its anchor, `{{anchor}}`. The core protocol
 draft and the extensions taken out of it keep their explicit anchors unique among themselves, so a
 section that moves from one to another keeps its anchor; only the anchors of the standard sections
 every draft carries (introduction, terminology, security, IANA) repeat. The core cites an extension

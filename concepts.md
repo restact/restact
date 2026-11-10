@@ -143,6 +143,10 @@ REST:ACT endpoint.** See §13.
 
 ## 5. Cross-cutting protocol semantics
 
+- **Base URL:** every path here is relative to the server's base URL, which has a path prefix when
+  the server is mounted inside another application (`https://shop.example/restact`). Clients are
+  given the base URL and join paths to it as text. Object paths and routes never carry the prefix;
+  URLs the server returns, such as `Location`, do.
 - **Errors:** RFC 9457 *Problem Details* (`application/problem+json`) with `restact_code` /
   `restact_verb` extension members.
 - **Idempotency:** the `Idempotency-Key` header for retry-safe `POST` actions.
@@ -152,7 +156,7 @@ REST:ACT endpoint.** See §13.
   also says whether the verb has that property), plus a `/.well-known/restact` manifest of verbs,
   kinds, limits, declared capabilities, accepted source languages, and the declared call graph.
 - **Status codes:** reuse standard HTTP — `200/202` success · `400` bad input · `401/403`
-  authn/authz · `429` quota / rate / budget · `404` no such verb/property · `408` timeout ·
+  authn/authz · `429` quota / rate / budget · `404` no such verb/property · `504` verb timeout ·
   `409` idempotency conflict · `412` precondition (etag) failed · `413` oversized module/input ·
   `415` unsupported source language · `508` composition cycle / depth.
 
@@ -180,8 +184,10 @@ authority*. Capabilities are **layered interfaces** an implementation grants per
   readable children + invokable verbs) **[ADR-0033]**. It can **remove** a property of the bound
   object (`remove`) or of another object by path (`remove-at`), with exactly the authority a `set`
   or `set-at` of that property needs; a set `final` property cannot be removed, and a removal never
-  creates an object (feature `object-remove`) **[ADR-0127]**. Binary (non-UTF-8) values are the next
-  increment. `invoke` is the separate `compose` interface (§8).
+  creates an object (feature `object-remove`) **[ADR-0127]**. It reads and writes an object's
+  binary value (`get-bytes`/`get-bytes-at`, feature `object-binary`, and `set-bytes`/`set-bytes-at`,
+  feature `object-binary-write`), with the authority a `GET` or a binary `PUT` of that object needs
+  **[ADR-0053]**. `invoke` is the separate `compose` interface (§8).
 - **domain-specific** — additional host interfaces (key-value storage, typed calls the host makes
   through a governed connector object such as the `llm` model completion, …). None of them is raw
   network access.
@@ -242,8 +248,10 @@ which verb published it.
 
 ## 7. Authorization & identity **[ADR-0007, ADR-0008]**
 
-**Authentication** uses standard OAuth 2.0 / OIDC bearer tokens (RFC 6749/6750) carrying a
-principal and (optionally) scopes/claims.
+**Authentication** establishes a principal: a subject plus (optionally) roles, groups, scopes and
+claims. Usually it comes from a standard OAuth 2.0 / OIDC bearer token (RFC 6749/6750). A server
+mounted inside another application can take it from that application's own sign-in instead, and
+each identity keeps one subject that no other identity shares.
 
 **Authorization** is a single canonical **policy model**, expressive enough for any case, that
 binds directly to the JWT:
@@ -440,9 +448,9 @@ declared `default` — applied identically via REST or via a verb's `object` cap
 property's read ACL. Both default to today's behavior, so plain REST is unaffected. `$policy` is never
 part of the representation; a manager reads it back through a metadata channel —
 `GET /v1/<obj>?meta=policy` (feature `object-policy-read`) returns the effective `{owner, read, write,
-delete}`, gated on the same `write` authority that sets it. This is *like* the verb `:policy`/`:meta`
+delete}`, gated on the same authority that sets it: `manage`, which the object's owner holds and the `write` policy does not grant. This is *like* the verb `:policy`/`:meta`
 side channels in keeping object metadata off the representation, but — **unlike** them — it is
-**manage(write)-gated and answers a denial with not-found (404), not 403**: object existence is not
+**manage(owner)-gated and answers a denial with not-found (404), not 403**: object existence is not
 otherwise discoverable, so a 403 would be an existence oracle (whereas a verb's existence is already
 public via discovery). Denied and absent are therefore indistinguishable.
 

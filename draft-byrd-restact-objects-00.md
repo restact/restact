@@ -22,6 +22,7 @@ author:
 normative:
   RFC9110:
   RFC8785:
+  RFC6839:
   RESTACT:
     title: "The REST:ACT Protocol: Invoking Sandboxed Functionality over REST"
     author:
@@ -139,10 +140,10 @@ behavior of this document from a server that does not advertise its token.
 | `jsonapi` | {{optional-json-api-representation}} |
 | `verb-history` | {{verb-history}} |
 | `verb-conditional-requests` | {{verb-conditional}} |
-| `object-data-access`, `object-cas`, `verb-object-query`, `object-self-path`, `object-remove` | {{object-data}} |
+| `object-data-access`, `object-cas`, `verb-object-query`, `object-self-path`, `object-remove`, `object-binary`, `object-binary-write` | {{object-data}} |
 | `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch` | {{active-properties}} |
 | `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
-| `object-binary`, `binary-values` | none: the registry entries describe them |
+| `binary-values` | {{binary-values}} |
 
 Most of these features only add requirements. Four of their tokens change a rule of {{RESTACT}},
 each at the extension point that the "Extension specifications" section of {{RESTACT}} names for it, and
@@ -322,12 +323,15 @@ governing anchor MUST be admitted by the anchor's `write` policy before first-wr
 `$owner` (a denied create behaves as not-found when the creator also cannot read the location, else
 as forbidden); and **descendant-policy management** — writing a descendant's own `$policy` (including
 the `{}` opt-out) under a governing anchor is a **manage** act that MUST require the anchor's owner,
-not mere `write` access. Creating an object is also subject to the ancestor-creation rule
+in place of the descendant's own (the "Native representation" section of {{RESTACT}}). Creating an object is also subject to the ancestor-creation rule
 ({{object-binding}}). An object's own declared-member ACLs, and the rule that ownership is fixed
 (the "Ownership is fixed" section of {{RESTACT}}), are unchanged by inheritance. When the feature is enabled, `?meta=policy` gains an additive
 `source` member — `"self"`, `"default"`, or the governing anchor's path — reporting where the
 effective policy came from; the `raw=1` view is unchanged (the object's own stored record, including
-an `inherit` marker if present).
+an `inherit` marker if present). An object's entity tag covers only its own stored `$policy` (the
+"Consistency" section of {{RESTACT}}): changing a governing anchor's policy changes the anchor's tag
+and not the tags of the descendants it governs, so a client that rewrites a descendant's policy from
+its inherited view cannot make that write conditional on the anchor's.
 
 **Governed creation (OPTIONAL, feature `governed-creation`).** The creation rule above governs only
 paths a governing anchor reaches; where none does, first-writer-owns applies and the omitted-policy
@@ -522,6 +526,33 @@ bound to, through a gated `object` capability interface the verb imports:
   `properties` it exposes (readable property names), its direct `children` (readable child object
   paths), and the `verbs` invokable on it — each ACL-filtered against the runs-as-caller principal
   (verb names follow the runs-as-caller principal's discovery listing (the "Discovery" section of {{RESTACT}})). `shape` reflects committed state.
+* `get-bytes() -> option<tuple<string, list<u8>>>` and `get-bytes-at(path) -> option<tuple<string,
+  list<u8>>>` read the binary value ({{binary-values}}) of the bound object or of the object at
+  `path`, as its media type and its bytes (OPTIONAL feature, token `object-binary`). Each is gated by
+  the `read` policy of the object it reads, as a `GET` of that object by the **runs-as-caller**
+  principal would be. An absent object, an object with no binary value, an object the caller may not
+  read and a path that does not address an object all return none, so the call is no existence
+  oracle. An unbound verb's `get-bytes`, and either call by a verb the server has not granted the
+  `object` capability, also return none. Both see the invocation's own earlier `set-bytes` and
+  `set-bytes-at`. A server that fails to read a stored value MUST fail the invocation rather than
+  return none. A server MAY fail the invocation with `memory-limit` when the value is larger than a
+  bound it sets for the frame's memory. Both are pure reads, so a `function` verb MAY call them.
+* `set-bytes(content-type, data) -> result<_, error>` and `set-bytes-at(path, content-type, data) ->
+  result<_, error>` write the binary value of the bound object or of the object at `path` (OPTIONAL
+  feature, token `object-binary-write`). Each is authorized exactly as a binary `PUT` of that object
+  by the **runs-as-caller** principal would be ({{binary-values}}), and `set-bytes-at` under the same
+  cross-object write-policy intersection as `set-at`, so a verb is never a confused deputy.
+  A `content-type` that is not exactly one media type, that contains a control character, or that
+  is one of the JSON media types of {{binary-values}} fails with `invalid-input`; an empty one
+  stores `application/octet-stream`. A `set-bytes-at` whose path does not address an object, such
+  as an empty path or one in the reserved `@` namespace, fails with `forbidden`. A value over the
+  server's size cap fails with `object-too-large` and a refused write with `forbidden`; when the
+  caller may not read an existing object, the result is what the same call gets with nothing stored
+  there ({{objects-non-reader}}). The object's properties are left as they are. `set-bytes` commits
+  with the verb's own bound-object writes and `set-bytes-at` commits as `set-at` does, and a
+  `set-bytes-at` of the bound object is equivalent to `set-bytes`. A `function` verb that calls either
+  gets `forbidden-side-effect`. A server that advertises `object-binary` or `object-binary-write` MUST
+  also advertise `binary-values`.
 * `query(prefix, order-by, descending, predicate, limit, cursor) -> query-page` reads a PAGE of the
   objects under a path prefix — each row carrying the object's path and its caller-**readable**
   property map — in ONE call, rather than one `get-at` per property per object (OPTIONAL feature,
@@ -542,7 +573,9 @@ bound to, through a gated `object` capability interface the verb imports:
 Access is evaluated against the **runs-as-caller** principal (the "Authorization and Identity" section of {{RESTACT}}): a verb can read or write a
 property only where the caller could on the data plane — where the object's own policy allows it **and** the property's ACL allows it. The capability is gated
 exactly like composition — a server MUST link it only for components that import it, and a server
-that does not support the feature MUST refuse to deploy such a component (`501`). Property storage
+that does not implement `object-data-access` MUST refuse at upload a component that imports the
+`object` interface, with `403` (`disallowed-import`), as it refuses any import it does not implement
+(the "Capability Model" section of {{RESTACT}}). Property storage
 semantics (scope `instance`/`shared`, `final`, ACL) are those of {{data-properties}}; a value is a
 `property-value` as above.
 
@@ -555,8 +588,7 @@ verb later traps; only the verb's OWN bound-object writes (buffered and committe
 atomic with the invocation. A precondition on an action request is therefore refused (the
 "Consistency" section of {{RESTACT}}). A verb that needs a lost-update-free write makes it through
 its object capability instead (`object-cas`). A server providing a transactional consistency level
-MAY make the whole tree atomic. Binary (non-UTF-8) property values are a reserved increment of the
-same interface.
+MAY make the whole tree atomic.
 
 A server that advertises both `atomic-conditional` (the "Consistency" section of {{RESTACT}}) and
 `object-cas` exposes the atomic compare-and-swap of `atomic-conditional` to verb code as a
@@ -726,7 +758,13 @@ the following modifiers:
   that has no locally-stored value for the property returns the value stored on the **nearest
   ancestor** object on the inheritance chain (the "Verb Resolution and Inheritance" section of {{RESTACT}}), and if no ancestor holds one, the
   declared `default`. When false the property never inherits a value (an absent value reads as absent),
-  preserving plain stored-representation behavior. `inherit` applies only to `instance` scope — a
+  preserving plain stored-representation behavior. Inheritance and the declared `default` apply only to an object that
+  exists, that is, one holding stored data of its own: an object that does not exist yields neither,
+  whether it is read through the object data plane (`not-found`) or through a verb's object-data
+  capability (the value is absent), so a verb invoked on a path where no object exists reads no
+  inherited value. Within one invocation, the writes the invocation has made and not yet committed
+  count toward existence, so once a verb has written to the object it is bound to, its reads of
+  that object inherit. `inherit` applies only to `instance` scope — a
   `shared` property already resolves to a single value — and a server SHOULD reject `inherit` on a
   `shared` declaration. Inheritance MUST be applied identically whether the property is read through
   the object data plane or through a verb's object-data capability (the "Capability Model" section of {{RESTACT}}), and is gated by
@@ -821,6 +859,41 @@ of a `set` and a `remove` of the same property, the later call wins. A removal i
 the state it commits to: a property that is not set there is left alone, a server that re-checks a
 buffered write at commit re-checks a removal the same way, and an object deleted while the
 invocation ran is not a refusal, since there is nothing left to remove.
+
+# Binary values (OPTIONAL, feature `binary-values`) {#binary-values}
+
+A server that advertises `binary-values` lets an object hold a **binary value**: bytes stored as a
+client wrote them, with the media type they were written with, beside the object's properties
+({{data-properties}}).
+
+A `PUT /v1/<obj>` whose body is not empty and whose `Content-Type` is a single media type other than
+`application/json`, `text/json`, and a type with the structured syntax suffix `+json` {{RFC6839}}
+writes the body as the object's binary value, with that media type. A body with one of those JSON
+media types keeps the meaning that the "Object data (the noun)" section of {{RESTACT}} gives it.
+That section also has a server refuse with `415` (`invalid-input`) a `PUT` whose body is not empty
+and whose `Content-Type` is absent or is not exactly one media type, and has a server that does not
+advertise `binary-values` refuse a body of any other media type the same way. A server MUST refuse
+with `422` (`invalid-input`) a binary write whose `Content-Type` contains a control character.
+
+A binary write is authorized exactly as any other write of the object (the "Object data (the noun)"
+section of {{RESTACT}}): by the object's `write` policy, and, for a caller who may not read an
+existing object, with the answer an absent object would get. Property ACLs do not apply to it. It
+replaces the object's binary value and leaves the object's properties as they are, and a `PUT` with
+a JSON body leaves the binary value in place. Like any other `PUT`, a binary write counts as one
+write for everything that observes writes, such as events and lifecycle hooks. A server MAY cap the
+size of a
+binary value, and MUST refuse a larger one with `413` (`object-too-large`).
+
+A `GET` of an object that holds a binary value returns that value: the stored bytes unchanged, with
+the stored media type as the `Content-Type` and a strong entity tag that changes whenever the bytes
+change; a matching `If-None-Match` returns `304`. The object's properties are not part of that
+response, and a verb reads them through the `object` capability ({{object-data}}). Such a response
+is content a client supplied, so a server MUST send it with the headers, and the handling of
+script-capable media types, that the "Security Considerations" section of {{RESTACT}} requires for a
+verb's output. A server MUST NOT answer `404` for an object whose stored binary value the server
+fails to read: a
+store failure is `503` (`unavailable`), and a stored value whose bytes are missing or no longer match
+what was written is a server error (`500`).
 
 # Security Considerations {#objects-security}
 

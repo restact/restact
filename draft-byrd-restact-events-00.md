@@ -204,7 +204,8 @@ gated on any delegation token.
 
 The **event-publish capability** is a gated host capability (the "Capability Model" section of {{RESTACT}}), granted to a verb the
 same way as composition and object-data access (deny-by-default; a deployment MAY withhold it from a
-verb that declares it). It exposes one operation, `publish(topic, name, data)`, which appends an
+verb that declares it). It exposes one operation,
+`publish(topic, name, data) -> result<_, invocation-error>`, which appends an
 event (a name and a payload) to the named topic's event log. The topic MUST be a
 client-addressable object path. Because publishing is an observable side effect, a **function MUST
 NOT publish** (the "Verb invocation (the bare verb)" section of {{RESTACT}}); a server MUST refuse a publish attempt by a function with `403`
@@ -370,6 +371,29 @@ that requires only new events MUST therefore be prepared to receive retained one
 observed, and SHOULD coalesce or discard them rather than treating each as a distinct change.
 Retention is bounded and server-defined; a server MAY drop the oldest events and SHOULD signal a gap to a
 lagging subscriber. A server MAY bound the number and lifetime of concurrent subscriptions.
+
+**Replay floor.** A replay, with or without a cursor, MUST NOT include an event published before
+the most recent of the following on the topic's object, so that the read gate a subscriber passes
+today never admits it to events published under a different object, or under a policy or owner
+the server has since changed:
+
+* the object's deletion: an event published while an earlier object existed at the path is never
+  replayed to a subscriber of a later one;
+* a write that sets, replaces or removes the object's own `$policy`, or that reassigns its
+  `$owner`;
+* on a server that advertises `object-policy-inheritance` ({{RESTACT-OBJECTS}}), a write or
+  deletion that sets, replaces or removes the `$policy`, or reassigns the `$owner`, of an ancestor
+  that was the object's governing anchor before the change or is after it.
+
+"Before" is the topic's own event order: the floor falls after every event the server accepted for
+the topic before the change committed, and before every event it accepts after. The floor applies
+whether the change widened or narrowed access: a server cannot tell which subscribers a change
+admitted and which it shut out, so a policy or owner change ends the history a replay may cross. A
+server need not send a `gap` for events the floor hides, MUST NOT count them in a gap's `missed`,
+and resumes a cursor older than the floor from the floor. A server MUST establish the floor before
+the deletion or authorization change takes effect, so that no replay served after the change
+crosses it; a server that cannot record it refuses the change with `503` (`unavailable`) rather
+than making it without one.
 
 Each frame's data is the event's payload: a JSON object carrying the `$publisher` member of
 {{event-publish}}. A server signals a gap with an event named `gap`, whose payload carries
@@ -553,7 +577,7 @@ requests:
 
 | Request | Result |
 |---|---|
-| `POST /v1/schedules` | `201` with the new schedule's representation, and a `Location` header naming its item `/v1/schedules/{id}` |
+| `POST /v1/schedules` | `201` with the new schedule's representation, and a `Location` header naming its item `/v1/schedules/{id}` (a URI reference that resolves under the server's base URL: the "Base URL" section of {{RESTACT}}) |
 | `GET /v1/schedules` | `200`, the caller's own schedules, in a body `{"schedules":[…]}` |
 | `GET /v1/schedules/{id}` | `200` with the representation, or `404` `not-found` when the schedule is absent or is not the caller's: one answer for both |
 | `DELETE /v1/schedules/{id}` | `204`; the schedule is removed. Absent, or another's: `404` as for `GET`. |
@@ -575,8 +599,9 @@ with a list body `{"subscriptions":[…]}`. Both collections follow these rules:
   under delegation is bound by the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)"
   section of {{RESTACT-DELEGATION}}, which also governs the firings of a registration it creates.
 * **Immutable.** A registration has no update. A server MUST answer `PUT` and `PATCH` on a
-  registration with `405` (`method-not-allowed`) and `Allow: GET, DELETE`; a client changes a
-  registration by deleting it and creating another.
+  registration with `405` (`method-not-allowed`) and an `Allow` field that names `GET` and `DELETE`
+  and names neither `PUT` nor `PATCH` (it MAY name others the resource supports, such as `HEAD` and
+  `OPTIONS`); a client changes a registration by deleting it and creating another.
 * **Strict create bodies.** A server MUST refuse with `400` `invalid-input`, creating nothing, a
   create body that is not a JSON object {{RFC8259}}, that lacks a REQUIRED member, that has a member
   whose value is not of the type its definition gives (`null` included), or that has a member this
@@ -678,6 +703,14 @@ any member the request does not define ({{registrations}}), and no request sets 
   the target verb's execution identity would let any principal route a topic into a runs-as-owner
   verb whose owner can read it. A lifecycle hook is the same kind of channel, which is why it is
   read-gated against its registrant ({{events}}).
+* **Replay after a revocation.** Retained events outlive the authorization they were published
+  under. The replay floor ({{event-sse}}) cuts replay at every change the server makes to an
+  object's own or governing policy and owner, and at a deletion. It cannot see a change made
+  elsewhere: a role, group, scope or claim that an identity provider removes from a subscriber and
+  later restores, a change to the server's default policy, or a write to a member that a `prop:`
+  matcher reads. A subscriber that regains access through such a change can replay events
+  published while it had none. A deployment that relies on such revocations keeps retention short,
+  or begins cursorless subscriptions at the live tail.
 * **Forged events.** Publishing needs no authority over the topic, so any verb that may publish can
   reach any topic it can address, and the topic's readers act on what arrives. A server therefore
   keeps the lifecycle and gap names to itself (the "Grammar" section of {{RESTACT}}) and attests the

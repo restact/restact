@@ -57,6 +57,16 @@ informative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-events-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-events-00.md
+  RESTACT-MCP:
+    title: "REST:ACT Model Context Protocol Facet"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-mcp-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-mcp-00.md
   RESTACT-OBJECTS:
     title: "REST:ACT Objects and Data"
     author:
@@ -95,6 +105,13 @@ change one of those facts or record who acted:
   ({{client-actors}});
 * the provenance facet, which says who created and last changed an object ({{provenance-facet}}).
 
+The decision records for this document are
+[ADR-0092](https://github.com/stackumi/restactd/blob/main/spec/decisions/0092-path-scoped-sub-tokens.md),
+[ADR-0109](https://github.com/stackumi/restactd/blob/main/spec/decisions/0109-delegated-tokens.md),
+[ADR-0111](https://github.com/stackumi/restactd/blob/main/spec/decisions/0111-ownership-is-fixed-admin-reown.md)
+and [ADR-0131](https://github.com/stackumi/restactd/blob/main/spec/decisions/0131-offline-reown.md)
+in the reference implementation.
+
 ## Relationship to REST:ACT {#delegation-relationship}
 
 This document is a REST:ACT extension, as described in the "Extension specifications" section of
@@ -119,8 +136,14 @@ That section makes one exception for this document: the rules of {{delegated-tok
 that implements delegated tokens but does not advertise `delegated-tokens`, because it cannot sign or
 because its operator has switched delegation off, bind that server too. A server
 that implements none of this document is still bound by the core's reservation of the paths
-`tokens/sub`, `tokens/grants` (and everything beneath it) and `tokens/exchange` under `/v1/`, and of
-the `aud` value `restact-delegated`.
+`tokens/sub`, and of `tokens/grants` and `tokens/exchange` and everything beneath each, under
+`/v1/`, and of the `aud` value `restact-delegated`.
+
+Path-scoped sub-tokens, delegated tokens and client actors are bearer credentials or are carried
+on them. A server that accepts no bearer credential, for instance one that establishes principals
+only through the authentication of an application it is mounted in or a trusted proxy's header
+field (the "Authentication" section of {{RESTACT}}), does not offer them and does not advertise
+`path-scoped-tokens`, `delegated-tokens`, `identity-actor` or `delegated-client-actors`.
 
 This document uses three of the extension points that section names. E1 is the operator act of
 {{admin-reown}}, and E4 is that act's withdrawal of a runs-as-owner opt-in. E9 covers the delegation
@@ -216,8 +239,9 @@ this is the load-bearing attenuation check, since everything downstream depends 
 never exceeding it. The minted token MUST be read-only (this profile defines no write-capable
 sub-token). `ttl_seconds`, when supplied, MUST be honored up to a server-defined ceiling and MUST be
 CLAMPED (never refused) when the request exceeds it; a server SHOULD default to a short TTL (on the
-order of minutes) when the field is absent and MUST advertise both the default and the ceiling (for
-example, in its documentation or a discovery extension) since they are otherwise unobservable to a
+order of minutes) when the field is absent and MUST advertise both the default and the ceiling, as
+the `subTokenTtl` member `{defaultSeconds, maxSeconds}` of the `service` object of its discovery
+document (the "Discovery" section of {{RESTACT}}), since they are otherwise unobservable to a
 client. The endpoint MUST be rate-limited per authenticated principal, refusing excess mint attempts
 with `429` — minting is cheap to request but each attempt costs a signature, so an unbounded mint
 surface is a denial-of-wallet vector in its own right, independent of what is ultimately minted.
@@ -225,31 +249,27 @@ surface is a denial-of-wallet vector in its own right, independent of what is ul
 **Recognizing a sub-token.** The mint response's `token` MUST be structurally distinguishable from an
 ordinary bearer issued by the same server (for example, via a reserved `aud` claim on a JWT-shaped
 token) — every downstream authorization gate consulting it needs to know, without ambiguity, that it
-is confined. A server MUST derive the sub-token's authorization matchers (the "Authorization and Identity" section of {{RESTACT}}) using ONLY the
-minting principal's `sub` (for the `owner`/`sub:<id>` matchers and for provenance/logging) — mirroring
-the existing attenuation rule for a synthesized owner or server-initiated-registrant principal
-("the owning subject only — no roles, groups, scopes, or claims", in the "Execution identity"
-section of {{RESTACT}}): a resource readable only via
-a `role:`/`group:`/`scope:`/`claim:` matcher, never `owner`/`sub:`, is therefore UNREADABLE through a
-sub-token even though the minting principal could read it directly. This is narrower than "exactly the
-minting principal's authority", which a server MAY choose to implement instead if its wire format for
-the sub-token carries those claims too — either is compliant, since attenuation only ever needs to
-narrow, never to widen; a server MUST NOT invent a construction that could resolve to something WIDER
-than the minting principal's own authority. A path-scoped sub-token runs under an attenuated principal, so
-the rule on `deny` rules in the "Authorization and Identity"
-section of {{RESTACT}} applies to it.
+is confined. A path-scoped sub-token runs under an **attenuated principal** (the "Authorization and
+Identity" section of {{RESTACT}}): the server keeps only the minting principal's `sub`, for the
+`owner`, `sub:<id>` and `prop:<name>` matchers and for provenance and logging, and drops its roles,
+groups, scopes and claims. A resource readable only through a `role:`, `group:`, `scope:` or
+`claim:` matcher is therefore unreadable through a sub-token even though the minting principal
+could read it directly. The rule on `deny` rules in that section applies to the sub-token.
 
 **Enforcement.** For any request authenticated as a sub-token, a server MUST apply the following as
 ADDITIONAL denials layered on top of its ordinary authorization evaluation — this profile can only
 ever turn an `allow` into a `deny`, never the reverse:
 
-1. A read of an object path that is not within the token's `prefix` MUST be refused `403`.
-2. Any write, delete, manage, or verb-deployment action MUST be refused `403`, unconditionally —
-   independent of what the underlying `$policy` or verb policy would otherwise permit. Minting a
-   FURTHER sub-token from a sub-token MUST likewise be refused `403` (a non-read action against
-   `POST /v1/tokens/sub` itself), foreclosing scope-laundering and unbounded delegation depth. A sub-token MUST likewise be refused
-   `403` `delegation-bound` on the grants API, and as the exchange's `actor_token`
-   ({{delegated-tokens}}), and a principal that is the actor of a live grant it has exchanged MUST NOT mint one.
+1. A read of an object path that is not within the token's `prefix` MUST be refused `403`
+   `forbidden`.
+2. Any write, delete, manage, or verb-deployment action MUST be refused `403` `forbidden`,
+   unconditionally — independent of what the underlying `$policy` or verb policy would otherwise
+   permit. Minting a FURTHER sub-token from a sub-token MUST likewise be refused `403` `forbidden`
+   (a non-read action against `POST /v1/tokens/sub` itself), foreclosing scope-laundering and
+   unbounded delegation depth. On a server that advertises `delegated-tokens`, a sub-token MUST
+   also be refused `403` `delegation-bound` on the grants API and as the exchange's `actor_token`
+   ({{delegated-tokens}}); on a server that does not, those routes answer `404` to every caller. A
+   principal that is the actor of a live grant it has exchanged MUST NOT mint a sub-token.
 3. A read within `prefix` is authorized exactly as the minting principal's own read would be
    (subject to the narrowing in "Recognizing a sub-token" above) — no NEW grant is created.
 
@@ -282,8 +302,7 @@ Every credential defined so far is either a principal's COMPLETE authority or, f
 principal (the **subject**) authorize another (the **actor**) to act for them, within bounds,
 while BOTH identities stay visible. The subject creates a durable **grant**; the actor presents
 proof of itself and receives a short-lived **delegated token** that authenticates as the subject,
-bounded by the grant. The record of why this is a distinct credential type, and the rulings behind
-every choice below, is [ADR-0109](https://github.com/stackumi/restactd/blob/main/spec/decisions/0109-delegated-tokens.md).
+bounded by the grant.
 
 **Four independent tokens.**
 
@@ -328,12 +347,14 @@ workspace list. It is NOT defined here; its absence tells a client that `prefixe
   treat a stored grant that carries `prefixes` (after a downgrade or a restore) as **not live**
   everywhere liveness is checked. A list is never accepted and left unenforced.
 
-**The grants API.** All routes live under the reserved `/v1/tokens/` namespace. The wire uses
-snake_case, as `POST /v1/tokens/sub` does.
+**The grants API.** Its routes, and the exchange's, live under the object paths that the core
+reserves for this section: `tokens/grants` and `tokens/exchange`, and every path beneath each, under
+`/v1/` (the "Extension specifications" section of {{RESTACT}}). The wire uses snake_case, as
+`POST /v1/tokens/sub` does.
 
 | Request | Result |
 |---|---|
-| `POST /v1/tokens/grants` | `201` with the grant. Body: `actor` (a subject) or `client` ({{client-actors}}); then `read_only?`, `ttl_seconds?` (CLAMPED to `grantTtl.maxSeconds`, never refused) and `label?`. |
+| `POST /v1/tokens/grants` | `201` with the grant. Body: exactly one of `actor`, a JSON string naming the actor's subject (a server MAY bound its length), and `client`, an object ({{client-actors}}); then `read_only?`, `ttl_seconds?` (CLAMPED to `grantTtl.maxSeconds`, never refused) and `label?`. A body that names both `actor` and `client`, or neither, is refused `400`. |
 | `GET /v1/tokens/grants` | `200`, the caller's own live grants, newest first, paginated as the "Collections: Listing, Pagination, Filtering, Field Masks" section of {{RESTACT}} defines (`pageSize`, `pageToken`, `nextPageToken`) in a body `{"grants":[…],"nextPageToken"?:"…"}` |
 | `GET /v1/tokens/grants/{id}` | `200`, or `404` when the grant is absent, expired, revoked, not live, or not the caller's: ONE answer for all, so there is no existence oracle |
 | `PATCH /v1/tokens/grants/{id}` | `200`. Any of `read_only`, `ttl_seconds` (resets `expires_at` from now, clamped) and `label`. MUST re-capture the snapshot from the presenting credential (replacing it, not merging), whether or not any other field changes. Narrowing and widening are both allowed, since only the subject can call it. |
@@ -415,9 +436,11 @@ fresh exchange.
 
 * A server treats a credential as delegated only if it issued it through the exchange. An `act`
   claim on any other credential MUST be ignored.
-* A request that carries both a trusted identity header and a bearer whose `aud` contains
-  `restact-delegated` MUST be refused `401`, so the proxy's identity cannot silently drop the
-  grant's bounds. Reading `aud` for this refusal needs no verification, because it can only refuse.
+* A request that carries a bearer whose `aud` contains `restact-delegated` together with an
+  identity any other mechanism establishes (a trusted identity header, or the session of an
+  application the server is mounted in) MUST be refused `401`, so that other identity cannot
+  silently drop the grant's bounds. Reading `aud` for this refusal needs no verification, because
+  it can only refuse.
 * **Per request**, the server verifies the signature and `exp`; loads the grant and checks that it
   is live and has a recorded exchange, that `grant.subject == sub` and that `grant.actor == act.sub`
   (otherwise `401` `unauthorized`; so no delegated request is served under a grant whose exchange
@@ -490,17 +513,20 @@ triggers it.
   its owner's authority, MUST be performed by the owner. This applies to every caller, and it is the rule on replacing a
   hook's code that the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}} states.
 
-**The `boundVia` member (OPTIONAL, feature `delegated-tokens`).** While a verb is stamped as
-elevated under a delegation, its `meta` (the "Verb properties (the program itself)" section of
-{{RESTACT}}) MAY carry `boundVia`, the actor's identifier and never the grant id.
+**The `boundVia` member (feature `delegated-tokens`).** While a verb is stamped as elevated under a
+delegation, its `meta` (the "Verb properties (the program itself)" section of {{RESTACT}}) MUST
+carry `boundVia`, the actor's identifier, and MUST NOT carry the grant id. A verb that is not
+stamped carries no `boundVia`.
 
 **Never-delegable acts, and refused surfaces.** A delegated principal MUST be refused `403`
-`delegation-bound` for every method of the grants API, the exchange (whether as the caller or as
-the `actor_token`), client-actor redemption, and sub-token minting. A **principal that is the actor
+`delegation-bound` for every method of the grants API, use as the exchange's `actor_token`,
+client-actor redemption, and sub-token minting. (A credential in the exchange request's
+`Authorization` header is refused earlier, `400` `invalid_request`, by the exchange's first
+refusal.) A **principal that is the actor
 of any live grant it has exchanged** MUST likewise be refused when it creates or renews a grant or mints a sub-token,
 EVEN WITH ITS OWN ORDINARY BEARER; its reading, listing and revoking of its own grants stay
 allowed. A server MUST also refuse a delegated principal, `403` `delegation-bound`, on the surfaces
-whose bounds cannot be shown to hold: SSE subscriptions, a remote MCP facet, embedder custom
+whose bounds cannot be shown to hold: SSE subscriptions, the MCP facet ({{RESTACT-MCP}}), embedder custom
 routes, and the administrative routes. Native (embedder) verbs are not refused; they are invoked
 through the ordinary verb path and a server MUST NOT hand them the raw delegated bearer.
 
@@ -508,7 +534,10 @@ through the ordinary verb path and a server MUST NOT hand them the raw delegated
 
 * An object created under delegation is owned by the subject.
 * A deployment or rollback made under delegation SHOULD record `deployedVia` (the actor id) beside
-  `deployedBy` (the "Deployment history and rollback (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}). The grant id MUST NOT appear in a history representation.
+  `deployedBy` (the "Deployment history and rollback (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}).
+  A server records the stamp's grant with each history entry of a stamped verb, so that a rollback
+  can re-apply it, and MUST NOT expose it: the grant id MUST NOT appear in a history
+  representation.
 * The auto-published event payload carries the `actor` member that the "Publishing events" section
   of {{RESTACT-EVENTS}} requires for a mutation made under delegation; event names are unchanged.
 
@@ -517,13 +546,14 @@ through the ordinary verb path and a server MUST NOT hand them the raw delegated
 Creating the reference (metadata, no value) is allowed.
 
 **Discovery and configuration.** A server MUST advertise `delegated-tokens` only when it can sign
-and the operator has not switched delegation off, and MUST publish `serviceConfig.delegation`
-(`tokenTtl {defaultSeconds, maxSeconds}`, `grantTtl {defaultSeconds, maxSeconds}`,
-`revocationLatencySeconds`; the reference values are 900/900, 3600/2,592,000 and 0).
+and the operator has not switched delegation off. It MUST publish, as the `delegation` member of
+the `service` object of its discovery document (the "Discovery" section of {{RESTACT}}),
+`tokenTtl {defaultSeconds, maxSeconds}`, `grantTtl {defaultSeconds, maxSeconds}` and
+`revocationLatencySeconds`; the reference values are 900/900, 3600/2,592,000 and 0.
 
 **Until it advertises the token, every route in this section answers `404` and authentication
 refuses every delegated token with `401`**, so no grant or client secret can be minted before its
-enforcement exists. The paths `tokens/grants` (and everything beneath it) and `tokens/exchange`
+enforcement exists. The paths `tokens/grants` and `tokens/exchange`, and everything beneath each,
 under `/v1/` are reserved on every server, whether or not it advertises delegation, as
 `/v1/tokens/sub` is (the "Extension specifications" section of {{RESTACT}}). A server that switches delegation off MUST fail closed: every grant is not
 live, and a server that boots with delegation off MUST revoke every stored grant before serving a
@@ -536,25 +566,28 @@ rules of this paragraph bind a server that implements delegated tokens whether o
 
 **The delegation actor.** A server MAY expose, through the `identity` interface (the "Caller
 Identity" section of {{RESTACT}}), the **delegation actor** of the invocation, as an OPTIONAL
-feature (token `identity-actor`). This value is ambient. It
-is returned in every frame whose work runs under a delegation's bounds, authority-switched frames
-and hooks included, and in every frame of code installed under a delegation, whoever triggered it,
+feature (token `identity-actor`). This value is ambient. It is read with
+`actor() -> option<string>`, whose value is the actor's identifier: the actor's subject for a
+principal actor, or the server-assigned `client:` identifier for a client actor
+({{client-actors}}). It is returned in every frame whose work runs under a delegation's bounds,
+authority-switched frames and hooks included, and in every frame of code installed under a delegation, whoever triggered it,
 and none otherwise. It discloses the actor's identifier only — never the delegating subject, nor any
 role, scope, group, or claim — and it reaches another owner's authority-switched frames and hooks
 when delegated work reaches them.
 
 **Error code.** This document defines one `restact_code` value, in the form of the error table of
-the "Errors" section of {{RESTACT}}, and registers it ({{delegation-iana}}). Both
-`path-scoped-tokens` and `delegated-tokens` cover it: a server that advertises either one uses it
-where that feature's section says.
+the "Errors" section of {{RESTACT}}, and registers it ({{delegation-iana}}). A server uses it only
+at the places that {{delegated-tokens}} and {{path-scoped-tokens}} name.
 
 | `restact_code` | Status | Meaning |
 |---|---|---|
-| `delegation-bound` | 403 | the credential is bound by delegation: a sub-token, a delegated token, or the actor of a live grant it has exchanged, on an act it may never perform; or a delegated request outside its grant's bounds |
+| `delegation-bound` | 403 | the credential or the code is bound by delegation ({{delegated-tokens}}): a delegated token or a sub-token on the grants API, as the exchange's `actor_token` or at redemption; a delegated request on a refused surface, outside its grant's bounds, minting a sub-token or writing a secret value; the actor of a live grant it has exchanged creating or renewing a grant or minting a sub-token; or an authority switch into a verb whose stamp's grant no longer allows it. A sub-token's own confinement ({{path-scoped-tokens}}) is `forbidden`. |
 
 # Client actors (OPTIONAL, feature `delegated-client-actors`) {#client-actors}
 
-A **client actor** is a program on the user's machine with no principal of its own. The flow follows
+A **client actor** is a program on the user's machine with no principal of its own. The sign-in
+page and the program are clients of the grants API, and the requirements below on each bind it as a
+client (the "Conformance and Feature Discovery" section of {{RESTACT}}). The flow follows
 {{RFC8252}} loopback sign-in with {{RFC7636}} PKCE:
 
 1. The program starts a loopback listener and opens the sign-in page with a `code_challenge`.
@@ -587,7 +620,10 @@ ordinary credential whose subject begins with `client:` authenticates (`401`).
 
 `GET /v1/<obj>?meta=provenance` returns `{"created":{"subject","actor"?,"at"},"updated":{…}}` for
 the object. It covers every committed mutation of the object (data-plane and capability writes,
-blob writes, `$policy` and `$owner` writes), committed atomically with the write it describes.
+blob writes, `$policy` and `$owner` writes), committed atomically with the write it describes. An
+ownership reassignment ({{admin-reown}}) is an `$owner` write: it sets `updated` to the operator's
+subject with no `actor` (or, for a reassignment the server makes outside any request, to a subject
+the server reserves for that purpose), and leaves `created` as it was.
 `subject` is the principal the write ran as; `actor` appears only for a write made under delegation;
 no grant id ever appears. An object last written before the feature existed returns no `created` or
 `updated` member. The facet is read-gated by the object's own `read` and answers `404` or `403`
@@ -618,8 +654,8 @@ creates no registry.
   {{delegation-relationship}}, with `delegated-prefixes` registered as reserved.
 * In the "REST:ACT Error Codes" registry: `delegation-bound` ({{delegated-tokens}}).
 
-The object paths `tokens/sub`, `tokens/grants` (and everything beneath it) and `tokens/exchange`
-under `/v1/`, and the `aud` value `restact-delegated`, are reserved by {{RESTACT}} (its "Extension
+The object paths `tokens/sub`, and `tokens/grants` and `tokens/exchange` with everything beneath
+each, under `/v1/`, and the `aud` value `restact-delegated`, are reserved by {{RESTACT}} (its "Extension
 specifications" section) for the meanings this document gives them.
 
 This document also defines two provisional token-type URIs,
