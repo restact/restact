@@ -140,11 +140,10 @@ behavior of this document from a server that does not advertise its token.
 | `jsonapi` | {{optional-json-api-representation}} |
 | `verb-history` | {{verb-history}} |
 | `verb-conditional-requests` | {{verb-conditional}} |
-| `object-data-access`, `object-cas`, `verb-object-query`, `object-self-path`, `object-remove` | {{object-data}} |
+| `object-data-access`, `object-cas`, `verb-object-query`, `object-self-path`, `object-remove`, `object-binary`, `object-binary-write` | {{object-data}} |
 | `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch` | {{active-properties}} |
 | `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
 | `binary-values` | {{binary-values}} |
-| `object-binary` | none: the registry entry describes it |
 
 Most of these features only add requirements. Four of their tokens change a rule of {{RESTACT}},
 each at the extension point that the "Extension specifications" section of {{RESTACT}} names for it, and
@@ -524,6 +523,33 @@ bound to, through a gated `object` capability interface the verb imports:
   `properties` it exposes (readable property names), its direct `children` (readable child object
   paths), and the `verbs` invokable on it — each ACL-filtered against the runs-as-caller principal
   (verb names follow the runs-as-caller principal's discovery listing (the "Discovery" section of {{RESTACT}})). `shape` reflects committed state.
+* `get-bytes() -> option<tuple<string, list<u8>>>` and `get-bytes-at(path) -> option<tuple<string,
+  list<u8>>>` read the binary value ({{binary-values}}) of the bound object or of the object at
+  `path`, as its media type and its bytes (OPTIONAL feature, token `object-binary`). Each is gated by
+  the `read` policy of the object it reads, as a `GET` of that object by the **runs-as-caller**
+  principal would be. An absent object, an object with no binary value, an object the caller may not
+  read and a path that does not address an object all return none, so the call is no existence
+  oracle. An unbound verb's `get-bytes`, and either call by a verb the server has not granted the
+  `object` capability, also return none. Both see the invocation's own earlier `set-bytes` and
+  `set-bytes-at`. A server that fails to read a stored value MUST fail the invocation rather than
+  return none. A server MAY fail the invocation with `memory-limit` when the value is larger than a
+  bound it sets for the frame's memory. Both are pure reads, so a `function` verb MAY call them.
+* `set-bytes(content-type, data) -> result<_, error>` and `set-bytes-at(path, content-type, data) ->
+  result<_, error>` write the binary value of the bound object or of the object at `path` (OPTIONAL
+  feature, token `object-binary-write`). Each is authorized exactly as a binary `PUT` of that object
+  by the **runs-as-caller** principal would be ({{binary-values}}), and `set-bytes-at` under the same
+  cross-object write-policy intersection as `set-at`, so a verb is never a confused deputy.
+  A `content-type` that is not exactly one media type, that contains a control character, or that
+  is one of the JSON media types of {{binary-values}} fails with `invalid-input`; an empty one
+  stores `application/octet-stream`. A `set-bytes-at` whose path does not address an object, such
+  as an empty path or one in the reserved `@` namespace, fails with `forbidden`. A value over the
+  server's size cap fails with `object-too-large` and a refused write with `forbidden`; when the
+  caller may not read an existing object, the result is what the same call gets with nothing stored
+  there ({{objects-non-reader}}). The object's properties are left as they are. `set-bytes` commits
+  with the verb's own bound-object writes and `set-bytes-at` commits as `set-at` does, and a
+  `set-bytes-at` of the bound object is equivalent to `set-bytes`. A `function` verb that calls either
+  gets `forbidden-side-effect`. A server that advertises `object-binary` or `object-binary-write` MUST
+  also advertise `binary-values`.
 * `query(prefix, order-by, descending, predicate, limit, cursor) -> query-page` reads a PAGE of the
   objects under a path prefix — each row carrying the object's path and its caller-**readable**
   property map — in ONE call, rather than one `get-at` per property per object (OPTIONAL feature,
@@ -559,8 +585,7 @@ verb later traps; only the verb's OWN bound-object writes (buffered and committe
 atomic with the invocation. A precondition on an action request is therefore refused (the
 "Consistency" section of {{RESTACT}}). A verb that needs a lost-update-free write makes it through
 its object capability instead (`object-cas`). A server providing a transactional consistency level
-MAY make the whole tree atomic. Binary (non-UTF-8) property values are a reserved increment of the
-same interface.
+MAY make the whole tree atomic.
 
 A server that advertises both `atomic-conditional` (the "Consistency" section of {{RESTACT}}) and
 `object-cas` exposes the atomic compare-and-swap of `atomic-conditional` to verb code as a
