@@ -354,8 +354,8 @@ E1:
 
 E2:
 : Invocations that the server starts without a request caller, each running under the authority
-  of the principal that registered it, attenuated to that principal's subject alone, with no
-  roles, groups, scopes or claims ({{exec-identity}}).
+  of the principal that registered it as an attenuated principal, which keeps only that
+  principal's subject ({{exec-identity}}, {{authz}}).
 
 E4:
 : The withdrawal of a runs-as-owner opt-in by an act defined at E1 ({{exec-identity}}).
@@ -1441,8 +1441,8 @@ opt-in MUST be made by the owner at deploy (it is the owner's authority being le
 because ownership is fixed, {{ownership}}, the owner who opted in is the owner the verb runs as,
 unless an operator act defined at E1 withdrew the opt-in, {{extensions}}, E4);
 the verb's execute policy MUST still be evaluated against the **real caller** (the flag never
-widens who may trigger the verb); the synthesized owner principal MUST be attenuated exactly as a
-server-initiated registrant's (the owning subject only — no roles, groups, scopes, or claims);
+widens who may trigger the verb); the synthesized owner principal MUST be an attenuated principal ({{authz}}), as a
+server-initiated registrant is (the owning subject only);
 compute cost MUST remain attributed to the real caller (attributing it to the owner would let any
 caller drain the owner's quota); and the descriptor MUST advertise the switch (`runsAs: "owner"`)
 so callers know the verb does not act as them. The confused-deputy burden falls on the opted-in
