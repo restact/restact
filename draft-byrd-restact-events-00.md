@@ -395,8 +395,10 @@ and MUST NOT count such an event in a gap's `missed`. Such a change is a write o
 `$policy` or `$owner`, or of the access policy or the `$owner` of an object whose policy governs the
 object's read before or after the write (the "Prefix-inherited object policy" section of
 {{RESTACT-OBJECTS}}), including creating or removing such a policy, and the deletion of such an
-object. When this rule withholds retained events from a subscriber that sent a cursor, the server
-SHOULD signal a gap without a `missed` member.
+object. It is also a write that changes a property that a `prop:` matcher reads in a rule of the
+object's own `$policy` that covers `read` (the "Authorization policy" section of {{RESTACT}}). When
+this rule withholds retained events from a subscriber that sent a cursor, the server SHOULD signal a
+gap without a `missed` member.
 
 A server that advertises **`targeted-invalidation`** MAY additionally accept a `?scope=subtree`
 parameter (or an equivalent mechanism) on the subscribe request: an opted-in connection additionally
