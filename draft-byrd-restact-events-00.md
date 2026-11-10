@@ -396,9 +396,10 @@ and MUST NOT count such an event in a gap's `missed`. Such a change is a write o
 object's read before or after the write (the "Prefix-inherited object policy" section of
 {{RESTACT-OBJECTS}}), including creating or removing such a policy, and the deletion of such an
 object. It is also a write that changes a property that a `prop:` matcher reads in a rule of the
-object's own `$policy` that covers `read` (the "Authorization policy" section of {{RESTACT}}). When
-this rule withholds retained events from a subscriber that sent a cursor, the server SHOULD signal a
-gap without a `missed` member.
+object's own `$policy` that covers `read` (the "Authorization policy" section of {{RESTACT}}). Under
+policy inheritance it is also a write that changes a member of a governing anchor that a `prop:`
+matcher in the anchor's policy reads, for each object that anchor's policy governs. When this rule
+withholds retained events from a subscriber that sent a cursor, the server SHOULD signal a gap without a `missed` member.
 
 A server that advertises **`targeted-invalidation`** MAY additionally accept a `?scope=subtree`
 parameter (or an equivalent mechanism) on the subscribe request: an opted-in connection additionally
@@ -417,6 +418,11 @@ would have had **immediately before** its removal (the object's own policy if it
 governing context, precisely as a `GET` issued an instant earlier would have been gated) rather than
 refusing outright merely because the object no longer exists — the event describes a past state, and
 the gate must describe the authority over that past state, not the object's absence.
+
+A topic's own `onDelete` event on a stream opened on the topic itself is gated the same way: a server
+MUST evaluate the gate against the authorization the object had immediately before its removal. A
+subscriber that could have read the object just before the deletion receives the event, and one that
+could not does not, as for every other delivery of `onDelete`.
 
 ## Verb subscriptions (OPTIONAL, feature `verb-subscriptions`) {#verb-subscriptions}
 
