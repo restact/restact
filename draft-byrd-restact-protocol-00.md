@@ -846,6 +846,11 @@ authority** — the same `write` policy that authorizes
 response (no existence or authorization oracle), consistent with the object read gate. Note that
 `$policy` and `$owner`, even on a server that surfaces other system fields, are NOT returned in the
 representation (they are authorization metadata, read back only through the gated channel above).
+They are nonetheless covered by the object's entity tag ({{consistency-txn}}), so a conditional
+write detects a concurrent change to either. The read-back carries no entity tag: a manager that
+replaces `$policy` conditionally reads the object, and its `ETag`, before the read-back, and sends
+that tag in `If-Match`. A tag read after the read-back could already describe a later policy than
+the one being edited.
 Servers MAY additionally convey links via the HTTP `Link` header field {{RFC8288}}. Concurrency metadata (e.g.
 `ETag`) is carried in HTTP headers rather than the body (see {{consistency-txn}}).
 
@@ -1510,9 +1515,18 @@ claim a level it does not provide. From weakest to strongest:
 * **eventual** — operations are subject only to the guarantees of the backing store; a read may not
   immediately reflect a prior write.
 * **conditional** — single-resource operations are immediately consistent and support optimistic
-  concurrency: a representation carries an `ETag` ({{RFC9110}}, Section 8.8.3; a strong tag over the RFC 8785 canonical form
-  {{RFC8785}} of the caller-readable member map), a data-plane write (`PUT`, `PATCH` or
-  `DELETE`) MAY carry `If-Match` / `If-None-Match`, and a precondition failure results in `412`. A
+  concurrency: a representation carries an `ETag` ({{RFC9110}}, Section 8.8.3), a data-plane write
+  (`PUT`, `PATCH` or `DELETE`) MAY carry `If-Match` / `If-None-Match`, and a precondition failure
+  results in `412`. An object's entity tag is a strong tag computed over the RFC 8785 canonical form
+  {{RFC8785}} of the caller-readable member map (for a binary value, also over its content and
+  content type) together with the object's own stored `$owner` and `$policy` ({{representations}}),
+  so it changes when any of them changes, including on a write that sets or removes only `$policy`
+  and on an operator reassignment of `$owner` ({{ownership}}). It does not cover a policy that
+  governs the object without being stored on it ({{extensions}}, E6). Because `$owner` and
+  `$policy` are not part of the representation, the tag MUST NOT disclose anything about either
+  beyond whether it changed: a caller MUST NOT be able to confirm a guessed owner or policy from a
+  tag, or learn by comparing two objects' tags whether theirs are equal. (Informative: the reference
+  host uses a keyed MAC bound to the object's path.) A
   precondition on an action is refused instead, as the paragraph after this list requires. At this level the precondition is **best-effort**: the check and the write are not
   guaranteed to be one atomic compare-and-swap, so two concurrent writers MAY both pass `If-Match` and
   the later write wins (last-writer-wins under the precondition). A guaranteed atomic CAS — where at
@@ -1892,6 +1906,12 @@ part of the trusted computing base and adopt defense in depth.
   that caller the object exists. And the time the authorization decision takes varies with the
   policy that governs the object. (Informative: the "Security Considerations" section of
   {{RESTACT-OBJECTS}} applies these limits to listing and binding.)
+* **Entity tags and authorization metadata.** An object's entity tag covers its `$owner` and
+  `$policy` ({{consistency-txn}}). A caller who may read the object but not its policy therefore
+  learns when its owner or policy changes, though not what changed; the provenance facet of
+  {{RESTACT-DELEGATION}}, where advertised, already tells such a caller when any write happened.
+  A tag computed as an unkeyed hash of those members would let that caller confirm a guessed
+  owner or policy offline, which {{consistency-txn}} rules out.
 * **Verb routes are not secrets.** Discovery lists only the verbs a caller may see, but a caller who
   names a route can still learn whether a verb is deployed there: `OPTIONS` answers without
   credentials, and an invocation is refused rather than answered as absent ({{resolution}}). A verb

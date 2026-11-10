@@ -328,7 +328,10 @@ not mere `write` access. Creating an object is also subject to the ancestor-crea
 (the "Ownership is fixed" section of {{RESTACT}}), are unchanged by inheritance. When the feature is enabled, `?meta=policy` gains an additive
 `source` member — `"self"`, `"default"`, or the governing anchor's path — reporting where the
 effective policy came from; the `raw=1` view is unchanged (the object's own stored record, including
-an `inherit` marker if present).
+an `inherit` marker if present). An object's entity tag covers only its own stored `$policy` (the
+"Consistency" section of {{RESTACT}}): changing a governing anchor's policy changes the anchor's tag
+and not the tags of the descendants it governs, so a client that rewrites a descendant's policy from
+its inherited view cannot make that write conditional on the anchor's.
 
 **Governed creation (OPTIONAL, feature `governed-creation`).** The creation rule above governs only
 paths a governing anchor reaches; where none does, first-writer-owns applies and the omitted-policy
