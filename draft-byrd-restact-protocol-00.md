@@ -2082,13 +2082,19 @@ component targets to declare its capability manifest. The package comprises:
 * `types` — shared types (`payload = list<u8>`, the structured `invocation-error`, `log-level`).
 * `host` — the ambient minimal interface: `log(level, message)`. Always granted.
 * `identity` — the ambient read-only caller view (feature `caller-identity`):
-  `subject`/`is-anonymous`/`roles`/`scopes`/`claim`. Ungated; grants no authority.
+  `subject`/`is-anonymous`/`roles`/`scopes`/`claim`, plus the separately-advertised `groups`
+  (feature `caller-groups`), `invoker` (feature `identity-invoker`, which needs a grant at deploy,
+  {{caller-identity}}) and `actor` (feature `identity-actor`, the "Delegated tokens (OPTIONAL,
+  feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}}). Ungated apart from `invoker`;
+  grants no authority.
 * `compose` — `invoke(verb, input) -> result<payload, invocation-error>` (feature `composition`,
   gated; deny-by-default per the declared call graph and {{composition}}).
 * `object` — the object-data capability (feature `object-data-access`, gated):
   `get`/`set`/`get-at`/`set-at`/`shape`/`shape-at`, plus the separately-advertised
   `set-at-if` (feature `object-cas`), `query` (feature `verb-object-query`), `path` (feature
-  `object-self-path`) and `remove`/`remove-at` (feature `object-remove`) (the "Object Data Access" section of {{RESTACT-OBJECTS}}).
+  `object-self-path`), `remove`/`remove-at` (feature `object-remove`), `get-bytes`/`get-bytes-at`
+  (feature `object-binary`) and `set-bytes`/`set-bytes-at` (feature `object-binary-write`) (the
+  "Object Data Access" section of {{RESTACT-OBJECTS}}).
 * `event` — `publish(topic, name, data) -> result<_, invocation-error>` (feature
   `event-subscriptions`, gated; `data` is empty or a JSON object; the "Publishing events" section of {{RESTACT-EVENTS}}).
 * `llm` — `complete(completion-request) -> result<completion, invocation-error>` (feature
