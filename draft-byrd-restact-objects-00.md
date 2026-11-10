@@ -529,16 +529,20 @@ bound to, through a gated `object` capability interface the verb imports:
   the `read` policy of the object it reads, as a `GET` of that object by the **runs-as-caller**
   principal would be. An absent object, an object with no binary value, an object the caller may not
   read and a path that does not address an object all return none, so the call is no existence
-  oracle. A server that finds a stored value it cannot read MUST fail the invocation rather than
-  return none. A server MAY refuse, with `memory-limit`, a value larger than a bound it sets for the
-  frame's memory. Both are pure reads, so a `function` verb MAY call them.
+  oracle. An unbound verb's `get-bytes`, and either call by a verb the server has not granted the
+  `object` capability, also return none. Both see the invocation's own earlier `set-bytes` and
+  `set-bytes-at`. A server that fails to read a stored value MUST fail the invocation rather than
+  return none. A server MAY fail the invocation with `memory-limit` when the value is larger than a
+  bound it sets for the frame's memory. Both are pure reads, so a `function` verb MAY call them.
 * `set-bytes(content-type, data) -> result<_, error>` and `set-bytes-at(path, content-type, data) ->
   result<_, error>` write the binary value of the bound object or of the object at `path` (OPTIONAL
   feature, token `object-binary-write`). Each is authorized exactly as a binary `PUT` of that object
   by the **runs-as-caller** principal would be ({{binary-values}}), and `set-bytes-at` under the same
   cross-object write-policy intersection as `set-at`, so a verb is never a confused deputy.
-  `content-type` follows the media-type rules of {{binary-values}}, except that a JSON media type is
-  refused with `invalid-input` and an empty one stores `application/octet-stream`. A value over the
+  A `content-type` that is not exactly one media type, that contains a control character, or that
+  is one of the JSON media types of {{binary-values}} fails with `invalid-input`; an empty one
+  stores `application/octet-stream`. A `set-bytes-at` whose path does not address an object, such
+  as an empty path or one in the reserved `@` namespace, fails with `forbidden`. A value over the
   server's size cap fails with `object-too-large` and a refused write with `forbidden`; when the
   caller may not read an existing object, the result is what the same call gets with nothing stored
   there ({{objects-non-reader}}). The object's properties are left as they are. `set-bytes` commits
