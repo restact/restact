@@ -411,7 +411,7 @@ rather than making it without one.
 
 An event a verb published is compared with the floor at the point its invocation began, not when
 the server releases it: a floor established after the invocation began holds back every event the
-invocation published.
+invocation published, including a change the invocation itself commits.
 
 An event the floor hides from a late delivery is dropped and not counted. Where the delivery has a
 gap signal, the server SHOULD send one gap per run of hidden events, without a `missed` member, and
