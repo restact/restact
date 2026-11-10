@@ -553,7 +553,7 @@ requests:
 
 | Request | Result |
 |---|---|
-| `POST /v1/schedules` | `201` with the new schedule's representation, and a `Location` header naming its item `/v1/schedules/{id}` |
+| `POST /v1/schedules` | `201` with the new schedule's representation, and a `Location` header naming its item `/v1/schedules/{id}` (a URI reference that resolves under the server's base URL: the "Base URL" section of {{RESTACT}}) |
 | `GET /v1/schedules` | `200`, the caller's own schedules, in a body `{"schedules":[…]}` |
 | `GET /v1/schedules/{id}` | `200` with the representation, or `404` `not-found` when the schedule is absent or is not the caller's: one answer for both |
 | `DELETE /v1/schedules/{id}` | `204`; the schedule is removed. Absent, or another's: `404` as for `GET`. |

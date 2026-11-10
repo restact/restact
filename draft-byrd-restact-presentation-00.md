@@ -142,7 +142,8 @@ registry both speak, they agree.
   `target`) against the
   registry's path grammar **before** issuing any fetch — for `page.subscribe`, before any event
   stream is opened — and MUST resolve a valid object path only against the **same-origin data
-  plane** (discovery base + `/v1/` + path). This is the sharpened form of the safe-schemes
+  plane** (the server's base URL + `/v1/` + path; the "Base URL" section of {{RESTACT}}). This is
+  the sharpened form of the safe-schemes
   requirement for path-valued fields: a valid object path is scheme-free by construction, so
   external URLs and `data:` URIs are unrepresentable. A facet `target` is never fetched by the
   client — it travels only as commit input — but is validated identically before the facet is
@@ -229,7 +230,8 @@ A host advertises support additively (frozen contract preserved):
   and its name is not a reserved accessor/lifecycle name. (`produces` itself already appears in the
   descriptor, so a client can key on either signal.)
 
-A client builds its UI **from discovery**: fetch `GET /.well-known/restact`, take every `role == "view"`
+A client builds its UI **from discovery**: fetch `GET /.well-known/restact` relative to the server's
+base URL, take every `role == "view"`
 verb, treat the untemplated ones as navigation and the templated ones as per-object views, and render
 each by invoking it and interpreting the returned document. The client needs **no built-in knowledge
 of the application's domain** — which is what lets a newly deployed view verb appear with no client

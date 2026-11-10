@@ -143,6 +143,10 @@ REST:ACT endpoint.** See §13.
 
 ## 5. Cross-cutting protocol semantics
 
+- **Base URL:** every path here is relative to the server's base URL, which has a path prefix when
+  the server is mounted inside another application (`https://shop.example/restact`). Clients are
+  given the base URL and join paths to it as text. Object paths and routes never carry the prefix;
+  URLs the server returns, such as `Location`, do.
 - **Errors:** RFC 9457 *Problem Details* (`application/problem+json`) with `restact_code` /
   `restact_verb` extension members.
 - **Idempotency:** the `Idempotency-Key` header for retry-safe `POST` actions.
