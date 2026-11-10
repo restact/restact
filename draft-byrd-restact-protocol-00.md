@@ -538,6 +538,16 @@ declaring property's ACL. (`$`-prefixed names are likewise reserved for system f
 sends a request ({{RFC3986}} §5.2.4), so an object named that way could not be addressed. A server
 MUST reject an object path with a `.` or `..` segment, whether written literally or percent-encoded
 (`%2E`, `%2E%2E`, in either case), with `400 invalid-input`. The rule applies to the decoded segment.
+It keeps a request from naming one object to an authorization check and another to storage, as it
+could if one part of the server removed a dot segment and another kept it. A server whose platform
+hands it a request's path only after removing dot segments, as a runtime that gives the application
+an already-parsed URL does, and that takes no other form of the path, such as one in a header
+field, never sees those segments and has one view of the path: it serves the path as handed to it
+and is exempt from the rule for the segments its platform removed. It MUST still reject a `.` or
+`..` segment that remains in that path after decoding, such as the name in `/a/..:noise`, which URL
+parsing keeps. It MUST also state in its documentation that it serves normalized paths, because a
+component in front of it that decides on the path the client sent, such as a proxy that admits
+requests by path prefix, reads a different path from the one the server serves.
 An object path a verb names is never percent-decoded, so there a literal `.` or `..` segment is
 refused and `%2E%2E` is an ordinary name.
 
