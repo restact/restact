@@ -275,7 +275,7 @@ not exhaustively, the mandatory core is:
   object-binding mode;
 * the refusal of a cross-origin request ({{security}}) on a server that accepts a credential a
   browser attaches on its own or lets an anonymous caller change state; and
-* TLS on its transport ({{security}}).
+* TLS on its transport, except over a loopback interface ({{security}}).
 
 Optional features, each implemented and advertised independently, include: the object **data** plane
 (stored representations and their CRUD); verb **code management** and which non-`application/wasm`
@@ -1833,7 +1833,8 @@ part of the trusted computing base and adopt defense in depth.
   per verb or route would put it there. A client SHOULD treat every tool result as untrusted data.
 
 Authentication and authorization are as described in {{authz}}; transport MUST be protected with
-TLS.
+TLS, except a connection over a loopback interface, which never leaves the host: for example, from
+a client on the same host, or from a proxy on the same host that terminates TLS for remote clients.
 
 # IANA Considerations {#iana}
 
