@@ -84,7 +84,8 @@ resource limits and composition.
 
 The mandatory core is the addressing grammar and verb invocation, capability confinement with
 per-invocation limits, the runs-as-caller rule, Problem Details errors, and the discovery
-document. Everything else, including the object data plane, events, schedules and object queries,
+document. Every path is relative to the server's base URL, so a server can own its origin or be
+mounted under a prefix inside another application. Everything else, including the object data plane, events, schedules and object queries,
 is a feature token in the `service.features` list of `/.well-known/restact`.
 Clients do not assume a feature the server does not advertise, and a server answers `501` for a
 verb that requires one it lacks. The tokens are listed in

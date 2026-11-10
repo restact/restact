@@ -233,6 +233,11 @@ Capability:
 Host / Implementation:
 : A server implementing this protocol.
 
+Base URL:
+: The URL a server's interface is rooted at: a scheme, an authority and a path **prefix**. The
+  prefix is empty for a server that owns its origin, and is the mount point for a server that runs
+  inside another application. See {{base-url}}.
+
 # Protocol Overview
 
 A REST:ACT server is a tree of objects addressed by path. Each object has:
@@ -407,6 +412,52 @@ sub-tokens, delegated tokens, client actors and object provenance; its feature t
 `identity-actor` and `object-provenance`.
 
 # Addressing {#addressing}
+
+## Base URL {#base-url}
+
+A server has one **base URL**: a scheme, an authority and a path prefix. The prefix is either empty
+or begins with `/` and does not end with `/`, and each of its segments is a `segment` of
+{{RFC3986}}, Section 3.3. A server that owns its origin has the empty prefix. A server mounted
+inside another application, for example as middleware beside that application's own routes, has
+its mount point as its prefix (`/restact`, say).
+
+Every path that this document and its extensions write for a request is relative to the base URL:
+the object, verb and verb-property paths of {{grammar}}, and the fixed paths such as
+`/.well-known/restact`, `/v1/modules`, `/operations/{id}`, `/mcp` and `/admin/reset`. The URL of a
+request is the base URL followed by that path, joined as text. A client MUST NOT form it by
+resolving the path as a reference against the base URL ({{RFC3986}}, Section 5): a path that begins
+with `/` replaces the prefix when it is resolved that way. With the base URL
+`https://shop.example/restact`:
+
+~~~
+/.well-known/restact      https://shop.example/restact/.well-known/restact
+/animals/dogs/fido:noise  https://shop.example/restact/animals/dogs/fido:noise
+~~~
+
+**Finding the base URL.** A client is given a server's base URL as configuration. Nothing in a URL
+marks where the prefix ends, so a client MUST NOT derive the base URL from another URL of the
+server, whether by removing path segments or by asking the root of the origin.
+
+**Paths in messages.** A path a server or a client writes into a message is one of two kinds:
+
+* An **object path** or a **route** names an object or a verb, not a URL, and never carries the
+  prefix: the `route` of a discovery entry ({{discovery}}), the `$name` of an object
+  ({{representations}}), the path of a `readers:<path>` matcher ({{authz}}), a path a verb passes
+  to a capability interface or composes ({{composition}}), an argument of an MCP tool
+  ({{mcp-facet}}), and an event topic. A stored policy or object therefore reads the same wherever
+  the server is mounted, and a client that wants the URL joins the path to the base URL as above.
+* A **URI reference** names a URL, and its reader resolves it as {{RFC3986}} and {{RFC9110}}
+  direct: a `Location` header field ({{operations}}), the `service.openapi` member
+  ({{discovery}}), and the values of `$links` and `$verbs` ({{representations}}). A server MUST
+  write one that resolves to a URL under its base URL, so a reference that begins with `/` carries
+  the prefix: under the base URL above an operation is at `Location: /restact/operations/{id}`.
+
+A server cannot always learn its prefix from the request, for instance behind a proxy that removes
+it, and then has to be configured with it.
+
+Two servers MAY share an origin under different prefixes. Each is a server of its own, with its own
+discovery document, objects and verbs, and nothing in this document relates one to the other.
+{{security}} describes what a server shares with whatever else is served from its origin.
 
 ## Grammar {#grammar}
 
@@ -1338,8 +1389,9 @@ A verb whose execution may exceed an interactive time bound MAY be invoked async
 {{RFC7240}} on the invocation; a server MAY also elect async on its own for a verb it advertises as
 always-asynchronous (the per-verb `asyncOperation` discovery field, {{discovery}}). When async
 handling occurs the server responds `202 Accepted` with a `Location` header naming an operation
-resource under `/operations/`. A server that does not support async handling ignores the preference
-and runs the verb synchronously.
+resource under `/operations/` (a URI reference, which carries the server's prefix, {{base-url}}).
+A server that does not support async handling ignores the preference and runs the verb
+synchronously.
 
 **Resource and states.** The operation resource, following {{AIP151}}, reports at least `done`
 (boolean); while running, `done` is false; on completion `done` is true with either a `result` or an
@@ -1512,7 +1564,8 @@ A server MUST support `OPTIONS` on object, verb, and verb-property paths, report
 supports at that path in the `Allow` header field ({{RFC9110}}, Section 10.2.1). A verb property the
 server does not support is a resource that does not exist, so `OPTIONS` on its path answers `404`
 like any other request to it; a client learns a verb's properties by asking about each one. A
-conformant server MUST publish a discovery document at `/.well-known/restact` describing the **feature tokens it supports**, its **consistency
+conformant server MUST publish a discovery document at `/.well-known/restact`, relative to its base
+URL ({{base-url}}), describing the **feature tokens it supports**, its **consistency
 level** ({{conformance}}, {{consistency-txn}}), and its **object-binding mode** (`implicit` unless the server couples the planes;
 {{conformance}}),
 and the verbs available to the caller — their kind (function/action), binding, declared capabilities and call
@@ -1527,6 +1580,12 @@ MUST carry:
 * a `verbs` array, each entry naming a verb's `route` and a `verb` object giving its `name` and
   `kind` (`function`/`action`) and, where declared, its `binding`, `callGraph`, and a
   `capabilities` object.
+
+**Under a prefix.** For a server whose prefix is empty, the document's URL is the well-known URI
+registered in {{iana}}. For a server with a prefix it is `<prefix>/.well-known/restact`, which
+{{RFC8615}} does not make a well-known URI: the name is this document's convention, kept so that
+one rule gives the document's URL from any base URL. Such a server need not answer at the
+`/.well-known/restact` of its origin, and a client MUST NOT look there for it ({{base-url}}).
 
 **Per-caller listing.** The `verbs` array lists a verb only when its policy admits the caller for
 `read` or `execute`, or the caller is its owner ({{authz}}), decided against current state. A server
@@ -1552,10 +1611,14 @@ but does not contradict this minimum.
 
 A server MAY additionally advertise a `service.openapi` member: a URI reference, resolved relative to
 the discovery document's own URL, naming an OpenAPI document that describes the server's live surface
-(conventionally `/openapi.json`). A server that advertises it MUST also advertise the
+(conventionally `/openapi.json` relative to the base URL, so a server under a prefix writes the
+reference with its prefix, {{base-url}}). A server that advertises it MUST also advertise the
 `openapi-document` feature token, and the referenced document SHOULD carry the companion extension's
 `x-restact` (service-wide) and `x-restact-verb` (per-operation) members so a generic OpenAPI client
-can recover the REST:ACT semantics. The document is computed for the caller under the same
+can recover the REST:ACT semantics. An OpenAPI document gives its paths relative to the URL of a
+`servers` entry, so a server with a prefix MUST give the document a `servers` entry whose `url`
+names its base URL and MUST write the document's paths without the prefix; a generic OpenAPI client
+then forms the URLs {{base-url}} defines. The document is computed for the caller under the same
 authentication and caching rules, and MUST NOT reveal more about deployed verbs than that
 caller's discovery document does. This lets a client discover the OpenAPI description from the server itself
 rather than being handed it out of band; it is a convenience, not a substitute for the discovery
@@ -1571,7 +1634,8 @@ which is the per-verb authoritative record.
 
 A server MAY expose its verbs and objects to Model Context Protocol {{MCP}} clients through a fixed
 set of tools. A server that does so advertises the `mcp-facet` feature token and serves the MCP
-Streamable HTTP transport at `/mcp`, on the same origin as the rest of its interface. It MUST NOT
+Streamable HTTP transport at `/mcp`, under the same base URL as the rest of its interface
+({{base-url}}). It MUST NOT
 negotiate a revision earlier than the one {{MCP}} specifies, the first with structured tool results;
 which later revisions it offers is its choice. The token adds no member to the discovery document.
 The facet is another way to reach the interface this document defines, as the OpenAPI document of
@@ -1772,6 +1836,20 @@ part of the trusted computing base and adopt defense in depth.
   value with a comma anywhere, or a value without a `/`) MUST be handled as script-capable and not
   `text/html`, so the server fails closed: a browser or an intermediary may read a type in it that
   the server did not.
+* **A server that shares its origin.** A server whose base URL has a prefix ({{base-url}}) shares
+  its origin with the application it is mounted in, and with any other server mounted there. A
+  browser draws no boundary between the paths of one origin: script that runs in a document served
+  from the server's paths reads the application's cookies, storage and pages, and the application's
+  pages reach the server as same-origin. The rules above are then what protects the application
+  from a verb's author, so such a server MUST send the Content-Security-Policy of the previous item
+  with every response whose body is a verb's output, where a server that owns its origin SHOULD.
+  The `frame-ancestors 'self'` of that example admits the application's pages as well as the
+  server's. The cross-site refusal above does not stop a page of the application, including one an
+  attacker has injected script into, from calling the server with whatever credential the browser
+  attaches, because that page is same-origin: the application is part of what such a server trusts.
+  A browser sends the application's cookies to the server's paths, a cookie's `Path` attribute
+  being no security boundary, so a server that takes a principal from them accepts a credential the
+  browser attaches on its own and MUST apply that refusal.
 * **The MCP facet.** The facet of {{mcp-facet}} authenticates every call on its own and carries no
   decision from one request to the next, so a credential that stops verifying stops working at the
   next call. Without its origin rule, any web page a user opens could call tools on a server that
@@ -1789,7 +1867,8 @@ TLS.
 This document requests the following registrations (details to be completed in a later revision).
 
 * **Media type** `application/restact+json` for REST:ACT native representations.
-* A well-known URI {{RFC8615}} `restact` for the discovery document ({{discovery}}).
+* A well-known URI {{RFC8615}} `restact` for the discovery document of a server whose base URL has
+  the empty prefix ({{discovery}}).
 * A **"REST:ACT Verb Property Names"** registry (initial entries `code`, `policy`, `meta`),
   registration policy Specification Required {{RFC8126}}.
 * A **"REST:ACT Capability Interfaces"** registry for standard host interfaces ({{capabilities}}),

@@ -145,8 +145,8 @@ These rules apply to every node type; per-node entries reference them rather tha
   `..`**. A non-string value MUST fail validation without coercion. By construction a valid path
   is colon-free (no scheme — it cannot be confused with a verb route) and has no leading `/`, no
   empty segment (`//`), no traversal, no whitespace, and no `%`, `?`, or `#`. The client resolves
-  a valid path against **its own data plane only**: the fetch URL is the same-origin discovery
-  base + `/v1/` + path. Validation MUST happen **before any fetch is issued**. A control whose
+  a valid path against **its own data plane only**: the fetch URL is the server's base URL
+  (core draft §Base URL) + `/v1/` + path, which is same-origin with the client. Validation MUST happen **before any fetch is issued**. A control whose
   path is missing or fails validation renders inert per its entry (for `image`: an inert
   placeholder carrying the `alt` text, with no fetch). External URLs and `data:` URIs are
   unrepresentable by design — this closes exfiltration and tracking-pixel vectors.
