@@ -231,19 +231,12 @@ surface is a denial-of-wallet vector in its own right, independent of what is ul
 **Recognizing a sub-token.** The mint response's `token` MUST be structurally distinguishable from an
 ordinary bearer issued by the same server (for example, via a reserved `aud` claim on a JWT-shaped
 token) — every downstream authorization gate consulting it needs to know, without ambiguity, that it
-is confined. A server MUST derive the sub-token's authorization matchers (the "Authorization and Identity" section of {{RESTACT}}) using ONLY the
-minting principal's `sub` (for the `owner`/`sub:<id>` matchers and for provenance/logging) — mirroring
-the existing attenuation rule for a synthesized owner or server-initiated-registrant principal
-("the owning subject only — no roles, groups, scopes, or claims", in the "Execution identity"
-section of {{RESTACT}}): a resource readable only via
-a `role:`/`group:`/`scope:`/`claim:` matcher, never `owner`/`sub:`, is therefore UNREADABLE through a
-sub-token even though the minting principal could read it directly. This is narrower than "exactly the
-minting principal's authority", which a server MAY choose to implement instead if its wire format for
-the sub-token carries those claims too — either is compliant, since attenuation only ever needs to
-narrow, never to widen; a server MUST NOT invent a construction that could resolve to something WIDER
-than the minting principal's own authority. A path-scoped sub-token runs under an attenuated principal, so
-the rule on `deny` rules in the "Authorization and Identity"
-section of {{RESTACT}} applies to it.
+is confined. A path-scoped sub-token runs under an **attenuated principal** (the "Authorization and
+Identity" section of {{RESTACT}}): the server keeps only the minting principal's `sub`, for the
+`owner`, `sub:<id>` and `prop:<name>` matchers and for provenance and logging, and drops its roles,
+groups, scopes and claims. A resource readable only through a `role:`, `group:`, `scope:` or
+`claim:` matcher is therefore unreadable through a sub-token even though the minting principal
+could read it directly. The rule on `deny` rules in that section applies to the sub-token.
 
 **Enforcement.** For any request authenticated as a sub-token, a server MUST apply the following as
 ADDITIONAL denials layered on top of its ordinary authorization evaluation — this profile can only
