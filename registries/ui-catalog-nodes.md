@@ -146,7 +146,9 @@ These rules apply to every node type; per-node entries reference them rather tha
   is colon-free (no scheme — it cannot be confused with a verb route) and has no leading `/`, no
   empty segment (`//`), no traversal, no whitespace, and no `%`, `?`, or `#`. The client resolves
   a valid path against **its own data plane only**: the fetch URL is the server's base URL
-  (core draft §Base URL) + `/v1/` + path, which is same-origin with the client. Validation MUST happen **before any fetch is issued**. A control whose
+  (core draft §Base URL) + `/v1/` + path, which is same-origin with the client. Every other `/v1/`
+  path this registry writes, for a route, an image or an upload, is relative to that base URL in
+  the same way. Validation MUST happen **before any fetch is issued**. A control whose
   path is missing or fails validation renders inert per its entry (for `image`: an inert
   placeholder carrying the `alt` text, with no fetch). External URLs and `data:` URIs are
   unrepresentable by design — this closes exfiltration and tracking-pixel vectors.
@@ -1715,10 +1717,12 @@ author's choosing. That party may hold less authority than the person viewing th
 viewer's read grant becomes the author's.
 
 A client SHOULD give the framed document a Content Security Policy that keeps its requests on the
-server's own origin: `default-src 'none'`; `script-src` and `style-src` set to `'unsafe-inline'`,
+server: on its own origin or, where the server's base URL has a prefix (core draft §Base URL), on
+that base URL written as a source with its path, since the origin then also serves other content.
+The policy is `default-src 'none'`; `script-src` and `style-src` set to `'unsafe-inline'`,
 so that the payload's own inline script and style still run (the policy limits where the frame can
 send, not what it runs); `connect-src` (and `img-src` and `media-src` where the payload needs
-them) naming that origin explicitly, because `'self'` is not a reliable name for it inside an
+them) naming that origin or base URL explicitly, because `'self'` is not a reliable name for it inside an
 opaque-origin document; and `frame-src` and `worker-src` set to `'none'` so that no nested context
 escapes the policy. A `srcdoc` or `blob:` document inherits the
 embedding document's policy and also enforces any policy declared in its own markup; each policy

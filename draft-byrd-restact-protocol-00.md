@@ -416,15 +416,17 @@ sub-tokens, delegated tokens, client actors and object provenance; its feature t
 ## Base URL {#base-url}
 
 A server has one **base URL**: a scheme, an authority and a path prefix. The prefix is either empty
-or begins with `/` and does not end with `/`, and each of its segments is a `segment` of
-{{RFC3986}}, Section 3.3. A server that owns its origin has the empty prefix. A server mounted
-inside another application, for example as middleware beside that application's own routes, has
-its mount point as its prefix (`/restact`, say).
+or one or more segments, each preceded by `/`, so it never ends with `/`. Each segment is a
+`segment-nz` of {{RFC3986}}, Section 3.3, and is neither `.` nor `..`. A server that owns its origin
+has the empty prefix. A server mounted inside another application, for example as middleware beside
+that application's own routes, has its mount point as its prefix (`/restact`, say).
 
 Every path that this document and its extensions write for a request is relative to the base URL:
 the object, verb and verb-property paths of {{grammar}}, and the fixed paths such as
 `/.well-known/restact`, `/v1/modules`, `/operations/{id}`, `/mcp` and `/admin/reset`. The URL of a
-request is the base URL followed by that path, joined as text. A client MUST NOT form it by
+request is the base URL followed by that path, joined as text. A base URL given to a client with a
+`/` at its end, as a URL with the empty prefix is usually written, names the same server without
+it, and the client removes that `/` before it joins. A client MUST NOT form the URL by
 resolving the path as a reference against the base URL ({{RFC3986}}, Section 5): a path that begins
 with `/` replaces the prefix when it is resolved that way. With the base URL
 `https://shop.example/restact`:
@@ -446,16 +448,19 @@ server, whether by removing path segments or by asking the root of the origin.
   to a capability interface or composes ({{composition}}), an argument of an MCP tool
   ({{mcp-facet}}), and an event topic. A stored policy or object therefore reads the same wherever
   the server is mounted, and a client that wants the URL joins the path to the base URL as above.
-* A **URI reference** names a URL, and its reader resolves it as {{RFC3986}} and {{RFC9110}}
-  direct: a `Location` header field ({{operations}}), the `service.openapi` member
-  ({{discovery}}), and the values of `$links` and `$verbs` ({{representations}}). A server MUST
+* A **URI reference** names a URL, and its reader resolves it as {{RFC3986}} and {{RFC9110}} direct:
+  a `Location` header field ({{operations}}), a `Link` header field and the values of `$links` and
+  `$verbs` ({{representations}}), and the `service.openapi` member ({{discovery}}). A server MUST
   write one that resolves to a URL under its base URL, so a reference that begins with `/` carries
   the prefix: under the base URL above an operation is at `Location: /restact/operations/{id}`.
 
 A server cannot always learn its prefix from the request, for instance behind a proxy that removes
-it, and then has to be configured with it.
+it, and then has to be configured with it. A server MUST NOT take its prefix from a request header
+field unless a proxy it is configured to trust supplies that field: a prefix a client can choose
+reaches other clients through every reference the server writes into a cached response.
 
-Two servers MAY share an origin under different prefixes. Each is a server of its own, with its own
+Two servers MAY share an origin under different prefixes, neither of which is the other followed
+by further segments. Each is a server of its own, with its own
 discovery document, objects and verbs, and nothing in this document relates one to the other.
 {{security}} describes what a server shares with whatever else is served from its origin.
 
@@ -1389,9 +1394,9 @@ A verb whose execution may exceed an interactive time bound MAY be invoked async
 {{RFC7240}} on the invocation; a server MAY also elect async on its own for a verb it advertises as
 always-asynchronous (the per-verb `asyncOperation` discovery field, {{discovery}}). When async
 handling occurs the server responds `202 Accepted` with a `Location` header naming an operation
-resource under `/operations/` (a URI reference, which carries the server's prefix, {{base-url}}).
-A server that does not support async handling ignores the preference and runs the verb
-synchronously.
+resource under `/operations/` (a URI reference that resolves under the server's base URL,
+{{base-url}}). A server that does not support async handling ignores the preference and runs the
+verb synchronously.
 
 **Resource and states.** The operation resource, following {{AIP151}}, reports at least `done`
 (boolean); while running, `done` is false; on completion `done` is true with either a `result` or an
@@ -1836,13 +1841,22 @@ part of the trusted computing base and adopt defense in depth.
   value with a comma anywhere, or a value without a `/`) MUST be handled as script-capable and not
   `text/html`, so the server fails closed: a browser or an intermediary may read a type in it that
   the server did not.
-* **A server that shares its origin.** A server whose base URL has a prefix ({{base-url}}) shares
-  its origin with the application it is mounted in, and with any other server mounted there. A
+* **A server that shares its origin.** A server shares its origin when its base URL has a prefix
+  ({{base-url}}), and also when it has the empty prefix and its origin serves other content, for
+  instance behind a proxy that routes some paths elsewhere. It shares it with the application it
+  is mounted in or beside, and with any other server there. A
   browser draws no boundary between the paths of one origin: script that runs in a document served
   from the server's paths reads the application's cookies, storage and pages, and the application's
   pages reach the server as same-origin. The rules above are then what protects the application
   from a verb's author, so such a server MUST send the Content-Security-Policy of the previous item
   with every response whose body is a verb's output, where a server that owns its origin SHOULD.
+  It MUST apply that item's rules in the same way to every other response whose body is content a
+  client supplied, such as a verb's source, or stored bytes served with the media type they were
+  written with (informative: the `binary-values` feature of {{RESTACT-OBJECTS}}). Those rules
+  govern a response a browser renders as a document. They do not stop a page of the application
+  from loading the server's responses as script or style, and a policy of the application that
+  admits `'self'` admits them, so an application that mounts a server cannot rely on such a policy
+  to contain injected markup.
   The `frame-ancestors 'self'` of that example admits the application's pages as well as the
   server's. The cross-site refusal above does not stop a page of the application, including one an
   attacker has injected script into, from calling the server with whatever credential the browser
