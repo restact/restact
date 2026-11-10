@@ -40,10 +40,6 @@ normative:
   JSON-SCHEMA-VALIDATION:
     title: "JSON Schema Validation: A Vocabulary for Structural Validation of JSON (draft 2020-12)"
     target: https://json-schema.org/draft/2020-12/json-schema-validation
-  MCP:
-    title: "Model Context Protocol Specification, Revision 2025-06-18"
-    date: 2025-06-18
-    target: https://modelcontextprotocol.io/specification/2025-06-18
 informative:
   RFC8126:
   RFC7519:
@@ -138,6 +134,16 @@ informative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-delegation-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-delegation-00.md
+  RESTACT-MCP:
+    title: "REST:ACT Model Context Protocol Facet"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-mcp-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-mcp-00.md
 
 --- abstract
 
@@ -393,12 +399,20 @@ E10:
 : A path deeper than a verb property: a `/name` segment after `/obj:verb/<property>`, or a second
   `:verb` segment ({{grammar}}).
 
+E11:
+: How an endpoint that an extension defines to carry another protocol's messages answers a
+  refusal: in a message of that protocol, as the extension states, rather than as the HTTP status
+  and Problem Details response this document requires ({{authz}}, {{errors}}).
+
+The labels E3 and E8 are not assigned.
+
 This document reserves the following names, each for the meaning that this document, or the
 extension that defines it, gives it:
 
 * the object path `tokens/sub` under `/v1/` (the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT-DELEGATION}});
 * the object paths `tokens/grants` and `tokens/exchange`, and every path beneath either, each
   under `/v1/` (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}});
+* the path `/mcp`, relative to the base URL ({{base-url}}), for the endpoint of {{RESTACT-MCP}};
 * object member names that begin with `$` or `@`, and the `inherit` member of `$policy`
   ({{representations}});
 * the verb names `get`, `list`, `create`, `update`, `set` and `delete`, and the verb names that
@@ -435,7 +449,9 @@ subscriptions, schedules and targeted invalidation; its feature tokens include `
 Identity and Delegation {{RESTACT-DELEGATION}} defines operator ownership recovery, path-scoped
 sub-tokens, delegated tokens, client actors and object provenance; its feature tokens include
 `admin-reown`, `path-scoped-tokens`, `delegated-tokens`, `delegated-client-actors`,
-`identity-actor` and `object-provenance`.
+`identity-actor` and `object-provenance`. REST:ACT Model Context Protocol Facet {{RESTACT-MCP}}
+defines a fixed set of Model Context Protocol tools over a server's verbs and objects, advertised
+by the `mcp-facet` feature token.
 
 # Addressing {#addressing}
 
@@ -472,7 +488,7 @@ server, whether by removing path segments or by asking the root of the origin.
   prefix: the `route` of a discovery entry ({{discovery}}), the `$name` of an object
   ({{representations}}), the path of a `readers:<path>` matcher ({{authz}}), a path a verb passes
   to a capability interface or composes ({{composition}}), an argument of an MCP tool
-  ({{mcp-facet}}), and an event topic. A stored policy or object therefore reads the same wherever
+  ({{RESTACT-MCP}}), and an event topic. A stored policy or object therefore reads the same wherever
   the server is mounted, and a client that wants the URL joins the path to the base URL as above.
 * A **URI reference** names a URL, and its reader resolves it as {{RFC3986}} and {{RFC9110}} direct:
   a `Location` header field ({{operations}}), a `Link` header field and the values of `$links` and
@@ -481,7 +497,7 @@ server, whether by removing path segments or by asking the root of the origin.
   the prefix: under the base URL above an operation is at `Location: /restact/operations/{id}`.
   A value of `$links` or `$verbs` MUST be an absolute URI or begin with `/`: a representation also
   reaches its reader where it has no URL of its own to resolve against, as in a tool result of
-  {{mcp-facet}}.
+  {{RESTACT-MCP}}.
 
 A server cannot always learn its prefix from the request, for instance behind a proxy that removes
 it, and then has to be configured with it. A server MUST NOT take its prefix from a request header
@@ -1084,7 +1100,8 @@ declaration-and-granting mechanism and reserves a registry for standard capabili
 ### The guest contract (WIT) {#wit-contract}
 
 The standard host interfaces are defined as a WebAssembly Interface Types (WIT) package,
-`rest-act:plugin`, normatively given in {{appendix-wit}}. A verb's imported interfaces ARE its
+`rest-act:plugin`, given in {{appendix-wit}} and, for an interface that an extension defines, in
+that extension. A verb's imported interfaces ARE its
 capability manifest, statically inspectable from the component without running it. The package
 **evolves additively**: a new capability is a NEW interface (and a NEW WIT *world* composing it) added
 to the package WITHOUT removing or changing any existing interface, so a component built against an
@@ -1825,69 +1842,6 @@ service-level manifest and the caller's verb listing (and MAY be cached, as abov
 ({{representations}}) is a convenience link map into each verb's **`meta`** ({{verb-properties}}),
 which is the per-verb authoritative record.
 
-# Model Context Protocol Facet (OPTIONAL, feature `mcp-facet`) {#mcp-facet}
-
-A server MAY expose its verbs and objects to Model Context Protocol {{MCP}} clients through a fixed
-set of tools. A server that does so advertises the `mcp-facet` feature token and serves the MCP
-Streamable HTTP transport at `/mcp`, under the same base URL as the rest of its interface
-({{base-url}}). It MUST NOT
-negotiate a revision earlier than the one {{MCP}} specifies, the first with structured tool results;
-which later revisions it offers is its choice. The token adds no member to the discovery document.
-The facet is another way to reach the interface this document defines, as the OpenAPI document of
-{{discovery}} is another way to describe it, and grants no authority of its own. While the facet is
-off, a server does not advertise the token and answers requests to `/mcp` as for a path it does not
-serve.
-
-**Requests.** The facet sends no server-initiated messages, so a server answers `GET /mcp` with
-`405`. A server MUST authenticate each `tools/call` request on its own, as it does an HTTP request
-({{authz}}), and run the call as the resulting principal; the anonymous principal is treated as on
-the HTTP interface. A server MUST NOT carry an authentication or authorization decision from one
-request to another, and SHOULD keep no session state between requests. Because the tool list does
-not depend on the caller, a server MAY answer `initialize` and `tools/list` without authenticating
-them. A server MUST refuse a call whose credential fails verification, with a tool error carrying a
-`401` problem or with an HTTP `401` response. It MUST refuse, for every tool, a credential that
-carries less than its principal's full authority, such as the path-scoped and delegated tokens of
-{{RESTACT-DELEGATION}}, with a tool error carrying a `403` problem.
-
-**Tools.** `tools/list` MUST return these four tools, the same for every caller and connection. Each
-tool's input schema admits only the members listed for it.
-
-* `invoke_verb` takes `route`, the route of one verb with every path segment concrete
-  (`<object path>:<verb>`, the object path empty for an unbound verb, never a `{id}` pattern), and
-  an optional object `input`. The server resolves the route as for an HTTP invocation
-  ({{resolution}}) and invokes a function as `GET` and an action as `POST` would, with `input` as
-  the verb's input.
-* `list_verbs` takes no arguments and returns `{"verbs": [...]}`: the `verbs` array of the caller's
-  discovery document ({{discovery}}).
-* `list_objects` takes an optional `prefix`, `pageSize` and `pageToken`. On a server that
-  advertises the `object-listing` feature it returns the object listing `GET /v1` would return the
-  caller, limited to objects whose path begins with `prefix`; a page MAY hold fewer entries than
-  `pageSize`, or none, while a `nextPageToken` remains. On a server that does not, it answers with
-  a tool error carrying a `501` (`unsupported-feature`) problem. (Informative: the listing is the
-  "Object collection listing" section of {{RESTACT-OBJECTS}}.)
-* `get_object` takes `path` and returns the object's stored representation ({{representations}}),
-  as a `GET` of its path served from storage would. It runs no verb. (Informative: an accessor verb
-  of {{RESTACT-OBJECTS}} is reached through `invoke_verb`.)
-
-A server MUST NOT list a tool per verb or per route. Further tools, such as tools that write object
-data or deploy verbs, and other MCP features such as resources and prompts, come only with a
-feature token of their own.
-
-**Parity.** Each tool's outcome MUST be that of the equivalent HTTP request made by the same
-principal: the same policies decide it and the same quotas are charged. A successful result whose
-content is JSON is returned as the tool's structured content where the negotiated revision admits
-that value there, and all other content as text. A refusal is a tool error (`isError` true) whose
-structured content is the Problem Details object ({{errors}}) that the HTTP request would have
-received. A server MAY refuse arguments that do not match a tool's input schema, with a tool error
-carrying a `400` (`invalid-input`) problem or with the JSON-RPC invalid-parameters error. A server
-MUST NOT rewrite a verb's output.
-
-**Origin.** A server MUST refuse with `403` (`forbidden`) a cross-origin `POST` to `/mcp`
-({{security}}) unless its origin is one the server names as allowed, or the server allows every
-origin and the request is one a browser sends only after a successful preflight. It SHOULD refuse
-any other cross-origin request to `/mcp` the same way, and SHOULD refuse a request whose `Host` it
-does not recognize.
-
 # Security Considerations {#security}
 
 REST:ACT servers execute untrusted, possibly malicious code on behalf of clients. The following
@@ -2060,14 +2014,6 @@ part of the trusted computing base and adopt defense in depth.
   A browser sends the application's cookies to the server's paths, a cookie's `Path` attribute
   being no security boundary, so a server that takes a principal from them accepts a credential the
   browser attaches on its own and MUST apply that refusal.
-* **The MCP facet.** The facet of {{mcp-facet}} authenticates every call on its own and carries no
-  decision from one request to the next, so a credential that stops verifying stops working at the
-  next call. Without its origin rule, any web page a user opens could call tools on a server that
-  admits callers without a credential, such as one on the user's own machine. Verb output, object
-  values and the descriptors `list_verbs` returns are written by other principals, possibly by an
-  attacker who uploaded a verb, and can carry text aimed at a model. A fixed tool list keeps that
-  text out of tool names and descriptions, which a client shows its model as instructions; a tool
-  per verb or route would put it there. A client SHOULD treat every tool result as untrusted data.
 
 Authentication and authorization are as described in {{authz}}; transport MUST be protected with
 TLS, except a connection over a loopback interface, which never leaves the host: for example, from
@@ -2104,7 +2050,8 @@ This document requests the following registrations (details to be completed in a
   document registers, which is also the value of an entry that does not state one. An extension
   specification registers the codes it defines ({{extensions}}).
 * The reserved object paths `tokens/sub`, and `tokens/grants` and `tokens/exchange` with
-  everything beneath each, under `/v1/`, and the reserved `aud` value `restact-delegated` ({{extensions}}).
+  everything beneath each, under `/v1/`, the reserved path `/mcp`, and the reserved `aud` value
+  `restact-delegated` ({{extensions}}).
 
 If no registrations are ultimately required, this section will state that this document has no IANA
 actions.
@@ -2116,7 +2063,9 @@ actions.
 This appendix is normative. The standard host interfaces a verb may import are defined by the WIT
 package `rest-act:plugin@0.1.0`. The full WIT text is the authoritative artifact (carried in the
 reference distribution as `wit/*.wit`); this appendix summarizes its interfaces and worlds, which a
-component targets to declare its capability manifest. The package comprises:
+component targets to declare its capability manifest. An interface that an extension defines is
+named here so that the package is listed whole; that extension gives its functions and the feature
+token of each. The package comprises:
 
 * `types` — shared types (`payload = list<u8>`, the structured `invocation-error`, `log-level`).
 * `host` — the ambient minimal interface: `log(level, message)`. Always granted.
@@ -2128,46 +2077,11 @@ component targets to declare its capability manifest. The package comprises:
   grants no authority.
 * `compose` — `invoke(verb, input) -> result<payload, invocation-error>` (feature `composition`,
   gated; deny-by-default per the declared call graph and {{composition}}).
-* `object` — the object-data capability (feature `object-data-access`, gated):
-  `get`/`set`/`get-at`/`set-at`/`shape`/`shape-at`, plus the separately-advertised
-  `set-at-if` (feature `object-cas`), `query` (feature `verb-object-query`), `path` (feature
-  `object-self-path`), `remove`/`remove-at` (feature `object-remove`), `get-bytes`/`get-bytes-at`
-  (feature `object-binary`) and `set-bytes`/`set-bytes-at` (feature `object-binary-write`) (the
-  "Object Data Access" section of {{RESTACT-OBJECTS}}).
-* `event` — `publish(topic, name, data) -> result<_, invocation-error>` (feature
-  `event-subscriptions`, gated; `data` is empty or a JSON object; the "Publishing events" section of {{RESTACT-EVENTS}}).
-* `llm` — `complete(completion-request) -> result<completion, invocation-error>` (feature
-  `llm-connector`, gated; one bounded, text-only model completion through a connector object;
-  {{RESTACT-CONNECTORS}}).
-
-The `object` interface declares the two removal functions as follows:
-
-~~~ wit
-/// Remove a data property of `this` (feature `object-remove`).
-/// Afterwards it reads as a property that was never set: none, or,
-/// for an `inherit` property, the inherited value or its default.
-/// Authorized exactly as `set` of the same name. Returns an error on
-/// a write-ACL denial (`forbidden`), a `final` property that is set
-/// (`property-final`), or an instance-scoped name on a `this` that
-/// holds no data (`not-found`). A `shared`-scoped name is removed
-/// from the verb's shared state, where `set` writes it. Removing a
-/// property that is not set succeeds and changes nothing. The host
-/// persists the removal only if the whole invocation succeeds.
-remove: func(name: string) -> result<_, invocation-error>;
-
-/// Remove a data property of ANOTHER object by path (feature
-/// `object-remove`), under the same cross-object write-policy
-/// intersection as `set-at`: permitted only if the caller could have
-/// removed it through the data plane, so a verb is never a confused
-/// deputy. Like `set-at`, it commits synchronously at the call
-/// (buffered at the `atomic-invocation` level), and a `remove-at` of
-/// the verb's OWN bound object is equivalent to `remove`. Returns
-/// `not-found` when no object is stored at `path`: a removal never
-/// creates one. Rejects the reserved `@`/`$` namespaces and
-/// `shared`-scoped properties.
-remove-at: func(path: string, name: string)
-    -> result<_, invocation-error>;
-~~~
+* `object` — the object-data capability (feature `object-data-access`, gated). The "Object Data
+  Access" section of {{RESTACT-OBJECTS}} defines its functions and the feature token of each.
+* `event` — event publication (feature `event-subscriptions`, gated), defined in the "Publishing
+  events" section of {{RESTACT-EVENTS}}.
+* `llm` — model completion (feature `llm-connector`, gated), defined in {{RESTACT-CONNECTORS}}.
 
 Worlds compose these for a component to target, exactly as in `wit/*.wit`:
 
