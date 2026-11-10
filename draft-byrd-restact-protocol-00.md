@@ -572,7 +572,20 @@ declaring property's ACL. (`$`-prefixed names are likewise reserved for system f
 {{representations}}.) A `name` is never `.` or `..`. A client removes such dot segments before it
 sends a request ({{RFC3986}} §5.2.4), so an object named that way could not be addressed. A server
 MUST reject an object path with a `.` or `..` segment, whether written literally or percent-encoded
-(`%2E`, `%2E%2E`, in either case), with `400 invalid-input`. The rule applies to the decoded segment.
+(`%2E`, `%2E%2E`, in either case), with `400 invalid-input`. The rule applies to the decoded segment
+and has one exemption, below. It keeps a request from naming one object to an authorization check
+and another to storage, as it could if one part of the server removed a dot segment and another kept
+it. A server that never receives the request-target as the client sent it, because its platform
+hands it a request's path only after removing dot segments, as a runtime that gives the application
+an already-parsed URL does, and that takes the path in no other form, such as a header field
+carrying the path the client sent, never sees those segments and has one view of the path: it serves
+the path as handed to it and is exempt from the rule for the segments its platform removed. A server
+that also takes another form of the path applies the rule to that form. An exempt server MUST still
+reject a `.` or `..` segment that remains in its path after decoding, such as the name in
+`/a/..:noise`, which URL parsing keeps, with `400 invalid-input`, and MUST state in its
+documentation that it serves the path as its platform normalized it: a component in front of it that
+decides on the path the client sent, such as a proxy that admits requests by path prefix, reads a
+different path from the one the server serves ({{security}}).
 An object path a verb names is never percent-decoded, so there a literal `.` or `..` segment is
 refused and `%2E%2E` is an ordinary name.
 
@@ -1020,8 +1033,11 @@ alongside the code body; a server MAY offer an
 equivalent manifest form, but MUST document a profile through which every declaration above is
 expressible, so a verb's deployment is portable rather than reference-only.
 
-**Discovering the reference profile (OPTIONAL).** A server MAY serve the reference profile. A
-server that advertises the `verb-reference-deployment` feature token ({{discovery}}) MUST accept
+**Discovering the reference profile (OPTIONAL).** A server MAY serve the reference profile.
+Deploying a verb into a running server through its own interface, as this profile does, is the use
+this protocol is designed around; the profile is optional so that a server that deploys verbs
+another way, such as over the verb-property plane ({{verb-properties}}) or from a build pipeline
+outside the protocol, still conforms. A server that advertises the `verb-reference-deployment` feature token ({{discovery}}) MUST accept
 verb creation and replacement through the reference profile above (`POST /v1/modules` with those
 query parameters and the code as the body). A server that serves `POST /v1/modules` MUST advertise
 both `verb-reference-deployment` and `code-management`. The `verb-reference-deployment` token states only that the endpoint exists with
@@ -1278,7 +1294,8 @@ server that permits composition MUST enforce all of the following:
    ends with `429` (`cpu-budget`). It offers no deterministic compute bound for the tree
    ({{limits}}).
 4. **Bounds.** A server MUST bound call-tree depth and per-invocation fan-out, and MUST detect
-   cycles. Exceeding depth or detecting a cycle results in `508`.
+   cycles. Exceeding either bound or detecting a cycle results in `508` (`composition-cycle`): the
+   code is the same for all three, so it does not mean that the call tree looped.
 5. **Side effects.** Every invoked verb MUST appear in the caller's declared call graph (rule 1); a
    call to an action MUST additionally be declared as an action call (distinguishable from a
    function call). A function MUST NOT invoke an action. A server MUST enforce this: at runtime it
@@ -1734,7 +1751,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `cpu-budget` | 429 | compute budget exhausted, in the server's unit (fuel, instructions or steps) |
 | `quota` | 429 | per-tenant quota or rate exceeded |
 | `memory-limit` | 507 | memory limit exceeded |
-| `composition-cycle` | 508 | composition cycle or depth limit |
+| `composition-cycle` | 508 | composition cycle, or a call tree past the server's depth or per-invocation fan-out bound ({{composition}}) |
 | `trap` | 500 | the verb's code faulted while it ran (a WebAssembly trap not caused by one of the limits above); the server ended the invocation |
 | `application-error` | none | a registration's target failed in a way that arose in the verb and that no registered code names, such as an error code of the verb's own choosing. It appears only in a firing outcome (the "Firing outcomes (OPTIONAL, feature `registration-outcomes`)" section of {{RESTACT-EVENTS}}), never as the code of a response |
 | `disallowed-import` | 403 | the component imports a capability the server does not permit or does not implement |
@@ -1746,7 +1763,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `unsupported-feature` | 501 | optional feature/level not supported |
 | `unsupported-consistency` | 501 | operation not admitted at the server's consistency level (e.g. `object-cas` under `atomic-invocation`) |
 | `conflict` | 409 | unresolved write conflict (transactional level), another operator act in progress ({{admin-reset}}), or a duplicate of a request still in flight that the server runs at most once (single-flight), such as a retry under the same `Idempotency-Key` ({{taxonomy}}) |
-| `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed |
+| `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed, or the expected value of a compare-and-swap did not match (the `object-cas` feature of {{RESTACT-OBJECTS}}) |
 | `object-too-large` | 413 | object data exceeds a per-object size/key cap, or the objects one invocation writes exceed a per-invocation cap |
 | `payload-too-large` | 413 | the request content exceeds a server size cap |
 | `not-found` | 404 | no such verb, object, or operation, or an object the caller may not read ({{representations}}, {{non-reader}}). On a server that advertises `verb-not-deployed`, an invocation or composed call of a route that resolves to no verb is answered with that code instead ({{composition}}) |
@@ -2051,6 +2068,16 @@ part of the trusted computing base and adopt defense in depth.
 * **Input in the request target.** A function's `?input=` is part of the request target, so it can
   reach server and intermediary logs, browser history and the `Referer` header field ({{RFC9110}},
   Section 17.9).
+* **Paths a platform normalizes.** A server exempt from the dot-segment rule of {{grammar}}
+  serves the path its platform hands it, which can differ from the path the client sent in more
+  than dot segments: a URL parser of the kind a Fetch-style runtime ({{FETCH}}) uses also reads
+  `\` as `/`. A component in front of such a server that admits, refuses or routes requests by
+  path, such as a proxy that admits requests by path prefix or a router that divides an origin
+  between applications, can then decide on one path while the server serves another, including
+  one outside the prefix the component matched. A component that decides on the normalized path,
+  or that refuses a request whose path holds a `.` or `..` segment, literal or percent-encoded, or
+  a `\`, is safe in front of any server. Checks inside the server are unaffected: each sees the
+  path the server serves.
 * **Cross-site requests.** CORS does not keep a request from reaching the server: a browser sends a
   cross-origin `POST` with a form-encoded, multipart or `text/plain` body without a preflight. A
   server SHOULD refuse with `403` (`forbidden`) a cross-origin request whose method is not safe

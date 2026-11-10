@@ -362,7 +362,9 @@ eventing SHOULD support Server-Sent Events (the WHATWG/W3C `text/event-stream` m
 with `Accept: text/event-stream` opens a live stream of that topic's events instead of returning the
 object's representation (content negotiation on the data-plane `GET`). The stream is **read-gated by
 the same authorization as reading the object** (the "Authorization and Identity" section of {{RESTACT}}): a client that could not `GET` the
-object's representation MUST NOT receive its events. Each of the topic's OWN events carries a
+object's representation MUST NOT receive its events. A server MUST evaluate that gate when the
+stream opens and again for each event it delivers afterwards; the retained events it sends as the
+stream opens, all published before that evaluation, MAY rely on it. Each of the topic's OWN events carries a
 monotonic id; a client MAY request **replay** of the topic's own retained events it missed by sending
 `Last-Event-ID` (or an equivalent query parameter), and the server resumes after that id. A
 subscriber that sends no cursor is making no claim about what it has already seen: a server MAY
@@ -372,28 +374,45 @@ observed, and SHOULD coalesce or discard them rather than treating each as a dis
 Retention is bounded and server-defined; a server MAY drop the oldest events and SHOULD signal a gap to a
 lagging subscriber. A server MAY bound the number and lifetime of concurrent subscriptions.
 
-**Replay floor.** A replay, with or without a cursor, MUST NOT include an event published before
-the most recent of the following on the topic's object, so that the read gate a subscriber passes
-today never admits it to events published under a different object, or under a policy or owner
-the server has since changed:
+**Replay floor.** A server MUST NOT send a subscriber an event published before the most recent of
+the following on the topic's object, whether by a replay, with or without a cursor, or by a
+catch-up after a lost connection or a restart, so that the read gate a subscriber passes today
+never admits it to events published under a different object, or under an authorization the server
+has since changed:
 
 * the object's deletion: an event published while an earlier object existed at the path is never
-  replayed to a subscriber of a later one;
+  sent to a subscriber of a later one;
 * a write that sets, replaces or removes the object's own `$policy`, or that reassigns its
   `$owner`;
+* a write that changes a property that a `prop:` matcher reads in a rule of the object's own
+  `$policy` that covers `read` (the "Authorization policy" section of {{RESTACT}}), including, for
+  an inherited value, a write to the object that holds it;
 * on a server that advertises `object-policy-inheritance` ({{RESTACT-OBJECTS}}), a write or
   deletion that sets, replaces or removes the `$policy`, or reassigns the `$owner`, of an ancestor
-  that was the object's governing anchor before the change or is after it.
+  that was the object's governing anchor before the change or is after it, and a write that changes
+  a member of the governing anchor that a `prop:` matcher reads in a rule of the anchor's `$policy`
+  that covers `read`.
 
 "Before" is the topic's own event order: the floor falls after every event the server accepted for
 the topic before the change committed, and before every event it accepts after. The floor applies
 whether the change widened or narrowed access: a server cannot tell which subscribers a change
-admitted and which it shut out, so a policy or owner change ends the history a replay may cross. A
-server need not send a `gap` for events the floor hides, MUST NOT count them in a gap's `missed`,
-and resumes a cursor older than the floor from the floor. A server MUST establish the floor before
-the deletion or authorization change takes effect, so that no replay served after the change
-crosses it; a server that cannot record it refuses the change with `503` (`unavailable`) rather
-than making it without one.
+admitted and which it shut out, so every such change ends the history a replay may cross. A server
+MUST NOT count an event the floor hides in a gap's `missed`, and resumes a cursor older than the
+floor from the floor. When the floor hides retained events from a subscriber that sent a cursor,
+the server SHOULD signal a gap without a `missed` member, unless the replay starts at a later
+object's `onCreate`, which needs no gap signal for what came before it. A server MUST establish the
+floor before the deletion or authorization change takes effect, so that no replay served after the
+change crosses it; a server that cannot record it refuses the change with `503` (`unavailable`)
+rather than making it without one.
+
+**Deletion ends a topic's history.** Each event on an object's topic belongs to the object that
+existed at that path when the event was produced, and the floor's deletion term binds live delivery
+too: once the object is deleted, a server MUST NOT deliver any of its events to a subscriber of a
+later object at the same path, live or otherwise. A server MAY meet this by purging the topic's
+retained events at the deletion, by recording a deletion boundary among them, or by an incarnation
+identifier. An event produced at the path while no object existed there belongs to no object; a
+server SHOULD NOT deliver it to a subscriber of a later object, and a replay that starts at that
+object's `onCreate` does not.
 
 Each frame's data is the event's payload: a JSON object carrying the `$publisher` member of
 {{event-publish}}. A server signals a gap with an event named `gap`, whose payload carries
@@ -417,6 +436,12 @@ would have had **immediately before** its removal (the object's own policy if it
 governing context, precisely as a `GET` issued an instant earlier would have been gated) rather than
 refusing outright merely because the object no longer exists — the event describes a past state, and
 the gate must describe the authority over that past state, not the object's absence.
+
+A topic's own `onDelete` event on a stream opened on the topic itself is gated the same way: a server
+MUST evaluate the gate against the authorization the object had immediately before its removal. A
+subscriber that could have read the object just before the deletion receives the event, and one that
+could not does not, as for every other delivery of `onDelete`. If the server cannot establish that
+authorization, it MUST NOT deliver the event.
 
 ## Verb subscriptions (OPTIONAL, feature `verb-subscriptions`) {#verb-subscriptions}
 
@@ -461,7 +486,9 @@ event on the topic, the gate is evaluated against the authorization the topic ha
 its removal, exactly as for a subtree deletion over SSE ({{event-sse}}); if the server cannot
 establish that authorization, it MUST NOT deliver. A subscription binds a path, not an object
 identity: events for an object later re-created at the same path are gated by that object's own
-authorization.
+authorization. The rule of {{event-sse}} that deletion ends a topic's history binds these
+deliveries too, including a catch-up after a lost connection and a restart's drain of retained
+events.
 
 **A refused delivery is skipped.** It is not delivered, not retried, and not deferred. The target is
 not invoked, no quota or cost is charged to the registrant, and the skip MUST NOT consume any
@@ -704,13 +731,18 @@ any member the request does not define ({{registrations}}), and no request sets 
   verb whose owner can read it. A lifecycle hook is the same kind of channel, which is why it is
   read-gated against its registrant ({{events}}).
 * **Replay after a revocation.** Retained events outlive the authorization they were published
-  under. The replay floor ({{event-sse}}) cuts replay at every change the server makes to an
-  object's own or governing policy and owner, and at a deletion. It cannot see a change made
-  elsewhere: a role, group, scope or claim that an identity provider removes from a subscriber and
-  later restores, a change to the server's default policy, or a write to a member that a `prop:`
-  matcher reads. A subscriber that regains access through such a change can replay events
-  published while it had none. A deployment that relies on such revocations keeps retention short,
-  or begins cursorless subscriptions at the live tail.
+  under, so replay discloses the history of a topic, not only its current state. The replay floor
+  ({{event-sse}}) cuts that history at a deletion and at every change the server makes to what
+  governs a read of the object: its own or its governing policy and owner, and a property that a
+  `prop:` matcher in that policy reads. It cannot see a change made elsewhere: a role, group, scope
+  or claim that an identity provider removes from a subscriber and later restores, or a change to
+  the server's default policy. Nor does it cover a change that concerns the subscriber rather than
+  the object, such as issuing or revoking a delegation grant. A subscriber denied and later
+  re-admitted in either way can replay events published in between; a deployment that relies on
+  such revocations SHOULD keep retention short, since a subscriber that sends an old cursor can
+  replay whatever is retained since the last change the floor records. The gap a floor causes
+  carries no content or count, but tells a re-admitted subscriber that the topic had events it does
+  not receive.
 * **Forged events.** Publishing needs no authority over the topic, so any verb that may publish can
   reach any topic it can address, and the topic's readers act on what arrives. A server therefore
   keeps the lifecycle and gap names to itself (the "Grammar" section of {{RESTACT}}) and attests the
