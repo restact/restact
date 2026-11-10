@@ -400,24 +400,24 @@ floor records does not receive an event published before it. The floor is the mo
 "Before" is the topic's own event order: the floor falls after every event the server accepted for
 the topic before the change committed, and before every event it accepts after. The floor applies
 whether the change widened or narrowed access: a server cannot tell which subscribers a change
-admitted and which it shut out, so every such change ends the history a replay or a late delivery may cross. A server
-MUST NOT count an event the floor hides in a gap's `missed`, and resumes a cursor older than the
+admitted and which it shut out, so every such change ends the history a replay or a late delivery
+may cross. A server MUST NOT count an event the floor hides in a gap's `missed`, and resumes a cursor older than the
 floor from the floor. When the floor hides retained events from a subscriber that sent a cursor,
 the server SHOULD signal a gap without a `missed` member, unless the replay starts at a later
 object's `onCreate`, which needs no gap signal for what came before it. A server MUST establish the
-floor before the deletion or authorization change takes effect, so that no replay or late delivery after
-the change crosses it; a server that cannot record it refuses the change with `503` (`unavailable`)
+floor before the deletion or authorization change takes effect, so that no replay or late delivery
+after the change crosses it; a server that cannot record it refuses the change with `503` (`unavailable`)
 rather than making it without one.
 
-An event a verb published counts as published when the verb called `publish`, not when the server
-releases it: a change committed after the invocation began holds back every event the invocation
-published.
+An event a verb published is compared with the floor at the point its invocation began, not when
+the server releases it: a floor established after the invocation began holds back every event the
+invocation published.
 
 An event the floor hides from a late delivery is dropped and not counted. Where the delivery has a
 gap signal, the server SHOULD send one gap per run of hidden events, without a `missed` member, and
 only to a subscriber that passes the read gate for the topic; a reader that has lost read receives
-nothing. No gap is sent for an event hidden by the deletion term, which belongs to an earlier object.
-A subtree frame has no gap signal and is dropped silently, and a verb subscription skips the
+nothing. No gap is sent for an event hidden by the deletion term, which belongs to an earlier
+object. A subtree frame has no gap signal and is dropped silently, and a verb subscription skips the
 delivery as one the read gate refuses. The per-event read gate above still applies to every delivery
 the floor admits. An event delivered in the same step that accepts it needs no floor check.
 
@@ -451,9 +451,9 @@ topic. For a deletion, a server MUST evaluate that gate against the authorizatio
 would have had **immediately before** its removal (the object's own policy if it had one, else its
 governing context, precisely as a `GET` issued an instant earlier would have been gated) rather than
 refusing outright merely because the object no longer exists — the event describes a past state, and
-the gate must describe the authority over that past state, not the object's absence. A late subtree frame is also held to the delivery floor of the object
-it reports; the deletion term does not hide a deletion's own frame from a subscriber of the object
-it reports.
+the gate must describe the authority over that past state, not the object's absence. A late
+subtree frame is also held to the delivery floor of the object it reports; the deletion term does
+not hide a deletion's own frame from a subtree subscriber that passes the gate for it.
 
 A topic's own `onDelete` event on a stream opened on the topic itself is gated the same way: a server
 MUST evaluate the gate against the authorization the object had immediately before its removal. A
