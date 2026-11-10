@@ -235,8 +235,8 @@ A client SHOULD check discovery for a token before it sends a parameter that the
 # The guest contract {#http-guest}
 
 A server that advertises `verb-http-handler` adds two gated interfaces to the WIT package
-`rest-act:plugin`, `request` and `response`, and a world for each world of the package that adds
-both, as the "The guest contract (WIT)" section of {{RESTACT}} provides for a new capability. A
+`rest-act:plugin`, `request` and `response`, and four worlds that add both to a world of the
+package, as the "The guest contract (WIT)" section of {{RESTACT}} provides for a new capability. A
 verb keeps its `invoke` export, and its returned payload is the response body. The interfaces, as
 the package carries them:
 
@@ -279,12 +279,15 @@ world plugin-http-handler {
 }
 ~~~
 
-Each of the other worlds of the package gains a counterpart in the same form, named with the
-suffix `-http-handler`: `plugin-compose-http-handler`, `plugin-identity-http-handler`,
-`plugin-object-http-handler`, `plugin-object-compose-http-handler`,
-`plugin-object-event-http-handler`, `plugin-object-compose-event-http-handler`,
-`plugin-llm-http-handler`, `plugin-object-llm-http-handler` and
-`plugin-object-compose-event-llm-http-handler`, the last being the superset.
+The other three worlds take the same form, each named for the world it extends with the suffix
+`-http-handler`: `plugin-object-http-handler`, `plugin-object-compose-event-http-handler` and
+`plugin-object-compose-event-llm-http-handler`, the last being the superset. No other world of the
+package gains a counterpart. An author whose verb needs another combination builds it against the
+smallest of the four that includes it, and the component imports only the interfaces it uses. A
+verb's descriptor (the "Discovery" section of {{RESTACT}}) names as its `world` the
+`-http-handler` world that extends the world it would name without `request` and `response`, when
+one of the four does; otherwise it names that world, and lists `request` and `response` among its
+`interfaces`.
 
 A component's imports do not make it an HTTP verb; its deployment does ({{http-deploy}}). A server
 MUST refuse, with `400` (`invalid-input`) naming the `http` parameter, the deployment of a component
@@ -336,9 +339,10 @@ names that the "Active Properties (Accessor Verbs)" section of {{RESTACT-OBJECTS
 `redirects` is other than `none`. A name outside the server's ceiling is refused with the detail
 "not in this server's request-header allowlist", the same words wherever that refusal appears; a
 name on the fixed deny is refused in the same words, so the refusal does not tell the deployer
-which names the server reads identity from. A server MUST also refuse `http`, `request_headers`,
-`http_produces` or `redirects` on a function deployed with a call graph of actions, as it refuses
-any such function.
+which names the server reads identity from. A server MUST also refuse, with `400`
+(`invalid-call-graph`), the deployment of an HTTP verb, function or action, whose declared calls
+include a call to an action or, on a server that supports the pattern form, a `*:` pattern
+({{http-entries}}).
 
 These are declarations of the verb ({{RESTACT}}'s "Verb declaration (deployment profile)"
 section): a replacement of the verb's code alone (`PUT …:verb/code`, or a rollback) preserves
@@ -490,15 +494,19 @@ otherwise:
    character, when it has one, is not `/`; it holds no `\`, no space or control character, and no
    `%2F` or `%5C` in either case; and it is at most 2048 bytes. The server then resolves it against
    the request's own origin with the URL parser of {{WHATWG-URL}}, and accepts it only when the
-   result has that origin. Browsers remove tab and newline and read `\` as `/` before resolving,
-   so the check of the text alone is not enough, and the resolution alone is not enough for
-   clients that do not use that parser.
+   result has that origin and a path that does not begin with two slashes. Browsers remove tab and
+   newline and read `\` as `/` before resolving, so the check of the text alone is not enough, and
+   the resolution alone is not enough for clients that do not use that parser.
 2. **A listed origin.** The verb holds the `listed-origins` grant; the value matches
    `absolute-URI` of {{RFC3986}}, optionally followed by `#` and a fragment, with the scheme
    `https`, an authority and no `userinfo`, and holds no `\`, space or control character and no
    `%2F` or `%5C`; it is at most 2048 bytes; and the origin that
    {{WHATWG-URL}} gives for it equals, as serialized, one of the origins the server's operator
    listed. The list holds origins only, compared exactly, with no pattern.
+
+A server MUST check the origin of the `Location` value it sends: when it sends a normalized form of
+the verb's value, such as one with its dot segments removed, it checks that form. It MUST NOT send a
+value that begins with two slashes.
 
 A `302` or `303` needs a grant: `same-origin` admits form 1, and `listed-origins` admits forms 1
 and 2. The default grant, `none`, admits no redirect. A `201` admits form 1 under every grant, and
@@ -515,6 +523,7 @@ origin check of {{WHATWG-URL}}, which reads `\` as `/`, while some other URL par
 | `/a/b` | any | accepted |
 | `/a/b?c=d#e` | any | accepted |
 | `//evil.example/` | any | refused (second character is `/`) |
+| `/.//evil.example/` | any | refused (resolved, its path begins with `//`) |
 | `/\evil.example/` | any | refused (`\`) |
 | `/%5Cevil.example/` | any | refused (`%5C`) |
 | `/%2F%2Fevil.example/` | any | refused (`%2F`) |
@@ -572,7 +581,20 @@ frame beneath it. A status
 below `400` is a successful return, and the frame's writes commit as for any successful return. A
 verb can therefore never tell its caller that a request failed while the request's writes persist.
 
+A server that cannot include a conditional write, such as the compare-and-swap of `object-cas`
+(the "Object Data Access" section of {{RESTACT-OBJECTS}}), in the commit of an HTTP verb's frame
+MUST refuse it in that frame, without writing, rather than commit it before the frame returns.
+
 # Other entries {#http-entries}
+
+**Calls to actions.** In this version an HTTP verb calls functions only, on every server. A server
+MUST refuse a call from an HTTP verb's frame to an action at run time with `403`
+(`forbidden-side-effect`), as the "Composition" section of {{RESTACT}} requires for a function's
+call to an action, and refuses the deployment that declares one ({{http-deploy}}). A function
+neither writes nor publishes (the "Verb invocation (the bare verb)" section of {{RESTACT}}), so no
+frame beneath an HTTP verb's frame holds a write that could commit before the HTTP verb's status is
+known ({{http-commit}}). A later document can lift this refusal, under a feature token of its own,
+for a server that holds the writes of a composed action until the frame that called it returns.
 
 **Composition.** A composed call to an HTTP verb returns to the calling verb a success holding the
 body when the status is below `400`, and otherwise an `invocation-error` whose code is fixed by the
@@ -592,7 +614,7 @@ server raises for the called verb, such as `invalid-verb-response`, reaches the 
 **Idempotency.** When a server returns an action's original result for a repeated `Idempotency-Key`
 ("Verb invocation (the bare verb)" section of {{RESTACT}}), the result of an HTTP verb is its
 status, the header fields as the server validated and built them, its content type and its body,
-and the verb does not run again.
+and the verb does not run again. A verify-gated verb takes no `Idempotency-Key` ({{http-replay}}).
 
 **Asynchronous handling.** A server MUST ignore `Prefer: respond-async` ({{RFC7240}}) on an
 invocation of an HTTP verb and run it synchronously, as the "Asynchronous Operations" section of
@@ -610,16 +632,24 @@ scheduled firing (the "Events, Triggers, and Scheduling" section of {{RESTACT-EV
 synthetic request. A status of `400` or more is a failure of the firing, with the code that the
 composition table gives.
 
-**The Model Context Protocol facet.** On a server that also advertises `mcp-facet`, `invoke_verb`
-of an HTTP verb returns the verb's own response, as E12 of the "Extension specifications" section
-of {{RESTACT}} permits. A status below `400` is a successful result, whose content is the verb's
-body, unchanged, as structured content where it is JSON and the negotiated revision admits it, and
-otherwise as text. A status of `400` or more is a tool error. For a status of `400` or more the
-result carries no structured content. Its first content item is the text "the verb answered
-NNN; its content follows (the verb's own, not a refusal of the server)", with NNN the status, and
-the body follows as text. So a verb's error never takes the shape of a refusal of the server. In both cases the
-result's `_meta` carries the member `restact/http-response`, an object with `status` (the number)
-and, when the response carries them, `location` and `contentType`.
+**The Model Context Protocol facet.** On a server that also advertises `mcp-facet`
+({{RESTACT-MCP}}), `invoke_verb` of an HTTP verb returns the verb's own response, as E12 of the
+"Extension specifications" section of {{RESTACT}} permits. Whatever the status, the result's
+structured content is an object that the server writes, never the verb's body in its place:
+
+* `status`, the status, as a number, always present;
+* `location`, the `Location` value the server sent, when the response carries one;
+* `body`, the verb's body, unchanged, when it has one: its JSON value where the content is JSON,
+  and otherwise the content as text.
+
+A status below `400` is a successful result, and a status of `400` or more is a tool error. The
+result's first content item is text that begins "the verb answered NNN", with NNN the status,
+followed by "; Location: " and the value when the response carries one, and for a status of `400`
+or more by "; its content follows (the verb's own, not a refusal of the server)"; the body follows
+as text. A body cannot stand in for the status the server reports, and a verb's error never takes
+the shape of a refusal of the server. The result's `_meta` also carries the member
+`restact/http-response`, an object with `status` and, when the response carries them, `location`
+and `contentType`.
 
 # Which rules are fixed {#http-rule-kinds}
 
@@ -645,7 +675,7 @@ server; it is informative.
 | Key floor | fixed, exact | 16 bytes |
 | Replay retention | portable minimum | {{http-replay}} |
 | Content a server verifies | server's own | reference default 12 MiB, `413` above it |
-| Webhook account size | server's own | reference default: the size of the owner's own account |
+| Webhook account size | server's own, always finite | reference default in {{http-reference-defaults}} |
 
 # Discovery {#http-discovery}
 
@@ -753,7 +783,9 @@ server SHOULD warn the deployer that anyone may now run it as its owner.
 **Model completion.** A server MUST withhold the `llm` capability (the "Model Completion
 (OPTIONAL, feature `llm-connector`)" section of {{RESTACT-CONNECTORS}}) from a verify-gated verb
 unless the deployment grants it with `llm=allow`, and SHOULD warn the deployer that the spend
-policy is then everyone who can make the provider send a signed delivery.
+policy is then everyone who can make the provider send a signed delivery. A server MAY refuse, with
+`400` (`invalid-input`) naming `llm`, a deployment that grants `llm=allow` to a verify-gated verb,
+and a deployment that sets `verify` on a verb that holds that grant.
 
 **Shared secrets.** When the reference's `verifiers` member lists more than one route, a server
 MUST warn the deployer in its response to the deployment that a delivery signed with that secret is
@@ -860,8 +892,9 @@ server MUST NOT accept a `verify` value that names no entry it implements.
 ## Replay {#http-replay}
 
 A delivery's identity is the verb's route, the reference path and the MAC that the server
-computed in step 6, never a header field the scheme does not sign. A server MUST NOT run an
-accepted delivery a second time while it retains its identity, and MUST retain it at least:
+computed in step 6, never a header field the scheme does not sign. The route is the verb's route as
+defined, not the text of the request target. A server MUST NOT run an accepted delivery a second
+time while it retains its identity, and MUST retain it at least:
 
 * for a scheme with a timestamp, until the delivery's timestamp is more than 300 seconds in the
   past, after which step 4 refuses the delivery;
@@ -876,17 +909,24 @@ without waiting for the first. When the first delivery's invocation commits, the
 accepted delivery, and a server answers a later delivery with that identity with `200`, an empty
 body and the header field `Restact-Webhook-Replay: 1`, without running the verb. When the first
 delivery's outcome is an error return, a status of `400` or more included ({{http-commit}}), a
-refusal of the server, or a request that ended before the verb returned, the server releases the
-claim, so the sender can deliver it again. A claim that a server cannot release, because the
-process holding it ended, MAY lapse, but not while the first delivery could still be running.
+refusal of the server, or a request that ended before the verb began to run, the server releases
+the claim, so the sender can deliver it again. A server MUST NOT release a claim while the verb may
+still commit, or when it cannot tell whether the verb committed. A claim that a server cannot
+release, because the process holding it ended, MAY lapse, but not while the first delivery could
+still be running.
 
 **Capacity.** When a server cannot record another identity, it MUST answer `503` (`unavailable`)
 and MUST NOT discard an identity it is required to retain.
 
-**Anti-replay, not deduplication.** A sender that retries signs again with a new timestamp, and
-some send the same event more than once by design, so a delivery's identity does not identify the
-event it carries. A verb that must act once per event deduplicates on the event identifier inside
-the content.
+**Anti-replay, not deduplication.** A sender whose scheme signs a timestamp signs again with a new
+timestamp when it retries, and some senders send the same event more than once by design, so a
+delivery's identity does not identify the event it carries. A verb that must act once per event
+deduplicates on the event identifier inside the content. A sender that redelivers the same signed
+content, as `github` does, presents the same identity, so the server answers it as a replay unless
+the first delivery was released.
+
+**Idempotency-Key.** A server MUST ignore `Idempotency-Key` on a request to a verify-gated verb;
+the replay guard is its deduplication.
 
 The header field `Restact-Webhook-Replay` is this document's, and the "Extension specifications"
 section of {{RESTACT}} reserves it: a server MUST NOT emit it unless it advertises
@@ -910,20 +950,30 @@ The compute cost of a verified delivery's invocation, and of the call tree benea
 attributed to the webhook account of the verb's owner, the extension point E13 of the "Extension
 specifications" section of {{RESTACT}}. The owner accepted the cost by its own deployment of the
 verb with `verify`, and {{http-verify-deploy}} requires every deployment and replacement that sets
-or keeps `verify` to be the owner's own.
+or keeps `verify` to be the owner's own. The cost is what the invocation and the call tree beneath
+it consume while they run: execution, composed calls, outbound calls, log output, concurrent
+invocations, and the bytes of content they store. A count of objects that a server keeps per owner
+is not part of it: an object that the delivery creates counts for its own `$owner`.
 
 A server MUST keep one webhook account for each principal that owns a verify-gated verb, shared by
 all of that principal's verify-gated verbs. It MUST NOT attribute a delivery's cost to the caller,
 to the anonymous principal, to an account per route, or to the account that the owner's own
 requests draw on. A webhook account is not a principal: no credential authenticates as it, and no
-request, policy or registration names it. A server MUST bound each webhook account with limits
-separate from those of the owner's own account, so that deliveries cannot exhaust the quota that
-the owner's own requests draw on; the size of the bound is the server's choice. A `429` for an
-exhausted webhook account says so in its detail.
+request, policy or registration names it. A server MUST bound each webhook account with finite
+limits separate from those of the owner's own account, so that a delivery's own call tree cannot
+exhaust the quota that the owner's own requests draw on. The bound is finite on every server,
+including one that sets no limit on any principal's own account; its size is the server's choice.
+A `429` for an exhausted webhook account says so in its detail.
 
-Only the attribution of cost changes. The verb runs with the authority the "Execution identity"
-section of {{RESTACT}} sets, which is the anonymous caller's unless the verb runs as its owner, and
-its `execute` policy is evaluated against the real caller.
+A reaction that a delivery's writes or events cause, such as a lifecycle hook or a subscription
+delivery, is a separate invocation, and its cost is attributed as {{RESTACT-EVENTS}} sets, to its
+registrant. A reaction that the verb's owner registered therefore draws on the owner's own account.
+
+Only the attribution of cost changes. A server MUST run a verified delivery with the authority that
+the "Execution identity" section of {{RESTACT}} sets for the anonymous caller, which is the owner's
+when the verb runs as its owner, even when the request also carries a valid credential. The server
+still authenticates that credential, and evaluates the verb's `execute` policy against the
+principal it authenticates.
 
 ## Failures and audit {#http-verify-failures}
 
@@ -1001,18 +1051,20 @@ answer, and the ones it leaves.
   sender-chosen content, would turn the right to use a key into a way to learn or use it. Neither
   exists here, and the failures that depend on the receiver's configuration share one answer.
   The `503` for those failures still shows a sender that the route's binding is broken.
-* **Replay.** GitHub's delivery identifier is not signed and changes on redelivery, and GitHub
-  signs no timestamp, so the server keys replay on signed material and keeps a `github` delivery
-  for 72 hours. A delivery captured at one route can run once at each other route whose
-  `verifiers` lists the same secret, which is why a deployment that creates that situation is
-  warned. A server that lost its record of deliveries on a restart would accept every one of them
-  again, which is why {{http-replay}} requires the record to survive a restart.
+* **Replay.** GitHub's delivery identifier is not signed, and GitHub signs no timestamp, so the
+  server keys replay on signed material and keeps a `github` delivery for 72 hours. GitHub keeps
+  the identifier and the signed content the same when it redelivers, so a redelivery of an accepted
+  delivery is answered as a replay. A delivery captured at one route can run once at each other
+  route whose `verifiers` lists the same secret, which is why a deployment that creates that
+  situation is warned. A server that lost its record of deliveries on a restart would accept every
+  one of them again, which is why {{http-replay}} requires the record to survive a restart.
 * **Released deliveries.** A delivery that the verb answers with `400` or more, or on which it
-  traps or exceeds a limit, is released so that its sender can deliver it again. Anyone holding a
-  copy can then deliver it again, without limit while its timestamp is within the window, and at any
-  time for `github`, which has none, and every run is charged to the owner's webhook account. The
-  account bounds that spend. A verb SHOULD answer a delivery it has decided not to act on with a
-  status below `400`, and keep `4xx` for one it wants the sender to retry.
+  traps or exceeds a limit, is released so that its sender can deliver it again, unless the server
+  cannot tell whether the verb committed. Anyone holding a copy can then deliver it again, without
+  limit while its timestamp is within the window, and at any time for `github`, which has none, and
+  every run is charged to the owner's webhook account. The account bounds that spend. A verb SHOULD
+  answer a delivery it has decided not to act on with a status below `400`, and keep `4xx` for one
+  it wants the sender to retry.
 * **Work before verification.** A server reads, and computes a MAC over, up to the whole content it
   verifies before it knows that a delivery is genuine, so an anonymous sender can make it hash that
   much for each request. The bound is the size of content the server verifies, which a server keeps
@@ -1029,7 +1081,10 @@ answer, and the ones it leaves.
   model completion is withheld from a verify-gated verb unless granted. The detail of a verb's
   `4xx` response is the verb's text; a client presents it as the verb's, never as the server's.
 * **Cost.** The same people can make a provider send deliveries, and so spend the owner's compute.
-  The webhook account bounds that spend per owner and keeps it off the owner's own quota.
+  The webhook account bounds the spend of each delivery's own call tree per owner, on every server,
+  and keeps it off the owner's own quota. A hook or subscription that the owner registers on what a
+  receiver writes or publishes is billed to the owner's own account, at the rate the senders
+  choose.
 * **A failure after writes.** A verb that answered `4xx` after writing would tell its caller that
   nothing happened while its writes persisted; the commit predicate discards them.
 * **Caching across users.** A `max-age` on a private response can be served to another user of the
@@ -1080,14 +1135,13 @@ after the method it describes, not after its primitive. The initial entries are 
 
 # Reference-host defaults (informative) {#http-reference-defaults}
 
-The reference implementation configures these features with four environment variables:
+The reference implementation gives its operator four settings for these features:
 
-* `RESTACT_VERB_HTTP_HANDLERS` switches HTTP verbs, and with them webhook verification, on or off.
-  Off, the server advertises neither token and treats stored HTTP verbs as {{http-features}}
-  requires.
-* `RESTACT_WEBHOOK_VERIFICATION` switches webhook verification alone off.
-* `RESTACT_VERB_HTTP_REQUEST_HEADERS` adds names to the ceiling.
-* `RESTACT_VERB_HTTP_REDIRECT_ORIGINS` lists the origins of the `listed-origins` grant.
+* a switch for HTTP verbs, and with them webhook verification. Off, the server advertises neither
+  token and treats stored HTTP verbs as {{http-features}} requires;
+* a switch that turns webhook verification alone off;
+* names to add to the ceiling;
+* the origins of the `listed-origins` grant.
 
 Each switch accepts only a recognized boolean, and the server refuses to start on any other value.
 The default ceiling is `accept`, `accept-language`, `content-type`, `x-hub-signature-256`,
@@ -1098,7 +1152,8 @@ are left out: no use of this version needs them, the first is a fingerprinting s
 forwarding fields are spoofable unless a proxy overwrites them, and `referer` can carry a token
 from the previous page. The fixed deny includes the proxy fields listed in {{http-request}}.
 
-The server verifies at most 12 MiB of content, keeps delivery identities for the minimum
-retention, and sizes a webhook account as the owner's own account, so an owner's total compute is
-at most twice its own limit. Its JavaScript and Python runners let a script's `handle` function
-return `{status, headers, body}`, which the runner applies through the setters.
+The server verifies at most 12 MiB of content and keeps delivery identities for the minimum
+retention. Where its operator sets a quota, it sizes a webhook account as the owner's own account,
+so an owner's total compute is at most twice its own limit; where the operator sets none, a webhook
+account still has a finite size of its own. Its JavaScript and Python runners let a script's
+`handle` function return `{status, headers, body}`, which the runner applies through the setters.
