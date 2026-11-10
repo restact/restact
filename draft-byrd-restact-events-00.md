@@ -384,14 +384,19 @@ deliver any of its events to a subscriber of a later object at the same path, wh
 cursorless start, a catch-up after a lost connection or a restart, or live, and MUST NOT count them
 in a gap's `missed`. A server MAY meet this by purging the topic's retained events at the deletion,
 by recording a deletion boundary among them, or by an incarnation identifier. A replay that starts
-at the later object's `onCreate` needs no gap signal for what came before it.
+at the later object's `onCreate` needs no gap signal for what came before it. An event produced at
+the path while no object existed there belongs to no object; a server SHOULD NOT deliver it to a
+subscriber of a later object, and a replay that starts at that object's `onCreate` does not.
 
-**An authorization change ends replay.** A server MUST NOT replay an event, or count it in a gap's
-`missed`, that was published before the most recent change the server made to the authorization
-that governs a read of the object: a write of the object's `$policy` or `$owner`, or of the access
-policy of an object whose policy the object inherits (the "Prefix-inherited object policy" section
-of {{RESTACT-OBJECTS}}). When this rule withholds retained events from a subscriber that sent a
-cursor, the server SHOULD signal a gap without a `missed` member.
+**An authorization change ends replay.** A server MUST NOT send a subscriber an event published
+before the most recent change the server made to the authorization that governs a read of the
+object, whether by replay, a cursorless start, or a catch-up after a lost connection or a restart,
+and MUST NOT count such an event in a gap's `missed`. Such a change is a write of the object's
+`$policy` or `$owner`, or of the access policy or the `$owner` of an object whose policy governs the
+object's read before or after the write (the "Prefix-inherited object policy" section of
+{{RESTACT-OBJECTS}}), including creating or removing such a policy, and the deletion of such an
+object. When this rule withholds retained events from a subscriber that sent a cursor, the server
+SHOULD signal a gap without a `missed` member.
 
 A server that advertises **`targeted-invalidation`** MAY additionally accept a `?scope=subtree`
 parameter (or an equivalent mechanism) on the subscribe request: an opted-in connection additionally
@@ -454,7 +459,9 @@ event on the topic, the gate is evaluated against the authorization the topic ha
 its removal, exactly as for a subtree deletion over SSE ({{event-sse}}); if the server cannot
 establish that authorization, it MUST NOT deliver. A subscription binds a path, not an object
 identity: events for an object later re-created at the same path are gated by that object's own
-authorization.
+authorization. The rule of {{event-sse}} that deletion ends a topic's history binds these
+deliveries too, including a catch-up after a lost connection and a restart's drain of retained
+events.
 
 **A refused delivery is skipped.** It is not delivered, not retried, and not deferred. The target is
 not invoked, no quota or cost is charged to the registrant, and the skip MUST NOT consume any
@@ -698,9 +705,11 @@ any member the request does not define ({{registrations}}), and no request sets 
   read-gated against its registrant ({{events}}). Replay discloses the history of a topic, not only
   its current state. The rules of {{event-sse}} keep that history from crossing an object's deletion
   or a change to its read authorization. A server cannot see a change to a subscriber's roles,
-  groups or claims made at its identity provider, so a subscriber denied and later re-admitted that
-  way can replay events published in between; a deployment where that matters SHOULD bound
-  retention or begin cursorless streams at the live tail.
+  groups or claims made at its identity provider, and those rules do not cover a change that
+  concerns the subscriber rather than the object, such as issuing or revoking a delegation grant. A
+  subscriber denied and later re-admitted in either way can replay events published in between; a
+  deployment where that matters SHOULD bound retention, since a subscriber that sends an old cursor
+  can replay whatever is retained.
 * **Forged events.** Publishing needs no authority over the topic, so any verb that may publish can
   reach any topic it can address, and the topic's readers act on what arrives. A server therefore
   keeps the lifecycle and gap names to itself (the "Grammar" section of {{RESTACT}}) and attests the
