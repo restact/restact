@@ -508,7 +508,19 @@ bound to, through a gated `object` capability interface the verb imports:
   `forbidden`/`not-found`/`property-final` rules as `set` apply (as they do to `set-at-if`), and the
   reserved (`@`/`$`) namespaces and `shared`-scoped properties are refused. `set-at-if` compares its
   `expected` value with the stored value by stored form: a string byte-for-byte, any other value by
-  its canonical form, and a string never equals a non-string.
+  its canonical form, and a string never equals a non-string. An `expected` of none matches a
+  property that is not set. The comparison is made only for a principal who may read the property.
+  Where an object is stored at `path` and a `get-at` of the same `path` and `name` would be refused
+  the property by the object's `read` policy or by the property's read `acl`, the server MUST NOT
+  compare `expected` with the stored value or with anything else stored with the object: once the
+  authority the write needs is decided, and before `final` or any other check on stored state, the
+  call MUST fail with `precondition-failed` and write nothing, whatever `expected` is, none
+  included. Were the comparison made, a failed call, which changes nothing, would let a principal
+  who may write a property and may not read it test guesses at its value, and `get-at` does not
+  tell that principal even whether the property is set. At a path that holds no object nothing is
+  stored, and `expected` is evaluated as for any caller; that discloses only whether an object
+  exists there, which a principal who may write it is not kept from learning
+  (the "Refusing a caller who may not read" section of {{RESTACT}}).
 * `remove(name) -> result<_, error>` removes a property of the bound object (OPTIONAL feature, token
   `object-remove`). Afterwards the property reads as one that was never set: absent, or, for an
   `inherit` property, the inherited value or the declared `default` ({{data-properties}}). It is
@@ -643,6 +655,11 @@ declared member's `acl` ({{data-properties}}); and, under a coupled object-bindi
 `DELETE`'s authority over the verbs it would remove, and a coupled mode's authority over the
 object's verbs.
 
+The rule governs only how a refusal is answered, so a `set-at-if` by a principal who may write a
+property and may not read it proceeds. Its `expected` is not compared ({{object-data}}), for the
+reason a precondition from such a caller is evaluated without the object's entity tag
+(the "Refusing a caller who may not read" section of {{RESTACT}}).
+
 For a path that holds no object, the answers to these requests are:
 
 * a `remove` or `remove-at` of an `instance`-scoped or undeclared property gets an
@@ -752,7 +769,9 @@ the following modifiers:
   removal of a value that is already set (by a `null` member of a `PUT` under `put-null-removes`, as
   this section describes, or by `remove` or `remove-at`, {{object-data}}), MUST fail with
   `property-final` (409) and MUST NOT mutate state. Removing a `final` property that is not set
-  changes nothing.
+  changes nothing. The refusal does not depend on the value offered: a write of the value already
+  stored is refused like any other, so `property-final` tells a principal who may write the
+  property and may not read it that it is set, and nothing about its value.
 
 - **`inherit`** — when true (default false), value inheritance is enabled: reading a concrete object
   that has no locally-stored value for the property returns the value stored on the **nearest
