@@ -296,7 +296,8 @@ metadata ({{verb-properties}}), the features and the minimum consistency level i
 that cannot satisfy a requirement declared there MUST refuse to deploy or invoke the verb and SHOULD
 respond `501` (`unsupported-feature`). The capabilities a verb uses are declared differently, by the
 interfaces its component imports, and a server refuses at upload a component that imports an
-interface it does not support, with `403` (`disallowed-import`) ({{capabilities}}). The same verb can
+interface or method it does not permit or does not implement, with `403` (`disallowed-import`)
+({{capabilities}}). The same verb can
 thus run unchanged on any server meeting its declared requirements, while a minimal server stays
 minimal.
 
@@ -1056,9 +1057,11 @@ grants per policy:
   operation.
 
 On upload, a server MUST reject, with `403` (`disallowed-import`), a component that imports an
-interface the server does not permit (for example, raw network or filesystem access) or does not
-support, including an interface or a separately tokened method whose feature token the server does
-not advertise ({{wit-contract}}). The set of permitted interfaces
+interface or a separately tokened method that the server does not permit (for example, raw network
+or filesystem access) or does not implement ({{wit-contract}}). A server that implements such an
+import but does not advertise its feature token in its current configuration MAY accept the
+component; a call through the import then behaves as that feature's own section says. The set of
+permitted interfaces
 and the policy for granting them are implementation-defined; this document defines only the
 declaration-and-granting mechanism and reserves a registry for standard capability interfaces
 ({{iana}}).
@@ -1078,8 +1081,9 @@ merely use, on the method's presence. Whether an ability arrives as a new interf
 method on an existing one is a question of where it belongs, not of what the additivity rule permits.
 Each interface, and each separately tokened method, is bound to a **feature token** ({{iana}}); a
 server advertises the interfaces it grants in discovery ({{discovery}}), so a client can determine
-**before upload** whether a component's imported interfaces are all supported (an unsupported import
-is rejected with `403` (`disallowed-import`) at upload, never a silent link failure). A server MUST
+**before upload** whether a component's imported interfaces are all supported (an import the server
+does not permit or does not implement is rejected with `403` (`disallowed-import`) at upload, never
+a silent link failure). A server MUST
 NOT make a breaking change under the same package version; a breaking change requires a new package
 version and a new feature token.
 
@@ -1611,7 +1615,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `composition-cycle` | 508 | composition cycle or depth limit |
 | `trap` | 500 | the verb's code faulted while it ran (a WebAssembly trap not caused by one of the limits above); the server ended the invocation |
 | `application-error` | none | a registration's target failed in a way that arose in the verb and that no registered code names, such as an error code of the verb's own choosing. It appears only in a firing outcome (the "Firing outcomes (OPTIONAL, feature `registration-outcomes`)" section of {{RESTACT-EVENTS}}), never as the code of a response |
-| `disallowed-import` | 403 | the component imports a capability the server does not permit or does not support |
+| `disallowed-import` | 403 | the component imports a capability the server does not permit or does not implement |
 | `not-declared` | 403 | undeclared composition target |
 | `forbidden` | 403 | caller not authorized for the action |
 | `forbidden-side-effect` | 403 | a function attempted a side effect (write/publish/action call) |

@@ -542,8 +542,8 @@ bound to, through a gated `object` capability interface the verb imports:
 Access is evaluated against the **runs-as-caller** principal (the "Authorization and Identity" section of {{RESTACT}}): a verb can read or write a
 property only where the caller could on the data plane — where the object's own policy allows it **and** the property's ACL allows it. The capability is gated
 exactly like composition — a server MUST link it only for components that import it, and a server
-that does not advertise `object-data-access` MUST refuse at upload a component that imports the
-`object` interface, with `403` (`disallowed-import`), as it refuses any import it does not support
+that does not implement `object-data-access` MUST refuse at upload a component that imports the
+`object` interface, with `403` (`disallowed-import`), as it refuses any import it does not implement
 (the "Capability Model" section of {{RESTACT}}). Property storage
 semantics (scope `instance`/`shared`, `final`, ACL) are those of {{data-properties}}; a value is a
 `property-value` as above.
