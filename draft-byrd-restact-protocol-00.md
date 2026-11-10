@@ -383,7 +383,9 @@ E5:
 E6:
 : The policy that governs an object with no `$policy` of its own, which this document otherwise
   sets to `read: [public]`, `write: [owner]`, `delete: [owner]` ({{representations}},
-  {{non-reader}}).
+  {{non-reader}}); and, where the extension lets one object's policy govern other objects, the
+  owner who may set the `$policy` of each of them, whether or not it stores one, which this
+  document otherwise makes the object's own owner.
 
 E7:
 : Serving a data-plane method on an object other than by reading or writing its stored data:
@@ -639,8 +641,8 @@ which. `PATCH` and `POST` member-level semantics on a bare object are OPTIONAL: 
 not support them on the data plane directly returns `405` (and a client uses `PUT`,
 or a verb that serves the method as below). These operations are gated by the object's authorization policy
 ({{representations}}, the `$policy` system field): `GET` by `read`, `PUT`/`PATCH`/`POST` by `write`
-(for every member; a condition an advertised extension adds for a single member can only narrow
-this gate),
+(for every member but `$policy`, which only the owner writes, {{representations}}; a condition an
+advertised extension adds for a single member can only narrow this gate),
 and `DELETE` by `delete`. A refused write or delete is `403` (`forbidden`) to a caller who may read
 the object; one who may not gets the answer an absent object would get ({{non-reader}}).
 
@@ -833,7 +835,21 @@ user-data members. The defined system fields are:
 | `$links` | a HATEOAS link object (at minimum a `self` link) |
 | `$verbs` | a map of the object's *effective* (post-resolution) verb names — those for which the caller has `execute` permission — to the URL of each verb's `meta` (the defining object's, when inherited) |
 | `$owner` | the subject recorded as the object's owner (first-writer-owns), backing the `owner` matcher in object and property authorization. Ownership is **fixed** ({{ownership}}): no write changes it. A `PUT` MAY carry `$owner` only to restate the current owner, which only that owner may do and which changes nothing; any other `$owner` member is refused `403` (`forbidden`). Only an operator act that an advertised extension defines at E1 reassigns it ({{extensions}}), such as the ownership recovery of {{RESTACT-DELEGATION}} |
-| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}). It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`, unless an advertised extension supplies the policy that governs an object with no `$policy` of its own ({{extensions}}, E6). A server MAY allow the owner to set it (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
+| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}). It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member but `$policy` itself (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`, unless an advertised extension supplies the policy that governs an object with no `$policy` of its own ({{extensions}}, E6). Only the object's owner sets it, as described below (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
+
+Writing an object's `$policy` (setting, replacing or removing it) is the `manage` action
+({{authz}}), and only the object's owner holds it. The `write` policy does not grant it, and no
+`$policy` can. A server MUST refuse a write that carries a `$policy` member from any other caller
+with `403` (`forbidden`), or, to a caller who may not read the object, with the answer for an absent
+object ({{non-reader}}), and MUST NOT write any of it. This is the one member the `write` policy
+does not gate: the owner needs no `write` grant to write `$policy`, so an owner that its own `write`
+list leaves out can still change the policy, while every other member of the same write needs
+`write` as usual. Because `$policy` is not part of the representation, a server that implements
+`PUT` as a full replace ({{object-noun}}) MUST NOT treat a `PUT` without a `$policy` member as
+removing the policy, and MUST apply a `PUT` whose only member is `$policy` to the policy alone,
+leaving the object's other members as they are. A write that creates the object makes its caller the owner ({{ownership}}) and so
+MAY carry `$policy`. Where an advertised extension lets one object's policy govern other objects,
+that extension names the owner who holds this authority over each of them ({{extensions}}, E6).
 
 A server that implements object-level policy advertises the `object-policy` feature. Because `$policy`
 is not part of the representation, a server MAY additionally offer a read-back through a metadata channel
@@ -841,8 +857,8 @@ is not part of the representation, a server MAY additionally offer a read-back t
 `{ owner, read, write, delete }` (subject tokens, {{authz}}), so a manager can inspect it before
 replacing it; `?meta=policy&raw=1` returns instead only the dimensions explicitly set (unset stay
 empty), distinguishing a default-by-omission from an explicit default. The read is gated on **manage
-authority** — the same `write` policy that authorizes
-*setting* `$policy` — and an unauthorized caller, like a non-existent object, MUST receive a not-found
+authority**, held by whoever may set the object's `$policy` (above) and by no one else: any other
+caller, like a non-existent object, MUST receive a not-found
 response (no existence or authorization oracle), consistent with the object read gate. Note that
 `$policy` and `$owner`, even on a server that surfaces other system fields, are NOT returned in the
 representation (they are authorization metadata, read back only through the gated channel above).
@@ -869,10 +885,21 @@ needs, and the caller may not read that object, the server MUST answer it as it 
 same request if no object were stored at that path. The rule covers every write to the object, every
 delete of it, and every act on a verb that the server ties to the object, made through any
 interface this document or an advertised extension defines. It holds whichever authority is
-missing: the object's `write` or `delete` policy, the owner's sole right to restate `$owner`
-({{ownership}}), or a condition an advertised extension adds to that authority. A caller who may read the object receives `forbidden`
+missing: the object's `write` or `delete` policy, the owner's sole right to set `$policy`
+({{representations}}) or to restate `$owner` ({{ownership}}), or a condition an advertised extension adds to that authority. A caller who may read the object receives `forbidden`
 (`403`). The rule governs only how a refusal is answered: a request the caller is authorized to make
 proceeds whether or not the caller may read the object.
+
+A precondition on such a request ({{consistency-txn}}) is evaluated without the object's entity
+tag. A caller who may not read the object has no representation of it, and so no entity tag of it:
+the server MUST NOT send that caller the object's `ETag`, and MUST NOT compare an entity tag the
+caller sends with the object's tag or with anything else stored with the object. An `If-Match`
+from that caller therefore fails with `412` (`precondition-failed`) whatever it carries, `*`
+included, and an `If-None-Match` that lists entity tags never matches, so it does not stop the
+request. `If-None-Match: *` is evaluated against whether the object exists, as for any caller; that
+is all it discloses, and a caller who may write the object is not kept from learning it. Were the
+tags compared, a failed precondition, which changes nothing, would let the caller test guesses at
+the content of an object it may not read.
 
 For a path that holds no object, the answers are:
 
@@ -890,8 +917,8 @@ any namespace where the first to claim a name holds it, and learns nothing else 
 The answer MUST NOT depend on anything stored with the object. Its status, its problem body or error
 message, and its header fields MUST be those the server gives the same request at a path that holds
 no object, or, in the case of the previous paragraph, those of its not-found answer for such a path.
-The server MUST decide the authority it needs over the object (the `write` or `delete` policy, or a
-condition an advertised extension adds to it) before it evaluates a precondition
+The server MUST decide the authority it needs over the object (the `write` or `delete` policy, the
+owner's right to set `$policy`, or a condition an advertised extension adds to it) before it evaluates a precondition
 ({{consistency-txn}}) or any check an advertised extension makes on stored state, such as a
 compare-and-swap's expected value or a write-once member, checks the object's size limit, or calls a
 backend. A caller who lacks that authority and may not read the object then gets no other answer
@@ -1517,7 +1544,8 @@ claim a level it does not provide. From weakest to strongest:
 * **conditional** — single-resource operations are immediately consistent and support optimistic
   concurrency: a representation carries an `ETag` ({{RFC9110}}, Section 8.8.3), a data-plane write
   (`PUT`, `PATCH` or `DELETE`) MAY carry `If-Match` / `If-None-Match`, and a precondition failure
-  results in `412`. An object's entity tag is a strong tag computed over the RFC 8785 canonical form
+  results in `412`. A precondition from a caller who may write or delete the object but may not
+  read it is evaluated as {{non-reader}} requires. An object's entity tag is a strong tag computed over the RFC 8785 canonical form
   {{RFC8785}} of the caller-readable member map (for a binary value, also over its content and
   content type) together with the object's own stored `$owner` and `$policy` ({{representations}}),
   so it changes when any of them changes, including on a write that sets or removes only `$policy`
@@ -1911,7 +1939,9 @@ part of the trusted computing base and adopt defense in depth.
   learns when its owner or policy changes, though not what changed; the provenance facet of
   {{RESTACT-DELEGATION}}, where advertised, already tells such a caller when any write happened.
   A tag computed as an unkeyed hash of those members would let that caller confirm a guessed
-  owner or policy offline, which {{consistency-txn}} rules out.
+  owner or policy offline, which {{consistency-txn}} rules out. A caller who may write an object
+  but not read it is sent no entity tag, and none it sends is compared ({{non-reader}}), so a
+  conditional write cannot confirm a guess at the object's content.
 * **Verb routes are not secrets.** Discovery lists only the verbs a caller may see, but a caller who
   names a route can still learn whether a verb is deployed there: `OPTIONS` answers without
   credentials, and an invocation is refused rather than answered as absent ({{resolution}}). A verb
@@ -1949,6 +1979,10 @@ part of the trusted computing base and adopt defense in depth.
   rule of {{RESTACT-OBJECTS}} mitigate this, as its "Security Considerations" section describes.)
   Creating an object below an
   existing one still accepts that ancestor's owner as an authority over it.
+* **Policy authority.** If the `write` policy admitted a write of `$policy`, any writer could
+  replace the policy and admit itself to `read` and `delete`: a drop box (`read: [owner]`,
+  `write: [public]`) would be readable by anyone. Setting `$policy`, and reading it back, therefore
+  takes the owner's authority, which no `write` grant confers ({{representations}}).
 * **Pushed authority (ownership reassignment).** Code that runs under its owner's authority, a
   lifecycle hook or a runs-as-owner verb, must run only as a principal that chose it. A server that
   let a resource's owner be reassigned would let any principal able to deploy code make another

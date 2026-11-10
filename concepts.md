@@ -448,9 +448,9 @@ declared `default` — applied identically via REST or via a verb's `object` cap
 property's read ACL. Both default to today's behavior, so plain REST is unaffected. `$policy` is never
 part of the representation; a manager reads it back through a metadata channel —
 `GET /v1/<obj>?meta=policy` (feature `object-policy-read`) returns the effective `{owner, read, write,
-delete}`, gated on the same `write` authority that sets it. This is *like* the verb `:policy`/`:meta`
+delete}`, gated on the same authority that sets it: `manage`, which the object's owner holds and the `write` policy does not grant. This is *like* the verb `:policy`/`:meta`
 side channels in keeping object metadata off the representation, but — **unlike** them — it is
-**manage(write)-gated and answers a denial with not-found (404), not 403**: object existence is not
+**manage(owner)-gated and answers a denial with not-found (404), not 403**: object existence is not
 otherwise discoverable, so a 403 would be an existence oracle (whereas a verb's existence is already
 public via discovery). Denied and absent are therefore indistinguishable.
 
