@@ -1478,7 +1478,10 @@ alone.
 **Codes only the server attests.** A registered code is **guest-raisable** when its registry entry
 says so ({{iana}}). Of the codes in the table above, `invalid-input`, `forbidden`, `not-found` and
 `conflict` are guest-raisable, and a code that another document registers is not unless that
-document says so. Every other registered code, and every unregistered code that a server uses for a
+document says so. Because a verb may return `conflict`, a `409` with that code does not show that the
+server holds a duplicate of the request in flight: a client that retries on it, as a retry under
+the same `Idempotency-Key` may, MUST bound its retries, since a verb's own `conflict` can recur on
+every attempt. Every other registered code, and every unregistered code that a server uses for a
 condition of its own, names a condition that only the server attests. A server SHOULD document the
 unregistered codes it uses for conditions of its own. When a verb returns such a code in its
 `invocation-error`, a server MUST NOT answer with that code unless the server itself raised a
