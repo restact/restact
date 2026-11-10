@@ -1779,12 +1779,11 @@ per-invocation cap that {{composition}} rule 3 permits a sequential server),
 enforces. All members are optional. A client that finds `maxComputeUnits` absent plans against
 `maxDurationSeconds` alone, and can still receive `429` (`cpu-budget`) from such a cap.
 
-A server MAY add further fields; clients MUST ignore unknown ones. An extension MAY define a member
-of the `service` object for a feature it defines; such a member is present while the server
-advertises that feature's token and absent otherwise, and its schema is part of the companion
-OpenAPI extension. The full schema (including each
-optional feature's fields) is defined by the companion OpenAPI extension ({{iana}}), which extends
-but does not contradict this minimum.
+A server MAY add further fields; clients MUST ignore unknown ones. An extension document MAY define
+a member of the `service` object for a feature it defines; its schema is part of the companion
+OpenAPI extension, and a client relies on the member only while the server advertises that
+feature's token. The full schema (including each optional feature's fields) is defined by the
+companion OpenAPI extension ({{iana}}), which extends but does not contradict this minimum.
 
 A server MAY additionally advertise a `service.openapi` member: a URI reference, resolved relative to
 the discovery document's own URL, naming an OpenAPI document that describes the server's live surface

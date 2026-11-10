@@ -567,8 +567,7 @@ when delegated work reaches them.
 
 **Error code.** This document defines one `restact_code` value, in the form of the error table of
 the "Errors" section of {{RESTACT}}, and registers it ({{delegation-iana}}). A server uses it only
-where it advertises `delegated-tokens`, at the places that {{delegated-tokens}} and
-{{path-scoped-tokens}} name.
+at the places that {{delegated-tokens}} and {{path-scoped-tokens}} name.
 
 | `restact_code` | Status | Meaning |
 |---|---|---|
