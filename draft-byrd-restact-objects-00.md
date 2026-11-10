@@ -22,6 +22,7 @@ author:
 normative:
   RFC9110:
   RFC8785:
+  RFC6839:
   RESTACT:
     title: "The REST:ACT Protocol: Invoking Sandboxed Functionality over REST"
     author:
@@ -142,7 +143,8 @@ behavior of this document from a server that does not advertise its token.
 | `object-data-access`, `object-cas`, `verb-object-query`, `object-self-path`, `object-remove` | {{object-data}} |
 | `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch` | {{active-properties}} |
 | `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
-| `object-binary`, `binary-values` | none: the registry entries describe them |
+| `binary-values` | {{binary-values}} |
+| `object-binary` | none: the registry entry describes it |
 
 Most of these features only add requirements. Four of their tokens change a rule of {{RESTACT}},
 each at the extension point that the "Extension specifications" section of {{RESTACT}} names for it, and
@@ -827,6 +829,39 @@ of a `set` and a `remove` of the same property, the later call wins. A removal i
 the state it commits to: a property that is not set there is left alone, a server that re-checks a
 buffered write at commit re-checks a removal the same way, and an object deleted while the
 invocation ran is not a refusal, since there is nothing left to remove.
+
+# Binary values (OPTIONAL, feature `binary-values`) {#binary-values}
+
+A server that advertises `binary-values` lets an object hold a **binary value**: bytes stored as a
+client wrote them, with the media type they were written with, beside the object's properties
+({{data-properties}}).
+
+A `PUT /v1/<obj>` whose body is not empty and whose `Content-Type` is a single media type other than
+`application/json` and other than a type with the structured syntax suffix `+json` {{RFC6839}} writes
+the body as the object's binary value, with that media type. A body with a JSON media type keeps the
+meaning that the "Object data (the noun)" section of {{RESTACT}} gives it. A server MUST refuse with
+`415` a `PUT` whose body is not empty and that carries no `Content-Type`, so that a body no filter
+labeled is never applied as JSON. It MUST refuse with `invalid-input` a `Content-Type` that is not
+exactly one media type, or that contains a control character. (On a server that does not advertise
+`binary-values`, such a body has a media type the server does not support.)
+
+A binary write is authorized exactly as any other write of the object (the "Object data (the noun)"
+section of {{RESTACT}}): by the object's `write` policy, and, for a caller who may not read an
+existing object, with the answer an absent object would get. Property ACLs do not apply to it. It
+replaces the object's binary value and leaves the object's properties as they are, and a `PUT` with
+a JSON body leaves the binary value in place. Like any other `PUT`, a binary write is one write to
+anything that observes writes, such as events and lifecycle hooks. A server MAY cap the size of a
+binary value, and MUST refuse a larger one with `413` (`object-too-large`).
+
+A `GET` of an object that holds a binary value returns that value: the stored bytes unchanged, with
+the stored media type as the `Content-Type` and a strong entity tag that changes whenever the bytes
+change; a matching `If-None-Match` returns `304`. The object's properties are not part of that
+response, and a verb reads them through the `object` capability ({{object-data}}). Such a response
+is content a client supplied, so a server MUST send it with the headers, and the handling of
+script-capable media types, that the "Security Considerations" section of {{RESTACT}} requires for a
+verb's output. A server MUST NOT answer `404` for an object whose binary value it cannot read: a
+store failure is `503` (`unavailable`), and a stored value whose bytes are missing or no longer match
+what was written is a server error (`500`).
 
 # Security Considerations {#objects-security}
 

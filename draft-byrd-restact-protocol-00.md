@@ -2009,8 +2009,8 @@ part of the trusted computing base and adopt defense in depth.
   with every response whose body is a verb's output, where a server that owns its origin SHOULD.
   It MUST apply that item's rules in the same way to every other response whose body is content a
   client supplied, such as a verb's source, or stored bytes served with the media type they were
-  written with (informative: the `binary-values` feature of {{RESTACT-OBJECTS}}). Those rules
-  govern a response a browser renders as a document. They do not stop a page of the application
+  written with (informative: the "Binary values (OPTIONAL, feature `binary-values`)" section of
+  {{RESTACT-OBJECTS}}). Those rules govern a response a browser renders as a document. They do not stop a page of the application
   from loading the server's responses as script or style, and a policy of the application that
   admits `'self'` admits them, so an application that mounts a server cannot rely on such a policy
   to contain injected markup.
