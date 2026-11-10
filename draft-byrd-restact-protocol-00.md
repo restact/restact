@@ -537,17 +537,20 @@ declaring property's ACL. (`$`-prefixed names are likewise reserved for system f
 {{representations}}.) A `name` is never `.` or `..`. A client removes such dot segments before it
 sends a request ({{RFC3986}} §5.2.4), so an object named that way could not be addressed. A server
 MUST reject an object path with a `.` or `..` segment, whether written literally or percent-encoded
-(`%2E`, `%2E%2E`, in either case), with `400 invalid-input`. The rule applies to the decoded segment.
-It keeps a request from naming one object to an authorization check and another to storage, as it
-could if one part of the server removed a dot segment and another kept it. A server whose platform
+(`%2E`, `%2E%2E`, in either case), with `400 invalid-input`. The rule applies to the decoded segment
+and has one exemption, below. It keeps a request from naming one object to an authorization check
+and another to storage, as it could if one part of the server removed a dot segment and another kept
+it. A server that never receives the request-target as the client sent it, because its platform
 hands it a request's path only after removing dot segments, as a runtime that gives the application
-an already-parsed URL does, and that takes no other form of the path, such as one in a header
-field, never sees those segments and has one view of the path: it serves the path as handed to it
-and is exempt from the rule for the segments its platform removed. It MUST still reject a `.` or
-`..` segment that remains in that path after decoding, such as the name in `/a/..:noise`, which URL
-parsing keeps. It MUST also state in its documentation that it serves normalized paths, because a
-component in front of it that decides on the path the client sent, such as a proxy that admits
-requests by path prefix, reads a different path from the one the server serves.
+an already-parsed URL does, and that takes the path in no other form, such as a header field
+carrying the path the client sent, never sees those segments and has one view of the path: it serves
+the path as handed to it and is exempt from the rule for the segments its platform removed. A server
+that also takes another form of the path applies the rule to that form. An exempt server MUST still
+reject a `.` or `..` segment that remains in its path after decoding, such as the name in
+`/a/..:noise`, which URL parsing keeps, with `400 invalid-input`, and MUST state in its
+documentation that it serves the path as its platform normalized it: a component in front of it that
+decides on the path the client sent, such as a proxy that admits requests by path prefix, reads a
+different path from the one the server serves ({{security}}).
 An object path a verb names is never percent-decoded, so there a literal `.` or `..` segment is
 refused and `%2E%2E` is an ordinary name.
 
@@ -1256,7 +1259,7 @@ server that permits composition MUST enforce all of the following:
    ({{limits}}).
 4. **Bounds.** A server MUST bound call-tree depth and per-invocation fan-out, and MUST detect
    cycles. Exceeding either bound or detecting a cycle results in `508` (`composition-cycle`): the
-   one code names all three conditions, so it does not show that the tree looped.
+   code is the same for all three, so it does not mean that the call tree looped.
 5. **Side effects.** Every invoked verb MUST appear in the caller's declared call graph (rule 1); a
    call to an action MUST additionally be declared as an action call (distinguishable from a
    function call). A function MUST NOT invoke an action. A server MUST enforce this: at runtime it
@@ -2024,6 +2027,16 @@ part of the trusted computing base and adopt defense in depth.
 * **Input in the request target.** A function's `?input=` is part of the request target, so it can
   reach server and intermediary logs, browser history and the `Referer` header field ({{RFC9110}},
   Section 17.9).
+* **Paths a platform normalizes.** A server exempt from the dot-segment rule of {{grammar}}
+  serves the path its platform hands it, which can differ from the path the client sent in more
+  than dot segments: a URL parser of the kind a Fetch-style runtime ({{FETCH}}) uses also reads
+  `\` as `/`. A component in front of such a server that admits, refuses or routes requests by
+  path, such as a proxy that admits requests by path prefix or a router that divides an origin
+  between applications, can then decide on one path while the server serves another, including
+  one outside the prefix the component matched. A component that decides on the normalized path,
+  or that refuses a request whose path holds a `.` or `..` segment, literal or percent-encoded, or
+  a `\`, is safe in front of any server. Checks inside the server are unaffected: each sees the
+  path the server serves.
 * **Cross-site requests.** CORS does not keep a request from reaching the server: a browser sends a
   cross-origin `POST` with a form-encoded, multipart or `text/plain` body without a preflight. A
   server SHOULD refuse with `403` (`forbidden`) a cross-origin request whose method is not safe
