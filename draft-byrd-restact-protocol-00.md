@@ -851,7 +851,7 @@ declare them identically. These declarations are part of a verb's authoritative 
 parameters on the upload — `verb` (the route id), `kind`, `calls`, the limits `fuel` (the compute limit, in the server's unit), `mem_mb` and `wall_ms`,
 the per-capability grant flags (`compose`/`object`/`event`/`llm`, each set to `deny` to WITHHOLD an
 otherwise granted import; {{RESTACT-OBJECTS}}, {{RESTACT-EVENTS}} and {{RESTACT-CONNECTORS}} define
-the `object`, `event` and `llm` capabilities), `exec` (the `execute`-action shorthand, below), `produces`, and the source `lang` —
+the `object`, `event` and `llm` capabilities), `exec` (the `execute`-action shorthand, below), `produces`, `requires` (the features the verb requires, below), and the source `lang` —
 alongside the code body; a server MAY offer an
 equivalent manifest form, but MUST document a profile through which every declaration above is
 expressible, so a verb's deployment is portable rather than reference-only.
@@ -867,6 +867,26 @@ client that does not see `verb-reference-deployment` MAY still attempt the refer
 refuses it as unsupported (for example `404`, `405` or `501`), the client MUST surface that
 refusal to its user plainly, as this server not accepting deployment through the reference profile,
 and MUST NOT treat it as a transient failure to retry.
+
+**Unrecognized parameters.** A server MUST refuse a deployment through the reference profile that
+carries a query parameter it does not recognize, with `400` (`invalid-input`) and a detail that
+names the parameter, and deploys nothing; the refusal SHOULD carry an `errors` entry whose `source`
+has a `parameter` member naming it ({{errors}}). A server recognizes a parameter only when it
+implements the declaration that the parameter carries, as this document, an extension whose feature
+token the server advertises ({{extensions}}), or the server's own documentation defines it. A server
+never ignores a parameter, so a declaration it does not implement is refused rather than dropped.
+
+**Required features.** The reference profile's `requires` parameter declares the feature tokens a
+verb requires ({{conformance}}), as a comma-separated list; an empty value declares none. A server
+that serves the reference profile MUST accept it. It MUST refuse the deployment, deploying nothing,
+with `400` (`invalid-input`) when the value is not a comma-separated list of feature-token names,
+and with `501` (`unsupported-feature`), naming the token, when it does not advertise a listed token.
+It MUST reflect the list in the verb's discovery entry and `meta` ({{discovery}},
+{{verb-properties}}) as the member `requiresFeatures`, and omits the member when none was declared.
+A replacement of the verb's code alone (`PUT …:verb/code`, or a rollback) preserves the list, and a
+deployment through a profile that declares the verb's properties re-declares it. While the server
+does not advertise a token that a deployed verb requires, it refuses to invoke the verb
+({{conformance}}).
 
 **Description (OPTIONAL).** A deployment MAY also declare a **description**: prose, for people and
 for models, stating what the verb does and what input it expects. It is documentation, not a
@@ -907,8 +927,9 @@ or `outputSchema`, with the same JSON value it accepted as I-JSON {{RFC7493}} re
 order and number spelling aside), and omits a member that was not declared. The description's
 lifecycle applies to both: a replacement of the verb's code alone (`PUT …:verb/code`, or a
 rollback, the "Deployment history and rollback (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}) preserves them, and a deployment through a profile that declares the
-verb's properties re-declares them. A server that does not advertise the token may ignore these
-parameters, so a client MUST NOT send them to such a server expecting them to be honored. Schemas
+verb's properties re-declares them. A server that does not implement these parameters refuses them
+as unrecognized parameters (above), so a client MUST NOT send them to a server that does not
+advertise the token expecting them to be honored. Schemas
 are disclosed wherever discovery is, to every caller who may see the verb ({{discovery}}), and are authored by
 the verb's deployer: a client that presents one to a model SHOULD attribute it to that deployer
 and treat it, including every `title` and `description` inside it, as untrusted input.
@@ -1344,7 +1365,8 @@ claim a level it does not provide. From weakest to strongest:
   that omits it remains conformant at the best-effort behavior described above. (Informative: the
   `object-cas` feature of {{RESTACT-OBJECTS}} exposes the same guarantee to verb code.)
 * **atomic-invocation** — additionally, all data a single verb invocation mutates is atomic: it
-  commits on normal return and is discarded on trap or limit failure.
+  commits on a successful return and is discarded on an error return, a trap or a limit failure. A
+  verb's error return is its return of an `invocation-error` ({{appendix-wit}}).
 * **transactional** — additionally, a same-server composition tree ({{composition}}) executes as one
   atomic, serializable transaction (mirroring the single shared budget); a conflict between
   concurrent invocations is resolved by aborting and optionally retrying one, and an unresolved
@@ -1477,7 +1499,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `unauthorized` | 401 | authentication required (or invalid credential) |
 | `unsupported-feature` | 501 | optional feature/level not supported |
 | `unsupported-consistency` | 501 | operation not admitted at the server's consistency level (e.g. `object-cas` under `atomic-invocation`) |
-| `conflict` | 409 | unresolved write conflict (transactional level), or another operator act in progress ({{admin-reset}}) |
+| `conflict` | 409 | unresolved write conflict (transactional level), another operator act in progress ({{admin-reset}}), or a duplicate of a request still in flight that the server runs at most once (single-flight), such as a retry under the same `Idempotency-Key` ({{taxonomy}}) |
 | `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed |
 | `object-too-large` | 413 | object data exceeds a per-object size/key cap, or the objects one invocation writes exceed a per-invocation cap |
 | `payload-too-large` | 413 | the request content exceeds a server size cap |
@@ -1496,10 +1518,34 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 Additional values MAY be registered ({{iana}}). A server MUST NOT answer with an unregistered
 `restact_code` for a condition that a registered code names. This rule binds the codes a server
 chooses. A code that a verb returns in its `invocation-error` is the verb's own, and a server MAY
-answer with it except where this document requires another ({{composition}}). A code that an
+answer with it except where this document requires another ({{composition}}, and the codes only
+the server attests, below). A code that an
 extension defines names its condition only on a server that advertises a feature token that covers
 it ({{extensions}}). A client that does not recognize a `restact_code` SHOULD act on the HTTP status
 alone.
+
+**Codes only the server attests.** A registered code is **guest-raisable** when its registry entry
+says so ({{iana}}). Of the codes in the table above, `invalid-input`, `forbidden`, `not-found` and
+`conflict` are guest-raisable, and a code that another document registers is not unless that
+document says so. Because a verb may return `conflict`, a `409` with that code does not show that the
+server holds a duplicate of the request in flight: a client that retries on it, as a retry under
+the same `Idempotency-Key` may, MUST bound its retries, since a verb's own `conflict` can recur on
+every attempt. Every other registered code, and every unregistered code that a server uses for a
+condition of its own, names a condition that only the server attests. A server SHOULD document the
+unregistered codes it uses for conditions of its own. When a verb returns such a code in its
+`invocation-error`, a server MUST NOT answer with that code unless the server itself raised a
+refusal with that code in the same invocation tree ({{composition}}). A composed call or a call to a
+capability interface that the server refuses raises its refusal's code in the tree; a code that a
+called verb returns does not. The server MUST answer instead, except for `verb-not-deployed`, which
+{{composition}} answers as `not-found`, exactly as it answers a verb that returns `invalid-input`,
+so with none of the header fields that the code's own condition carries (such as `WWW-Authenticate`
+or `Retry-After`), and with a detail that names the code the verb returned. This holds whatever
+capability interfaces the verb imports, and in every answer that carries the invocation's outcome: a
+response, an operation's `error` ({{operations}}), and the result that a composed call returns to
+its calling verb ({{composition}}). For a verb in a source-only language ({{languages}}), the
+server's runtime component is part of the server, and the script it runs is the verb. A code that
+the registry does not list and that the server does not use for a condition of its own stays the
+verb's own.
 
 For multi-field validation failures, a response MAY include an `errors` array whose entries carry a
 `source` object with `pointer` and/or `parameter` members (the convention of {{JSONAPI}}). For gRPC
@@ -1861,8 +1907,10 @@ This document requests the following registrations (details to be completed in a
   policy Specification Required, seeded with the values in the {{errors}} table (including
   `forbidden-side-effect`, `invalid-call-graph`, and the `invalid-input`/`unsupported-feature`
   conditions). Each entry gives the code's HTTP status, or none for a code that appears only in an
-  operation's `error` (`cancelled`). An extension specification registers the codes it defines
-  ({{extensions}}).
+  operation's `error` (`cancelled`), and whether the code is guest-raisable ({{errors}}): `yes`
+  for `invalid-input`, `forbidden`, `not-found` and `conflict`, and `no` for every other code this
+  document registers, which is also the value of an entry that does not state one. An extension
+  specification registers the codes it defines ({{extensions}}).
 * The reserved object paths `tokens/sub`, `tokens/grants` (and everything beneath it) and
   `tokens/exchange` under `/v1/`, and the reserved `aud` value `restact-delegated` ({{extensions}}).
 
