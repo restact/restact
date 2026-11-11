@@ -144,6 +144,16 @@ informative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-mcp-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-mcp-00.md
+  RESTACT-HTTP-VERBS:
+    title: "REST:ACT HTTP Verbs"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-http-verbs-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-http-verbs-00.md
 
 --- abstract
 
@@ -349,9 +359,9 @@ that feature's token:
 
 * the rules the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}} sets for a server that implements delegated tokens but does not
   advertise `delegated-tokens`;
-* the rule that a server that implements targeted invalidation but does not advertise
-  `targeted-invalidation` emits neither of the response header fields that feature defines, which
-  this section reserves (below).
+* the rule that a server that implements targeted invalidation or webhook verification but does
+  not advertise that feature's token (`targeted-invalidation` or `webhook-verification`) emits none
+  of the response header fields that feature defines, which this section reserves (below).
 
 A server that offers anything an extension defines, whether an endpoint, a verb, a capability
 function, a request parameter or member, a response member, a header field, an error code or a
@@ -406,6 +416,26 @@ E11:
   refusal: in a message of that protocol, as the extension states, rather than as the HTTP status
   and Problem Details response this document requires ({{authz}}, {{errors}}).
 
+E12:
+: A verb's own response: the status and content of the response to an invocation, set by a verb
+  that an advertised extension lets set them rather than by the server. The point covers a status
+  that the extension admits and, for a status of `400` or more, content other than Problem Details
+  ({{errors}}), including the tool result that the facet of {{RESTACT-MCP}} returns for it. It never
+  extends to content of the media type `application/problem+json` or `application/problem+xml`,
+  which stay the server's, so a client can tell the server's own refusals from a verb's response.
+
+E13:
+: The principal that the compute cost of an invocation, and of the call tree beneath it
+  ({{composition}}), is attributed to, in place of the caller ({{exec-identity}}), for an invocation
+  that reaches a verb through a mechanism an advertised extension defines. That principal accepted
+  the cost by an act of its own that the extension defines, such as its own deployment of the verb
+  with an option of that extension (a replacement that keeps or sets that option MUST be performed
+  by that principal), and is never one that the request names or its sender chooses. The extension
+  states how a server bounds the cost that such invocations attribute to that principal, so that
+  they cannot exhaust the quota its own requests draw on. Only the attribution of cost changes: the
+  authority the invocation runs with, and the principal its `execute` policy is evaluated against,
+  stay as {{exec-identity}} sets them.
+
 The labels E3 and E8 are not assigned.
 
 This document reserves the following names, each for the meaning that this document, or the
@@ -424,6 +454,8 @@ extension that defines it, gives it:
 
 This document reserves the response header fields `Restact-Read-Set` and `Restact-Read-Set-Coarse`
 (the "The read set of an invocation" section of {{RESTACT-EVENTS}}). A server MUST NOT emit either unless it advertises `targeted-invalidation`.
+It also reserves the response header field `Restact-Webhook-Replay` (the "Replay" section of
+{{RESTACT-HTTP-VERBS}}). A server MUST NOT emit it unless it advertises `webhook-verification`.
 
 A server MUST NOT give a reserved name any other meaning, whether or not it advertises the
 extension that defines the name. This rule binds what the server itself does with the name.
@@ -453,7 +485,10 @@ sub-tokens, delegated tokens, client actors and object provenance; its feature t
 `admin-reown`, `path-scoped-tokens`, `delegated-tokens`, `delegated-client-actors`,
 `identity-actor` and `object-provenance`. REST:ACT Model Context Protocol Facet {{RESTACT-MCP}}
 defines a fixed set of Model Context Protocol tools over a server's verbs and objects, advertised
-by the `mcp-facet` feature token.
+by the `mcp-facet` feature token. REST:ACT HTTP Verbs {{RESTACT-HTTP-VERBS}} defines verbs that
+read declared request header fields and set their own response status, header fields and content
+type, and webhook verification, advertised by the `verb-http-handler` and `webhook-verification`
+feature tokens.
 
 # Addressing {#addressing}
 
@@ -1239,7 +1274,8 @@ server that permits composition MUST enforce all of the following:
    the caller's. That is not an escape from this rule but the same deliberate, deploy-time,
    descriptor-advertised setuid grant, subject in a composed frame to every constraint
    {{exec-identity}} places on it directly — the owner made the opt-in, the callee's execute policy
-   is still evaluated against the real caller, and cost still lands on the real caller. Absent such
+   is still evaluated against the real caller, and cost still lands on the real caller, except as
+   an advertised extension attributes it at E13 ({{extensions}}). Absent such
    an opt-in on the callee itself, this rule is unconditional; a caller can never confer authority
    it does not hold.
 3. **Shared budget.** All invocations in a single request tree MUST share one bound: one
@@ -1522,7 +1558,8 @@ In this version, a verb executes with the **caller's** principal. A verb's effec
 the intersection of the caller's permissions on the targets it touches, the capabilities the verb
 declared ({{capabilities}}), and the target objects' policies. Consequently a verb can do nothing
 the caller could not do directly, and nothing it did not declare. The compute cost of an
-invocation is attributed to the caller.
+invocation is attributed to the caller, unless an advertised extension attributes it otherwise
+({{extensions}}, E13).
 
 A **server-initiated** invocation (a trigger or schedule; the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) has no request caller and
 instead runs with the attenuated authority of the principal who registered it, its **registrant**. The social-media
@@ -1541,7 +1578,8 @@ the verb's execute policy MUST still be evaluated against the **real caller** (t
 widens who may trigger the verb); the synthesized owner principal MUST be an attenuated principal ({{authz}}), as a
 server-initiated registrant is (the owning subject only);
 compute cost MUST remain attributed to the real caller (attributing it to the owner would let any
-caller drain the owner's quota); and the descriptor MUST advertise the switch (`runsAs: "owner"`)
+caller drain the owner's quota), except as an advertised extension attributes it at E13, under the
+bound that point requires ({{extensions}}); and the descriptor MUST advertise the switch (`runsAs: "owner"`)
 so callers know the verb does not act as them. The confused-deputy burden falls on the opted-in
 verb: its input is caller-controlled and MUST be treated as untrusted, and a server MUST NOT
 surface the real caller's identity to the verb through a forgeable channel (such as the input
@@ -1587,7 +1625,9 @@ claim a level it does not provide. From weakest to strongest:
   `object-cas` feature of {{RESTACT-OBJECTS}} exposes the same guarantee to verb code.)
 * **atomic-invocation** — additionally, all data a single verb invocation mutates is atomic: it
   commits on a successful return and is discarded on an error return, a trap or a limit failure. A
-  verb's error return is its return of an `invocation-error` ({{appendix-wit}}).
+  verb's error return is its return of an `invocation-error` ({{appendix-wit}}), or a return that an
+  advertised extension defines as one, such as a status of `400` or more that a verb sets at E12
+  ({{extensions}}).
 * **transactional** — additionally, a same-server composition tree ({{composition}}) executes as one
   atomic, serializable transaction (mirroring the single shared budget); a conflict between
   concurrent invocations is resolved by aborting and optionally retrying one, and an unresolved
@@ -1699,7 +1739,8 @@ answers any route it does not serve.
 
 # Errors {#errors}
 
-Error responses MUST use Problem Details {{RFC9457}} with media type `application/problem+json`.
+Error responses MUST use Problem Details {{RFC9457}} with media type `application/problem+json`,
+except a verb's own response that an advertised extension admits at E12 ({{extensions}}).
 REST:ACT defines two extension members: `restact_code`, a stable lower-kebab-case token naming the
 error condition, and `restact_verb`, the verb route in question (the path from the colon onward,
 e.g. `:summarize`). The defined `restact_code` values and their HTTP status codes are:
@@ -1807,7 +1848,9 @@ it. An operation id issued after a reset MUST differ from every operation id iss
 server that delivers events to clients, an event id issued after a reset MUST be greater than every
 id issued before it on the same topic, so that a client resuming a stream with its last id (the
 "Delivering events to clients (SSE)" section of {{RESTACT-EVENTS}}) receives the events published
-since the reset. A stream open at the reset MAY end.
+since the reset. A stream open at the reset MAY end. An extension can name other state that
+outlives the act, such as the webhook replay identities of {{RESTACT-HTTP-VERBS}}, which a reset
+keeps so that a delivery accepted before it does not run again.
 
 The act is not atomic. A server SHOULD let invocations already running finish before it discards
 state, and a write that races the act MAY survive it. A server that fails partway answers with a

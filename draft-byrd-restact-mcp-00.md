@@ -151,7 +151,9 @@ principal: the same policies decide it and the same quotas are charged. A succes
 content is JSON is returned as the tool's structured content where the negotiated revision admits
 that value there, and all other content as text. A refusal is a tool error (`isError` true) whose
 structured content is the Problem Details object (the "Errors" section of {{RESTACT}}) that the HTTP request would have
-received. A server MAY refuse arguments that do not match a tool's input schema, with a tool error
+received. A verb's own response that an advertised extension admits at E12 of the "Extension
+specifications" section of {{RESTACT}} is returned as that extension sets. A server MAY refuse
+arguments that do not match a tool's input schema, with a tool error
 carrying a `400` (`invalid-input`) problem or with the JSON-RPC invalid-parameters error. A server
 MUST NOT rewrite a verb's output.
 

@@ -51,6 +51,16 @@ informative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-objects-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-objects-00.md
+  RESTACT-HTTP-VERBS:
+    title: "REST:ACT HTTP Verbs"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-http-verbs-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-http-verbs-00.md
   RFC8126:
 
 --- abstract
@@ -228,10 +238,11 @@ feature tokens that cover it (the "Extension specifications" section of {{RESTAC
 Each refuses a mediated call, except `connector-birth-ungoverned`, which refuses a creating write. A
 code that `llm-connector` also covers is one a refusal of `complete` ({{llm}}) can carry. A mediated
 call through a typed connector carries `connector-kind-mismatch` ({{llm-discovery}}). Another
-extension MAY carry `secret-not-bound`, `secret-denied` or `secret-too-short` in a refusal of its
-own feature's use of a secret reference: that extension defines the refusal, which names the same
-kind of fault as the code's row, and a feature token of that extension then also covers the code
-and is listed in the row's Covered by cell.
+extension MAY carry `secret-not-bound`, `secret-not-mount`, `secret-denied` or `secret-too-short`
+in a refusal of its own feature's use of a secret reference: that extension defines the refusal,
+which names the same kind of fault as the code's row, and a feature token of that extension then
+also covers the code and is listed in the row's Covered by cell. REST:ACT HTTP Verbs
+{{RESTACT-HTTP-VERBS}} carries all four in its refusals of a deployment with webhook verification.
 
 | Code | Status | Covered by | Meaning |
 |---|---|---|---|
@@ -248,10 +259,10 @@ and is listed in the row's Covered by cell.
 | `splice-body-not-json` | 422 | `mediated-egress` | the connector declares body slots and the caller's body is not JSON |
 | `placeholder-in-caller-data` | 403 | `mediated-egress` | the literal `${secret:` appears in the caller's headers, body or request target |
 | `secret-not-declared` | 403 | `mediated-egress` | a placeholder names a reference that the connector does not declare in `secretRefs` |
-| `secret-not-bound` | 403 | `mediated-egress`, `llm-connector` | the reference's `connectors` member does not list the connector |
-| `secret-not-mount` | 403 | `mediated-egress`, `llm-connector` | the reference is not under the secrets mount |
-| `secret-denied` | 403 | `mediated-egress`, `llm-connector` | the principal may not read the reference |
-| `secret-too-short` | 403 | `mediated-egress`, `llm-connector` | a resolved value is shorter than the floor the server's scrub can protect |
+| `secret-not-bound` | 403 | `mediated-egress`, `llm-connector`, `webhook-verification` | the reference's `connectors` member does not list the connector, or, for webhook verification, its `verifiers` member does not list the route and its owner |
+| `secret-not-mount` | 403 | `mediated-egress`, `llm-connector`, `webhook-verification` | the reference is not under the secrets mount |
+| `secret-denied` | 403 | `mediated-egress`, `llm-connector`, `webhook-verification` | the principal may not read the reference; for webhook verification, the principal deploying the verb |
+| `secret-too-short` | 403 | `mediated-egress`, `llm-connector`, `webhook-verification` | a resolved value is shorter than the floor the server's scrub can protect, or, for webhook verification, a key shorter than 16 bytes |
 | `secret-unresolvable` | 503 | `mediated-egress`, `llm-connector` | a declared reference did not resolve |
 | `secret-not-utf8` | 422 | `mediated-egress`, `llm-connector` | a resolved value is not UTF-8 text, so it cannot be placed into a header or a JSON string unchanged. It stays unusable until its owner rewrites it |
 
