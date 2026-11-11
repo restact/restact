@@ -1671,8 +1671,9 @@ A verb whose execution may exceed an interactive time bound MAY be invoked async
 always-asynchronous (the per-verb `asyncOperation` discovery field, {{discovery}}). When async
 handling occurs the server responds `202 Accepted` with a `Location` header naming an operation
 resource under `/operations/` (a URI reference that resolves under the server's base URL,
-{{base-url}}). A server that does not support async handling ignores the preference and runs the
-verb synchronously.
+{{base-url}}). The body of that response SHOULD be the operation resource in its first state,
+carrying `name` as a listing entry does ({{operations-listing}}). A server that does not support
+async handling ignores the preference and runs the verb synchronously.
 
 **Resource and states.** The operation resource, following {{AIP151}}, reports at least `done`
 (boolean); while running, `done` is false; on completion `done` is true with either a `result` or an
