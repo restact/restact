@@ -659,14 +659,20 @@ structured content is an object that the server writes, never the verb's body in
 
 * `status`, the status, as a number, always present;
 * `location`, the `Location` value the server sent, when the response carries one;
-* `body`, the verb's body, unchanged, when it has one: its JSON value where the content is JSON,
-  and otherwise the content as text.
+* `body`, the verb's body, unchanged, when it has one and its bytes are valid UTF-8: its JSON value
+  where the content is JSON, and otherwise the content as text.
+
+A body whose bytes are not valid UTF-8 is never turned into text, and `body` is then absent. The
+server carries it, base64-encoded, in a content item of its own after the first: an image content
+item for an `image/*` media type, an audio content item for an `audio/*` media type, and otherwise
+an embedded resource whose `uri` is the URI of the invoked route. Its `mimeType` is the response's
+media type, or `application/octet-stream` when the response has none.
 
 A status below `400` is a successful result, and a status of `400` or more is a tool error. The
 result's first content item is text that begins "the verb answered NNN", with NNN the status,
 followed by "; Location: " and the value when the response carries one, and for a status of `400`
-or more by "; its content follows (the verb's own, not a refusal of the server)"; the body follows
-as text. A body cannot stand in for the status the server reports, and a verb's error never takes
+or more by "; its content follows (the verb's own, not a refusal of the server)"; a body that is
+valid UTF-8 follows as text. A body cannot stand in for the status the server reports, and a verb's error never takes
 the shape of a refusal of the server. The result's `_meta` also carries the member
 `restact/http-response`, an object with `status` and, when the response carries them, `location`
 and `contentType`.
