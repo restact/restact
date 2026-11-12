@@ -149,7 +149,12 @@ feature token of their own.
 **Parity.** Each tool's outcome MUST be that of the equivalent HTTP request made by the same
 principal: the same policies decide it and the same quotas are charged. A successful result whose
 content is JSON is returned as the tool's structured content where the negotiated revision admits
-that value there, and all other content as text. A refusal is a tool error (`isError` true) whose
+that value there, and other content whose bytes are valid UTF-8 as text. Content whose bytes are not
+valid UTF-8 is never turned into text: it is returned base64-encoded, as an image content item for an
+`image/*` media type, an audio content item for an `audio/*` media type, and otherwise an embedded
+resource whose `uri` is the URI of the equivalent HTTP request. Its `mimeType` is the response's media
+type, or `application/octet-stream` when the response has none. A server MAY return content of a media
+type that is not textual the same way when its bytes are valid UTF-8. A refusal is a tool error (`isError` true) whose
 structured content is the Problem Details object (the "Errors" section of {{RESTACT}}) that the HTTP request would have
 received. A verb's own response that an advertised extension admits at E12 of the "Extension
 specifications" section of {{RESTACT}} is returned as that extension sets. A server MAY refuse
