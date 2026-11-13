@@ -561,12 +561,17 @@ lalpha     = %x61-7A                      ; a-z
 ~~~
 
 A `segment` is a name, a `:verb`, or `name:verb`, but never empty. The colon binds the verb to the
-object identified by the path up to and including that segment's `name` (or to the preceding object
-when the name is empty, i.e. an unbound verb on the current object). A segment whose name is empty
-names the same verb as the preceding segment with the verb appended: `/a/:x` and `/a:x` are one
-route, and a server MUST treat them alike everywhere a route is named, in a request, a deployment
-or a declared call graph. Only a path whose first segment has an empty name, such as `/:x`, names
-an unbound verb on the service root ({{resolution}}). `pchar-nc` is the `pchar`
+object identified by the path up to and including that segment's `name`, or, when the name is
+empty, to the object the preceding segments identify. A `:verb` segment that follows a segment
+holding a name and no verb therefore names the same route as that segment with the verb appended:
+`/a/:x` and `/a:x` are one route, whose canonical form is `/a:x`. A server MUST rewrite the first
+form to the canonical one before resolution ({{resolution}}) and before any check that reads the
+path, such as authorization ({{authz}}), a credential's path scope, or a `readers:<path>` matcher,
+and MUST treat the two alike wherever a route is named, in a request, a deployment or a declared
+call graph. A `:verb` segment after a segment that already holds a verb, or after a verb property,
+is a second `:verb` segment and is refused as below. A path whose first segment is a `:verb`, such
+as `/:x`, names an unbound verb on the service root ({{resolution}}); the first segment is counted
+after the base URL's prefix is removed ({{base-url}}). `pchar-nc` is the `pchar`
 production of {{RFC3986}} §3.3 with the colon (`:`) excluded. The leading **`@`** character is
 **reserved**: a server uses `@`-prefixed names for internal storage (for example a verb's `shared`
 property state) that is NOT a client-addressable object, and MUST reject a client request whose object
@@ -1040,12 +1045,15 @@ equivalent manifest form, but MUST document a profile through which every declar
 expressible, so a verb's deployment is portable rather than reference-only.
 
 **The `calls` parameter.** `calls` is a comma-separated list of the concrete routes the verb may
-compose, in the form a composed call names them; on a server that advertises `compose-patterns`, an
-entry MAY instead be a pattern `*:<verbName>` ({{composition}}). An empty value declares none. A
-server records each edge's kind when the verb is deployed: every edge of a function is a function
-call, and an edge of an action is an action call unless its route resolves ({{resolution}}) to a
-function at that time. A pattern edge of an action is an action call. The recorded kinds are part
-of the verb's call graph and change only when the verb is deployed again.
+compose, each written as the `route` of a discovery entry writes it ({{discovery}}), in canonical
+form ({{grammar}}); on a server that advertises `compose-patterns`, an entry MAY instead be a
+pattern `*:<verbName>` ({{composition}}). A `,` inside a route is written `%2C`, and a server splits
+the list before it decodes an entry. An empty value declares none. A server records each edge's
+kind whenever it writes the verb's record with code or declarations, through any interface, a
+code replacement (`PUT …:verb/code`) and a rollback included: every edge of a function is a
+function call, and an edge of an action is an action call unless its route resolves
+({{resolution}}) to a function at that time. A pattern edge of an action is an action call. The
+recorded kinds are part of the verb's call graph and change only at such a write.
 
 **Discovering the reference profile (OPTIONAL).** A server MAY serve the reference profile.
 Deploying a verb into a running server through its own interface, as this profile does, is the use
@@ -1317,11 +1325,11 @@ server that permits composition MUST enforce all of the following:
    `forbidden-side-effect`; and it SHOULD reject at deploy, with status `400` and `restact_code`
    `invalid-call-graph`, a function whose declared call graph names a verb currently deployed as an
    action — so the call graph a function advertises in discovery stays function-only. The edge's
-   kind is the one recorded when the caller was deployed ({{deployment}}): a server MUST also
-   refuse, with `403` and `forbidden-side-effect`, a call over an edge recorded as a function call
-   whose target now resolves to an action, until the caller is deployed again. Subject to
-   these rules, an action MAY compose actions — for example, a `set` accessor composing child `set`
-   accessors.
+   kind is the one recorded when the caller's record was last written ({{deployment}}): a server
+   MUST also refuse, with `403` and `forbidden-side-effect`, a call over an edge recorded as a
+   function call whose target now resolves to an action, until the caller's record is written
+   again. Subject to these rules, an action MAY compose actions over edges recorded as action
+   calls — for example, a `set` accessor composing child `set` accessors.
 
 **Absent targets.** A server that advertises the `verb-not-deployed` feature MUST report a composed
 call whose target resolves to no definition ({{resolution}}) to the calling verb as
@@ -1775,7 +1783,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `disallowed-import` | 403 | the component imports a capability the server does not permit or does not implement |
 | `not-declared` | 403 | undeclared composition target |
 | `forbidden` | 403 | caller not authorized for the action |
-| `forbidden-side-effect` | 403 | a function attempted a side effect (write/publish/action call) |
+| `forbidden-side-effect` | 403 | a function attempted a side effect (write/publish/action call), or a verb called an action over an edge recorded as a function call ({{composition}}) |
 | `invalid-call-graph` | 400 | a function declared a call to an action at deploy |
 | `unauthorized` | 401 | authentication required (or invalid credential) |
 | `unsupported-feature` | 501 | optional feature/level not supported |
