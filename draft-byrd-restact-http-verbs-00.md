@@ -48,6 +48,12 @@ normative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-connectors-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-connectors-00.md
+  UNICODE:
+    title: "The Unicode Standard"
+    author:
+      -
+        org: The Unicode Consortium
+    target: https://www.unicode.org/versions/latest/
   WHATWG-URL:
     title: "URL (WHATWG Living Standard)"
     target: https://url.spec.whatwg.org/
@@ -391,7 +397,11 @@ itself, never from state shared by the frames of one request.
 * combine the field lines of a field whose definition admits a comma-separated list ({{RFC9110}},
   Section 5.3), and refuse the request with `400` (`invalid-input`) when a field that is not a list
   occurs on more than one field line. Every field a registered scheme names ({{http-schemes}}), and
-  every field whose definition the server does not know, is not a list;
+  every field whose definition the server does not know, is not a list. A server that receives
+  header fields only after its platform has combined their field lines, as the Fetch API combines
+  them with a comma and a space, treats a value of a field that is not a list as occurring on more
+  than one field line when the value contains a comma followed by a space. Such a server therefore
+  also refuses a single field line holding that sequence;
 * refuse the request with `400` (`invalid-input`) when a value holds a character other than visible
   ASCII, space and horizontal tab, rather than drop it, so a verb never reads "absent" for a field
   the request carried.
@@ -466,7 +476,11 @@ any other name (`invalid-verb-response`), compared case-insensitively:
   `inline` or `attachment`, and an optional file name given by `filename` or by `filename*`
   ({{RFC8187}}), and MUST send a value it builds itself from those parts, never the verb's text.
   It MUST refuse any other parameter, and a file name that, decoded, is longer than 255 bytes of
-  UTF-8 or holds `/`, `\`, `"`, `%` or a control character. The rules of the "Security
+  UTF-8 or holds `/`, `\`, `"`, `%`, a code point of general category Cc, Cf, Zl or Zp
+  ({{UNICODE}}), or a noncharacter. It checks the decoded name, not the encoded value: a format
+  character such as U+202E RIGHT-TO-LEFT OVERRIDE can make a download dialog show the executable
+  `invoice<U+202E>gpj.exe` as `invoiceexe.jpg`, and U+200B or U+FEFF can make two names that look the same differ.
+  The rules of the "Security
   Considerations" section of {{RESTACT}} for verb output on the server's origin apply after this
   field and take precedence, so a script-capable type stays `attachment` whatever the verb set.
 * **`Cache-Control`**, from a function only, as a comma-separated list of the directives
@@ -512,6 +526,11 @@ otherwise:
    `%2F` or `%5C`; it is at most 2048 bytes; and the origin that
    {{WHATWG-URL}} gives for it equals, as serialized, one of the origins the server's operator
    listed. The list holds origins only, compared exactly, with no pattern.
+
+On a server whose base URL has a path prefix (the "Base URL" section of {{RESTACT}}), a path that
+names one of the server's resources includes the prefix. A verb learns the prefix only from its
+deployer, since no interface carries it, so a verb written for a server without a prefix that
+answers `201` with `Location: /v1/orders/1` names a path outside a prefixed server.
 
 A server MUST check the origin of the `Location` value it sends: when it sends a normalized form of
 the verb's value, such as one with its dot segments removed, it checks that form. It MUST NOT send a
@@ -854,14 +873,18 @@ verb runs. Each step's failure ends the request with the answer given.
 3. **Authorization.** The server authenticates the request and evaluates the verb's `execute`
    policy against the real caller, as for any invocation.
 4. **Header fields.** First, every field the scheme names is present (`missing-header`); then each
-   is on exactly one field line and has the form the scheme gives (`malformed-header`); then the
+   is on exactly one field line, read as the "Values" rules of {{http-request}} read it on a server
+   that sees only combined field lines, and has the form the scheme gives (`malformed-header`); then the
    timestamp, where the scheme has one, is within 300 seconds of the server's clock in either
    direction (`stale-timestamp`, `future-timestamp`). Otherwise `403` (`signature-invalid`) with
    the first reason that applies ({{http-verify-failures}}).
 5. **Key.** The verb's owner is the principal that accepted its deliveries
    ({{http-verify-deploy}}), the reference is under the mount, its `verifiers` member lists the
    route and the verb's owner, the verb's owner may read the reference, the key resolves, and it
-   is at least 16 bytes.
+   is at least 16 bytes. The server evaluates the reference's `read` for a principal that holds the
+   owner's subject and no roles, groups, scopes or claims, unless it holds a current record of
+   them, since a server that authenticates principals per request knows the owner's attributes
+   only while the owner is the caller.
    A server checks the listing and the owner's `read` on every delivery, so revoking either stops
    deliveries at once. Otherwise `503` (`unavailable`), the same answer for every one of these
    conditions.
