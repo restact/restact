@@ -562,7 +562,11 @@ lalpha     = %x61-7A                      ; a-z
 
 A `segment` is a name, a `:verb`, or `name:verb`, but never empty. The colon binds the verb to the
 object identified by the path up to and including that segment's `name` (or to the preceding object
-when the name is empty, i.e. an unbound verb on the current object). `pchar-nc` is the `pchar`
+when the name is empty, i.e. an unbound verb on the current object). A segment whose name is empty
+names the same verb as the preceding segment with the verb appended: `/a/:x` and `/a:x` are one
+route, and a server MUST treat them alike everywhere a route is named, in a request, a deployment
+or a declared call graph. Only a path whose first segment has an empty name, such as `/:x`, names
+an unbound verb on the service root ({{resolution}}). `pchar-nc` is the `pchar`
 production of {{RFC3986}} §3.3 with the colon (`:`) excluded. The leading **`@`** character is
 **reserved**: a server uses `@`-prefixed names for internal storage (for example a verb's `shared`
 property state) that is NOT a client-addressable object, and MUST reject a client request whose object
@@ -623,6 +627,7 @@ authorization ({{authz}}), with `404` (`not-found`), never `405`. Examples:
 ~~~
 /animals/dogs/fido             the object 'fido'
 /animals/dogs/fido:noise       the verb 'noise' (bare form = invoke)
+/animals/dogs/fido/:noise      the same route as the line above
 /animals/dogs/fido:noise/code  the 'code' property of the verb
 /:bulkImport                   an unbound verb on the service root
 ~~~
@@ -816,7 +821,7 @@ If no definition is found, the server MUST return `404`; a server that advertise
 `verb-not-deployed` feature MUST answer an invocation of that route with `restact_code`
 `verb-not-deployed` ({{errors}}). Whether a verb is listed in a caller's discovery
 document ({{discovery}}) does not affect resolution: a server MUST NOT answer an invocation of a
-deployed verb, direct or composed, as for an absent verb because the caller may not see it. An **unbound** verb (`/:verb`) is resolved only at the service root, with
+deployed verb, direct or composed, as for an absent verb because the caller may not see it. An **unbound** verb (`/:verb`, a path whose first segment is a `:verb`; {{grammar}}) is resolved only at the service root, with
 no ancestor walk, and executes with `this` set to the root.
 
 A verb is defined on a **path pattern** whose segments are each either a literal object name or a
@@ -1033,6 +1038,14 @@ the `object`, `event` and `llm` capabilities), `exec` (the `execute`-action shor
 alongside the code body; a server MAY offer an
 equivalent manifest form, but MUST document a profile through which every declaration above is
 expressible, so a verb's deployment is portable rather than reference-only.
+
+**The `calls` parameter.** `calls` is a comma-separated list of the concrete routes the verb may
+compose, in the form a composed call names them; on a server that advertises `compose-patterns`, an
+entry MAY instead be a pattern `*:<verbName>` ({{composition}}). An empty value declares none. A
+server records each edge's kind when the verb is deployed: every edge of a function is a function
+call, and an edge of an action is an action call unless its route resolves ({{resolution}}) to a
+function at that time. A pattern edge of an action is an action call. The recorded kinds are part
+of the verb's call graph and change only when the verb is deployed again.
 
 **Discovering the reference profile (OPTIONAL).** A server MAY serve the reference profile.
 Deploying a verb into a running server through its own interface, as this profile does, is the use
@@ -1303,7 +1316,10 @@ server that permits composition MUST enforce all of the following:
    refuses any attempt by a function to compose an action with status `403` and `restact_code`
    `forbidden-side-effect`; and it SHOULD reject at deploy, with status `400` and `restact_code`
    `invalid-call-graph`, a function whose declared call graph names a verb currently deployed as an
-   action — so the call graph a function advertises in discovery stays function-only. Subject to
+   action — so the call graph a function advertises in discovery stays function-only. The edge's
+   kind is the one recorded when the caller was deployed ({{deployment}}): a server MUST also
+   refuse, with `403` and `forbidden-side-effect`, a call over an edge recorded as a function call
+   whose target now resolves to an action, until the caller is deployed again. Subject to
    these rules, an action MAY compose actions — for example, a `set` accessor composing child `set`
    accessors.
 
