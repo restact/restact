@@ -516,8 +516,8 @@ The codes a refusal of `complete` carries, with the HTTP status class of each, a
 
 | Code | Status | Meaning |
 |---|---|---|
-| `forbidden` | 403 | the verb does not hold the `llm` capability |
-| `forbidden-side-effect` | 403 | a `function` called `complete` |
+| `forbidden` | 403 | the verb does not hold the capability of the interface it called, `llm` or `webhook` ({{webhook}}) |
+| `forbidden-side-effect` | 403 | a `function` called `complete` or `post` |
 | `connector-kind-mismatch` | 422 | the connector's `kind` does not fit the call: a `complete` through a connector whose `kind` is not `llm`, a `post` through one whose `kind` is not `webhook` ({{webhook}}), or a mediated call through a typed connector ({{mediated-egress}}) |
 | `llm-provider-unsupported` | 422 | the connector names a registered provider the server does not implement |
 | `llm-model-not-allowed` | 403 | the model is outside `models.allowed`, or none was named and the connector has no default |
@@ -583,8 +583,9 @@ composition tree. A call from a verb that does not hold it is refused with `forb
 `function` whose component imports `webhook`, wherever the verb's own imports are known to it. A
 delivery that has been sent is an external effect outside the invocation's atomic write set (the
 "Consistency" section of {{RESTACT}}): a later trap rolls back the verb's object writes but not the
-delivery. A server sends each `post` at most once and never retries it. A verb that retries passes
-the same `id`, so that a receiver can drop the duplicate.
+delivery. A server sends each `post` at most once and never retries it. A refusal does not carry an
+identifier the server made, so a verb that may retry a `post` passes its own `id`, the same one on
+every attempt, and a receiver can then drop the duplicate.
 
 **The connector.** A connector used through `webhook` is a connector of {{mediated-egress}}, under
 every rule there for its own `$policy`, its owner-only `write` and `delete`, reach, TLS, redirects
@@ -598,7 +599,9 @@ and bounds, with these members in addition (string values):
   the `standard-webhooks` scheme of {{RESTACT-HTTP-VERBS}} verifies.
 * `secretRefs` (required): exactly one reference, whose value is the signing key in the form that
   scheme reads. A key that does not decode, or decodes to fewer than 16 bytes, is refused
-  (`secret-too-short`).
+  (`secret-too-short`), and a server MUST NOT refuse a longer key for its length, so a key that
+  verifies under {{RESTACT-HTTP-VERBS}} signs on every server. The key is never placed in the
+  request, so the scrub floor of {{mediated-egress}} does not apply to it.
 
 A webhook connector MUST NOT carry `splice` or `pathPrefixes`: the connector's `path` and this
 section fix the whole request, so there is no owner-written template and nothing a caller could
@@ -620,8 +623,9 @@ The content is the UTF-8 encoding of the request's `body`, unchanged. The server
 not JSON text (`webhook-body-invalid`) or is larger than 64 KiB (`egress-bounds-exceeded`), before
 it resolves the key.
 
-**The answer.** The verb learns only the status. A `3xx` is refused (`egress-redirect-refused`) and
-not followed. Any other status, a `4xx` or `5xx` included, is a delivery and returns `status`. The
+**The answer.** The verb learns only the status. Every status, a `3xx`, `4xx` or `5xx` included, is
+a delivery and returns `status`, since the destination has received the request by then. A server
+never follows a `3xx`; unlike the mediated call, it does not report one as a refusal. The
 server reads the destination's response content only within the bounds of {{mediated-egress}} and
 returns none of it, or any response header field, to the verb, so the interface carries data out and
 brings back nothing an outside service chose beyond a status code.
@@ -669,6 +673,7 @@ the package's other interfaces.
 
 **Discovery.** A server that implements the `webhook` interface and can place a mediated credential
 MUST advertise `webhook-connector`, independently of `mediated-egress` and `llm-connector`. A
+server that refuses `post` in worker processes still advertises it, since the interface links. A
 component that imports `webhook` on a server without the token is refused at upload (the "The guest
 contract (WIT)" section of {{RESTACT}}). A verb that holds the capability reports `networkAccess`
 `"outbound"` in its descriptor, as {{llm-discovery}} describes, and lists `rest-act:plugin/webhook`

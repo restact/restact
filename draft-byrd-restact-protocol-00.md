@@ -2221,8 +2221,9 @@ Worlds compose these for a component to target, exactly as in `wit/*.wit`:
 * `plugin-object-event` / `plugin-object-compose-event` — add `event` to the two object worlds.
 * `plugin-llm` / `plugin-object-llm` / `plugin-object-compose-event-llm` — add `llm` to `plugin`,
   `plugin-object` and `plugin-object-compose-event` respectively.
-* `plugin-webhook` / `plugin-object-webhook` / `plugin-object-compose-event-webhook` — add `webhook` to
-  `plugin`, `plugin-object` and `plugin-object-compose-event` respectively.
+* `plugin-webhook` / `plugin-object-webhook` / `plugin-object-compose-event-llm-webhook` — add
+  `webhook` to `plugin`, `plugin-object` and `plugin-object-compose-event-llm` respectively; the
+  last is the superset of every world above.
 
 The ambient `identity` interface is thus reachable from the `plugin-identity` and object worlds, not
 from bare `plugin`/`plugin-compose`, and the `event` capability extends only the two object worlds. New
