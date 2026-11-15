@@ -1264,13 +1264,16 @@ what each frame reads of it is set below.
 
 **The real identity is not disclosed by default.** Conveying no authority is not conveying nothing:
 a subject, and a claim such as an email address or a name, is commonly personal data, and a verb's
-author is not a party the caller chose to give it to. A server MUST NOT give a verb the real
-subject, or a claim other than those the operator lists (below), unless its operator has configured
+author is not a party the caller chose to give it to. A server MUST NOT give a verb, through this
+interface, the real subject, or a claim other than those the operator lists (below), unless its operator has configured
 it to **disclose the real identity** to verbs, as a deployment in which every verb author is trusted with every caller's identity may. That
 setting is the server's as a whole. A server so configured MUST advertise the feature token
 `identity-real`, and a server that is not MUST NOT, so a client can learn it from discovery ({{discovery}})
 before it invokes anything, and a verb that cannot work without the real identity can require the
-feature ({{conformance}}) and be refused at deployment instead of misbehaving.
+feature ({{conformance}}) and be refused at deployment instead of misbehaving. A server that
+advertises `caller-identity` without `identity-subject-kind` follows an earlier form of this section
+and gives verbs the real identity, so a client that reads discovery to learn what verbs are given
+checks for `identity-subject-kind` as well.
 
 A server that does not disclose the real identity:
 
@@ -1295,7 +1298,8 @@ subject is often guessable, so anyone could confirm a guess or recover an email 
 list, and a value that did not depend on the owner would let two owners recognize the same caller.
 A server SHOULD compute HMAC-SHA-256 under the key over these octets in order: one octet, `0x00`
 if the owner is the anonymous identity and `0x01` otherwise; the length in octets of the owner's
-subject, as four octets, most significant first; the owner's subject in UTF-8; and the caller's
+subject, as four octets, most significant first; the owner's subject in UTF-8 (for the anonymous identity the length is zero and no octets follow
+it); and the caller's
 subject in UTF-8. It SHOULD give the 32-octet result in base64url without padding ({{RFC4648}},
 Section 5), which is 43 characters. A deployment that moves between two servers that both do so,
 and takes the key with it, keeps its identifiers. The identifier:

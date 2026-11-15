@@ -216,6 +216,10 @@ slots of a secrets mount that the act left with their old owner. Each resource m
 act as a whole need not. Because it selects only what `from` still owns, repeating an act completes
 a partial one.
 
+**Pairwise subjects.** A verb's frames read pairwise subjects computed for its owner (the "Caller
+Identity" section of {{RESTACT}}). Reassigning the verb changes them, and data the verb keyed by the
+earlier ones no longer matches any caller.
+
 # Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`) {#path-scoped-tokens}
 
 Every bearer credential defined so far carries its principal's COMPLETE authority. A server MAY
