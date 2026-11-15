@@ -883,7 +883,11 @@ other writes to its bound object, a `remove-at` commits at the call as a `set-at
 `atomic-invocation` both join the invocation's write set, which commits on return or is discarded
 as a whole. Unlike the compare-and-swap, `remove` and `remove-at` are admitted at every level. The
 invocation's own later reads see a removal and answer as for a property that was never set, and
-of a `set` and a `remove` of the same property, the later call wins. A removal is decided against
+of a `set` and a `remove` of the same property, the later call wins. Where a `set` and a later
+`remove` of the same property are buffered in one write set at a path that holds no object, nothing
+is written there for that property. Unless another buffered write leaves a property or a binary
+value set at that path, the invocation's later calls see no object there, as if neither call had
+been made, and its commit creates none. A removal is decided against
 the state it commits to: a property that is not set there is left alone, a server that re-checks a
 buffered write at commit re-checks a removal the same way, and an object deleted while the
 invocation ran is not a refusal, since there is nothing left to remove.
@@ -951,6 +955,16 @@ what was written is a server error (`500`).
   of another principal's objects and act on requests to them. The coupled object-binding modes tie
   each binding to ownership of the bound object, and the ancestor-creation rule keeps a principal
   from creating an ancestor above objects it does not own ({{object-binding}}).
+* **Size of an object a writer may not read.** A server's per-object size cap is checked against
+  the object as the write would leave it, with the stored members and the new value. A principal who may
+  write an object but may not read it, such as a drop box with `write` open to the public and `read`
+  kept to the owner, can therefore vary the size of what it writes until the answer turns from
+  success to `object-too-large`, and so learn roughly how much is stored. The rule of the "Refusing
+  a caller who may not read" section of {{RESTACT}} governs refusals for want of authority. This
+  writer has the authority, and `object-too-large` is decided after it, so the rule does not apply.
+  The cap is not relaxed for it, since checking only the new value would let the
+  stored object grow past the cap. A deployment where that size is sensitive keeps such objects
+  apart from the ones untrusted principals write, for example one object per writer.
 
 The security considerations of {{RESTACT}} apply.
 

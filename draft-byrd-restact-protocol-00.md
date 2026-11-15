@@ -1095,6 +1095,8 @@ with `400` (`invalid-input`) when the value is not a comma-separated list of fea
 and with `501` (`unsupported-feature`), naming the token, when it does not advertise a listed token.
 It MUST reflect the list in the verb's discovery entry and `meta` ({{discovery}},
 {{verb-properties}}) as the member `requiresFeatures`, and omits the member when none was declared.
+A token listed more than once is required once and appears once in `requiresFeatures`, whose order
+carries no meaning.
 A replacement of the verb's code alone (`PUT …:verb/code`, or a rollback) preserves the list, and a
 deployment through a profile that declares the verb's properties re-declares it. While the server
 does not advertise a token that a deployed verb requires, it refuses to invoke the verb
@@ -1947,6 +1949,10 @@ per-invocation cap that {{composition}} rule 3 permits a sequential server),
 `maxMemoryBytes`, `maxInputBytes` and `maxOutputBytes`. A server SHOULD advertise the limits it
 enforces. All members are optional. A client that finds `maxComputeUnits` absent plans against
 `maxDurationSeconds` alone, and can still receive `429` (`cpu-budget`) from such a cap.
+For a verb in a source-only language ({{languages}}), the runtime component's imports do not
+describe the verb, so `interfaces` lists the interfaces the server grants it. These are the
+interfaces the server implements that the verb's record does not withhold, less any whose feature
+token the server does not advertise.
 
 A server MAY add further fields; clients MUST ignore unknown ones. An extension document MAY define
 a member of the `service` object for a feature it defines; its schema is part of the companion
