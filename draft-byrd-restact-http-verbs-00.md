@@ -301,7 +301,10 @@ MUST refuse, with `400` (`invalid-input`) naming the `http` parameter, the deplo
 that imports `request` or `response` without the `http` declaration. A verb in a source-only
 language runs in the server's shared runtime component, whose imports do not describe the verb
 (the "Verb code: source and executable" section of {{RESTACT}}), so for it the declaration alone
-decides, and the server enforces it at the host boundary.
+decides, and the server enforces it at the host boundary. Such a verb deployed without the `http`
+declaration holds neither interface: its call of any function of `request` or `response`,
+including `method()`, ends the invocation, and the server answers `500` (`trap`): the fault is in
+the verb's code, not in the request.
 
 **Setters.** Each setter validates its argument when it is called, against the rules of
 {{http-response}} that the argument alone decides, and the server validates the assembled response
