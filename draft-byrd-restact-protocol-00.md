@@ -606,11 +606,15 @@ split it into segments and split each segment's `name` from its `:verb`. Both ar
 authorization is always applied to the fully-resolved target ({{authz}}), so neither order lets a
 request reach a resource the client could not also name directly; the only observable difference is
 that under decode-then-split an object whose name literally contains `:` or `/` is not addressable
-(a client SHOULD avoid such names). Independent of order, the un-encoded literal `{id}` is the wildcard in
-a definition pattern while `%7Bid%7D` denotes a concrete object literally named `{id}`: a concrete
-request path is always matched literally against deployed patterns ({{resolution}}) and never
-re-interpreted as a pattern, so `%7Bid%7D` in a request addresses the literal object `{id}` and can
-never shadow a `{id}` wildcard definition. Name comparison is case-sensitive.
+(a client SHOULD avoid such names). Independent of order, on the verb-property plane
+({{verb-properties}}) a segment whose decoded text is `{id}` names the wildcard of a definition
+pattern, whether it was sent as `%7Bid%7D` or not. Braces are not URI characters ({{RFC3986}},
+Section 2), so `%7Bid%7D` is the spelling a client sends and the one a server writes in a URI
+reference to a property of a wildcard definition, such as a value of `$verbs`
+({{representations}}). Everywhere else a concrete request path is matched literally against deployed
+patterns ({{resolution}}) and never re-interpreted as a pattern: a request on an object named `{id}`
+resolves through the wildcard as a request on any other name does, and that object never holds a
+definition of its own ({{security}}). Name comparison is case-sensitive.
 
 Because a verb is an object, a `:verb` segment MAY be followed by one `/name` segment that
 addresses a property of the verb ({{verb-properties}}). A path that goes further, with another
@@ -838,6 +842,7 @@ candidates that match at the same level.
 
 Writing a verb property targets the **specific object** in the request path: `PUT /a/b/c:verb/code`
 replaces (or overrides onto `c`) the code of an existing verb, shadowing any inherited definition.
+A path with a `{id}` segment targets the definition on that exact pattern ({{grammar}}).
 **Creating** a verb requires more than code — its kind, declared call graph, limits, capability
 grants, and produced media type ({{deployment}}) — so a server need not let a bare `PUT …:verb/code`
 on a not-yet-defined verb create it; it MAY instead require the deployment profile ({{deployment}})
@@ -2033,6 +2038,9 @@ part of the trusted computing base and adopt defense in depth.
   code — which subsequent callers then execute with *their own* authority
   ({{exec-identity}}) — or reopen its policy. Servers MUST apply the replacement rule of
   {{deployment}} on every such interface, including bulk or out-of-band deployment tooling.
+* **An object named `{id}`.** On the verb-property plane a segment that decodes to `{id}` names
+  the wildcard definition, which serves every sibling ({{grammar}}). A client that builds a
+  verb-property path from a name it did not choose refuses the name `{id}`.
 * **Binding under authentication.** Under `implicit`, a verb's binding does not depend on owning the
   object it is bound under, so on a server with more than one authenticated principal any caller can
   bind a verb on an ancestor of another principal's objects and act on their requests to it, as can
