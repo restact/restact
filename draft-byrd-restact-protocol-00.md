@@ -470,9 +470,9 @@ every bearer credential whose `aud` contains that value, whichever of its authen
 Known extensions (informative): REST:ACT Presentation Verbs {{RESTACT-PRESENTATION}}, which defines
 presentation verbs, the `application/vnd.restact.ui+json` media type, and the UI catalog node
 registry, advertised by the `presentation-verbs` feature token. REST:ACT Connectors
-{{RESTACT-CONNECTORS}} defines model completion, the mediated outbound call and the mediated
-secrets mount, advertised by the `llm-connector`, `mediated-egress` and `secrets-management`
-feature tokens. REST:ACT Objects and Data {{RESTACT-OBJECTS}} defines object listing and query,
+{{RESTACT-CONNECTORS}} defines model completion, webhook delivery, the mediated outbound call and
+the mediated secrets mount, advertised by the `llm-connector`, `webhook-connector`,
+`mediated-egress` and `secrets-management` feature tokens. REST:ACT Objects and Data {{RESTACT-OBJECTS}} defines object listing and query,
 declared data properties, prefix-inherited object policy, the object-binding modes, active
 properties, the `object` capability, deployment history and conditional verb management; its
 feature tokens include `object-data-access`, `object-listing`, `data-properties`,
@@ -1041,10 +1041,10 @@ them faithfully in discovery ({{discovery}}); a deployer and a second implementa
 declare them identically. These declarations are part of a verb's authoritative `meta`
 ({{verb-properties}}). The reference deployment profile (`POST /v1/modules`) carries them as query
 parameters on the upload — `verb` (the route id), `kind`, `calls`, the limits `fuel` (the compute limit, in the server's unit), `mem_mb` and `wall_ms`,
-the per-capability grant flags (`compose`/`object`/`event`/`llm`, each `allow` or `deny`, where `deny`
+the per-capability grant flags (`compose`/`object`/`event`/`llm`/`webhook`, each `allow` or `deny`, where `deny`
 WITHHOLDS an otherwise granted import; a server SHOULD refuse any other value rather than read it as a
 grant; {{RESTACT-OBJECTS}}, {{RESTACT-EVENTS}} and {{RESTACT-CONNECTORS}} define
-the `object`, `event` and `llm` capabilities), `exec` (the `execute`-action shorthand, below), `produces`, `requires` (the features the verb requires, below), and the source `lang` —
+the `object`, `event`, `llm` and `webhook` capabilities), `exec` (the `execute`-action shorthand, below), `produces`, `requires` (the features the verb requires, below), and the source `lang` —
 alongside the code body; a server MAY offer an
 equivalent manifest form, but MUST document a profile through which every declaration above is
 expressible, so a verb's deployment is portable rather than reference-only.
@@ -2240,6 +2240,8 @@ token of each. The package comprises:
 * `event` — event publication (feature `event-subscriptions`, gated), defined in the "Publishing
   events" section of {{RESTACT-EVENTS}}.
 * `llm` — model completion (feature `llm-connector`, gated), defined in {{RESTACT-CONNECTORS}}.
+* `webhook` — signed webhook delivery (feature `webhook-connector`, gated), defined in
+  {{RESTACT-CONNECTORS}}.
 
 Worlds compose these for a component to target, exactly as in `wit/*.wit`:
 
@@ -2251,6 +2253,9 @@ Worlds compose these for a component to target, exactly as in `wit/*.wit`:
 * `plugin-object-event` / `plugin-object-compose-event` — add `event` to the two object worlds.
 * `plugin-llm` / `plugin-object-llm` / `plugin-object-compose-event-llm` — add `llm` to `plugin`,
   `plugin-object` and `plugin-object-compose-event` respectively.
+* `plugin-webhook` / `plugin-object-webhook` / `plugin-object-compose-event-llm-webhook` — add
+  `webhook` to `plugin`, `plugin-object` and `plugin-object-compose-event-llm` respectively; the
+  last is the superset of every world above.
 
 The ambient `identity` interface is thus reachable from the `plugin-identity` and object worlds, not
 from bare `plugin`/`plugin-compose`, and the `event` capability extends only the two object worlds. New

@@ -30,6 +30,18 @@ normative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
+  RESTACT-HTTP-VERBS:
+    title: "REST:ACT HTTP Verbs"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-http-verbs-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-http-verbs-00.md
+  RFC3986:
+  RFC8259:
 informative:
   RESTACT-DELEGATION:
     title: "REST:ACT Identity and Delegation"
@@ -51,16 +63,6 @@ informative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-objects-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-objects-00.md
-  RESTACT-HTTP-VERBS:
-    title: "REST:ACT HTTP Verbs"
-    author:
-      -
-        ins: N. Byrd
-        name: Nathan Byrd
-    date: 2026-11
-    seriesinfo:
-      Internet-Draft: draft-byrd-restact-http-verbs-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-http-verbs-00.md
   RFC8126:
 
 --- abstract
@@ -72,8 +74,10 @@ external secrets backend and never returns it. A mediated outbound call is one b
 that the server makes through an owner-governed connector object, placing a mounted credential
 into the request as it sends it. Model completion lets a verb ask a language model for one bounded,
 text-only completion through such a connector, metered against a budget that the connector's owner
-sets. A server advertises each feature with its own token: `secrets-management`, `mediated-egress`
-and `llm-connector`. This document also creates the REST:ACT LLM Providers registry.
+sets. Webhook delivery lets a verb send one signed JSON `POST` to the destination such a connector
+names. A server advertises each feature with its own token: `secrets-management`, `mediated-egress`,
+`llm-connector` and `webhook-connector`. This document also creates the REST:ACT LLM Providers
+registry.
 
 --- middle
 
@@ -83,7 +87,7 @@ An application often calls services outside the server for its users, with crede
 to them: an API key for a model provider, or a token for a ticketing system. REST:ACT {{RESTACT}}
 gives a verb no network access. A verb reaches an outside service only through a host interface
 that names the operation (the "Capability Model" section of {{RESTACT}}). This document defines
-three features for that, each optional and each advertised by its own feature token:
+four features for that, each optional and each advertised by its own feature token:
 
 * The mediated secrets mount ({{secrets-mount}}, `secrets-management`): object paths at which a
   credential written by a client goes to an external secrets backend. The server stores only
@@ -95,11 +99,21 @@ three features for that, each optional and each advertised by its own feature to
 * Model completion ({{llm}}, `llm-connector`): the `llm` capability interface, through which a verb
   asks a language model for one bounded, text-only completion over a connector, billed to the
   caller against a budget that the connector's owner controls.
+* Webhook delivery ({{webhook}}, `webhook-connector`): the `webhook` capability interface, through
+  which a verb sends one signed JSON `POST` to the destination and path that a connector's owner
+  fixed, and learns only the status it was answered with.
 
 Each builds on the one before it. An outbound call places only credentials held in the mount, and
-a model completion is made under the rules of the outbound call, through a connector of kind
-`llm`. The tokens are still advertised separately; {{llm-discovery}} says when a server advertises
-`llm-connector`.
+a model completion or a webhook delivery is made under the rules of the outbound call, through a
+connector of kind `llm` or `webhook`. The tokens are still advertised separately;
+{{llm-discovery}} and {{webhook-discovery}} say when a server advertises `llm-connector` and
+`webhook-connector`.
+
+`llm` and `webhook` are typed interfaces: each names the one operation it performs, and the server,
+not the verb, builds the request on the wire. No feature of this document gives a verb a request
+whose method, target, header fields and content are all its own. An outside service that needs a
+shape these interfaces do not offer is reached through a further typed interface under its own
+feature token, or not from a verb.
 
 The decision records for this document are
 [ADR-0087](https://github.com/stackumi/restactd/blob/main/spec/decisions/0087-secrets-backend-and-mediated-mount.md),
@@ -112,7 +126,7 @@ in the reference implementation.
 This document is a REST:ACT extension, as described in the "Extension specifications" section of
 {{RESTACT}}. The server requirements of each section bind only a server that advertises the token
 that section names: `secrets-management` for {{secrets-mount}}, `mediated-egress` for
-{{mediated-egress}}, and `llm-connector` for {{llm}}. A requirement that also names a feature or
+{{mediated-egress}}, `llm-connector` for {{llm}}, and `webhook-connector` for {{webhook}}. A requirement that also names a feature or
 mechanism of another document, such as the refusal of a path-scoped sub-token, binds a server that
 this document binds when that server also offers that feature or mechanism. A client does not assume any behavior of this document from a server
 that does not advertise its token.
@@ -201,7 +215,12 @@ an empty credential.
 MUST resolve the declared name, verify EVERY resolved address against the ranges no such call may
 reach (loopback, private, link-local, unique-local, multicast, unspecified, and cloud-metadata
 addresses), refuse the call if ANY of them is blocked rather than choosing among them, and connect to
-exactly one verified address without a second lookup. TLS MUST be used and verified against the
+exactly one verified address without a second lookup. These checks bind the address the server
+connects to. A server whose platform does not let it learn or choose that address, such as a
+runtime whose `fetch` resolves the name itself and exposes no resolved address, MUST send every
+such call through a forward proxy that applies the range check to the address it connects to and
+refuses as this paragraph requires, or MUST NOT advertise `mediated-egress`, `llm-connector` or
+`webhook-connector`. TLS MUST be used and verified against the
 declared name — except a destination an operator has explicitly acknowledged as a deterministic test
 harness, which a server MAY admit despite failing the range check above and MAY reach over plain
 `http` instead of TLS; absent that explicit acknowledgement, such a destination MUST be refused. A
@@ -225,9 +244,9 @@ scrub at all. A server SHOULD refuse to splice a value shorter than whatever flo
 protect, rather than send one it could not recover if echoed. Every call, including every refusal,
 SHOULD be audited by reference PATH — never by value, and never by value length.
 
-On a server that also advertises `llm-connector`, a mediated call through a typed connector, one
-whose `kind` is `llm` ({{llm}}), is refused (`connector-kind-mismatch`): a typed connector is
-reached only through its own interface.
+On a server that also advertises `llm-connector` or `webhook-connector`, a mediated call through a
+typed connector, one whose `kind` is `llm` ({{llm}}) or `webhook` ({{webhook}}), is refused
+(`connector-kind-mismatch`): a typed connector is reached only through its own interface.
 
 **Discovery.** A server supporting this profile MUST advertise `mediated-egress`.
 
@@ -236,7 +255,7 @@ reached only through its own interface.
 The codes that the refusals of {{mediated-egress}} carry, with the HTTP status class of each and the
 feature tokens that cover it (the "Extension specifications" section of {{RESTACT}}), are below.
 Each refuses a mediated call, except `connector-birth-ungoverned`, which refuses a creating write. A
-code that `llm-connector` also covers is one a refusal of `complete` ({{llm}}) can carry. A mediated
+code that `llm-connector` or `webhook-connector` also covers is one a refusal of `complete` ({{llm}}) or of `post` ({{webhook}}) can carry. A mediated
 call through a typed connector carries `connector-kind-mismatch` ({{llm-discovery}}). Another
 extension MAY carry `secret-not-bound`, `secret-not-mount`, `secret-denied` or `secret-too-short`
 in a refusal of its own feature's use of a secret reference: that extension defines the refusal,
@@ -246,24 +265,24 @@ also covers the code and is listed in the row's Covered by cell. REST:ACT HTTP V
 
 | Code | Status | Covered by | Meaning |
 |---|---|---|---|
-| `egress-denied` | 403 | `mediated-egress`, `llm-connector` | the principal may not use the connector: it is anonymous or holds a path-scoped sub-token, or it lacks `read` in the connector's own `$policy`. A connector that does not exist is refused the same way |
-| `egress-connector-ungoverned` | 403 | `mediated-egress`, `llm-connector` | the connector carries no `$policy` of its own, or its `write` or `delete` list is not exactly `["owner"]` |
-| `egress-not-allowed` | 403 | `mediated-egress`, `llm-connector` | the destination is outside what the operator's configuration admits, or the request path is outside the connector's `pathPrefixes` |
-| `egress-blocked-address` | 403 | `mediated-egress`, `llm-connector` | an address the destination's name resolves to is in a range no mediated call may reach |
-| `egress-connector-invalid` | 422 | `mediated-egress`, `llm-connector` | the call names a connector path that is not an object path, or a connector member is absent or malformed, such as an address-literal `host` or a `tls` other than `"required"` |
-| `egress-bounds-exceeded` | 413 | `mediated-egress`, `llm-connector` | the request is over a byte or header bound |
-| `egress-redirect-refused` | 502 | `mediated-egress`, `llm-connector` | the destination answered with a redirect (`3xx`), which the server does not follow |
-| `egress-upstream-error` | 502 | `mediated-egress`, `llm-connector` | the destination could not be reached: name resolution, connection or TLS failed, or the wall-clock bound ran out |
+| `egress-denied` | 403 | `mediated-egress`, `llm-connector`, `webhook-connector` | the principal may not use the connector: it is anonymous or holds a path-scoped sub-token, or it lacks `read` in the connector's own `$policy`. A connector that does not exist is refused the same way |
+| `egress-connector-ungoverned` | 403 | `mediated-egress`, `llm-connector`, `webhook-connector` | the connector carries no `$policy` of its own, or its `write` or `delete` list is not exactly `["owner"]` |
+| `egress-not-allowed` | 403 | `mediated-egress`, `llm-connector`, `webhook-connector` | the destination is outside what the operator's configuration admits, or the request path is outside the connector's `pathPrefixes` |
+| `egress-blocked-address` | 403 | `mediated-egress`, `llm-connector`, `webhook-connector` | an address the destination's name resolves to is in a range no mediated call may reach |
+| `egress-connector-invalid` | 422 | `mediated-egress`, `llm-connector`, `webhook-connector` | the call names a connector path that is not an object path, or a connector member is absent or malformed, such as an address-literal `host` or a `tls` other than `"required"` |
+| `egress-bounds-exceeded` | 413 | `mediated-egress`, `llm-connector`, `webhook-connector` | the request is over a byte or header bound |
+| `egress-redirect-refused` | 502 | `mediated-egress`, `llm-connector`, `webhook-connector` | the destination answered with a redirect (`3xx`), which the server does not follow |
+| `egress-upstream-error` | 502 | `mediated-egress`, `llm-connector`, `webhook-connector` | the destination could not be reached: name resolution, connection or TLS failed, or the wall-clock bound ran out |
 | `connector-birth-ungoverned` | 422 | `mediated-egress` | a write that creates an object under the prefix the server declares for connectors carries no `$policy` of its own, or one whose `write` or `delete` list is not exactly `["owner"]` |
 | `splice-slot-conflict` | 422 | `mediated-egress` | a caller header collides with a splice slot, or the caller's body occupies a body slot |
 | `splice-body-not-json` | 422 | `mediated-egress` | the connector declares body slots and the caller's body is not JSON |
 | `placeholder-in-caller-data` | 403 | `mediated-egress` | the literal `${secret:` appears in the caller's headers, body or request target |
 | `secret-not-declared` | 403 | `mediated-egress` | a placeholder names a reference that the connector does not declare in `secretRefs` |
-| `secret-not-bound` | 403 | `mediated-egress`, `llm-connector`, `webhook-verification` | the reference's `connectors` member does not list the connector, or, for webhook verification, its `verifiers` member does not list the route and its owner |
-| `secret-not-mount` | 403 | `mediated-egress`, `llm-connector`, `webhook-verification` | the reference is not under the secrets mount |
-| `secret-denied` | 403 | `mediated-egress`, `llm-connector`, `webhook-verification` | the principal may not read the reference; for webhook verification, the principal deploying the verb |
-| `secret-too-short` | 403 | `mediated-egress`, `llm-connector`, `webhook-verification` | a resolved value is shorter than the floor the server's scrub can protect, or, for webhook verification, a key shorter than 16 bytes |
-| `secret-unresolvable` | 503 | `mediated-egress`, `llm-connector` | a declared reference did not resolve |
+| `secret-not-bound` | 403 | `mediated-egress`, `llm-connector`, `webhook-connector`, `webhook-verification` | the reference's `connectors` member does not list the connector, or, for webhook verification, its `verifiers` member does not list the route and its owner |
+| `secret-not-mount` | 403 | `mediated-egress`, `llm-connector`, `webhook-connector`, `webhook-verification` | the reference is not under the secrets mount |
+| `secret-denied` | 403 | `mediated-egress`, `llm-connector`, `webhook-connector`, `webhook-verification` | the principal may not read the reference; for webhook verification, the principal deploying the verb |
+| `secret-too-short` | 403 | `mediated-egress`, `llm-connector`, `webhook-connector`, `webhook-verification` | a resolved value is shorter than the floor the server's scrub can protect, or, for webhook verification or webhook delivery, a key shorter than 16 bytes or, for delivery, one that does not decode |
+| `secret-unresolvable` | 503 | `mediated-egress`, `llm-connector`, `webhook-connector` | a declared reference did not resolve |
 | `secret-not-utf8` | 422 | `mediated-egress`, `llm-connector` | a resolved value is not UTF-8 text, so it cannot be placed into a header or a JSON string unchanged. It stays unusable until its owner rewrites it |
 
 # Model Completion (OPTIONAL, feature `llm-connector`) {#llm}
@@ -497,9 +516,9 @@ The codes a refusal of `complete` carries, with the HTTP status class of each, a
 
 | Code | Status | Meaning |
 |---|---|---|
-| `forbidden` | 403 | the verb does not hold the `llm` capability |
-| `forbidden-side-effect` | 403 | a `function` called `complete` |
-| `connector-kind-mismatch` | 422 | the connector's `kind` does not fit the call: a `complete` through a connector whose `kind` is not `llm`, or a mediated call through a connector whose `kind` is `llm` ({{mediated-egress}}) |
+| `forbidden` | 403 | the verb does not hold the capability of the interface it called, `llm` or `webhook` ({{webhook}}) |
+| `forbidden-side-effect` | 403 | a `function` called `complete` or `post` |
+| `connector-kind-mismatch` | 422 | the connector's `kind` does not fit the call: a `complete` through a connector whose `kind` is not `llm`, a `post` through one whose `kind` is not `webhook` ({{webhook}}), or a mediated call through a typed connector ({{mediated-egress}}) |
 | `llm-provider-unsupported` | 422 | the connector names a registered provider the server does not implement |
 | `llm-model-not-allowed` | 403 | the model is outside `models.allowed`, or none was named and the connector has no default |
 | `llm-request-too-large` | 413 | too many messages, or too many request bytes |
@@ -536,6 +555,130 @@ calls the server itself makes through connector objects, never a socket the verb
 `rest-act:plugin/llm` among its `interfaces`. Its reported `world` MAY be the one it would target
 without `llm`.
 
+# Webhook Delivery (OPTIONAL, feature `webhook-connector`) {#webhook}
+
+A server MAY let a verb send a signed webhook through a `webhook` capability interface the verb
+imports. As with {{llm}}, the verb never reaches the network. It names a governed connector object,
+and the server builds the request, signs it with the connector owner's key from the secrets mount
+({{secrets-mount}}), and sends it under the rules of the mediated outbound call
+({{mediated-egress}}). The interface has one operation:
+
+* `post(request) -> result<delivery, invocation-error>` sends one `POST` with JSON content to the
+  connector's destination. The request carries `connector` (the connector's object path), `body`
+  (a string holding the JSON text {{RFC8259}} to send) and an optional `id`. The delivery carries
+  `status`, the HTTP status code the destination answered with, and the `id` the server sent.
+
+The verb chooses only the content and, optionally, the message identifier. The method, the
+destination, the request target, the content type and every header field are fixed by this section
+and by the connector's owner. Every refusal is an `invocation-error` carrying a stable code
+({{webhook-discovery}}), never a trap.
+
+The capability is gated as `llm` is ({{llm}}): a server links it only for a component that imports
+it, a deployment MAY withhold it from a verb that declares it with the grant flag `webhook=deny`
+(the "Verb declaration (deployment profile)" section of {{RESTACT}}), and it is attenuated down a
+composition tree. A call from a verb that does not hold it is refused with `forbidden`.
+
+**Purity.** `post` is effectful. A `function` MUST NOT call it; a server refuses the call with `403`
+`forbidden-side-effect`, and MUST reject at deployment, with `400` `forbidden-side-effect`, a
+`function` whose component imports `webhook`, wherever the verb's own imports are known to it. A
+delivery that has been sent is an external effect outside the invocation's atomic write set (the
+"Consistency" section of {{RESTACT}}): a later trap rolls back the verb's object writes but not the
+delivery. A server sends each `post` at most once and never retries it. A refusal does not carry an
+identifier the server made, so a verb that may retry a `post` passes its own `id`, the same one on
+every attempt, and a receiver can then drop the duplicate.
+
+**The connector.** A connector used through `webhook` is a connector of {{mediated-egress}}, under
+every rule there for its own `$policy`, its owner-only `write` and `delete`, reach, TLS, redirects
+and bounds, with these members in addition (string values):
+
+* `kind` (required): `"webhook"`. A call naming a connector of another kind is refused
+  (`connector-kind-mismatch`).
+* `path` (required): the request target, which matches `path-absolute` of {{RFC3986}}, optionally
+  followed by `?` and a query, holds no space or control character, and is at most 2048 bytes.
+* `signing` (required): `"standard-webhooks"`, the only value of this version. The server signs as
+  the `standard-webhooks` scheme of {{RESTACT-HTTP-VERBS}} verifies.
+* `secretRefs` (required): exactly one reference, whose value is the signing key in the form that
+  scheme reads. A key that does not decode, or decodes to fewer than 16 bytes, is refused
+  (`secret-too-short`), and a server MUST NOT refuse a longer key for its length, so a key that
+  verifies under {{RESTACT-HTTP-VERBS}} signs on every server. The key is never placed in the
+  request, so the scrub floor of {{mediated-egress}} does not apply to it.
+
+A webhook connector MUST NOT carry `splice` or `pathPrefixes`: the connector's `path` and this
+section fix the whole request, so there is no owner-written template and nothing a caller could
+collide with. A connector that breaks a rule of this list is refused (`egress-connector-invalid`).
+
+**The request.** The server sends `POST` to the connector's `destination` at its `path`, with these
+header fields and no others, apart from `Host`, a `User-Agent` of the server's choosing, and the
+fields that framing the content needs:
+
+* `Content-Type: application/json`;
+* `webhook-id`: the request's `id` or, when it has none, an identifier of that form the server
+  makes with at least 128 bits from a cryptographically secure random source. An `id` is 1 to 64 characters,
+  each an ASCII letter, a digit, `_` or `-`; any other `id` is refused (`invalid-input`);
+* `webhook-timestamp`: the server's clock when it signs, as that scheme writes a timestamp;
+* `webhook-signature`: `v1,` and the signature over the `webhook-id`, `.`, the timestamp, `.`, and
+  the content, as that scheme computes it.
+
+The content is the UTF-8 encoding of the request's `body`, unchanged. The server MUST refuse a `body` that is
+not JSON text (`webhook-body-invalid`) or is larger than 64 KiB (`egress-bounds-exceeded`), before
+it resolves the key.
+
+**The answer.** The verb learns only the status. Every status, a `3xx`, `4xx` or `5xx` included, is
+a delivery and returns `status`, since the destination has received the request by then. A server
+never follows a `3xx`; unlike the mediated call, it does not report one as a refusal. The
+server reads the destination's response content only within the bounds of {{mediated-egress}} and
+returns none of it, or any response header field, to the verb, so the interface carries data out and
+brings back nothing an outside service chose beyond a status code.
+
+**Authorization.** The server evaluates the use-grant for the principal the calling frame runs as,
+as {{llm}} does: `read` in the connector's own `$policy`, and `read` on the secret reference, which
+MUST be mount-resident and MUST name the connector in its own `connectors` member
+({{mediated-egress}}). An anonymous principal and a path-scoped sub-token are refused. A verb that
+runs as its owner and imports `webhook` sends through its owner's connector for every principal its
+`execute` policy admits; that policy is then the effective policy for who may cause a delivery, and
+an owner SHOULD narrow it.
+
+**Bounds.** At most 8 calls of `post` per invocation tree, counted across the whole composition tree
+under its one shared bound (the "Composition" section of {{RESTACT}}), every attempt included
+(`webhook-calls-exceeded`). Each call is a mediated call for the wall-clock bound and the limit on
+mediated calls in flight ({{mediated-egress}}). A server MAY apply lower bounds that a connector's
+`limits` names; nothing raises them.
+
+**Execution locus.** As for `complete` ({{llm}}), a server MUST NOT resolve the signing key in a
+worker process that runs a verb's frame. It refuses `post` there with
+`typed-call-unavailable-under-isolation` before any policy read or network I/O.
+
+## Codes and discovery {#webhook-discovery}
+
+The codes a refusal of `post` carries, beyond those {{llm-discovery}} defines and uses alike
+(`forbidden`, `forbidden-side-effect`, `connector-kind-mismatch` and
+`typed-call-unavailable-under-isolation`), are:
+
+| Code | Status | Meaning |
+|---|---|---|
+| `webhook-body-invalid` | 422 | the `body` is not JSON text |
+| `webhook-calls-exceeded` | 429 | the invocation tree has used its calls |
+
+A refusal under a rule this section takes from {{mediated-egress}} (authorization, destination
+affinity, reach, or bounds) carries that rule's code from the table of {{egress-codes}}. A
+destination that could not be reached is `egress-upstream-error`.
+
+A server SHOULD audit every call as {{mediated-egress}} describes, adding the connector's kind, the
+`webhook-id` and the status. No audit record carries the content.
+
+**The interface.** The `webhook` interface of the WIT package `rest-act:plugin` has one function,
+`post(webhook-request) -> result<webhook-delivery, invocation-error>` (feature `webhook-connector`,
+gated). The "Guest Contract (WIT package `rest-act:plugin`)" section of {{RESTACT}} lists it with
+the package's other interfaces.
+
+**Discovery.** A server that implements the `webhook` interface and can place a mediated credential
+MUST advertise `webhook-connector`, independently of `mediated-egress` and `llm-connector`. A
+server that refuses `post` in worker processes still advertises it, since the interface links. A
+component that imports `webhook` on a server without the token is refused at upload (the "The guest
+contract (WIT)" section of {{RESTACT}}). A verb that holds the capability reports `networkAccess`
+`"outbound"` in its descriptor, as {{llm-discovery}} describes, and lists `rest-act:plugin/webhook`
+among its `interfaces`.
+
 # Security Considerations {#connectors-security}
 
 The requirements that keep a credential from leaking are in the sections that define each feature.
@@ -546,7 +689,11 @@ and the owner of a connector or a mount.
   connector whose use-grant its frame's principal holds, within the call cap of its invocation tree
   and the ceilings of the connector's budget, and the text it gets back is untrusted data ({{llm}},
   {{llm-budget}}). A verb that runs as its owner spends the owner's connector for every principal
-  its `execute` policy admits, so that policy is then the effective spend policy ({{llm}}).
+  its `execute` policy admits, so that policy is then the effective spend policy ({{llm}}). It
+  can send a webhook only as JSON content to a destination and path that a connector's owner fixed,
+  signed with a key it never sees, and learns only the status ({{webhook}}). The content is
+  whatever the verb chose, so a verb that may read data can send it to that destination: holding
+  `read` on a webhook connector is a grant to send data there.
 * A caller's headers, body and request target are data. A `${secret:` placeholder is honored only
   in the connector owner's `splice` templates, a reference is used only when it lists the connector
   back, and the server connects only to a destination that the operator's configuration
@@ -567,10 +714,13 @@ This document requests the following registrations in registries that {{RESTACT}
 new registry.
 
 * In the "REST:ACT Feature Tokens" registry: `secrets-management` ({{secrets-mount}}),
-  `mediated-egress` ({{mediated-egress}}) and `llm-connector` ({{llm}}).
-* In the "REST:ACT Error Codes" registry: the codes in the tables of {{egress-codes}} and
-  {{llm-discovery}}, except `forbidden` and `forbidden-side-effect`, which {{RESTACT}} registers.
-* In the "REST:ACT Capability Interfaces" registry: `rest-act:plugin/llm` ({{llm}}).
+  `mediated-egress` ({{mediated-egress}}), `llm-connector` ({{llm}}) and `webhook-connector`
+  ({{webhook}}).
+* In the "REST:ACT Error Codes" registry: the codes in the tables of {{egress-codes}},
+  {{llm-discovery}} and {{webhook-discovery}}, except `forbidden` and `forbidden-side-effect`,
+  which {{RESTACT}} registers.
+* In the "REST:ACT Capability Interfaces" registry: `rest-act:plugin/llm` ({{llm}}) and
+  `rest-act:plugin/webhook` ({{webhook}}).
 * A **"REST:ACT LLM Providers"** registry of the versioned wire-protocol identifiers an `llm`
   connector names in `provider` ({{llm}}), registration policy Specification Required {{RFC8126}};
   initial entry `anthropic-messages/v1`, in `registries/llm-providers.md`. A row pins the provider's
