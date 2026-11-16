@@ -157,7 +157,11 @@ reusing existing constructs:
   caller who triggered it. The triggering caller's identity is conveyed to the hook only as
   informational input, granting no authority; this prevents a hook that auto-fires on a third party's
   write from acting with that writer's identity (reading the writer's data or claims and exfiltrating
-  them). Firing is **best-effort**: a hook error or trap does not roll back or fail the mutation (the
+  them). Where the input names that caller, it MUST give the real subject of the principal the
+  write ran as, and never a pairwise subject (the "Caller Identity" section of {{RESTACT}}),
+  whatever the hook reads from the `identity` interface ({{events-security}}). A server MAY leave
+  the identity out of the input, so a hook MUST NOT take its absence to mean an anonymous writer.
+  Firing is **best-effort**: a hook error or trap does not roll back or fail the mutation (the
   mutation is the client's authoritative intent). A hook paused by an operator's ownership recovery
   is not invoked (the "Operator ownership recovery (OPTIONAL, feature `admin-reown`)" section of {{RESTACT-DELEGATION}}). Nor is a hook whose registrant may not read the object: before
   it invokes a hook, on every mutation that fires one, a server MUST evaluate whether the hook's
@@ -274,7 +278,10 @@ the lifecycle event on every committed object mutation — a data-plane `PUT`/`D
 object capability (`set`/`set-at`, `set-subject`/`set-subject-at`, `remove`/`remove-at`, and delete where a deployment profile
 exposes one) alike, closing the base rule's data-plane-only scope for such a server. Its auto-published payload MUST be a JSON
 object carrying at least an `object` member (the mutated object's path — the target this feature
-turns on); a `subject` member (the triggering principal) MAY also be present. The event name is
+turns on); a `subject` member (the triggering principal) MAY also be present. Where it is, its
+value MUST be the real subject of the principal the write ran as, the same for every recipient, a
+verb that the event is delivered to included ({{verb-subscriptions}}); it is never a pairwise
+subject (the "Caller Identity" section of {{RESTACT}}; {{events-security}}). The event name is
 carried on the transport as usual ({{event-sse}}), never inside this payload as a separate
 requirement. The payload MAY carry an `actor` member, and MUST carry one for a mutation made under
 delegation (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}}) on a server advertising `delegated-tokens` and
@@ -748,6 +755,28 @@ any member the request does not define ({{registrations}}), and no request sets 
   the target verb's execution identity would let any principal route a topic into a runs-as-owner
   verb whose owner can read it. A lifecycle hook is the same kind of channel, which is why it is
   read-gated against its registrant ({{events}}).
+* **Who changed an object.** A lifecycle hook's input and a lifecycle event can name the principal
+  a write ran as, and an event names its actor under delegation. These are real identifiers, as
+  the provenance facet (the "The provenance facet (OPTIONAL, feature `object-provenance`)" section of {{RESTACT-DELEGATION}})
+  holds them, and each is released on the authority of a principal that may read the object: a
+  client's own, or the registrant's of a hook or a subscription. The pairwise subject of
+  the "Caller Identity" section of {{RESTACT}} is not used for them. It keeps a verb's author
+  from learning who the verb's callers are. Whoever changes an object is not a caller of the hook
+  or of the verb an event reaches, and the store names principals by real subject throughout, as
+  in the policy that admitted the write. If a server named the writer by a pairwise subject to
+  some recipients, an owner who also learned the real one, from the facet or as a client of the
+  same event, would hold two names for one act and could pick the writer out among the callers of
+  its own verbs. So a hook or an event names the writer by real subject or not at all. Three
+  things follow. The code that receives the subject needs no capability, so a verb's `interfaces`
+  do not show that it learns who writes an object. A registrant who subscribes another owner's
+  verb gives that verb whatever the events carry, the writer's subject included; if the registrant
+  is the writer, the verb reads the registrant's pairwise subject in the same frame and can pair
+  the two. And a hook that runs for a delegated write reads the write's actor in pairwise form from
+  `actor()` (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of
+  {{RESTACT-DELEGATION}}) while the event names the same actor by its real identifier, so the
+  hook's owner can pair those. An operator who does not want a reader to learn who changes an
+  object leaves the identity out of hook input and the `subject` member out of payloads, and does
+  not offer the provenance facet; the `actor` of a delegated write stays in the event.
 * **Late delivery after a revocation.** Retained events outlive the authorization they were
   published under, so replay discloses the history of a topic, not only its current state, and so
   does any delivery made after the step that accepted the event: an arrival from another node, a
