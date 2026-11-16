@@ -771,10 +771,10 @@ any member the request does not define ({{registrations}}), and no request sets 
   do not show that it learns who writes an object. A registrant who subscribes another owner's
   verb gives that verb whatever the events carry, the writer's subject included; if the registrant
   is the writer, the verb reads the registrant's pairwise subject in the same frame and can pair
-  the two. And a hook that runs for a delegated write reads the write's actor in pairwise form from
-  `actor()` (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of
-  {{RESTACT-DELEGATION}}) while the event names the same actor by its real identifier, so the
-  hook's owner can pair those. An operator who does not want a reader to learn who changes an
+  the two. And `actor()` does not name the actor of a delegated write to a hook unless the server
+  discloses the real identity (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)"
+  section of {{RESTACT-DELEGATION}}); the hook's owner learns who it is as any reader of the object
+  does, from the event or the provenance facet. An operator who does not want a reader to learn who changes an
   object leaves the identity out of hook input and the `subject` member out of payloads, and does
   not offer the provenance facet; the `actor` of a delegated write stays in the event.
 * **Late delivery after a revocation.** Retained events outlive the authorization they were

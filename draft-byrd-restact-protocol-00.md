@@ -1280,9 +1280,9 @@ A server that does not disclose the real identity:
 * returns from `subject()` the caller's pairwise subject, and `pairwise` from `subject-kind()`;
 * returns none from `claim()`, except for a claim whose name the operator has listed as one that
   does not identify the caller (a tenant identifier, say). The list never holds `sub`; and
-* gives in the same pairwise form every other identifier of a principal that this interface
-  returns: the frame originator (below), and a value an extension exposes at E9
-  ({{extensions}}).
+* gives the frame originator (below) in the same pairwise form, and gives a value an extension
+  exposes at E9 ({{extensions}}) either in that form or in one that identifies no one, as the
+  extension sets.
 
 A server that discloses it returns the real subject, `real`, and the caller's claims, apart from
 any that another rule withholds ({{authentication}}).
@@ -2364,8 +2364,8 @@ token of each. The package comprises:
   (feature `caller-groups`), `invoker` (feature `identity-invoker`, which needs a grant at deploy,
   {{caller-identity}}) and `actor` (feature `identity-actor`, the "Delegated tokens (OPTIONAL,
   feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}}). Ungated apart from `invoker`;
-  grants no authority. Every subject it returns is pairwise unless the server advertises
-  `identity-real` ({{caller-identity}}).
+  grants no authority. Unless the server advertises `identity-real`, every subject it returns is
+  pairwise ({{caller-identity}}) and `actor` returns a string that identifies no actor.
 * `compose` — `invoke(verb, input) -> result<payload, invocation-error>` (feature `composition`,
   gated; deny-by-default per the declared call graph and {{composition}}).
 * `object` — the object-data capability (feature `object-data-access`, gated). The "Object Data
