@@ -173,6 +173,11 @@ authority*. Capabilities are **layered interfaces** an implementation grants per
   **specified and implemented** as the `identity` interface **[ADR-0027]**. *Ambient* like `log`, not gated: it grants no authority the verb does
   not already hold (it executes *as* this caller) and cannot leave the egress-free sandbox, so it is
   linked with no grant or attenuation. Lets a verb audit, key per-user data, or personalize.
+  Granting no authority is not disclosing nothing: by default the draft gives a verb a **pairwise
+  subject** (opaque, stable, different for each verb owner) and no claims, and the real identity
+  only where the operator has configured the server to disclose it (`identity-real`);
+  `subject-kind` tells a verb which it has. The reference host does not yet do this
+  ([#150](https://github.com/stackumi/restact/issues/150)).
 - **world** — the object-graph API for environment-grade use: read/write `this`'s data, read up
   the parent chain, list children, and `invoke` sibling/child/parent verbs. The first slice of this
   tier is **specified and implemented** as the gated `object` interface **[ADR-0023]** — a verb

@@ -42,6 +42,8 @@ normative:
     target: https://json-schema.org/draft/2020-12/json-schema-validation
 informative:
   RFC8126:
+  RFC2104:
+  RFC4648:
   RFC7519:
   RFC8693:
   OIDC:
@@ -310,7 +312,7 @@ Optional features, each implemented and advertised independently, include: the o
 (stored representations and their CRUD); verb **code management** and which non-`application/wasm`
 source languages are accepted; **composition**; **asynchronous operations**; **conditional
 requests** on the data plane and a **consistency level** above `eventual` ({{consistency-txn}}); the read-only **caller identity**
-({{caller-identity}}); and collection **pagination/filtering/field masks**. The features that the
+({{caller-identity}}), pairwise unless the operator discloses the real one; and collection **pagination/filtering/field masks**. The features that the
 extension documents define are optional in the same way ({{extensions}}).
 
 A client MUST NOT assume an unadvertised feature is present. A verb MAY declare, in its verb
@@ -1237,23 +1239,109 @@ A server MAY expose a read-only view of the **runs-as-caller** principal ({{exec
 verb, through an `identity` capability interface the verb imports (OPTIONAL feature, token
 `caller-identity`):
 
-* `subject() -> option<string>` — the authenticated subject, or none when the caller is anonymous.
+* `subject() -> option<string>` — an identifier for the authenticated caller, or none when the
+  caller is anonymous. It is the caller's **pairwise subject** unless the server discloses the real
+  one (both below).
+* `subject-kind() -> real | pairwise` — which of the two the server gives verbs (a WIT `enum` of
+  those two cases). It depends on the server's setting, never on the caller, so it answers the
+  same for an anonymous caller.
+  Available where the server advertises the feature token `identity-subject-kind`, which a server
+  that advertises `caller-identity` MUST also advertise.
 * `is-anonymous() -> bool` — true when there is no authenticated subject.
-* `roles() -> list<string>` and `scopes() -> list<string>` — the caller's roles and scopes (the same
-  sets the authorization subject matchers consult, {{authz}}); empty when none.
-* `groups() -> list<string>` — the caller's group memberships (the set the `group:` authorization
-  subject matcher consults, {{authz}}); empty when none. OPTIONAL: available only where the server
-  advertises the feature token `caller-groups`, so a client can probe before depending on it.
-* `claim(name) -> option<string>` — a single scalar token claim by name, or none if absent.
+* `roles() -> list<string>` and `scopes() -> list<string>` — the caller's roles and scopes (from
+  the sets the authorization subject matchers consult, {{authz}}); empty when none.
+* `groups() -> list<string>` — the caller's group memberships (from the set the `group:`
+  authorization subject matcher consults, {{authz}}); empty when none. OPTIONAL: available only
+  where the server advertises the feature token `caller-groups`, so a client can probe before
+  depending on it.
+* `claim(name) -> option<string>` — a single scalar token claim by name, or none if absent or
+  withheld (below).
 
 Unlike composition and object-data access, this capability is **ambient**: it conveys no authority
 beyond what the caller already holds (the verb executes *as* this caller), so a server SHOULD link it
-without a separate grant or attenuation, and the value flows unchanged to composed sub-invocations.
-A server MAY additionally expose, through this interface, the **frame originator** of an
-authority-switched invocation ({{exec-identity}}), as an OPTIONAL feature (token
+without a separate grant or attenuation. The principal flows unchanged to composed sub-invocations;
+what each frame reads of it is set below.
+
+**The real identity is not disclosed by default.** Conveying no authority is not conveying nothing:
+a subject, and a claim such as an email address or a name, is commonly personal data, and a verb's
+author is not a party the caller chose to give it to. A server MUST NOT give a verb, through this
+interface, the real subject, or a claim other than those the operator lists (below), unless its operator has configured
+it to **disclose the real identity** to verbs, as a deployment in which every verb author is trusted with every caller's identity may. That
+setting is the server's as a whole. A server so configured MUST advertise the feature token
+`identity-real`, and a server that is not MUST NOT, so a client can learn it from discovery ({{discovery}})
+before it invokes anything, and a verb that cannot work without the real identity can require the
+feature ({{conformance}}) and be refused at deployment instead of misbehaving. A server that
+advertises `caller-identity` without `identity-subject-kind` follows an earlier form of this section
+and gives verbs the real identity, so a client that reads discovery to learn what verbs are given
+checks for `identity-subject-kind` as well.
+
+A server that does not disclose the real identity:
+
+* returns from `subject()` the caller's pairwise subject, and `pairwise` from `subject-kind()`;
+* returns none from `claim()`, except for a claim whose name the operator has listed as one that
+  does not identify the caller (a tenant identifier, say). The list never holds `sub`; and
+* gives in the same pairwise form every other identifier of a principal that this interface
+  returns: the frame originator (below), and a value an extension exposes at E9
+  ({{extensions}}).
+
+A server that discloses it returns the real subject, `real`, and the caller's claims, apart from
+any that another rule withholds ({{authentication}}).
+
+**The pairwise subject** is an opaque identifier that stands for one subject towards one verb
+owner. A server computes it from three inputs: the real subject of the frame's runs-as-caller
+principal, the owner of the verb that runs in the frame ({{ownership}}; the anonymous identity,
+where it is the owner, is one more value, distinct from every subject), and a secret key that only
+the server holds. The computation MUST be a keyed pseudorandom function, such as HMAC-SHA-256
+{{RFC2104}}, over an encoding of the first two inputs that cannot be read as any other pair, and its
+result MUST keep at least 128 bits of the function's output. An unkeyed hash is not enough: a
+subject is often guessable, so anyone could confirm a guess or recover an email address from a
+list, and a value that did not depend on the owner would let two owners recognize the same caller.
+A server SHOULD compute HMAC-SHA-256 under the key over these octets in order: one octet, `0x00`
+if the owner is the anonymous identity and `0x01` otherwise; the length in octets of the owner's
+subject, as four octets, most significant first; the owner's subject in UTF-8 (for the anonymous identity the length is zero and no octets follow
+it); and the caller's
+subject in UTF-8. It SHOULD give the 32-octet result in base64url without padding ({{RFC4648}},
+Section 5), which is 43 characters. A deployment that moves between two servers that both do so,
+and takes the key with it, keeps its identifiers. The identifier:
+
+* is the same on every request, on every node of the deployment and across restarts, so a verb can
+  key per-caller data on it. The server MUST NOT reveal the key to a verb or a client, and MUST
+  NOT replace it except by an operator's act, as after a compromise: replacing it changes every
+  identifier;
+* differs between two verb owners, and is the same for every verb of one owner, so an owner's verbs
+  can share per-caller data;
+* consists only of the characters `A`-`Z`, `a`-`z`, `0`-`9`, `-` and `_`, at most 64 of them, so a
+  verb can use it as the name of an object ({{grammar}}); and
+* is not a subject in the sense of {{authz}}. `$owner` never holds it, and a matcher compares
+  what a policy or a `prop:` property names with real subjects only, so naming a pairwise subject
+  there never admits the caller it stands for.
+
+Each frame is given the identifier for its own verb's owner, so two verbs of different owners in
+one composition tree ({{composition}}) read different identifiers for the same caller. In a frame
+that runs as the verb's owner or as a registrant ({{exec-identity}}) the computation is the same,
+over that principal's subject. A verb's owner changes only by an operator act defined at E1
+({{ownership}}); the identifiers its frames read change with it, and data the verb keyed by the old
+ones no longer matches.
+
+A verb therefore treats `subject()` as a key and nothing more, unless `subject-kind()` is `real`.
+A verb that compares it with a name it holds from elsewhere (an owner check, a block list of
+account names) gets no match from a pairwise subject, and has to read `subject-kind()` to tell that
+from a caller who is someone else. A check of who may reach a resource is better left to the
+resource's policy, which the server evaluates on the real subject whatever the verb is given.
+
+**Roles, scopes and groups** are not withheld with the subject: a verb reads them to decide what it
+does for the caller, and they name what the caller may do, not who the caller is. A server MAY
+nonetheless withhold any of them from verbs, by name, so a verb MUST NOT take the absence of a name
+from these lists as proof that the caller lacks it. {{security}} gives the reasons an operator
+would.
+
+**The frame originator.** A server MAY additionally expose, through this interface, the **frame
+originator** of an authority-switched invocation ({{exec-identity}}), as an OPTIONAL feature (token
 `identity-invoker`). This exposure is NOT ambient: a server that offers it MUST require a grant at
 deploy time on the reading verb, MUST advertise that grant in the verb's descriptor so callers can
-inspect it before invoking, and MUST return none where it has not been granted.
+inspect it before invoking, and MUST return none where it has not been granted. The grant decides
+whether the verb learns of the originator at all, not in which form: the value is the originator's
+pairwise subject for the reading verb's owner unless the server discloses the real identity.
 
 Apart from the explicitly granted frame originator and an identity value that an advertised
 extension exposes at E9 ({{extensions}}), such as the delegation actor of {{RESTACT-DELEGATION}}, a
@@ -2013,6 +2101,32 @@ part of the trusted computing base and adopt defense in depth.
   server bounds only the actors of tokens it issued itself under an extension, and serves any other
   token that names an actor as a bearer of its subject's full authority. A deployment SHOULD accept
   such tokens only when it intends them as bearers of their subject.
+* **Caller identity and personal data.** By default a verb is given a pairwise subject and no
+  claims ({{caller-identity}}), so the `identity` interface does not tell a verb's author who its
+  callers are. The default has limits, and it covers only what that interface returns.
+  It is not anonymity: the identifier is stable, so an owner recognizes a returning caller and can
+  build a record of what that caller does. It is scoped to the verb's owner, not its author: a
+  principal the verb's policy admits for `write` can replace the code and read the same
+  identifiers. Two owners cannot compute each other's identifiers, but a verb that calls another
+  owner's verb can pass it its own identifier, and two owners can match anything else both see:
+  input the caller supplies, the time of a call, and the caller's roles, scopes, groups and
+  operator-listed claims, which together can single a caller out and whose names can be sensitive
+  in themselves. An operator for whom that matters SHOULD withhold such names from verbs and list
+  no claim that narrows the caller down. Withholding a name does not hide it from a verb that can
+  call a verb or read an object whose policy names it, and such a verb can confirm a guessed
+  subject the same way. A verb that holds the object capability also acts as the caller in the
+  store, and the store records the real subject: an object the verb creates has the caller as its
+  `$owner`, which anyone who may read the object sees, and an extension may show a reader who last
+  wrote an object, or name that principal to a hook or in an event. Such a verb can read whatever
+  personal data the caller may read. The composition and object capabilities are thus each a way
+  to learn who the caller is; both are gated, and both show in the verb's `interfaces`
+  ({{discovery}}), which is where a caller or an operator who cares looks. Anyone who obtains the
+  server's key can confirm a guessed subject against every identifier derived with it. A server
+  that loses or replaces the key, or whose operator changes whether it discloses the real
+  identity, changes what every verb reads from then on, and data that verbs keyed by the earlier
+  identifiers no longer matches any caller. An operator SHOULD decide the setting before verbs
+  store such data, and SHOULD enable disclosure only where every principal who may deploy a verb
+  is trusted with the identity of every caller.
 * **Cross-principal interaction.** When a verb runs in response to another principal's action, the
   platform MUST NOT expose that principal's credentials or private data to the verb beyond what its
   policy and the verb's declared capabilities permit.
@@ -2234,11 +2348,13 @@ token of each. The package comprises:
 * `types` — shared types (`payload = list<u8>`, the structured `invocation-error`, `log-level`).
 * `host` — the ambient minimal interface: `log(level, message)`. Always granted.
 * `identity` — the ambient read-only caller view (feature `caller-identity`):
-  `subject`/`is-anonymous`/`roles`/`scopes`/`claim`, plus the separately-advertised `groups`
+  `subject`/`is-anonymous`/`roles`/`scopes`/`claim`, plus the separately-advertised `subject-kind`
+  (feature `identity-subject-kind`, advertised wherever `caller-identity` is), `groups`
   (feature `caller-groups`), `invoker` (feature `identity-invoker`, which needs a grant at deploy,
   {{caller-identity}}) and `actor` (feature `identity-actor`, the "Delegated tokens (OPTIONAL,
   feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}}). Ungated apart from `invoker`;
-  grants no authority.
+  grants no authority. Every subject it returns is pairwise unless the server advertises
+  `identity-real` ({{caller-identity}}).
 * `compose` — `invoke(verb, input) -> result<payload, invocation-error>` (feature `composition`,
   gated; deny-by-default per the declared call graph and {{composition}}).
 * `object` — the object-data capability (feature `object-data-access`, gated). The "Object Data

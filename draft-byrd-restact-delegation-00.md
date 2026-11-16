@@ -216,6 +216,10 @@ slots of a secrets mount that the act left with their old owner. Each resource m
 act as a whole need not. Because it selects only what `from` still owns, repeating an act completes
 a partial one.
 
+**Pairwise subjects.** A verb's frames read pairwise subjects computed for its owner (the "Caller
+Identity" section of {{RESTACT}}). Reassigning the verb changes them, and data the verb keyed by the
+earlier ones no longer matches any caller.
+
 # Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`) {#path-scoped-tokens}
 
 Every bearer credential defined so far carries its principal's COMPLETE authority. A server MAY
@@ -573,7 +577,11 @@ principal actor, or the server-assigned `client:` identifier for a client actor
 authority-switched frames and hooks included, and in every frame of code installed under a delegation, whoever triggered it,
 and none otherwise. It discloses the actor's identifier only — never the delegating subject, nor any
 role, scope, group, or claim — and it reaches another owner's authority-switched frames and hooks
-when delegated work reaches them.
+when delegated work reaches them. On a server that does not disclose the real identity (the
+"Caller Identity" section of {{RESTACT}}), the value is instead the pairwise form of that
+identifier for the reading verb's owner, computed as a pairwise subject is. That holds for a client
+actor as for a principal actor: a `client:` identifier belongs to one user's grant, so one that
+every owner's verbs read alike would let those owners recognize the user.
 
 **Error code.** This document defines one `restact_code` value, in the form of the error table of
 the "Errors" section of {{RESTACT}}, and registers it ({{delegation-iana}}). A server uses it only
