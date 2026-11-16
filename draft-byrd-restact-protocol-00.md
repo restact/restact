@@ -1327,7 +1327,13 @@ A verb therefore treats `subject()` as a key and nothing more, unless `subject-k
 A verb that compares it with a name it holds from elsewhere (an owner check, a block list of
 account names) gets no match from a pairwise subject, and has to read `subject-kind()` to tell that
 from a caller who is someone else. A check of who may reach a resource is better left to the
-resource's policy, which the server evaluates on the real subject whatever the verb is given.
+resource's policy, which the server evaluates on the real subject whatever the verb is given. A
+verb that has to name its caller for such a policy, in a property that a `prop:` matcher reads
+({{authz}}), does not write `subject()` there. It has the server write the real subject, with the
+`set-subject` function of the object capability (informative: the "Object Data Access" section of
+{{RESTACT-OBJECTS}}). A server that advertises `prop-matchers` and gives verbs both pairwise
+subjects and that capability MUST offer the function, and so advertises `object-set-subject`:
+without it such a verb has no way to name its caller, and no error tells it so.
 
 **Roles, scopes and groups** are not withheld with the subject: a verb reads them to decide what it
 does for the caller, and they name what the caller may do, not who the caller is. A server MAY
@@ -2116,12 +2122,16 @@ part of the trusted computing base and adopt defense in depth.
   call a verb or read an object whose policy names it, and such a verb can confirm a guessed
   subject the same way. A verb that holds the object capability also acts as the caller in the
   store, and the store records the real subject: an object the verb creates has the caller as its
-  `$owner`, which anyone who may read the object sees, and an extension may show a reader who last
+  `$owner`, which anyone who may read the object sees, a property the verb has the server fill with
+  the caller's subject holds it for every reader of the property, the verb included, and an extension may show a reader who last
   wrote an object, or name that principal to a hook or in an event. Such a verb can read whatever
   personal data the caller may read. The composition and object capabilities are thus each a way
   to learn who the caller is; both are gated, and both show in the verb's `interfaces`
-  ({{discovery}}), which is where a caller or an operator who cares looks. Anyone who obtains the
-  server's key can confirm a guessed subject against every identifier derived with it. A server
+  ({{discovery}}), which is where a caller or an operator who cares looks. A pairwise subject that a verb stores where a matcher reads it is a string like any other: it
+  does not admit the caller it stands for, and it does admit a principal whose real subject is
+  that string, such as one who read the identifier and could choose it as an account name. A verb
+  names its caller for a matcher only through the object capability's `set-subject`. Anyone who
+  obtains the server's key can confirm a guessed subject against every identifier derived with it. A server
   that loses or replaces the key, or whose operator changes whether it discloses the real
   identity, changes what every verb reads from then on, and data that verbs keyed by the earlier
   identifiers no longer matches any caller. An operator SHOULD decide the setting before verbs
