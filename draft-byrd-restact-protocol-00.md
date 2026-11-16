@@ -1302,7 +1302,8 @@ subject, as four octets, most significant first; the owner's subject in UTF-8 (f
 it); and the caller's
 subject in UTF-8. It SHOULD give the 32-octet result in base64url without padding ({{RFC4648}},
 Section 5), which is 43 characters. A deployment that moves between two servers that both do so,
-and takes the key with it, keeps its identifiers. The identifier:
+and takes the key with it, keeps its identifiers; {{appendix-pairwise}} gives values to test this
+computation against. The identifier:
 
 * is the same on every request, on every node of the deployment and across restarts, so a verb can
   key per-caller data on it. The server MUST NOT reveal the key to a verb or a client, and MUST
@@ -2394,6 +2395,44 @@ from bare `plugin`/`plugin-compose`, and the `event` capability extends only the
 capabilities are added as new interfaces and new worlds in the SAME package WITHOUT changing an
 existing interface ({{wit-contract}}); a server links the superset of worlds it supports and advertises
 the corresponding feature tokens.
+
+# Pairwise Subject Test Values {#appendix-pairwise}
+
+This appendix is informative. Its values follow the computation that {{caller-identity}}
+recommends, and they apply only to a server that follows it: a server that derives its pairwise
+subjects in another way that section permits gives other values. The key is the 32 octets `00` to
+`1f`. Each `input` is the octets given to HMAC-SHA-256, in hexadecimal, and each `result` is the
+pairwise subject. Where the verb's owner is the anonymous identity there is no owner subject, and
+the case says so in place of one.
+
+~~~
+key     000102030405060708090a0b0c0d0e0f
+        101112131415161718191a1b1c1d1e1f
+
+owner   "alice"
+caller  "bob"
+input   0100000005616c696365626f62
+result  mN5gVFaiHAz05FHnLW0oCRxgV1d1tFrTibRU-qTTVSo
+
+owner   none (the anonymous identity)
+caller  "bob"
+input   0000000000626f62
+result  wDoOvxNbfo7EtGppVy8m3acZp33uwI7AowxkEgcEwAI
+
+owner   "alic"
+caller  "ebob"
+input   0100000004616c696365626f62
+result  pTiGXPodnrjVEPH8hzB_7DNWIMS58_L9CGCR4vl0bDY
+
+owner   U+00E9 (one character, two octets in UTF-8)
+caller  "bob"
+input   0100000002c3a9626f62
+result  stg_dLgmRKdFb9ALJOAynB8y5YKlpLChAfmCPXXvTV8
+~~~
+
+The first and third cases join to the same text, `alicebob`; the length of the owner's subject
+keeps their inputs, and so their results, apart. The fourth has an owner subject whose length in
+octets differs from its length in characters.
 
 # Implementation Status and Experience
 
