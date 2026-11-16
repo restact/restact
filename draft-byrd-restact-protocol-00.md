@@ -309,7 +309,7 @@ In summary, and not exhaustively, the mandatory core of a server is:
 * TLS on its transport, except over a loopback interface ({{security}}).
 
 Optional features, each implemented and advertised independently, include: the object **data** plane
-(stored representations and their CRUD); verb **code management** and which non-`application/wasm`
+(stored representations and their CRUD, {{object-noun}}; token `data-plane`); verb **code management** and which non-`application/wasm`
 source languages are accepted; **composition**; **asynchronous operations**; **conditional
 requests** on the data plane and a **consistency level** above `eventual` ({{consistency-txn}}); the read-only **caller identity**
 ({{caller-identity}}), pairwise unless the operator discloses the real one; and collection **pagination/filtering/field masks**. The features that the
@@ -1786,7 +1786,8 @@ is opaque to the client (a server-defined cursor); a client MUST treat it as suc
 construct or mutate one, and a server MAY expire a token (a stale token yields `400 invalid-input`).
 For partial reads and writes, servers SHOULD support field masks {{AIP161}}: a `readMask` query
 parameter selecting fields on `GET`, and an `updateMask` on `PATCH` (with `*` meaning full
-replacement).
+replacement). The object listing (the "Object collection listing" section of {{RESTACT-OBJECTS}}) is the
+exception: it spells its field mask `read_mask`.
 
 # Asynchronous Operations {#operations}
 
