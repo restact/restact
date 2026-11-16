@@ -140,7 +140,7 @@ behavior of this document from a server that does not advertise its token.
 | `jsonapi` | {{optional-json-api-representation}} |
 | `verb-history` | {{verb-history}} |
 | `verb-conditional-requests` | {{verb-conditional}} |
-| `object-data-access`, `object-cas`, `verb-object-query`, `object-self-path`, `object-remove`, `object-binary`, `object-binary-write` | {{object-data}} |
+| `object-data-access`, `object-cas`, `verb-object-query`, `object-self-path`, `object-remove`, `object-set-subject`, `object-binary`, `object-binary-write` | {{object-data}} |
 | `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch` | {{active-properties}} |
 | `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
 | `binary-values` | {{binary-values}} |
@@ -530,6 +530,24 @@ bound to, through a gated `object` capability interface the verb imports:
   `expected` is evaluated as for any caller; that discloses only whether an object exists there,
   which a principal who may write it is not kept from learning
   (the "Refusing a caller who may not read" section of {{RESTACT}}).
+* `set-subject(name) -> result<_, error>` and `set-subject-at(path, name) -> result<_, error>`
+  write, as the value of a property of the bound object or of the object at `path`, the subject of
+  the frame's **runs-as-caller** principal (OPTIONAL feature, token `object-set-subject`). The
+  value is the real subject, the string that the `owner`, `sub:` and `prop:` matchers compare (the
+  "Authorization policy" section of {{RESTACT}}), whatever form the `identity` interface gives the
+  verb (the "Caller Identity" section of {{RESTACT}}). A verb uses it to name its caller in a
+  property that a `prop:<name>` matcher reads, which a pairwise subject cannot do. In a frame that
+  runs as the verb's owner or as a registrant (the "Execution identity" section of {{RESTACT}}),
+  the principal is that owner or registrant, not whoever invoked the verb, and no function writes
+  the real subject of the frame originator. Each call is authorized, refused and committed exactly
+  as a `set` or a `set-at` of the same property with a string would be, whoever the principal is,
+  and a `function` verb that calls either gets `forbidden-side-effect`. Only a call that would
+  otherwise succeed depends on the subject: for the anonymous principal, which has none, it fails
+  with `forbidden` and writes nothing. The
+  functions return nothing of the subject, but the property then holds it, and whoever may read the
+  property reads it, the verb's own later `get` included: the functions add a convenient way to
+  learn the caller's real subject to the ways this capability already gives (the "Security
+  Considerations" section of {{RESTACT}}), and no protection against a verb that wants it.
 * `remove(name) -> result<_, error>` removes a property of the bound object (OPTIONAL feature, token
   `object-remove`). Afterwards the property reads as one that was never set: absent, or, for an
   `inherit` property, the inherited value or the declared `default` ({{data-properties}}). It is
@@ -657,7 +675,7 @@ refuses any import it does not support.
 # Refusing a caller who may not read {#objects-non-reader}
 
 The non-reader rule (the "Refusing a caller who may not read" section of {{RESTACT}}) covers the
-requests this document defines: the `object` capability's `set`, `set-at`, `set-at-if`, `remove` and
+requests this document defines: the `object` capability's `set`, `set-at`, `set-at-if`, `set-subject`, `set-subject-at`, `remove` and
 `remove-at` ({{object-data}}); a `PUT` with `null` members ({{data-properties}}); a refusal by a
 declared member's `acl` ({{data-properties}}); and, under a coupled object-binding mode
 ({{object-binding}}), defining, replacing or removing a verb bound to the object, a coupled
