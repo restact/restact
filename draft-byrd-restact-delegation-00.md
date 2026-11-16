@@ -578,10 +578,14 @@ authority-switched frames and hooks included, and in every frame of code install
 and none otherwise. It discloses the actor's identifier only — never the delegating subject, nor any
 role, scope, group, or claim — and it reaches another owner's authority-switched frames and hooks
 when delegated work reaches them. On a server that does not disclose the real identity (the
-"Caller Identity" section of {{RESTACT}}), the value is instead the pairwise form of that
-identifier for the reading verb's owner, computed as a pairwise subject is. That holds for a client
-actor as for a principal actor: a `client:` identifier belongs to one user's grant, so one that
-every owner's verbs read alike would let those owners recognize the user.
+"Caller Identity" section of {{RESTACT}}), the value identifies no actor. It is the string
+`delegated`, for every actor and in every frame, so a verb learns that a delegation bounds the
+frame and nothing more. Whether `actor()` returns a value is the same on every server, so a verb
+that decides by that alone behaves alike on each. A verb that compares the value with an
+identifier it holds, or keys data by it, reads `subject-kind()` first: where that answers
+`pairwise` the value is this string and names no one, so a list of actors to refuse matches
+nothing and every actor shares one key. Through `actor()` such a server gives no pairwise form of
+an actor's identifier, for a client actor or a principal actor ({{delegation-security}}).
 
 **Error code.** This document defines one `restact_code` value, in the form of the error table of
 the "Errors" section of {{RESTACT}}, and registers it ({{delegation-iana}}). A server uses it only
@@ -650,6 +654,26 @@ exactly as a `GET` of the object would; it is never part of the object's represe
   the hooks on what it moves ({{admin-reown}}), so a reassignment by the operator does not push
   authority as an owner's reassignment would (the "Pushed authority (ownership reassignment)" bullet
   of the "Security Considerations" section of {{RESTACT}}).
+* **The actor's identifier.** Delegation keeps the actor visible. Its identifier appears in the
+  event for what it writes, where {{RESTACT-EVENTS}} requires or the server includes the member,
+  in the provenance facet ({{provenance-facet}}), in the `boundVia` of a verb its write stamps
+  ({{delegated-tokens}}), and in the grant its subject reads. A pairwise form of it, like the
+  pairwise subject of the "Caller Identity" section of {{RESTACT}}, would therefore not stay
+  apart from the real one. An owner whose lifecycle hook ran for a delegated write and who read
+  the same write's event, or who read the `boundVia` of a stamped verb of its own, would hold both
+  forms. A client actor's identifier belongs to one user's grant. Where the event or the facet
+  names that user beside it, the owner would then know the user behind every later delegated call
+  that carried the same pairwise actor, and with it the user's own pairwise subject, which is what
+  that subject exists to prevent. A server that does not disclose the real identity therefore
+  gives a verb only the fact that a delegation bounds the frame ({{delegated-tokens}}). Three
+  limits remain. That fact narrows who a caller is: an owner who sees few delegated calls, and
+  reads events that name the user and actor of delegated writes, can match them by number or by
+  time, and an operator who minds does not offer `identity-actor`. An actor is told the subject it
+  acts for when it exchanges the grant, so an actor that owns a verb and invokes it with the
+  delegated token reads that subject's pairwise form for itself and holds both; a user is not
+  pseudonymous to an actor it delegates to. And the identifiers on the data plane stay: whoever
+  may read what an actor wrote learns the actor wherever the event or the facet names it, and two
+  owners who both read a `client:` identifier can tell that one user's agent wrote to both.
 
 The security considerations of {{RESTACT}} apply.
 
