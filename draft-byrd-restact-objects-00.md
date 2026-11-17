@@ -132,7 +132,8 @@ covers, such as a lifecycle hook outside the data-plane CRUD subset, binds every
 the mechanism (the "Extension specifications" section of {{RESTACT}}). A client does not assume any
 behavior of this document from a server that does not advertise its token. A requirement this
 document places on a client, or on the author of a verb, binds every client or verb author that
-uses the feature or mechanism the requirement concerns.
+uses the feature or mechanism the requirement concerns. The token `object-set-invoker` is
+registered and reserved for a later amendment ({{object-data}}); no server advertises it yet.
 
 | Feature tokens | Section |
 |---|---|
@@ -146,6 +147,7 @@ uses the feature or mechanism the requirement concerns.
 | `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch` | {{active-properties}} |
 | `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
 | `binary-values` | {{binary-values}} |
+| `object-set-invoker` | none: reserved for a later amendment |
 
 Most of these features only add requirements. Four of their tokens change a rule of {{RESTACT}},
 each at the extension point that the "Extension specifications" section of {{RESTACT}} names for it, and
@@ -569,6 +571,14 @@ bound to, through a gated `object` capability interface the verb imports:
   property reads it, the verb's own later `get` included: the functions add a convenient way to
   learn the caller's real subject to the ways this capability already gives (the "Security
   Considerations" section of {{RESTACT}}), and no protection against a verb that wants it.
+  The missing function for the frame originator is deliberate. A frame that runs as the verb's
+  owner writes on the owner's authority, so such a function would let the owner have the subject
+  of everyone who invokes the verb written wherever the owner can read it, while on a server that
+  does not disclose the real identity `invoker()` gives the verb only the originator's pairwise
+  subject, so that the owner does not learn who it is (the "Caller Identity" section of
+  {{RESTACT}}). A verb that has to name its invoker for a matcher runs as the caller, so that the
+  invoker's own authority decides where its subject is written. The token `object-set-invoker` is
+  reserved for a later function that writes the originator's subject ({{objects-relationship}}).
 * `remove(name) -> result<_, invocation-error>` removes a property of the bound object (OPTIONAL feature, token
   `object-remove`). Afterwards the property reads as one that was never set: absent, or, for an
   `inherit` property, the inherited value or the declared `default` ({{data-properties}}). It is
