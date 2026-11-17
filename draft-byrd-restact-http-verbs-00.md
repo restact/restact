@@ -494,9 +494,15 @@ any other name (`invalid-verb-response`), compared case-insensitively:
   wide spaces can make names that look the same differ or hide an extension. Category Cn, which
   holds the noncharacters, also holds every code point the server's Unicode version leaves
   unassigned, so a server with an older version refuses a character that a newer one would
-  classify, never passes it. The rules of the "Security Considerations" section of {{RESTACT}}
-  for verb output on the server's origin apply after this field and take precedence, so a
-  script-capable type stays `attachment` whatever the verb set.
+  classify, never passes it. It refuses a value that does not parse under {{RFC6266}}, such as
+  `filename=` with nothing after the `=`, and it checks every file name the value carries,
+  including one it does not send. A file name that is empty once decoded, as `filename=""` and
+  `filename*=UTF-8''` give, is no file name: the server MUST NOT refuse it for being empty, and
+  sends no file name for it. The server sends the name that `filename*` gives when that name is
+  not empty, and otherwise the name that `filename` gives when that one is not empty; when neither
+  gives a name, the value it sends is the disposition type alone. The rules of the "Security
+  Considerations" section of {{RESTACT}} for verb output on the server's origin apply after this
+  field and take precedence, so a script-capable type stays `attachment` whatever the verb set.
 * **`Cache-Control`**, from a function only, as a comma-separated list of the directives
   `no-store` and `must-revalidate`, which the server adds to its own ({{http-caching}}). A server
   MUST refuse any other directive, and the refusal's detail lists the two allowed directives and
