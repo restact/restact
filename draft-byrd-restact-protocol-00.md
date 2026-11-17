@@ -2469,3 +2469,7 @@ values are each server's own and are advertised per verb in discovery ({{discove
 
 The protocol draws on OData Actions/Functions {{ODATA}}, the Google API Design Guide {{AIP136}},
 JSON:API {{JSONAPI}}, and the WebAssembly Component Model and WASI {{WASI}}.
+
+This document owes a particular debt to Roy T. Fielding's dissertation {{FIELDING}}. It defines the
+REST architectural style that REST:ACT extends, and its classification of mobile-code styles is the
+one used here to describe verb upload.
