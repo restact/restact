@@ -112,7 +112,8 @@ This document defines the optional features that build on it:
 * deployment history and rollback of a verb's code ({{verb-history}}), and conditional requests on
   verb management ({{verb-conditional}});
 * the `object` capability, through which a verb reads and writes object data
-  ({{object-data}});
+  ({{object-data}}), and sealed subject values, which a verb reads only in pairwise form
+  ({{sealed-subjects}});
 * accessor verbs, which serve data-plane methods for an object ({{active-properties}});
 * declared data properties, and the removal of a property by a `null` member of a `PUT`
   ({{data-properties}}).
@@ -144,6 +145,7 @@ registered and reserved for a later amendment ({{object-data}}); no server adver
 | `verb-history` | {{verb-history}} |
 | `verb-conditional-requests` | {{verb-conditional}} |
 | `object-data-access`, `object-cas`, `verb-object-query`, `object-self-path`, `object-remove`, `object-set-subject`, `object-binary`, `object-binary-write` | {{object-data}} |
+| `sealed-subjects` | {{sealed-subjects}} |
 | `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch` | {{active-properties}} |
 | `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
 | `binary-values` | {{binary-values}} |
@@ -566,11 +568,16 @@ bound to, through a gated `object` capability interface the verb imports:
   as a `set` or a `set-at` of the same property with a string would be, whoever the principal is,
   and a `function` verb that calls either gets `forbidden-side-effect`. Only a call that would
   otherwise succeed depends on the subject: for the anonymous principal, which has none, it fails
-  with `forbidden` and writes nothing. The
+  with `forbidden` and writes nothing. A server MAY also require the caller's consent: in a frame
+  that runs as the caller, such a call then fails with `forbidden`, and writes nothing, unless the
+  caller's scopes (the "Authentication" section of {{RESTACT}}) include `identity:disclose`. A
+  frame that runs as the verb's owner or as a registrant writes that principal's own subject and
+  needs no such scope. A server that requires the scope documents it. The
   functions return nothing of the subject, but the property then holds it, and whoever may read the
-  property reads it, the verb's own later `get` included: the functions add a convenient way to
-  learn the caller's real subject to the ways this capability already gives (the "Security
-  Considerations" section of {{RESTACT}}), and no protection against a verb that wants it.
+  property reads it. On a server that does not seal the value ({{sealed-subjects}}) that includes
+  the verb's own later `get`: the functions then add a convenient way to learn the caller's real
+  subject to the ways this capability already gives (the "Security Considerations" section of
+  {{RESTACT}}), and no protection against a verb that wants it.
   By design, no function writes the frame originator's real subject. A frame that runs as the
   verb's owner writes on the owner's authority, so such a function would let the owner have the
   real subject of everyone who invokes the verb written wherever the owner can read it, while on a
@@ -787,6 +794,77 @@ learns neither. The two functions are bound to the `object-remove` feature token
 (the "The guest contract (WIT)" section of {{RESTACT}}). A server that advertises `object-data-access` but not `object-remove` MUST
 refuse at upload a component that imports either function, with `403` (`disallowed-import`), as it
 refuses any import it does not support.
+
+# Sealed subject values (OPTIONAL, feature `sealed-subjects`) {#sealed-subjects}
+
+A server that gives verbs pairwise subjects (the "Caller Identity" section of {{RESTACT}}) and
+offers `set-subject` ({{object-data}}) MAY **seal** the values that function writes, so that verb
+code reads them only in the form `subject()` gives it and never as the real subject. A server that
+seals advertises the feature token `sealed-subjects`. It MUST also advertise `object-set-subject`,
+and MUST NOT advertise `identity-real`: a server that discloses the real identity to verbs has
+nothing to seal.
+
+**The seal.** A value that `set-subject` or `set-subject-at` writes is a **sealed subject value**:
+the real subject the function wrote, stored with the fact that the function wrote it. The seal is
+part of the stored value. Only those two functions create one, and any write that replaces or
+removes the value replaces or removes the seal in the same step, so that no reader can see a new
+value under an old seal or an old value without its seal. Apart from the two writes below that
+leave a sealed value as it is, a `set`, `set-at` or `set-at-if` of a string, and a data-plane write
+of one, store a plain value, even where the string is a subject.
+
+**Policy evaluation is unchanged.** A matcher compares a sealed value as it compares any stored
+string, by the real subject it holds (the "Authorization policy" section of {{RESTACT}}). Sealing
+changes what verb code reads, never whom a policy admits: a plain string equal to a subject admits
+that subject as it always has, and a sealed value admits no one that a plain string of the same
+text would not.
+
+**What a verb reads.** Wherever a verb reads a sealed value through the `object` capability, from
+`get`, `get-at` or a `query` row, and whether the value is stored on the object or inherited
+({{data-properties}}), it reads `text` holding the stored subject's pairwise subject for the owner
+of the verb that runs in the frame: what `subject()` returns to that verb when it runs as that
+principal. A verb can therefore tell whether a sealed value names its current caller by comparing
+it with `subject()`, and learns nothing else about whom it names. Under composition each frame
+reads the form for its own verb's owner. In addition:
+
+* `set-at-if` compares its `expected` with a sealed value in that same form, never with the real
+  subject. A compare-and-swap loop then works, and a failed call does not tell a verb whether a
+  guess at the real subject was right.
+* A `query` predicate never matches a sealed value, and a `query` ordered by a property places a
+  row whose value is sealed as it places a row where the property is absent, with an `order-value`
+  of `text("")`. The row's `properties` give the sealed value in pairwise form, as `get-at` does.
+  A predicate or an ordering on the real subject would let a verb test guesses at it, or narrow it
+  down by bisection; one on the pairwise form would make the server compute that form for every row
+  a query examines, which no index of the stored values serves. A verb that looks for the objects
+  naming its caller pages them and compares each row's value with `subject()`.
+* `shape` and `shape-at` give names only, and are unchanged.
+
+**Writing a value back.** Two writes leave a sealed value as it is, seal included, because without
+them an application that writes back what it read would strip the seal, and a matcher would then
+compare a pairwise subject that admits no one:
+
+* a `set`, `set-at` or `set-at-if` whose new value is the string that the writing verb reads for
+  the property, given as `text` or as a `json` that parses to that string; and
+* a data-plane write whose new value for the property is the string the property holds, by a
+  principal who may read the property. The server decides whether the principal may read it on
+  the state the write applies to, in one atomic step with the write.
+
+Each is otherwise authorized, refused and committed as any write of the property, and is a write to
+anything that observes writes. Neither tells the writer anything: a verb that writes a string reads
+that string back whether or not the seal was kept, and the data-plane writer can already read the
+subject. A principal who may write the property and may not read it never keeps a seal, so it
+cannot learn by writing whether a guess was right.
+
+**Clients.** The data plane gives a client that may read the property the real subject, as it gives
+any stored string, and carries it back as above. A representation that a verb serves, such as an
+accessor's ({{active-properties}}), holds what the verb read: the pairwise form.
+
+**Copies.** A server that copies object data, for a backup, a restore or a move to another server,
+SHOULD carry each seal with its value. A value restored without its seal is plain, and verb code
+then reads it in full.
+
+Sealing does not change what a client reads ({{objects-security}}), nor how a lifecycle hook's
+input or an event names the principal a write ran as (the "Events, Triggers, and Scheduling"
+section of {{RESTACT-EVENTS}}).
 
 # Refusing a caller who may not read {#objects-non-reader}
 
@@ -1106,6 +1184,17 @@ what was written is a server error (`500`).
   of another principal's objects and act on requests to them. The coupled object-binding modes tie
   each binding to ownership of the bound object, and the ancestor-creation rule keeps a principal
   from creating an ancestor above objects it does not own ({{object-binding}}).
+* **What a seal protects.** A sealed subject value ({{sealed-subjects}}) keeps a caller's real
+  subject from verb code, and so from a principal who controls a verb's code but may not read
+  what the verb writes. It does not keep it from a principal who may read the property, to whom
+  the data plane gives the real subject. A verb chooses where it writes, and can write into an
+  object its owner may read; an owner who then reads the property holds both the real subject and
+  the pairwise form its verbs read for that caller, and from then on knows the caller whenever it
+  calls one of the owner's verbs. Against an owner who may read what its verbs write, sealing adds
+  nothing. It closes the read-back by verb code, one of the ways the "Security Considerations"
+  section of {{RESTACT}} lists for a verb that holds the object capability to learn who its caller
+  is, and leaves the others. A server that requires consent for `set-subject` ({{object-data}})
+  stores no caller's subject without it, sealed or not.
 * **Size of an object a writer may not read.** A server's per-object size cap is checked against
   the object as the write would leave it, with the stored members and the new value. A principal who may
   write an object but may not read it, such as a drop box with `write` open to the public and `read`

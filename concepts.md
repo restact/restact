@@ -192,7 +192,9 @@ authority*. Capabilities are **layered interfaces** an implementation grants per
   creates an object (feature `object-remove`) **[ADR-0127]**. A verb given a pairwise subject
   names its caller for a `prop:` matcher with `set-subject`/`set-subject-at`, which have the host
   write the caller's real subject (feature `object-set-subject`; specified, not yet implemented;
-  [#155](https://github.com/stackumi/restact/issues/155)). It reads and writes an object's
+  [#155](https://github.com/stackumi/restact/issues/155)). A server may seal that value, so that
+  verbs read it back only in pairwise form (feature `sealed-subjects`; proposed,
+  [#166](https://github.com/stackumi/restact/issues/166)). It reads and writes an object's
   binary value (`get-bytes`/`get-bytes-at`, feature `object-binary`, and `set-bytes`/`set-bytes-at`,
   feature `object-binary-write`), with the authority a `GET` or a binary `PUT` of that object needs
   **[ADR-0053]**. `invoke` is the separate `compose` interface (§8).
