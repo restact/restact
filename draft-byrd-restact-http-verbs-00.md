@@ -298,13 +298,20 @@ it.
 
 A component's imports do not make it an HTTP verb; its deployment does ({{http-deploy}}). A server
 MUST refuse, with `400` (`invalid-input`) naming the `http` parameter, the deployment of a component
-that imports `request` or `response` without the `http` declaration. A verb in a source-only
-language runs in the server's shared runtime component, whose imports do not describe the verb
-(the "Verb code: source and executable" section of {{RESTACT}}), so for it the declaration alone
-decides, and the server enforces it at the host boundary. Such a verb deployed without the `http`
-declaration holds neither interface: its call of any function of `request` or `response`,
-including `method()`, ends the invocation, and the server answers `500` (`trap`): the fault is in
-the verb's code, not in the request.
+that imports `request` or `response` without the `http` declaration, and in the same way a
+replacement of a verb's code or a rollback that would leave such a component under a record
+without it, so that no component that is not an HTTP verb holds either interface. A verb in a
+source-only language runs in the server's shared runtime component, whose imports do not describe
+the verb (the "Verb code: source and executable" section of {{RESTACT}}), so for it the
+declaration alone decides, and the server enforces it at the host boundary. Such a verb deployed
+without the `http` declaration holds neither interface. Its call of any function of `request` or
+`response`, including `method()`, is a fault in the verb's code, not in the request: the call does
+not return, and it ends the verb's own invocation with the outcome `trap` (the "Errors" section of
+{{RESTACT}}). That outcome goes where the outcome of any verb that traps goes, and ends no other
+invocation of the tree: at the root frame of a route entry the server answers `500` (`trap`), and
+a composed call returns to the calling verb an `invocation-error` whose code is `trap`, which the
+calling verb handles as it handles any error of a verb it calls (the "Composition" section of
+{{RESTACT}}).
 
 **Setters.** Each setter validates its argument when it is called, against the rules of
 {{http-response}} that the argument alone decides, and the server validates the assembled response
@@ -314,7 +321,7 @@ set. A setter that the server refuses returns an error whose code is `invalid-ve
 the refusal is sticky: once a setter has been refused, the invocation's outcome is `500`
 (`invalid-verb-response`), with a detail that repeats the first refusal, whatever the verb then
 sets or returns, unless the invocation ends in a trap or a limit failure, whose outcome is then
-that one. A setter called by a frame of a verb that is not an HTTP verb is refused the same way.
+that one.
 
 **Frames.** Each frame of an invocation tree keeps its own response state. Only the state of the
 root frame of a route entry becomes the HTTP response; the outcome of any other frame is used as
@@ -767,7 +774,7 @@ This document defines these codes. Neither is guest-raisable (the "Errors" secti
 
 | Code | Status | Covered by | Meaning |
 |---|---|---|---|
-| `invalid-verb-response` | 500 | `verb-http-handler` | the verb set a status, header field, content type or body that the rules of {{http-response}} refuse, or called a setter while it is not an HTTP verb; the server discarded what it set and its writes |
+| `invalid-verb-response` | 500 | `verb-http-handler` | the verb set a status, header field, content type or body that the rules of {{http-response}} refuse; the server discarded what it set and its writes |
 | `signature-invalid` | 403 | `webhook-verification` | a request to a verify-gated verb's route did not carry a signature that the server verified ({{http-verify-failures}}) |
 
 A webhook delivery also meets `conflict` (`409`) for a duplicate in flight ({{http-replay}}),
