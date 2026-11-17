@@ -586,6 +586,13 @@ bound to, through a gated `object` capability interface the verb imports:
   `properties` it exposes (readable property names), its direct `children` (readable child object
   paths), and the `verbs` invokable on it — each ACL-filtered against the runs-as-caller principal
   (verb names follow the runs-as-caller principal's discovery listing (the "Discovery" section of {{RESTACT}})). `shape` reflects committed state.
+  A server MAY bound the number of direct children that one call examines, at a limit of its
+  choosing that is not less than 1,000, and then lists the readable children among those it
+  examined. The limit counts every child the call examines, whether or not the principal may read
+  it, so that it bounds the server's work whatever the principal may read; which children a bounded
+  call examines is the server's choice. Nothing in the result shows that a `children` list is
+  incomplete: a verb that must see every child pages the objects under the path with `query`
+  (feature `verb-object-query`), whose cursor reaches them all ({{objects-security}}).
 * `get-bytes() -> option<tuple<string, list<u8>>>` and `get-bytes-at(path) -> option<tuple<string,
   list<u8>>>` read the binary value ({{binary-values}}) of the bound object or of the object at
   `path`, as its media type and its bytes (OPTIONAL feature, token `object-binary`). Each is gated by
@@ -1063,6 +1070,14 @@ what was written is a server error (`500`).
   segment; timing still reveals whether unreadable objects sit below a guessed name, and roughly how
   many. A server exposing the listing to untrusted callers SHOULD require authentication and SHOULD
   rate-limit it.
+* **A bounded shape.** A server that bounds the children a `shape` or `shape-at` call examines
+  ({{object-data}}) counts the children the caller may not read, so that the bound limits its work.
+  A caller who finds through `query` a readable child that `shape` did not list therefore learns
+  that the path holds more children than the server examined, and the time a call takes shows
+  roughly how many it examined, as for the listing by prefix. A principal who may create children
+  under a path can create enough of them to keep another child out of what a call examines, so a
+  verb whose correctness depends on seeing every child, such as one that checks that no child holds
+  a value, uses `query`.
 * **Declaration is not a grant.** A data-property declaration can only narrow access to the objects
   its route reaches. Were a property ACL able to admit a principal the object's policy refuses, any
   principal able to declare a property on a verb whose route reaches another principal's object could
