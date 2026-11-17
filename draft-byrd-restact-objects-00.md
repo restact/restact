@@ -852,8 +852,9 @@ accessor's ({{active-properties}}), holds what the verb read: the pairwise form.
 SHOULD carry each seal with its value. A value restored without its seal is plain, and verb code
 then reads it in full.
 
-Sealing does not change what a client reads ({{objects-security}}), nor how a lifecycle hook's
-input or an event names the principal a write ran as (the "Events, Triggers, and Scheduling"
+Sealing does not change what a client reads ({{objects-security}}). On a server that also fires
+lifecycle hooks or delivers events to verbs, the feature changes how a hook input, or an event
+delivered to a verb, names the principal a write ran as (the "Events, Triggers, and Scheduling"
 section of {{RESTACT-EVENTS}}).
 
 # Refusing a caller who may not read {#objects-non-reader}

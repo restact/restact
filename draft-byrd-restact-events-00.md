@@ -159,7 +159,11 @@ reusing existing constructs:
   write from acting with that writer's identity (reading the writer's data or claims and exfiltrating
   them). Where the input names that caller, it MUST give the real subject of the principal the
   write ran as, and never a pairwise subject (the "Caller Identity" section of {{RESTACT}}),
-  whatever the hook reads from the `identity` interface ({{events-security}}). A server MAY leave
+  whatever the hook reads from the `identity` interface ({{events-security}}). A server that
+  advertises `sealed-subjects` (the "Sealed subject values (OPTIONAL, feature `sealed-subjects`)" section of {{RESTACT-OBJECTS}})
+  MUST instead give that principal's pairwise subject for the hook's owner (what `subject()`
+  returns to a verb of that owner that runs as that principal), and where the input names the
+  actor of a delegated write, MUST give the string `delegated` in its place. A server MAY leave
   the identity out of the input, so a hook MUST NOT take its absence to mean an anonymous writer.
   Firing is **best-effort**: a hook error or trap does not roll back or fail the mutation (the
   mutation is the client's authoritative intent). A hook paused by an operator's ownership recovery
@@ -285,7 +289,11 @@ subject (the "Caller Identity" section of {{RESTACT}}; {{events-security}}). The
 carried on the transport as usual ({{event-sse}}), never inside this payload as a separate
 requirement. The payload MAY carry an `actor` member, and MUST carry one for a mutation made under
 delegation (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}}) on a server advertising `delegated-tokens` and
-`targeted-invalidation`.
+`targeted-invalidation`. A server that advertises `sealed-subjects` (the "Sealed subject values (OPTIONAL, feature `sealed-subjects`)" section of {{RESTACT-OBJECTS}})
+makes one exception: in a lifecycle payload it delivers to a verb ({{verb-subscriptions}}), it MUST
+give in place of the `subject` member's value that principal's pairwise subject for the verb's
+owner, and in place of the `actor` member's value the string `delegated`. Every client recipient
+still gets the real values.
 
 **Removals.** A removal of a property that was set, whether by a `null` member of a data-plane `PUT`
 (the "Extension specifications" section of {{RESTACT}}, E5; informative: the "Declared Data Properties" section of
@@ -565,9 +573,10 @@ these members:
 | `subscription` | the subscription's `id` |
 
 The payload travels as text and unchanged, so the target receives exactly what an SSE client of the
-topic does. The input is informational: any principal that may invoke the target directly can
-supply the same input, so a target can rely on `$publisher` only when its execute policy admits no
-such caller.
+topic does, except for the members of a lifecycle payload that a server advertising
+`sealed-subjects` gives a verb in another form ({{event-publish}}). The input is informational: any
+principal that may invoke the target directly can supply the same input, so a target can rely on
+`$publisher` only when its execute policy admits no such caller.
 
 ## Schedules (OPTIONAL, feature `schedules`) {#schedules}
 
@@ -766,8 +775,8 @@ any member the request does not define ({{registrations}}), and no request sets 
   in the policy that admitted the write. If a server named the writer by a pairwise subject to
   some recipients, an owner who also learned the real one, from the facet or as a client of the
   same event, would hold two names for one act and could pick the writer out among the callers of
-  its own verbs. So a hook or an event names the writer by real subject or not at all. Three
-  things follow. The code that receives the subject needs no capability, so a verb's `interfaces`
+  its own verbs. So, except under `sealed-subjects` (below), a hook or an event names the writer
+  by real subject or not at all. Three things follow. The code that receives the subject needs no capability, so a verb's `interfaces`
   do not show that it learns who writes an object. A registrant who subscribes another owner's
   verb gives that verb whatever the events carry, the writer's subject included; if the registrant
   is the writer, the verb reads the registrant's pairwise subject in the same frame and can pair
@@ -777,6 +786,17 @@ any member the request does not define ({{registrations}}), and no request sets 
   does, from the event or the provenance facet. An operator who does not want a reader to learn who changes an
   object leaves the identity out of hook input and the `subject` member out of payloads, and does
   not offer the provenance facet; the `actor` of a delegated write stays in the event.
+  On a server that advertises `sealed-subjects`, a verb that a hook input or a delivered event
+  reaches is told the writer in pairwise form for its own owner, and an actor as `delegated`
+  ({{events}}, {{event-publish}}). Verb code then learns no real subject from an event, and a
+  registrant who subscribes another owner's verb no longer gives it the writer's subject. Clients
+  are still told the real subject, and that is the pairing described above: an owner who reads the
+  same event as a client, or reads the provenance facet, holds both names for one write, and so
+  learns which of its pairwise subjects belongs to the writer, whether or not the writer has ever
+  called one of its verbs. From then on it knows that principal whenever it calls one of them, even
+  a verb that holds no capability. Against an owner who may read the objects it hooks or subscribes
+  to, the feature therefore gives away more than the rule above does, unless the server also leaves
+  the `subject` member out of what it delivers to clients and does not offer the provenance facet.
 * **Late delivery after a revocation.** Retained events outlive the authorization they were
   published under, so replay discloses the history of a topic, not only its current state, and so
   does any delivery made after the step that accepted the event: an arrival from another node, a
