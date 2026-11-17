@@ -426,7 +426,7 @@ data plane, and never written by the server:
 | `ceilingUsdMicros` | The period's ceiling for the whole root. |
 | `ceilingCalls` | The period's call ceiling, which also bounds a tier-0 connector. |
 | `periodSeconds` | The period length. |
-| `subCeilings` | JSON `{"<principal>": {"ceilingUsdMicros": "<n>"}, …}`. A principal absent from it is bounded by the root ceiling only. |
+| `subCeilings` | JSON `{"<key>": {"ceilingUsdMicros": "<n>"}, …}`, keyed by a principal's budget key (below). A principal whose key is absent from it is bounded by the root ceiling only. |
 | `totals` | The accrual envelope below, and the only member the server writes. |
 
 Members that change when money is spent live inside `totals`, one JSON-encoded property, because a
@@ -440,9 +440,9 @@ strings unless noted.
 | `spentUsdMicros`, `calls` | The period's running totals. |
 | `reservedUsdMicros` | Open reservations. Written by the server only. |
 | `lastPeriodSpentUsdMicros` | The previous period's spend. |
-| `bySubject` | An object `{"<principal>": {"spentUsdMicros", "reservedUsdMicros", "calls"}}`, an entry created at zero when first touched. Only the server writes `reservedUsdMicros`. |
+| `bySubject` | An object `{"<key>": {"spentUsdMicros", "reservedUsdMicros", "calls"}}`, keyed by the billed principal's budget key (below), an entry created at zero when first touched. Only the server writes `reservedUsdMicros`. |
 | `nextLedgerSeq` | The key of the next ledger row, taken and incremented in the same write. |
-| `openReservations`, `foldedReservations` | The server's record of reservations in flight and of expired ones (below). Written by the server only. |
+| `openReservations`, `foldedReservations` | The server's record of reservations in flight and of expired ones (below). Written by the server only. A record that names the billed principal names it by its budget key. |
 
 A server refuses a `state` whose `totals` is absent, is not a JSON object, or lacks a usable
 `periodStart` or `nextLedgerSeq`, and one that carries `periodStart`, `spentUsdMicros`, `calls` or
@@ -467,10 +467,11 @@ serialized by the ordinary conditional-write mechanism.
 **Reserve.** Before any I/O the server reads `state`, settles expired reservations and rolls the
 period over if it has ended (below). It then refuses `budget-exhausted`, naming the ceiling that
 bound, when `calls + 1` exceeds `ceilingCalls`; or, at tier 1 or 2, when `spentUsdMicros +
-reservedUsdMicros` plus the estimate exceeds `ceilingUsdMicros`; or, where `subCeilings` names the
-billed principal, when that principal's own spent and reserved figures plus the estimate exceed
-its ceiling. Otherwise, in one conditional write, it adds the estimate to `reservedUsdMicros`,
-increments `calls` (and both for the principal in `bySubject`), takes `nextLedgerSeq` as the row key
+reservedUsdMicros` plus the estimate exceeds `ceilingUsdMicros`; or, where `subCeilings` has an
+entry under the billed principal's budget key, when the spent and reserved figures of that key's
+`bySubject` entry plus the estimate exceed its ceiling. Otherwise, in one conditional write, it adds
+the estimate to `reservedUsdMicros`, increments `calls` (and both in the billed principal's
+`bySubject` entry), takes `nextLedgerSeq` as the row key
 and increments it, and records the reservation; then it creates the ledger row. A row the policy
 gate refuses is `budget-ungoverned`, and the server releases the reservation before refusing.
 
@@ -484,9 +485,9 @@ mediated-call wall-clock bound after it was made is presumed lost to a crash and
 `spentUsdMicros` at its estimate; a reconcile that arrives later corrects that figure once. A ledger
 row becomes terminal at most once and is never rewritten afterwards.
 
-**Rows.** Every row carries `kind`, `principal` (the billed subject), `usdMicros`, `calls`,
-`estimate` (whether the figure is an estimate), `reservedAt` (epoch milliseconds) and optionally
-`connector`. A row the server writes has `kind` `"verb-llm"` and also carries `verb`, `meterTier`
+**Rows.** Every row carries `kind`, `principal` (the billed principal's budget key, below),
+`usdMicros`, `calls`, `estimate` (whether the figure is an estimate), `reservedAt` (epoch
+milliseconds) and optionally `connector`. A row the server writes has `kind` `"verb-llm"` and also carries `verb`, `meterTier`
 and, at tier 2, the token counts. A row is created with the `$owner` of `<b>/state` and an explicit
 `$policy` whose `read` list is that of `state` at the time and whose `write` and `delete` lists are
 `["owner"]`: whoever may read the aggregate may read its rows, and only the owner edits history. A
@@ -503,8 +504,33 @@ server's reservation records carry over. Rollover happens lazily, on the first o
 finds the period over, needs no timer, and is idempotent.
 
 **Billing.** The billed principal is always the real caller, also under an authority switch
-(the "Execution identity" section of {{RESTACT}}): a row's `principal` and the sub-ceiling consulted are the caller's, as for
+(the "Execution identity" section of {{RESTACT}}): a row's `principal`, the `bySubject` entry and the sub-ceiling consulted are the caller's, as for
 quota.
+
+**The budget key.** A budget names a billed principal only by its **budget key**: the principal's
+subject as a verb owned by the budget's owner (the `$owner` of `<b>/state`) would read it from
+`subject()` if that principal called it (the "Caller Identity" section of {{RESTACT}}). On a server
+that discloses the real identity to verbs, and so advertises `identity-real`, the key is the real
+subject. On any other server it is the principal's pairwise subject for the budget's owner,
+computed as that section sets out, whether or not the server offers the `identity` interface; such
+a server MUST NOT name a billed principal by its real subject in `<b>/state` or in a ledger row.
+The key is the same in every budget one owner holds, on every node and across restarts, and it is
+what that owner's verbs read for the principal: from `subject()`, or from `invoker()` in a verb
+that runs as its owner and is granted the frame originator. Therefore:
+
+* The owner can cap a principal, in any of its budgets, once it holds the key, which it finds in
+  the principal's `bySubject` entry after its first charge, or reads in a verb it owns that the
+  principal calls. It cannot compute the key from a subject it knows by name, so on a server that
+  does not disclose the real identity it cannot cap a principal who has done neither.
+* An application that records its own spend per principal in `bySubject` uses the same keys, or
+  the sub-ceilings do not cover that spend.
+* A replacement of the server's key, a change to whether it discloses the real identity, and an
+  operator's reassignment of the budget's owner each change every key. Entries already in `subCeilings` and
+  `bySubject` then match no principal that spends: each sub-ceiling stops binding until the owner
+  sets it again under the new key, while the root ceilings still bind.
+
+Attribution of spend to a real subject belongs in the server's audit of the call
+({{llm-discovery}}), not in the budget.
 
 **Out of scope.** A server does not create `state`, prune the ledger (deleting rows is the owner's
 business), reconcile rows it did not write, convert currencies, know real prices, or enforce one
@@ -525,7 +551,7 @@ The codes a refusal of `complete` carries, with the HTTP status class of each, a
 | `llm-calls-exceeded` | 429 | the invocation tree has used its calls |
 | `budget-unconfigured` | 422 | the connector has no budget, or its `state` is absent, malformed or owned by someone else |
 | `budget-ungoverned` | 403 | the budget's `state` is writable by someone other than its owner, or its ledger refuses the owner's row |
-| `budget-exhausted` | 429 | a root or per-principal ceiling would be exceeded; the detail names which. Transient: the caller backs off, and the server does not retry |
+| `budget-exhausted` | 429 | a root or per-principal ceiling would be exceeded; the detail names which, but not the principal. Transient: the caller backs off, and the server does not retry |
 | `typed-call-unavailable-under-isolation` | 501 | the server runs the frame where no secret may be resolved, a fixed property of its configuration |
 | `llm-upstream-error` | 502 | the provider answered with an error |
 
@@ -705,6 +731,18 @@ and the owner of a connector or a mount.
   limit `write` and `delete` to its owner, and refuses to use a budget `state` whose own `$policy`
   does not, since those objects decide where a credential goes and how much may be spent
   ({{mediated-egress}}, {{llm-budget}}).
+* A budget records, for each principal billed to it, what it spent and when, under its budget key
+  ({{llm-budget}}). The key is what the budget owner's own verbs read for that principal, so on a
+  server that does not disclose the real identity the budget tells its readers no more about who
+  the principal is than those verbs are told; on one that does, it names real subjects, as every
+  verb is then told them. It is still a record of each principal's use of the owner's connectors,
+  which the owner can join to whatever its verbs keep under the same key, and whoever may read
+  `<b>/state` reads it too, since each row takes the `read` list `state` had when the row was
+  created. A verb of another owner
+  that spends through the connector and may read the budget can see which entry its own call
+  changed, and so pair the budget owner's key for its caller with its own: a match by the time of
+  a call, as the "Security Considerations" section of {{RESTACT}} describes. An owner who does not
+  want its callers' spending seen keeps `read` on `<b>/state` to itself.
 
 The security considerations of {{RESTACT}} apply.
 
