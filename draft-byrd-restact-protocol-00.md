@@ -73,6 +73,14 @@ informative:
   ODATA:
     title: "OData Version 4.01 Part 1: Protocol"
     target: https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part1-protocol.html
+  FIELDING:
+    title: "Architectural Styles and the Design of Network-based Software Architectures (doctoral dissertation, University of California, Irvine)"
+    author:
+      -
+        ins: R. Fielding
+        name: Roy T. Fielding
+    date: 2000
+    target: https://ics.uci.edu/~fielding/pubs/dissertation/top.htm
   WASI:
     title: "WASI 0.2 and the WebAssembly Component Model"
     target: https://component-model.bytecodealliance.org/
@@ -213,6 +221,18 @@ correct use of HTTP methods and status codes — and deliberately *extends* the 
 with action and inheritance semantics, following the precedent of OData Actions and Functions
 {{ODATA}} and AIP-136 custom methods {{AIP136}}. This is an intentional design choice, not an
 attempt to be maximally "RESTful."
+
+Fielding's dissertation {{FIELDING}} classifies mobile-code styles in its Section 3.5. REST adopts
+one of them, Code on Demand (Section 3.5.3), as an optional constraint (Section 5.1.7): code moves
+from the server to the client, which executes it. Uploading a verb moves code the other way, from
+the client to the server, which executes it using resources it holds. That is the Remote Evaluation
+style (Section 3.5.2), with the server's sandbox in the role of the virtual machine (Section 3.5.1).
+The dissertation names the costs of Remote Evaluation as lost visibility, since the server receives
+code instead of standard requests, and the need to trust the client's code. REST:ACT answers both.
+A verb is an addressable resource with a descriptor in discovery and in `:verb/meta`, so it stays
+visible. It runs capability-confined and metered, under the caller's own authority, so the server
+does not have to trust it. Each invocation is an ordinary `GET` or `POST` on a resource, and the
+code travels once, as the representation of the verb.
 
 # Conventions and Terminology {#terminology}
 
@@ -2449,3 +2469,7 @@ values are each server's own and are advertised per verb in discovery ({{discove
 
 The protocol draws on OData Actions/Functions {{ODATA}}, the Google API Design Guide {{AIP136}},
 JSON:API {{JSONAPI}}, and the WebAssembly Component Model and WASI {{WASI}}.
+
+This document owes a particular debt to Roy T. Fielding's dissertation {{FIELDING}}. It defines the
+REST architectural style that REST:ACT extends, and its classification of mobile-code styles is the
+one used here to describe verb upload.
