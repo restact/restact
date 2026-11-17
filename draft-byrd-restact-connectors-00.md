@@ -514,6 +514,8 @@ that discloses the real identity to verbs, and so advertises `identity-real`, th
 subject. On any other server it is the principal's pairwise subject for the budget's owner,
 computed as that section sets out, whether or not the server offers the `identity` interface; such
 a server MUST NOT name a billed principal by its real subject in `<b>/state` or in a ledger row.
+An anonymous billed principal, which reaches a budget only through a verb that runs as its owner,
+has no subject; its key is the string `anonymous` on every server.
 The key is the same in every budget one owner holds, on every node and across restarts, and it is
 what that owner's verbs read for the principal: from `subject()`, or from `invoker()` in a verb
 that runs as its owner and is granted the frame originator. Therefore:
