@@ -2144,7 +2144,9 @@ part of the trusted computing base and adopt defense in depth.
   call a verb or read an object whose policy names it, and such a verb can confirm a guessed
   subject the same way. A verb that holds the object capability also acts as the caller in the
   store, and the store records the real subject: a property the verb has the server fill with
-  the caller's subject holds it for every reader of the property, the verb included, and an extension may show a reader who created or last
+  the caller's subject holds it for every reader of the property, the verb included unless the
+  server seals the value (informative: the "Sealed subject values (OPTIONAL, feature
+  `sealed-subjects`)" section of {{RESTACT-OBJECTS}}), and an extension may show a reader who created or last
   wrote an object, or name that principal to a hook or in an event. Such a verb can read whatever
   personal data the caller may read. The composition and object capabilities are thus each a way
   to learn who the caller is; both are gated, and both show in the verb's `interfaces`
