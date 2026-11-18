@@ -571,11 +571,11 @@ bound to, through a gated `object` capability interface the verb imports:
   property reads it, the verb's own later `get` included: the functions add a convenient way to
   learn the caller's real subject to the ways this capability already gives (the "Security
   Considerations" section of {{RESTACT}}), and no protection against a verb that wants it.
-  The missing function for the frame originator is deliberate. A frame that runs as the verb's
-  owner writes on the owner's authority, so such a function would let the owner have the subject
-  of everyone who invokes the verb written wherever the owner can read it, while on a server that
-  does not disclose the real identity `invoker()` gives the verb only the originator's pairwise
-  subject, so that the owner does not learn who it is (the "Caller Identity" section of
+  By design, no function writes the frame originator's real subject. A frame that runs as the
+  verb's owner writes on the owner's authority, so such a function would let the owner have the
+  real subject of everyone who invokes the verb written wherever the owner can read it, while on a
+  server that does not disclose the real identity `invoker()` gives the verb only the originator's
+  pairwise subject, so that the owner does not learn who it is (the "Caller Identity" section of
   {{RESTACT}}). A verb that has to name its invoker for a matcher runs as the caller, so that the
   invoker's own authority decides where its subject is written. The token `object-set-invoker` is
   reserved for a later function that writes the originator's subject ({{objects-relationship}}).
@@ -1124,7 +1124,8 @@ The security considerations of {{RESTACT}} apply.
 This document requests the following registrations in registries that {{RESTACT}} creates. It
 creates no registry.
 
-* In the "REST:ACT Feature Tokens" registry: the tokens in the table of {{objects-relationship}}.
+* In the "REST:ACT Feature Tokens" registry: the tokens in the table of {{objects-relationship}},
+  with `object-set-invoker` registered as reserved.
 * In the "REST:ACT Error Codes" registry: the codes in the table below.
 * In the "REST:ACT Verb Property Names" registry: `props` ({{data-properties}}), and `history` and
   `rollback` ({{verb-history}}).
