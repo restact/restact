@@ -568,11 +568,19 @@ bound to, through a gated `object` capability interface the verb imports:
   as a `set` or a `set-at` of the same property with a string would be, whoever the principal is,
   and a `function` verb that calls either gets `forbidden-side-effect`. Only a call that would
   otherwise succeed depends on the subject: for the anonymous principal, which has none, it fails
-  with `forbidden` and writes nothing. A server MAY also require the caller's consent: in a frame
-  that runs as the caller, such a call then fails with `forbidden`, and writes nothing, unless the
-  caller's scopes (the "Authentication" section of {{RESTACT}}) include `identity:disclose`. A
-  frame that runs as the verb's owner or as a registrant writes that principal's own subject and
-  needs no such scope. A server that requires the scope documents it. The
+  with `forbidden` and writes nothing. A server MAY also require the principal's consent. Such a
+  server decides it after the refusals that depend on no stored state (a missing grant of the
+  capability and `forbidden-side-effect`) and before any check against stored state, so a call it
+  refuses fails with `forbidden`, writes nothing and learns nothing of the object or its policy.
+  A call needs no consent when every frame from the outermost one down to the calling frame runs
+  as the owner of its own verb (the "Execution identity" section of {{RESTACT}}): a verb that runs
+  as its owner, a hook, schedule or subscription firing its registrant's own verb, a caller
+  invoking a verb it owns, and a verb that one of those composes and that has the same owner. Such
+  a frame writes its owner's own subject. Any other call fails with `forbidden`, and writes
+  nothing, unless the frame carries no delegation actor ({{RESTACT-DELEGATION}}) and the
+  principal's scopes (the "Authentication" section of {{RESTACT}}) include `identity:disclose`. A
+  delegated credential never gives consent, whatever scopes its grant holds. A principal with no
+  subject needs no consent. A server that requires consent documents it. The
   functions return nothing of the subject, but the property then holds it, and whoever may read the
   property reads it. On a server that does not seal the value ({{sealed-subjects}}) that includes
   the verb's own later `get`: the functions then add a convenient way to learn the caller's real
