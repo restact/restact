@@ -471,9 +471,9 @@ reservedUsdMicros` plus the estimate exceeds `ceilingUsdMicros`; or, where `subC
 entry under the billed principal's budget key, when the spent and reserved figures of that key's
 `bySubject` entry plus the estimate exceed its ceiling. Otherwise, in one conditional write, it adds
 the estimate to `reservedUsdMicros`, increments `calls` (and both in the billed principal's
-`bySubject` entry), takes `nextLedgerSeq` as the row key
-and increments it, and records the reservation; then it creates the ledger row. A row the policy
-gate refuses is `budget-ungoverned`, and the server releases the reservation before refusing.
+`bySubject` entry), takes `nextLedgerSeq` as the row key and increments it, and records the
+reservation; then it creates the ledger row. A row the policy gate refuses is `budget-ungoverned`,
+and the server releases the reservation before refusing.
 
 **Reconcile, release and expiry.** After the call the server replaces the reservation with the
 actual figure: at tier 2 the reported usage times `pricing`; at tier 1, or at tier 2 when the
@@ -487,11 +487,12 @@ row becomes terminal at most once and is never rewritten afterwards.
 
 **Rows.** Every row carries `kind`, `principal` (the billed principal's budget key, below),
 `usdMicros`, `calls`, `estimate` (whether the figure is an estimate), `reservedAt` (epoch
-milliseconds) and optionally `connector`. A row the server writes has `kind` `"verb-llm"` and also carries `verb`, `meterTier`
-and, at tier 2, the token counts. A row is created with the `$owner` of `<b>/state` and an explicit
-`$policy` whose `read` list is that of `state` at the time and whose `write` and `delete` lists are
-`["owner"]`: whoever may read the aggregate may read its rows, and only the owner edits history. A
-server places no meaning on a `kind` it did not write. No row carries the prompt or the completion.
+milliseconds) and optionally `connector`. A row the server writes has `kind` `"verb-llm"` and also
+carries `verb`, `meterTier` and, at tier 2, the token counts. A row is created with the `$owner` of
+`<b>/state` and an explicit `$policy` whose `read` list is that of `state` at the time and whose
+`write` and `delete` lists are `["owner"]`: whoever may read the aggregate may read its rows, and
+only the owner edits history. A server places no meaning on a `kind` it did not write. No row
+carries the prompt or the completion.
 
 **Rollover.** The server, on every reserve, and an application, on each of its own writes to
 `totals`, that finds `now ≥ periodStart + periodSeconds × 1000` MUST, in the same write and before
@@ -504,8 +505,8 @@ server's reservation records carry over. Rollover happens lazily, on the first o
 finds the period over, needs no timer, and is idempotent.
 
 **Billing.** The billed principal is always the real caller, also under an authority switch
-(the "Execution identity" section of {{RESTACT}}): a row's `principal`, the `bySubject` entry and the sub-ceiling consulted are the caller's, as for
-quota.
+(the "Execution identity" section of {{RESTACT}}): a row's `principal`, the `bySubject` entry and
+the sub-ceiling consulted are the caller's, as for quota.
 
 **The budget key.** A budget names a billed principal only by its **budget key**: the principal's
 subject as a verb owned by the budget's owner (the `$owner` of `<b>/state`) would read it from
@@ -513,12 +514,13 @@ subject as a verb owned by the budget's owner (the `$owner` of `<b>/state`) woul
 that discloses the real identity to verbs, and so advertises `identity-real`, the key is the real
 subject. On any other server it is the principal's pairwise subject for the budget's owner,
 computed as that section sets out, whether or not the server offers the `identity` interface; such
-a server MUST NOT name a billed principal by its real subject in `<b>/state` or in a ledger row.
+a server MUST NOT itself write a billed principal's real subject into `<b>/state` or a ledger row.
 An anonymous billed principal, which reaches a budget only through a verb that runs as its owner,
-has no subject; its key is the string `anonymous` on every server.
-The key is the same in every budget one owner holds, on every node and across restarts, and it is
-what that owner's verbs read for the principal: from `subject()`, or from `invoker()` in a verb
-that runs as its owner and is granted the frame originator. Therefore:
+has no subject; its key is the string `anonymous` on every server. So that no principal shares that
+key, a server that discloses the real identity MUST refuse with `401` a credential whose subject is
+that string. The key is the same in every budget one owner holds, on every node and across
+restarts, and it is what that owner's verbs read for the principal: from `subject()`, or from
+`invoker()` in a verb that runs as its owner and is granted the frame originator. Therefore:
 
 * The owner can cap a principal, in any of its budgets, once it holds the key, which it finds in
   the principal's `bySubject` entry after its first charge, or reads in a verb it owns that the
@@ -526,13 +528,13 @@ that runs as its owner and is granted the frame originator. Therefore:
   does not disclose the real identity it cannot cap a principal who has done neither.
 * An application that records its own spend per principal in `bySubject` uses the same keys, or
   the sub-ceilings do not cover that spend.
-* A replacement of the server's key, a change to whether it discloses the real identity, and an
-  operator's reassignment of the budget's owner each change every key. Entries already in `subCeilings` and
-  `bySubject` then match no principal that spends: each sub-ceiling stops binding until the owner
-  sets it again under the new key, while the root ceilings still bind.
+* On a server that does not disclose the real identity, a replacement of its key or an operator's
+  reassignment of the budget's owner changes every key; on any server, so does a change to whether
+  it discloses the real identity. Entries already in `subCeilings` and `bySubject` then match no
+  principal that spends: each sub-ceiling stops binding until the owner sets it again under the new
+  key, while the root ceilings still bind.
 
-Attribution of spend to a real subject belongs in the server's audit of the call
-({{llm-discovery}}), not in the budget.
+Attribution of spend to a real subject is the operator's concern, outside the budget.
 
 **Out of scope.** A server does not create `state`, prune the ledger (deleting rows is the owner's
 business), reconcile rows it did not write, convert currencies, know real prices, or enforce one
@@ -740,11 +742,11 @@ and the owner of a connector or a mount.
   verb is then told them. It is still a record of each principal's use of the owner's connectors,
   which the owner can join to whatever its verbs keep under the same key, and whoever may read
   `<b>/state` reads it too, since each row takes the `read` list `state` had when the row was
-  created. A verb of another owner
-  that spends through the connector and may read the budget can see which entry its own call
-  changed, and so pair the budget owner's key for its caller with its own: a match by the time of
-  a call, as the "Security Considerations" section of {{RESTACT}} describes. An owner who does not
-  want its callers' spending seen keeps `read` on `<b>/state` to itself.
+  created. A verb of another owner that spends through the connector and may read the budget can
+  see which entry its own call changed, and so pair the budget owner's key for its caller with its
+  own: a match by the time of a call, as the "Security Considerations" section of {{RESTACT}}
+  describes. An owner who does not want its callers' spending seen keeps `read` on `<b>/state` to
+  itself from the start, or narrows `read` on the rows already written as well.
 
 The security considerations of {{RESTACT}} apply.
 
