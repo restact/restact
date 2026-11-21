@@ -1910,7 +1910,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `invalid-call-graph` | 400 | a function declared a call to an action at deploy |
 | `unauthorized` | 401 | authentication required (or invalid credential) |
 | `unsupported-feature` | 501 | optional feature/level not supported |
-| `unsupported-consistency` | 501 | operation not admitted at the server's consistency level (e.g. `object-cas` under `atomic-invocation`) |
+| `unsupported-consistency` | 501 | operation not admitted at the server's consistency level (e.g. `object-cas` under `atomic-invocation`), or a conditional write the server cannot include in the commit of an HTTP verb's frame ({{RESTACT-HTTP-VERBS}}) |
 | `conflict` | 409 | unresolved write conflict (transactional level), another operator act in progress ({{admin-reset}}), or a duplicate of a request still in flight that the server runs at most once (single-flight), such as a retry under the same `Idempotency-Key` ({{taxonomy}}) |
 | `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed, or the expected value of a compare-and-swap did not match (the `object-cas` feature of {{RESTACT-OBJECTS}}) |
 | `object-too-large` | 413 | object data exceeds a per-object size/key cap, or the objects one invocation writes exceed a per-invocation cap |
