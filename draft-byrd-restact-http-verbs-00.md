@@ -643,7 +643,8 @@ therefore never tell its caller that a request failed while the request's writes
 
 A server that cannot include a conditional write, such as the compare-and-swap of `object-cas`
 (the "Object Data Access" section of {{RESTACT-OBJECTS}}), in the commit of an HTTP verb's frame
-MUST refuse it in that frame, without writing, rather than commit it before the frame returns.
+MUST refuse it in that frame with `unsupported-consistency`, without writing, rather than commit it
+before the frame returns.
 
 # Other entries {#http-entries}
 
