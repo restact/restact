@@ -11,7 +11,7 @@ does not implement (`403`, `restact_code=disallowed-import`).
   `@major.minor.patch` version suffix.
 - The `rest-act:plugin@0.1.0` package in [`wit/`](https://github.com/stackumi/restactd/tree/main/wit) is the
   normative source for the v1 entries below. Each interface has its own file there, and the base
-  worlds are in the frozen `wit/world.wit`. The `x-restact-verb.capabilities.interfaces` field
+  worlds are in `wit/world.wit`, which freezes at the first release that is not a release candidate. The `x-restact-verb.capabilities.interfaces` field
   references this registry.
 
 ## Registered interfaces (v1)
@@ -32,7 +32,7 @@ does not implement (`403`, `restact_code=disallowed-import`).
 The following interfaces are reserved for later versions and are added here as separate,
 individually-gated interfaces so that a verb's imported set remains an exact, auditable capability
 manifest. A reserved interface is **not yet** part of `rest-act:plugin@0.1.0`; when one ships it is
-added **additively within** the same frozen package (the `object`/`identity`/`event` idiom —
+added **additively within** the same package, before and after it freezes (the `object`/`identity`/`event` idiom —
 `world.wit` byte-unchanged, a new `*.wit` file and new worlds), and its row moves to the table above.
 
 | Interface (planned) | Intended authority | Status |

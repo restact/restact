@@ -44,7 +44,8 @@ Status on 2026-11-10, after the split (restact#40) and its decisions (restact#45
 
 stackumi embeds restactd as a Cargo git dependency pinned to an exact revision, deploys 103
 JavaScript verbs, and links to the protocol draft by filename from 17 documents. Every spec
-change goes through stackumi's `docs/spec-changes.md` for approval. So:
+change needs a maintainer's approval, after the maintainers check the deployed clients it could
+affect ([CONTRIBUTING.md](CONTRIBUTING.md)). So:
 
 - Reorganize text freely. Keep the core under the filename `draft-byrd-restact-protocol-00.md`.
 - Change wire behavior only additively, each addition behind a feature token, so the pinned
@@ -63,9 +64,9 @@ client:
 - 86 of stackumi's 103 verbs store JSON by stringifying into string properties, and 62 use
   per-property compare-and-swap. A string is a JSON value, so typed values are backward
   compatible: a stored string stays a string and no verb has to change.
-- The `rest-act:plugin@0.1.0` WIT package freezes at the first public release. Until then the
-  `object` interface's signatures may change outright; after it, every existing method is a
-  permanent baseline.
+- The `rest-act:plugin@0.1.0` WIT package freezes at the first public release that is not a
+  release candidate. Until then the `object` interface's signatures may change outright; after it,
+  every existing method is a permanent baseline.
 - The feature-token registry already lets a row name an extension draft as its reference
   (`presentation-verbs` does).
 - The JavaScript runner component runs unmodified in Node through jco with the published WASI
