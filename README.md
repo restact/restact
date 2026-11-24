@@ -98,7 +98,8 @@ deployment profile, `POST /v1/modules`, takes it as the `lang` parameter. `appli
 `text/javascript` and `text/x-python` are interpreted by a runner component inside the same sandbox,
 so there is no per-upload compilation. The accepted languages are listed in
 [`registries/source-languages.md`](registries/source-languages.md) and described in
-[`concepts.md`](concepts.md).
+[`concepts.md`](concepts.md). [`interop/README.md`](interop/README.md) lists what a client needs to
+deploy and call a JavaScript function.
 
 ### Presentation verbs
 
@@ -281,6 +282,9 @@ that every reference resolves. It checks the presentation draft against itself o
   bridge in the `restact` client, which serves a host's verbs as tools.
 - [`restact-sdk`](https://github.com/stackumi/restactd/tree/main/sdk/rust): a Rust crate for writing
   verbs.
+- [Interoperability results](interop/results.md): one JavaScript verb deployed and called by the same
+  script on more than one host, with each host's core conformance reported separately from whether
+  the workflow worked.
 - [Agent plugins](https://github.com/stackumi/restactd/blob/main/plugins/README.md): skills that
   teach coding agents to author and call verbs.
 
