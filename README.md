@@ -282,9 +282,9 @@ that every reference resolves. It checks the presentation draft against itself o
   bridge in the `restact` client, which serves a host's verbs as tools.
 - [`restact-sdk`](https://github.com/stackumi/restactd/tree/main/sdk/rust): a Rust crate for writing
   verbs.
-- [Interoperability results](interop/results.md): one JavaScript verb deployed and called by the same
-  script on more than one host, with each host's core conformance reported separately from whether
-  the workflow worked.
+- [Interoperability results](interop/results.md): one JavaScript verb deployed and called by the
+  same script on more than one host, with each host's core conformance reported separately from
+  whether the workflow worked.
 - [Agent plugins](https://github.com/stackumi/restactd/blob/main/plugins/README.md): skills that
   teach coding agents to author and call verbs.
 

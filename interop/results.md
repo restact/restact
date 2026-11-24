@@ -18,7 +18,7 @@ the links to them, and the commands below that fetch from them, work only for pe
 | `restactd` | commit `c2bf9b5041718e7ce72ca3c07297749698f84cb6`, release `nightly-20261123` |
 | `restact-js` | commit `f0b783f31c50b0b9d3228113fa240126c2d7d14e` |
 | Specification | commit `e4d8db703deddfa01042eb0fbcce2fdedbb1bd81` |
-| WIT package | `rest-act:plugin@0.1.0`, not frozen; digest `b679e0240dd40649fe26289ae57a60a325f509bb3ea8e5aaf9c6e6bff188c28f` (sha256 of the sorted `sha256sum *.wit` listing of `wit/` at the `restactd` commit) |
+| WIT package | `rest-act:plugin@0.1.0`, not frozen; digest `b679e0240dd40649fe26289ae57a60a325f509bb3ea8e5aaf9c6e6bff188c28f` (`(cd wit && export LC_ALL=C && sha256sum *.wit) | sha256sum`, run in the `restactd` checkout at that commit) |
 | `restactd` archive, `x86_64-unknown-linux-gnu` | sha256 `9131c31e0bec6da171a844c1a309684ee4a07127d66c4ba6a4688412c569f412` |
 | `restact` client archive | sha256 `749e4b46c4a195372590e746e5b31910e01053b238674b9b7b227b22e21089a0` |
 | `restact-conformance` archive | sha256 `242d5ced56327205bdf24f82032c2c92e77a20deb43e82a0a35e2ff391f744c0` |
@@ -28,7 +28,10 @@ the links to them, and the commands below that fetch from them, work only for pe
 | Tools and system | Node 22.23.4, pnpm 12.15.0, Linux 7.2.15 on x86_64 |
 
 Each archive was checked against the `checksums.txt` of its release. The nightly releases carry
-no attestation, so the sha256 values above are the record. Nightly assets expire after 90 days.
+no attestation, so the sha256 values above are the record. Nightly assets are kept for 90 days
+after their tag date. After that, build from source at the `restactd` commit above with
+`cargo build --release -p restactd -p restact -p restact-conformance`, plus the two runner build
+scripts (`scripts/build-js-runner.sh`, `scripts/build-py-runner.sh`).
 
 Both hosts run builds of the same QuickJS runner component, which is why the two
 `js_runner.wasm` hashes are the ones to compare. The runs show that the host-side protocol
@@ -63,11 +66,10 @@ The response `Content-Type` of the invocation was not captured, so no result is 
 The core profile of `restact-conformance` was run with `--profile core`, using the one binary in
 the revisions table on every configuration.
 
-**Claim rule.** A host passes the core profile on a configuration, at a suite revision, only if
-that one run exited 0, printed no FAIL line, and skipped no check for a missing harness input.
-A WARN is a `SHOULD` check and does not block the claim, but it is listed with its reason. A
-check skipped because the host does not advertise a feature, or advertises a weaker consistency
-level, is listed and does not block the claim either.
+**Claim rule.** A host passes the core profile on a configuration, at a suite revision, when that
+one run exited 0, printed no FAIL line, and skipped no check for a missing harness input. A WARN
+is a `SHOULD` check and does not block the claim. Every other skip is listed with its reason and
+does not block it.
 
 | Configuration | Exit | Pass / fail / warn / skip | Mandatory failures | Warnings | Skips for a missing harness input | Passes core |
 |---|---|---|---|---|---|---|
@@ -88,14 +90,21 @@ advertised).
 
 `restactd`, process isolation (4): the same, without `CORE/RESERVED-READSET-01`.
 
-`restact-js` (68): every skip names a feature the host does not advertise, a source language it
-does not accept (`text/x-python`), a weaker consistency level, or a behavior the host lacks (it does not
-honor `Idempotency-Key`, and exposes no properties for a deployed verb). None names a missing
-harness input. The features involved include `async-operations`,
-`binary-values`, `event-subscriptions`, `object-policy-read`, `object-query`, `openapi-document`,
-`prop-matchers`, `readers-matchers`, `runs-as-owner`, `verb-not-deployed`, `verb-private-default`,
-`verb-schemas`, the caller-identity features and `compose-patterns`. The full list is in the
-output of a run (see Reproducing).
+`restact-js` (68): every skip is a feature the host does not advertise, a source language it does
+not accept (`text/x-python`), a weaker consistency level, or a behavior the host lacks (it does
+not honor `Idempotency-Key`, and exposes no properties for a deployed verb). None names a missing
+harness input. The features involved include `async-operations`, `binary-values`,
+`event-subscriptions`, `object-policy-read`, `object-query`, `openapi-document`, `prop-matchers`,
+`readers-matchers`, `runs-as-owner`, `verb-conditional-requests` (`OPT/COND-01`, `OPT/COND-02`,
+`OPT/CODE-01`), `verb-not-deployed`, `verb-private-default`, `verb-schemas`, the caller-identity
+features and `compose-patterns`.
+
+Two skips carry a reason that is easy to misread. `AUTHZ/REDEPLOY-GRANTEE` and
+`AUTHZ/REDEPLOY-MANAGE-403` were skipped with: "written for objectBinding implicit with
+code-management advertised; a coupled mode gates a non-owner on the object first". `restact-js`
+advertises no `objectBinding`, which the core draft reads as `implicit`, but the suite reads an
+absent `objectBinding` as a coupled mode, so it skipped both. The full list is in the output of a
+run (see Reproducing).
 
 ### `restact-js` does not pass core
 
@@ -107,8 +116,7 @@ output of a run (see Reproducing).
   wants `201`.
 
 `restact-js` records `CORE/LIM-01` as a known departure in its own repository, in its
-[conformance expected results](https://github.com/stackumi/restact-js/blob/f0b783f31c50b0b9d3228113fa240126c2d7d14e/packages/hono/test/conformance/expected.ts)
-and in its [conformance decision record](https://github.com/stackumi/restact-js/blob/f0b783f31c50b0b9d3228113fa240126c2d7d14e/docs/decisions/0008-conformance-ci.md).
+[conformance expected results](https://github.com/stackumi/restact-js/blob/f0b783f31c50b0b9d3228113fa240126c2d7d14e/packages/hono/test/conformance/expected.ts).
 Its harness printed `core: as expected`, meaning the run matched that list, which itself contains
 a FAIL. Matching the list is not passing the profile. Its output was line-identical to the
 core run pinned in its repository, and its HTTP-verbs pass was as expected.
@@ -146,14 +154,17 @@ Repeat the check in `dl-cli` and `dl-conf`, then extract each archive into its o
 conformance archive.
 
 **Workflow on `restactd`.** Start a host with authentication on, mint a token, and run the script.
-For process isolation add `RESTACT_ISOLATION=process` and a fresh `RESTACT_DATA_DIR`.
+For process isolation add `RESTACT_ISOLATION=process`, a fresh `RESTACT_DATA_DIR` and a fresh
+`RESTACT_COMPILE_CACHE_DIR` outside the data directory. Under `env -i` an isolating host refuses
+to boot without the cache directory.
 
     SECRET=$(openssl rand -hex 32)
     env -i PATH="$PATH" RESTACT_BIND=127.0.0.1:9272 RESTACT_JWT_SECRET="$SECRET" "$RD/bin/restactd" &
+    HOST=$!
+    until curl -sf -o /dev/null http://127.0.0.1:9272/.well-known/restact; do sleep 0.2; done
     TOKEN=$(RESTACT_JWT_SECRET="$SECRET" "$RD/bin/restactd" token mint --sub interop-user --ttl 1h)
     RESTACT_URL=http://127.0.0.1:9272 RESTACT_TOKEN="$TOKEN" CLI="$CLI" OUT="$RUN/wf/r1" sh workflow.sh
-
-Stop the host by its process id when done.
+    kill "$HOST"
 
 **Workflow on `restact-js`.** In a clone of the `restact-js` repository at the commit above, run
 `pnpm install --frozen-lockfile`, then `pnpm --filter @restact/example-hono-node start`. The
@@ -165,16 +176,15 @@ used a private network namespace (`unshare --user --map-root-user --net`, then
 **Core conformance on `restactd`.** Start the host as above with
 `RESTACT_OBJECT_BINDING=implicit`, `RESTACT_ADMIN_RESET=sub:conf-operator` and
 `RESTACT_ADMIN_REOWN=sub:conf-operator`,
-and for the second run `RESTACT_ISOLATION=process RESTACT_POLICY_INHERITANCE=1` with a fresh
-`RESTACT_DATA_DIR`. Mint tokens with `restactd token mint`: `alice` and `bob` with
-`--scope identity:disclose`, `gina` with `--group builders`, `client:conformance`,
-`conf-operator`, `conf-deleg-reg` and `conf-deleg-door`. The token for
-`RESTACT_TOKEN_DELEGATED_AUD` needs an `aud` claim of `restact-delegated`, which `token mint` does
-not set; sign one HS256 token by hand with `exp` an hour ahead. Then run:
+and for the second run `RESTACT_ISOLATION=process RESTACT_POLICY_INHERITANCE=1` with a fresh `RESTACT_DATA_DIR` and
+`RESTACT_COMPILE_CACHE_DIR`. Mint tokens with `restactd token mint`: `alice` and `bob` with
+`--scope identity:disclose`, `gina` with `--group builders`, `conf-operator`, `conf-deleg-reg` and `conf-deleg-door`. The token for
+`RESTACT_TOKEN_DELEGATED_AUD` is a token for subject `alice` with an `aud` claim of
+`restact-delegated`, which `token mint` does not set; sign one HS256 token by hand with `exp` an hour ahead. Then run:
 
     env -i PATH="$PATH" RESTACT_BASE_URL=http://127.0.0.1:9272 \
       RESTACT_CONFORMANCE_TOKEN="$ALICE" RESTACT_TOKEN_ALICE="$ALICE" RESTACT_TOKEN_BOB="$BOB" \
-      RESTACT_TOKEN_GROUPS="$GINA" RESTACT_TOKEN_CLIENT="$CLIENT" RESTACT_TOKEN_OPERATOR="$OPER" \
+      RESTACT_TOKEN_GROUPS="$GINA" RESTACT_TOKEN_OPERATOR="$OPER" \
       RESTACT_TOKEN_DELEGATED_AUD="$DAUD" RESTACT_TOKEN_DELEG_REG="$DREG" RESTACT_TOKEN_DELEG_DOOR="$DDOOR" \
       RESTACT_FIX_DEMO="$FIX/demo.wasm" RESTACT_FIX_WC="$FIX/word_count.wasm" \
       RESTACT_FIX_NET="$FIX/netizen.wasm" RESTACT_FIX_COUNTER="$FIX/counter.js" \
@@ -190,7 +200,8 @@ The harness runs the core profile, then the HTTP-verbs profile. Read the core pa
 
 This is `workflow.sh` as it ran, with sha256
 `2ec76e1c77dd7845dd5553211af42912be3b2eabc2aaeffbbab64a1900943d28`. It needs `jq`, `curl` and the
-`restact` client.
+`restact` client. Its W6 step mentions `Content-Type`, but `restact -v` does not print response
+headers, so the content type was not captured.
 
 ```sh
 #!/bin/sh

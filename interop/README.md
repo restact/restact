@@ -16,10 +16,10 @@ section of the [core draft](../draft-byrd-restact-protocol-00.md). The registrie
 |---|---|
 | Read the discovery document at `<base>/.well-known/restact`. Under a prefix, the path is `<prefix>/.well-known/restact`. | The "Discovery" section of the [core draft](../draft-byrd-restact-protocol-00.md) |
 | `service.features` always lists `query-input`. A function takes its input in the `input` query parameter. | The "Verb invocation (the bare verb)" section of the core draft; [feature tokens](../registries/feature-tokens.md) |
-| Find the verb in `verbs[]` by `route` and `verb.name`. `verb.kind` gives the method: `function` is `GET`, `action` is `POST`. | The "Discovery" and "HTTP Method Semantics" sections of the core draft |
-| Address the verb as `<base>/v1/<route>:<name>?input=<percent-encoded input>`. | The "Addressing" section of the core draft |
-| Send a credential only if the verb's policy asks for one. Discovery is filtered per caller, so a verb missing from an anonymous listing can still exist. Refusals are Problem Details bodies (`401`, `403`). | The "Authentication" and "Errors" sections of the core draft |
-| Do not assume the response media type. It is the verb's declared `produces` type, or a type the server chooses when none is declared. | The "Verb declaration (deployment profile)" section of the core draft |
+| Find the verb in `verbs[]` by its `route`, which already ends in `:<name>`. `verb.kind` gives the method: `function` is `GET`, `action` is `POST`. | The "Discovery" and "HTTP Method Semantics" sections of the core draft |
+| Address the verb as `<base>/v1/<route>?input=<percent-encoded input>`, where `route` is the entry's route. | The "Object collection listing" section of the [objects draft](../draft-byrd-restact-objects-00.md) |
+| Send a credential only if the verb's policy asks for one. Discovery is filtered per caller, so a verb missing from an anonymous listing can still exist. Refusals are Problem Details bodies (`401`, `403`). | The "Authorization policy" section (the paragraph on the anonymous principal) and the "Errors" section of the core draft |
+| Do not assume the response media type. The draft does not fix it, so a client reads the response `Content-Type`. | The "Verb declaration (deployment profile)" section of the core draft |
 | Need no optional feature token to call a function. | The "Conformance and Feature Discovery" section of the core draft |
 
 ## Deploying a JavaScript function adds these
@@ -27,13 +27,18 @@ section of the [core draft](../draft-byrd-restact-protocol-00.md). The registrie
 | What the client needs | Where it is defined | If it is missing |
 |---|---|---|
 | `service.features` lists both `verb-reference-deployment` and `code-management`. A server that serves `POST /v1/modules` advertises both. | The "Verb declaration (deployment profile)" section of the core draft (paragraph "Discovering the reference profile"); [feature tokens](../registries/feature-tokens.md) | A refusal of `404`, `405` or `501` means the server does not accept deployment through this profile. Report it to the user as that; do not retry. |
-| `service.features` lists `source-languages`, and `text/javascript` is in `service.acceptedSourceLanguages`. The draft says only that discovery carries the accepted source languages. The member name `acceptedSourceLanguages` comes from the [x-restact schema](https://github.com/stackumi/restactd/blob/c2bf9b5041718e7ce72ca3c07297749698f84cb6/openapi/x-restact-extension.schema.json) and from [concepts](../concepts.md). | The "Verb code: source and executable" section of the core draft; [source languages](../registries/source-languages.md); [feature tokens](../registries/feature-tokens.md) | `415` (`unsupported-language`) |
+| `service.features` lists `source-languages`, and `text/javascript` is in `service.acceptedSourceLanguages`. | The "Verb code: source and executable" section of the core draft; [source languages](../registries/source-languages.md); [feature tokens](../registries/feature-tokens.md) | `415` (`unsupported-language`) |
 | `POST <base>/v1/modules?verb=<route>:<name>&kind=function&lang=text/javascript` with `Content-Type: text/javascript` and the code as the body. Every query parameter must be one the server recognizes. | The "Verb declaration (deployment profile)" section of the core draft | `400` (`invalid-input`) naming the parameter. A server with no per-verb compute limit answers `501` to `fuel`. |
 | The program is `function invoke(input)`, and its return value is the response body. | Explanatory text in [concepts](../concepts.md); the `text/javascript` row of [source languages](../registries/source-languages.md) describes the reference runner, not an entry-point contract | A server-defined error |
-| A non-anonymous credential once the server has authentication configured. The profile authorizes nobody by itself. | The "Authentication" section of the core draft; the "Discovering the reference profile" paragraph | `401` |
-| Read `service.objectBinding`. A document without it describes `implicit`. Under `strict`, the object the route is bound to must exist and be owned by the caller before the deploy, so create it first through the data plane (feature `data-plane`). Under `auto-create` the server creates it. | The "Object Binding" section of the [objects draft](../draft-byrd-restact-objects-00.md); the "Discovery" section of the core draft | `409` (`object-binding`) under `strict`; `403` when someone else owns the object |
+| A non-anonymous credential once the server has authentication configured. The profile authorizes nobody by itself. | The "Authorization and Identity" section of the core draft (the deploy policy hook); the "Discovering the reference profile" paragraph | `401` |
+| Read `service.objectBinding`. A document without it describes `implicit`. Under `strict`, the object the route is bound to must exist and be owned by the caller before the deploy, so create it first through the data plane (feature `data-plane`). Under `auto-create` the server creates it. | The "Object Binding" section of the [objects draft](../draft-byrd-restact-objects-00.md); the "Discovery" section of the core draft | `409` (`object-binding`) under `strict`; `403` when someone else owns the object, or `404` when the caller cannot read the object |
 | Know the server's born policy. With `verb-private-default` a new verb runs only for its owner. Pass `exec=public` to open it. | [Feature tokens](../registries/feature-tokens.md); the "Verb declaration (deployment profile)" section of the core draft | The owner can call the verb; anyone else gets `401` or `403` |
 | Use an object-bound route. A server may reserve a route at the server root for its operator. | A server policy that the core draft permits | `403` |
+
+The core draft's "Discovery" section requires discovery to carry the accepted source languages and
+leaves the schema to the companion OpenAPI extension. The
+[x-restact schema](https://github.com/stackumi/restactd/blob/c2bf9b5041718e7ce72ca3c07297749698f84cb6/openapi/x-restact-extension.schema.json)
+names that member `acceptedSourceLanguages`, as does [concepts](../concepts.md).
 
 Two things stay server-defined, so a client must not depend on them: the body of the `meta`
 property (the draft recommends it and gives it no schema), and the `Allow` header of an `OPTIONS`
@@ -79,7 +84,7 @@ table above.
     function invoke(input) { return "Hello, " + input + "!"; }
 
 **4. Find it in discovery,** with the same credential. The `verbs[]` entry has route
-`interop:greet`, or route `interop` with verb name `greet`, and `kind` `function`.
+`interop:greet`, and `kind` `function`.
 
     GET $BASE/.well-known/restact
     Authorization: Bearer $TOKEN
