@@ -86,7 +86,7 @@ A **presentation verb** (informally a *view verb*) is an ordinary REST:ACT verb 
    object's data via the gated `object` capability ([ADR-0023](https://github.com/stackumi/restactd/blob/main/spec/decisions/0023-object-data-capability.md)),
    exactly like [examples/render-html](https://github.com/stackumi/restactd/tree/main/examples/render-html).
 
-Nothing else is special. A view verb links against only the already-frozen `object` (+ `log`)
+Nothing else is special. A view verb links against only the `object` (+ `log`)
 interfaces; `wit/world.wit` is unchanged. It runs under the same sandbox, resource limits and
 run-as-caller identity as any verb, so a view sees only what the caller may read.
 
@@ -223,7 +223,7 @@ implementation.
 
 # Discovery {#discovery}
 
-A host advertises support additively (frozen contract preserved):
+A host advertises support additively:
 
 - `service.features` includes **`presentation-verbs`**.
 - A verb descriptor carries **`role: "view"`** when its `produces` is `application/vnd.restact.ui+json`
