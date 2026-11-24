@@ -649,8 +649,8 @@ refusal is the server's, not the verb's. At `atomic-invocation` and above, a ref
 none of the frame's writes in place. At `eventual` and `conditional`, some of the frame's writes
 can persist after the refusal, so a caller of such a server cannot conclude from a refusal of the
 server, such as a `409`, `503` or `504`, that the request wrote nothing. A verb can set some of
-these statuses, such as `409`, but never `503` or `504` ({{http-status}}), so a status alone does
-not always tell the caller whose refusal it is.
+the statuses a server refuses with, such as `409`, but never `503` or `504` ({{http-status}}), so a
+status alone does not always tell the caller whose refusal it is.
 
 A server that cannot include a conditional write, such as the compare-and-swap of `object-cas`
 (the "Object Data Access" section of {{RESTACT-OBJECTS}}), in the commit of an HTTP verb's frame
