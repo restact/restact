@@ -1781,13 +1781,9 @@ request is refused. A refused request defines, replaces and declares nothing.
 The rule only adds a condition. A request it admits still needs every authority that this document
 and any advertised extension require of it, such as the `write` action of the existing verb for a
 replacement ({{deployment}}). It does not govern invoking or reading a verb at root scope or writing
-the `policy` of one that exists, and it never refuses a request that removes one: removal needs the
-same authority at root scope as at any other route.
-
-A server MAY let an operator subject remove a verb at root scope without that verb's `write`
-authority. Removal introduces no code, and it lets an operator subject clear a verb at root scope
-that was defined before authentication was configured, or by a subject that is no longer an
-operator subject.
+the `policy` of one that exists, and it never refuses a request that removes one: apart from the
+permission below, removal needs the authority the verb's policy requires ({{verb-properties}}) at
+root scope as at any other route.
 
 The refusal depends on the route and on the request's principal and credential, never on anything
 stored, so {{non-reader}} does not change it, and a server gives it whether or not a verb is already
@@ -1796,6 +1792,11 @@ mutation on a server with authentication configured ({{authz}}). Where an advert
 also refuses such a request, that extension says which of the two refusals the server gives
 (informative: the "Object Binding" section of {{RESTACT-OBJECTS}} does so for a pattern that begins
 with the wildcard).
+
+A server MAY let an operator subject remove a verb at root scope without that verb's `write`
+authority. Removal introduces no code, and the permission lets an operator subject clear a verb at
+root scope that was defined before authentication was configured, or by a subject that is no longer
+an operator subject.
 
 A server with no authentication configured is not bound by this section: every caller there is the
 same anonymous principal ({{authz}}), so no principal has data to keep from another. The section
@@ -2308,8 +2309,8 @@ part of the trusted computing base and adopt defense in depth.
   write-once or supply their values across every object the route reaches (informative: the
   "Declared Data Properties" section of {{RESTACT-OBJECTS}}). {{root-scope}} therefore leaves these
   definitions to operator subjects, who run the server and hold its storage in any case. The rule
-  only refuses; it grants no caller anything. The one power a server may add for operator subjects
-  there is removal, which introduces no code. Every full credential issued for an operator subject
+  only refuses; it grants no caller anything. A server may separately let an operator subject remove
+  such a definition, which introduces no code. Every full credential issued for an operator subject
   can define verbs at root scope, so naming a subject kept for that work, rather than a person's
   everyday one, keeps an ordinary session's credential from carrying that power.
 * **Policy authority.** If the `write` policy admitted a write of `$policy`, any writer could
