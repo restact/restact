@@ -2400,7 +2400,7 @@ token of each. The package comprises:
 
 Worlds compose these for a component to target, exactly as in `wit/*.wit`:
 
-* `plugin` — `host` only (the frozen base world, `world.wit`).
+* `plugin` — `host` only (the base world, `world.wit`, which freezes at the first release that is not a release candidate).
 * `plugin-compose` — `plugin` plus `compose`.
 * `plugin-identity` — `plugin` plus `identity`.
 * `plugin-object` / `plugin-object-compose` — the object worlds; each adds `object` AND the ambient
