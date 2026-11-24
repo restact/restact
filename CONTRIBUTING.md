@@ -92,16 +92,15 @@ capability interface.
 ## How maintainers gather input
 
 For every wire change and every new feature, and for a clarification when the readings differ in
-behavior, the issue stays open for comment before the ruling. A maintainer asks the authors of the
-hosts and clients that could be affected, in the issue, and waits for their answers. Anyone who
-implements the protocol can comment on the issue, and a maintainer may ask the authors of affected
-hosts there.
+behavior, anyone who implements the protocol can comment on the issue, and a maintainer may ask the
+authors of affected hosts there.
 
 Before approving, the maintainers also check the clients and applications already deployed against
 the reference host, including the maintainers' own downstream applications, and look in the
 reference host's tests and examples, for any use of the behavior that would change. The result is
-written on the issue in a sentence or two: what was checked and what was found. A downstream application's own approval process does not change what a
-public issue records; the issue states the facts that bear on the decision.
+written on the issue in a sentence or two: what was checked and what was found. A downstream
+application's own approval process does not change what a public issue records; the issue states
+the facts that bear on the decision.
 
 ## How compatibility is assessed
 
@@ -112,11 +111,11 @@ public issue records; the issue states the facts that bear on the decision.
   that is not a release candidate, or earlier if a maintainer declares it frozen. A release
   candidate does not freeze it, and its release notes say that it may still change. Any change
   under `wit/` needs a maintainer's approval. A breaking change, meaning an edit to an existing
-  declaration, lands as one coordinated change set: the reference host, the SDK, the runners, the
-  examples, the conformance suite, the docs, and a pull request here for the draft and registries,
-  merged in step, so that the main branch never holds a half-migrated state. After the freeze,
-  additions stay additive, behind their own feature token, and a breaking change needs a new
-  package version and a new feature token.
+  declaration, lands before the freeze as one coordinated change set: the reference host, the SDK,
+  the runners, the examples, the conformance suite, the docs, and a pull request here for the draft
+  and registries, merged in step, so that the main branch never holds a half-migrated state. After
+  the freeze, additions stay additive, behind their own feature token, and a breaking change needs a
+  new package version and a new feature token.
 
 ## When implementations disagree
 
@@ -158,9 +157,10 @@ issue here, labeled `question`, and settled on 2026-11-24.
   Considerations. The commit of an HTTP verb's frame is as atomic as the advertised consistency
   level makes it. A refusal the server raises while committing, such as `409`, `503` or `504`,
   replaces the verb's response and belongs to the server. At `atomic-invocation` and above a refused
-  commit leaves none of the frame's writes, though a `503` or `504` can also come after the commit
-  completed, so neither tells the caller which. At `eventual` and `conditional` some can persist, so
-  a caller cannot conclude from a server refusal that nothing was written. It closed the issue.
+  commit leaves none of the frame's writes, though a `503` or `504` can also come when the commit
+  completed or may have, so neither tells the caller which. At `eventual` and `conditional` some can
+  persist, so a caller cannot conclude from a server refusal that nothing was written. It closed the
+  issue.
 - **The implementations.** The reference host needed no change. The second host kept its behavior,
   and its documentation now says what it does when a later path is refused.
 - **Conformance.** No check changed. `OPT/HTTPV-COMMIT` checks only that a verb's status of `400` or
