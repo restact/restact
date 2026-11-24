@@ -253,8 +253,8 @@ than treat it as exempt. Both are verbs at root scope, and on a server with auth
 configured the "Verbs at Root Scope" section of {{RESTACT}} admits only an operator subject to
 define, replace or roll back either one, in every mode; the exemption of the unbound verb does not
 lift that rule. On such a server under a coupled mode, a caller who is not an operator subject and
-asks to define a verb whose binding path begins with a wildcard receives [[PRECEDENCE]]. Existence
-is tested against
+asks to define a verb whose binding path begins with a wildcard receives the `403` (`forbidden`) of
+that section, which a server decides before this `409`. Existence is tested against
 the server's object registry, not against the caller's read authorization: an object the caller may not
 read still exists for this test, so a coupled mode never creates it again or binds a verb to it for
 that caller. Only the answer such a caller receives differs ({{objects-non-reader}}).
