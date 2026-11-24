@@ -645,12 +645,13 @@ The commit itself is as atomic as the server's advertised consistency level make
 refuse the commit after the verb has returned a status below `400`, for example with `409`
 (`conflict`) on a conflicting write, `503` (`unavailable`) on a store failure or `504` (`timeout`)
 when its deadline passes. It then answers with that refusal instead of the verb's response, and the
-refusal is the server's, not the verb's. At `atomic-invocation` and above, a refused commit leaves
-none of the frame's writes in place. At `eventual` and `conditional`, some of the frame's writes
-can persist after the refusal, so a caller of such a server cannot conclude from a refusal of the
-server, such as a `409`, `503` or `504`, that the request wrote nothing. A verb can set some of
-the statuses a server refuses with, such as `409`, but never `503` or `504` ({{http-status}}), so a
-status alone does not always tell the caller whose refusal it is.
+refusal is the server's, not the verb's. At `atomic-invocation` and above, the frame's writes are
+all in place or none are: a commit the server refuses leaves none, but a `504` can also come after
+the commit completed, so it does not tell the caller which. At `eventual` and `conditional`, some of
+the frame's writes can persist after the refusal, so a caller of such a server cannot conclude from
+a refusal of the server, such as a `409`, `503` or `504`, that the request wrote nothing. A verb can
+set some of the statuses a server refuses with, such as `409`, but never `503` or `504`
+({{http-status}}), so a status alone does not always tell the caller whose refusal it is.
 
 A server that cannot include a conditional write, such as the compare-and-swap of `object-cas`
 (the "Object Data Access" section of {{RESTACT-OBJECTS}}), in the commit of an HTTP verb's frame
