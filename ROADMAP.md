@@ -45,7 +45,7 @@ Status on 2026-11-10, after the split (restact#40) and its decisions (restact#45
 stackumi embeds restactd as a Cargo git dependency pinned to an exact revision, deploys 103
 JavaScript verbs, and links to the protocol draft by filename from 17 documents. Every spec
 change needs a maintainer's approval, after the maintainers check the deployed clients it could
-affect, stackumi's among them ([CONTRIBUTING.md](CONTRIBUTING.md)). So:
+affect ([CONTRIBUTING.md](CONTRIBUTING.md)). So:
 
 - Reorganize text freely. Keep the core under the filename `draft-byrd-restact-protocol-00.md`.
 - Change wire behavior only additively, each addition behind a feature token, so the pinned

@@ -290,7 +290,7 @@ Open an issue or pull request here; [CONTRIBUTING.md](CONTRIBUTING.md) says how 
 a wire change or a new optional feature is proposed and decided, and how a disagreement between
 implementations is settled. Report a vulnerability privately through GitHub's private
 vulnerability reporting (this repository's Security tab), not in a public issue. If you cannot use
-GitHub, email security@restact.org. Every change to normative text or to a registry needs the
+GitHub, email security@restact.org. Every change to normative text or to a registry needs a
 maintainer's approval. A new capability should be optional and advertised through a feature token
 rather than added to the mandatory core, with an ADR in `stackumi/restactd` and a registry entry
 where it applies.
