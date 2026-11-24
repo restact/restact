@@ -34,9 +34,9 @@ The WIT digest is the output of this command, run in the `restactd` checkout at 
 Each archive was checked against the `checksums.txt` of its release. The nightly releases carry
 no attestation, so the sha256 values above are the record. Nightly assets are kept for 90 days
 after their tag date. After that, run `make release-local VERSION=0.0.0-dev` in a `restactd`
-checkout at the commit above. It runs the release scripts and writes the same tarballs, runners
-and fixtures included, into `dist/`. It needs Docker on Linux. Extract them and point `RD`, `CLI`,
-`CONF` and `FIX` as described under Reproducing.
+checkout at the commit above. It runs the release scripts and writes tarballs of the same layout,
+runners and fixtures included, into `dist/`; their hashes differ from the table. It needs Docker
+on Linux. Extract them and point `RD`, `CLI`, `CONF` and `FIX` as described under Reproducing.
 
 Both hosts run builds of the same QuickJS runner component, which is why the two
 `js_runner.wasm` hashes are the ones to compare. The runs show that the host-side protocol
