@@ -144,7 +144,7 @@ registered and reserved for a later amendment ({{object-data}}); no server adver
 | `jsonapi` | {{optional-json-api-representation}} |
 | `verb-history` | {{verb-history}} |
 | `verb-conditional-requests` | {{verb-conditional}} |
-| `object-data-access`, `object-cas`, `verb-object-query`, `object-self-path`, `object-remove`, `object-set-subject`, `object-binary`, `object-binary-write` | {{object-data}} |
+| `object-data-access`, `object-data-read`, `object-cas`, `verb-object-query`, `object-self-path`, `object-remove`, `object-set-subject`, `object-binary`, `object-binary-write` | {{object-data}} |
 | `sealed-subjects` | {{sealed-subjects}} |
 | `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch` | {{active-properties}} |
 | `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
@@ -497,7 +497,9 @@ conditional writers to the same property succeeds.
 
 The "world" tier of the "Capability Model" section of {{RESTACT}} is an OPTIONAL feature (token `object-data-access`). Its first increment lets
 a verb read and write the **declared data properties** ({{data-properties}}) of the object it is
-bound to, through a gated `object` capability interface the verb imports:
+bound to, through a gated `object` capability interface the verb imports. A server that can read
+object data but not write it can offer its read tier alone (token `object-data-read`,
+{{object-data-read}}). The functions of the interface are:
 
 * `path() -> option<string>` returns the path of the bound object itself (OPTIONAL feature, token
   `object-self-path`). The value MUST be the **concrete** object the verb was invoked on, never the
@@ -666,15 +668,16 @@ bound to, through a gated `object` capability interface the verb imports:
 Access is evaluated against the **runs-as-caller** principal (the "Authorization and Identity" section of {{RESTACT}}): a verb can read or write a
 property only where the caller could on the data plane — where the object's own policy allows it **and** the property's ACL allows it. The capability is gated
 exactly like composition — a server MUST link it only for components that import it, and a server
-that does not implement `object-data-access` MUST refuse at upload a component that imports the
-`object` interface, with `403` (`disallowed-import`), as it refuses any import it does not implement
-(the "Capability Model" section of {{RESTACT}}). Property storage
+that implements neither `object-data-access` nor `object-data-read` MUST refuse at upload a
+component that imports the `object` interface, with `403` (`disallowed-import`), as it refuses any
+import it does not implement (the "Capability Model" section of {{RESTACT}}). Property storage
 semantics (scope `instance`/`shared`, `final`, ACL) are those of {{data-properties}}; a value is a
 `property-value` as above.
 
 The interface is `object` in the WIT package `rest-act:plugin` (the "Guest Contract (WIT package
 `rest-act:plugin`)" appendix of {{RESTACT}}). Its types and functions are the following. Each function is bound to the feature
-token given for it above, and `object-data-access` covers those for which no other token is given.
+token given for it above. Of those for which none is given, `get` and `get-at` are bound to
+`object-data-read`, and `set`, `set-at`, `shape` and `shape-at` to `object-data-access`.
 The error of a `result` is the package's `invocation-error`, whose `code` is a registered
 `restact_code` (the "Errors" section of {{RESTACT}}).
 
@@ -802,6 +805,65 @@ learns neither. The two functions are bound to the `object-remove` feature token
 (the "The guest contract (WIT)" section of {{RESTACT}}). A server that advertises `object-data-access` but not `object-remove` MUST
 refuse at upload a component that imports either function, with `403` (`disallowed-import`), as it
 refuses any import it does not support.
+
+## The read tier (OPTIONAL, feature `object-data-read`) {#object-data-read}
+
+A server MAY advertise the feature token `object-data-read` without `object-data-access`, and so
+offer verbs the reads of the `object` interface without its writes, for example because it cannot
+write the store that holds its object data. A server that advertises `object-data-access` MUST also
+advertise `object-data-read`, so a client learns whether verbs may read object data from
+`object-data-read` alone, and whether they may also write it from `object-data-access`.
+
+A server's **read tier** is `get` and `get-at`, which `object-data-read` covers, together with each
+function that reads under a token of its own that the server advertises: `path`
+(`object-self-path`), `get-bytes` and `get-bytes-at` (`object-binary`), and `query`
+(`verb-object-query`). Each of those stays bound to its own token alone, which `object-data-read`
+does not cover: a server offers `path`, for example, exactly when it advertises `object-self-path`,
+with or without `object-data-access`. A server that advertises `object-self-path`,
+`object-binary` or `verb-object-query` MUST also advertise `object-data-read`. A server that
+advertises a token whose functions write, `object-cas`, `object-set-subject`, `object-remove` or
+`object-binary-write`, MUST also advertise `object-data-access`. `shape` and `shape-at` are outside
+the read tier: only `object-data-access` covers them. A function of the read tier is authorized,
+and answers, exactly as on a server that advertises `object-data-access`.
+
+A server that advertises `object-data-read` and not `object-data-access` offers no function of the
+interface outside its read tier. Such a server:
+
+* MUST refuse at upload, with `403` (`disallowed-import`), a component that imports a function
+  outside the read tier, naming each such function the component imports, as it refuses any import
+  it does not implement (the "Capability Model" section of {{RESTACT}}). A component whose imports
+  of the interface are all in the read tier is not refused for them.
+* MUST deny at the host boundary, to a verb in a source-only language, every function outside the
+  read tier, exactly as if the runner had not imported it (the "Verb code: source and executable"
+  section of {{RESTACT}}), since that runner imports the whole interface. The call reaches no
+  stored state and changes nothing. A function that returns a `result` fails with `forbidden`
+  before any other check and writes nothing, as a `remove` by a verb without the capability does
+  (step 1 of the order above). `shape` and `shape-at` return an `object-shape` whose three lists
+  are empty. Where the server does not advertise their tokens, `path`, `get-bytes` and
+  `get-bytes-at` return none, and `query` returns a `query-page` with no rows and no cursor. The
+  result is the same for every argument, so it tells the verb nothing about any object.
+
+A server that advertises `object-data-read` and not `object-data-access`, and still runs a component
+importing a function outside the read tier, such as one stored while the server advertised
+`object-data-access`, MUST give the component's calls of that function the results a script gets.
+A server that cannot link such a component treats it as any stored verb that no longer links, and
+the "Errors" section of {{RESTACT}} gives its invocation `500` (`verb-unlinkable`). A script whose
+code writes object data can declare `object-data-access` among the features it requires. A server
+offering only the read tier then refuses to deploy it, as the "Conformance and Feature Discovery"
+section of {{RESTACT}} requires for any required feature a server does not advertise, rather than
+run it to fail at its first write; that section recommends `501` (`unsupported-feature`) for the
+refusal.
+
+**What discovery shows.** A verb's `interfaces` in discovery (its `capabilities` member, the
+"Discovery" section of {{RESTACT}}) lists the `object` interface when the verb may call it, under
+either token. A caller therefore tells from discovery that a verb can read object data and cannot
+write it when the verb's `interfaces` lists the `object` interface and the `service.features` array
+carries `object-data-read` and not `object-data-access`. Where `object-data-access` is advertised,
+discovery does not show whether a given verb writes: a component's `interfaces` names the
+interfaces it imports and not their functions, and a script whose `interfaces` lists the `object`
+interface may call every function the server offers. There, only a verb of kind `function` is known
+not to write, since the server refuses its writes (the "Verb invocation (the bare verb)" section of
+{{RESTACT}}).
 
 # Sealed subject values (OPTIONAL, feature `sealed-subjects`) {#sealed-subjects}
 
@@ -1174,6 +1236,15 @@ what was written is a server error (`500`).
   under a path can create enough of them to keep another child out of what a call examines, so a
   verb whose correctness depends on seeing every child, such as one that checks that no child holds
   a value, uses `query`.
+* **A read-only grant.** The read tier ({{object-data-read}}) limits what a verb writes through the
+  `object` interface, not what it reads. A verb with the read tier alone reads whatever its
+  runs-as-caller principal may read, as a verb with the whole interface does, and can return it in
+  its response, so what a verb whose `interfaces` lists the `object` interface can read is the same
+  under either token. Nor does the tier make an invocation free of effects: an action on such a
+  server can still compose, publish an event or call a connector where the server grants it those
+  capabilities, so a caller that needs an invocation to change nothing invokes a `function`. A
+  refused call outside the tier depends on nothing stored, so a verb cannot use it to learn whether
+  an object exists or what its policy is ({{objects-non-reader}}).
 * **Declaration is not a grant.** A data-property declaration can only narrow access to the objects
   its route reaches. Were a property ACL able to admit a principal the object's policy refuses, any
   principal able to declare a property on a verb whose route reaches another principal's object could
