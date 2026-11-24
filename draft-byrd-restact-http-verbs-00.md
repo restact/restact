@@ -639,7 +639,19 @@ A server MUST NOT publish such an event across a delivery floor (the "Delivering
 (SSE)" section of {{RESTACT-EVENTS}}) that a change established after the invocation began,
 including a change the invocation itself commits; it drops the event instead. A status below `400`
 is a successful return, and the frame's writes commit as for any successful return. A verb can
-therefore never tell its caller that a request failed while the request's writes persist.
+therefore never answer that a request failed while writes it made persist.
+
+The commit itself is as atomic as the server's advertised consistency level makes it. A server can
+refuse the commit after the verb has returned a status below `400`, for example with `409`
+(`conflict`) on a conflicting write, `503` (`unavailable`) on a store failure or `504` (`timeout`)
+when its deadline passes. It then answers with that refusal instead of the verb's status, and the
+refusal is the server's, not the verb's. At `atomic-invocation` and above, a refused commit leaves
+none of the frame's writes in place. At `eventual` and `conditional`, the server can have committed
+some of the frame's writes before the refusal, and those stay written. A caller of a server below
+`atomic-invocation` therefore cannot conclude from a `409`, `503` or `504` that the request wrote
+nothing, and reads the objects the request writes before it relies on either outcome. A verb cannot
+set `503` or `504` ({{http-status}}), but it can set `409`, so that status alone does not tell the
+caller whose refusal it is.
 
 A server that cannot include a conditional write, such as the compare-and-swap of `object-cas`
 (the "Object Data Access" section of {{RESTACT-OBJECTS}}), in the commit of an HTTP verb's frame
@@ -1185,7 +1197,9 @@ answer, and the ones it leaves.
   on what a receiver writes or publishes is billed to the owner's own account, at the rate the
   senders choose.
 * **A failure after writes.** A verb that answered `4xx` after writing would tell its caller that
-  nothing happened while its writes persisted; the commit predicate discards them.
+  nothing happened while its writes persisted; the commit predicate discards them. A refusal the
+  server raises while committing is a different case: below `atomic-invocation`, some of the
+  request's writes can persist behind its `409`, `503` or `504` ({{http-commit}}).
 * **Caching across users.** A `max-age` on a private response can be served to another user of the
   same browser profile without a request reaching the server, where identity travels in a cookie
   or a proxy-injected field. A verb cannot set one.
