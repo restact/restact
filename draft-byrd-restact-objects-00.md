@@ -246,10 +246,15 @@ The two coupled modes (`auto-create`, `strict`) test existence against the **dee
 ancestor** of the verb's binding path: the longest prefix of literal (non-wildcard) segments. A verb
 bound to a concrete object (`a/b:verb`) tests `a/b`; a *bound* entity verb whose path ends in a
 wildcard (`counters/{id}:verb`) tests its concrete collection ancestor (`counters`); an **unbound**
-verb (`/:verb`) binds to no concrete object and is exempt. A verb whose binding path *begins* with a
-wildcard (`{id}:verb`) has no concrete ancestor yet binds to every entity; under a coupled mode a
-server MUST refuse it with `409` (`object-binding`), since it owns no object, rather than treat it
-as exempt. Existence is tested against
+verb (`/:verb`) binds to no concrete object and is exempt from this test. A verb whose binding path
+*begins* with a wildcard (`{id}:verb`) has no concrete ancestor yet binds to every entity; under a
+coupled mode a server MUST refuse it with `409` (`object-binding`), since it owns no object, rather
+than treat it as exempt. Both are verbs at root scope, and on a server with authentication
+configured the "Verbs at Root Scope" section of {{RESTACT}} admits only an operator subject to
+define, replace or roll back either one, in every mode; the exemption of the unbound verb does not
+lift that rule. On such a server under a coupled mode, a caller who is not an operator subject and
+asks to define a verb whose binding path begins with a wildcard receives [[PRECEDENCE]]. Existence
+is tested against
 the server's object registry, not against the caller's read authorization: an object the caller may not
 read still exists for this test, so a coupled mode never creates it again or binds a verb to it for
 that caller. Only the answer such a caller receives differs ({{objects-non-reader}}).
@@ -286,15 +291,15 @@ interface that can create an object, including a verb's object writes and the ob
 itself be refused. For a write a verb performs, a server reports the refusal to the verb as that
 write's error with this code where it can decide it at the write; a refusal it can decide only
 when the invocation's writes commit discards them as the "Consistency" section of {{RESTACT}} specifies. A server MAY
-exempt the operator subjects named in its configuration, under the restrictions of
-the "Operator ownership recovery (OPTIONAL, feature `admin-reown`)" section of {{RESTACT-DELEGATION}} (never a role, group, scope, claim, `public` or `owner` matcher, never the
-anonymous identity, a path-scoped sub-token or a delegated request), for requests whose write the
-server performs itself rather than through a verb (including an accessor) or hook, and MUST NOT
-extend that exemption to a write performed by a verb or hook. The rule governs creation only: it
-does not remove, re-own or refuse objects or verbs that already exist, and does not restrict
-creating an object below an existing one. A server with authentication configured that enforces
-it advertises the `ancestor-creation-guard` feature token, and MUST do so whenever its advertised
-object-binding mode is `auto-create` or `strict`, or it advertises `object-policy-inheritance`.
+exempt operator subjects (the "Operator Subjects" section of {{RESTACT}}: never a role, group,
+scope, claim, `public` or `owner` matcher, never the anonymous identity, a path-scoped sub-token or
+a delegated request), for requests whose write the server performs itself rather than through a
+verb (including an accessor) or hook, and MUST NOT extend that exemption to a write performed by a
+verb or hook. The rule governs creation only: it does not remove, re-own or refuse objects or
+verbs that already exist, and does not restrict creating an object below an existing one. A server
+with authentication configured that enforces it advertises the `ancestor-creation-guard` feature
+token, and MUST do so whenever its advertised object-binding mode is `auto-create` or `strict`, or
+it advertises `object-policy-inheritance`.
 
 Object **deletion** is symmetric with the mode. Under a coupled mode, `DELETE` on an object removes
 the object together with the verbs bound *exactly* to it (not those merely inherited from an ancestor
@@ -435,9 +440,13 @@ owner (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) —
 ({{object-binding}}), a server MUST exempt rollback from that mode's ancestor-ownership
 requirement, since a rollback can only rebind code to a hash triple already recorded in the
 route's own history, named by an exact expected echo, and therefore never introduces code the
-caller was not already authorized to install. It MUST itself push the ROLLED-BACK-FROM
-version into history, so that rolling forward again is simply another rollback. A rollback MUST NOT
-change the verb's owner or policy, and MUST NOT accept parameters that would.
+caller was not already authorized to install. That exemption does not reach the rule of the "Verbs
+at Root Scope" section of {{RESTACT}}: a rollback still chooses which recorded version runs, so on
+a server with authentication configured its `403` (`forbidden`) refuses a rollback of a verb at
+root scope by a caller who is not an operator subject, whatever the history holds. A rollback MUST
+itself push the ROLLED-BACK-FROM version into history, so that rolling forward again is simply
+another rollback. A rollback MUST NOT change the verb's owner or policy, and MUST NOT accept
+parameters that would.
 
 # Conditional verb management (OPTIONAL, feature `verb-conditional-requests`) {#verb-conditional}
 
@@ -1057,7 +1066,9 @@ members `name`, `scope`, `final`, `type`, `default`, `inherit` and `acl` describ
 only `name` is required; `acl` holds `read` and `write`. A `PUT` of `props` replaces every
 declaration of the verb, and a server MUST refuse with `400` (`invalid-input`), changing nothing,
 a body with any other member at any of these levels, other than one that a feature the server
-advertises defines.
+advertises defines. On a server with authentication configured, a write of `props` on a verb at
+root scope by a caller who is not an operator subject is refused with `403` (`forbidden`), as the
+"Verbs at Root Scope" section of {{RESTACT}} requires.
 
 **Removing a property (OPTIONAL, feature `put-null-removes`).** On a server that advertises
 `put-null-removes`, a `PUT` body member whose value is JSON `null` removes that property, the
@@ -1180,7 +1191,9 @@ what was written is a server error (`500`).
   open it. Declarations can still narrow, hide (a read ACL), make a member write-once (`final`), or
   supply values (`inherit`, `default`) across every object their route reaches, so who may declare is
   itself an authority: under a coupled object-binding mode ({{object-binding}}) only the owner of the
-  route's deepest concrete ancestor may.
+  route's deepest concrete ancestor may, and at root scope on a server with authentication
+  configured only an operator subject may, in every mode (the "Verbs at Root Scope" section of
+  {{RESTACT}}).
 * **Existence of unreadable objects.** The limits in the "Security Considerations" section of
   {{RESTACT}} apply here. A caller who may not read an object gets the answer an absent object would
   get from the listing ({{object-listing}}) and from a refused coupled-mode verb definition
@@ -1191,7 +1204,10 @@ what was written is a server error (`500`).
 * **Binding under authentication.** Under `implicit`, a principal can bind a verb on an ancestor
   of another principal's objects and act on requests to them. The coupled object-binding modes tie
   each binding to ownership of the bound object, and the ancestor-creation rule keeps a principal
-  from creating an ancestor above objects it does not own ({{object-binding}}).
+  from creating an ancestor above objects it does not own ({{object-binding}}). A binding at root
+  scope reaches objects under every top-level name and has no owned object to tie it to, so on a
+  server with authentication configured only an operator subject may make one, in every mode (the
+  "Verbs at Root Scope" section of {{RESTACT}}).
 * **What a seal protects.** A sealed subject value ({{sealed-subjects}}) keeps a caller's real
   subject from verb code, and so from a principal who controls a verb's code but may not read
   what the verb writes. It does not keep it from a principal who may read the property, to whom
