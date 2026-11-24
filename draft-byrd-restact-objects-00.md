@@ -843,14 +843,15 @@ interface outside its read tier. Such a server:
   `get-bytes-at` return none, and `query` returns a `query-page` with no rows and no cursor. The
   result is the same for every argument, so it tells the verb nothing about any object.
 
-A server that runs a component importing a function outside the read tier, such as one stored
-while the server advertised `object-data-access`, MUST give the component's calls of that function
-the results a script gets. A server that cannot link such a component treats it as any stored verb
+A server that advertises `object-data-read` and not `object-data-access`, and still runs a component
+importing a function outside the read tier, such as one stored while the server advertised
+`object-data-access`, MUST give the component's calls of that function the results a script gets. A server that cannot link such a component treats it as any stored verb
 that no longer links, and the "Errors" section of {{RESTACT}} gives its invocation `500`
 (`verb-unlinkable`). A script whose code writes object data can declare `object-data-access` among
 the features it requires. A server offering only the read tier then refuses to deploy it, as the
 "Conformance and Feature Discovery" section of {{RESTACT}} requires for any required feature a server
-does not advertise (`501`, `unsupported-feature`), rather than run it to fail at its first write.
+does not advertise, rather than run it to fail at its first write; that section recommends `501`
+(`unsupported-feature`) for the refusal.
 
 **What discovery shows.** A verb's `interfaces` in discovery (its `capabilities` member, the
 "Discovery" section of {{RESTACT}}) lists the `object` interface when the verb may call it, under
