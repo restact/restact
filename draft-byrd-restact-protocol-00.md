@@ -2068,10 +2068,10 @@ enforces. All members are optional. A client that finds `maxComputeUnits` absent
 `maxDurationSeconds` alone, and can still receive `429` (`cpu-budget`) from such a cap.
 For a verb in a source-only language ({{languages}}), the runtime component's imports do not
 describe the verb, so `interfaces` lists the interfaces the server grants it. These are the
-interfaces the server implements that the verb's record does not withhold, less any for which the
-server advertises none of the interface's feature tokens. An interface may have more than one: the
-`object` interface is listed when the server advertises either `object-data-read` or
-`object-data-access` (the "Object Data Access" section of {{RESTACT-OBJECTS}}).
+interfaces the server implements that the verb's record does not withhold, less any whose feature
+token the server does not advertise. The `object` interface has two such tokens: it is listed when
+the server advertises either `object-data-read` or `object-data-access` (the "Object Data Access"
+section of {{RESTACT-OBJECTS}}).
 
 A server MAY add further fields; clients MUST ignore unknown ones. An extension document MAY define
 a member of the `service` object for a feature it defines; its schema is part of the companion
@@ -2394,7 +2394,7 @@ token of each. The package comprises:
 * `compose` — `invoke(verb, input) -> result<payload, invocation-error>` (feature `composition`,
   gated; deny-by-default per the declared call graph and {{composition}}).
 * `object` — the object-data capability (feature `object-data-access`, or `object-data-read` for
-  its reads alone; gated). The "Object Data Access" section of {{RESTACT-OBJECTS}} defines its
+  its read tier; gated). The "Object Data Access" section of {{RESTACT-OBJECTS}} defines its
   functions and the feature token of each.
 * `event` — event publication (feature `event-subscriptions`, gated), defined in the "Publishing
   events" section of {{RESTACT-EVENTS}}.

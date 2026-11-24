@@ -498,7 +498,7 @@ conditional writers to the same property succeeds.
 The "world" tier of the "Capability Model" section of {{RESTACT}} is an OPTIONAL feature (token `object-data-access`). Its first increment lets
 a verb read and write the **declared data properties** ({{data-properties}}) of the object it is
 bound to, through a gated `object` capability interface the verb imports. A server that can read
-object data but not write it can offer the reads alone, as the read tier (token `object-data-read`,
+object data but not write it can offer its read tier alone (token `object-data-read`,
 {{object-data-read}}). The functions of the interface are:
 
 * `path() -> option<string>` returns the path of the bound object itself (OPTIONAL feature, token
@@ -844,13 +844,14 @@ interface outside its read tier. Such a server:
   result is the same for every argument, so it tells the verb nothing about any object.
 
 A server that runs a component importing a function outside the read tier, such as one stored
-while the server advertised `object-data-access`, gives the component's calls of that function the
-results a script gets. A server that cannot link such a component answers its invocation with `500`
-(`verb-unlinkable`), as for any stored verb that no longer links (the "Errors" section of
-{{RESTACT}}). A script whose code writes object data can declare `object-data-access` among the
-features it requires (the "Conformance and Feature Discovery" section of {{RESTACT}}), so that a
-server offering only the read tier refuses to deploy it, with `501` (`unsupported-feature`), rather
-than run it to fail at its first write.
+while the server advertised `object-data-access`, MUST give the component's calls of that function
+the results a script gets. A server that cannot link such a component treats it as any stored verb
+that no longer links, and the "Errors" section of {{RESTACT}} gives its invocation `500`
+(`verb-unlinkable`). A script whose code writes object data can declare `object-data-access` among
+the features it requires. A server offering only the read tier then MUST refuse to deploy it, and
+SHOULD respond `501` (`unsupported-feature`), as for any required feature it does not advertise
+(the "Conformance and Feature Discovery" section of {{RESTACT}}), rather than run it to fail at its
+first write.
 
 **What discovery shows.** A verb's `interfaces` in discovery (its `capabilities` member, the
 "Discovery" section of {{RESTACT}}) lists the `object` interface when the verb may call it, under
