@@ -18,7 +18,7 @@ the links to them, and the commands below that fetch from them, work only for pe
 | `restactd` | commit `c2bf9b5041718e7ce72ca3c07297749698f84cb6`, release `nightly-20261123` |
 | `restact-js` | commit `f0b783f31c50b0b9d3228113fa240126c2d7d14e` |
 | Specification | commit `e4d8db703deddfa01042eb0fbcce2fdedbb1bd81` |
-| WIT package | `rest-act:plugin@0.1.0`, not frozen; digest `b679e0240dd40649fe26289ae57a60a325f509bb3ea8e5aaf9c6e6bff188c28f` (`(cd wit && export LC_ALL=C && sha256sum *.wit) | sha256sum`, run in the `restactd` checkout at that commit) |
+| WIT package | `rest-act:plugin@0.1.0`, not frozen; digest `b679e0240dd40649fe26289ae57a60a325f509bb3ea8e5aaf9c6e6bff188c28f` (see below) |
 | `restactd` archive, `x86_64-unknown-linux-gnu` | sha256 `9131c31e0bec6da171a844c1a309684ee4a07127d66c4ba6a4688412c569f412` |
 | `restact` client archive | sha256 `749e4b46c4a195372590e746e5b31910e01053b238674b9b7b227b22e21089a0` |
 | `restact-conformance` archive | sha256 `242d5ced56327205bdf24f82032c2c92e77a20deb43e82a0a35e2ff391f744c0` |
@@ -27,11 +27,16 @@ the links to them, and the commands below that fetch from them, work only for pe
 | Workflow script | sha256 `2ec76e1c77dd7845dd5553211af42912be3b2eabc2aaeffbbab64a1900943d28` |
 | Tools and system | Node 22.23.4, pnpm 12.15.0, Linux 7.2.15 on x86_64 |
 
+The WIT digest is the output of this command, run in the `restactd` checkout at the commit above:
+
+    (cd wit && export LC_ALL=C && sha256sum *.wit) | sha256sum
+
 Each archive was checked against the `checksums.txt` of its release. The nightly releases carry
 no attestation, so the sha256 values above are the record. Nightly assets are kept for 90 days
-after their tag date. After that, build from source at the `restactd` commit above with
-`cargo build --release -p restactd -p restact -p restact-conformance`, plus the two runner build
-scripts (`scripts/build-js-runner.sh`, `scripts/build-py-runner.sh`).
+after their tag date. After that, run `make release-local VERSION=0.0.0-dev` in a `restactd`
+checkout at the commit above. It runs the release scripts and writes the same tarballs, runners
+and fixtures included, into `dist/`. It needs Docker on Linux. Extract them and point `RD`, `CLI`,
+`CONF` and `FIX` as described under Reproducing.
 
 Both hosts run builds of the same QuickJS runner component, which is why the two
 `js_runner.wasm` hashes are the ones to compare. The runs show that the host-side protocol
@@ -90,10 +95,10 @@ advertised).
 
 `restactd`, process isolation (4): the same, without `CORE/RESERVED-READSET-01`.
 
-`restact-js` (68): every skip is a feature the host does not advertise, a source language it does
-not accept (`text/x-python`), a weaker consistency level, or a behavior the host lacks (it does
-not honor `Idempotency-Key`, and exposes no properties for a deployed verb). None names a missing
-harness input. The features involved include `async-operations`, `binary-values`,
+`restact-js` (68): every other skip is a feature the host does not advertise, a source language it
+does not accept (`text/x-python`), a weaker consistency level, or a behavior the host lacks (it
+does not honor `Idempotency-Key`, and exposes no properties for a deployed verb). None names a
+missing harness input. The features involved include `async-operations`, `binary-values`,
 `event-subscriptions`, `object-policy-read`, `object-query`, `openapi-document`, `prop-matchers`,
 `readers-matchers`, `runs-as-owner`, `verb-conditional-requests` (`OPT/COND-01`, `OPT/COND-02`,
 `OPT/CODE-01`), `verb-not-deployed`, `verb-private-default`, `verb-schemas`, the caller-identity
@@ -102,9 +107,9 @@ features and `compose-patterns`.
 Two skips carry a reason that is easy to misread. `AUTHZ/REDEPLOY-GRANTEE` and
 `AUTHZ/REDEPLOY-MANAGE-403` were skipped with: "written for objectBinding implicit with
 code-management advertised; a coupled mode gates a non-owner on the object first". `restact-js`
-advertises no `objectBinding`, which the core draft reads as `implicit`, but the suite reads an
-absent `objectBinding` as a coupled mode, so it skipped both. The full list is in the output of a
-run (see Reproducing).
+advertises no `objectBinding`, which the core draft reads as `implicit`, but the suite, at the
+revision in the table, reads an absent `objectBinding` as a coupled mode, so it skipped both. The
+full list is in the output of a run (see Reproducing).
 
 ### `restact-js` does not pass core
 
@@ -161,7 +166,7 @@ to boot without the cache directory.
     SECRET=$(openssl rand -hex 32)
     env -i PATH="$PATH" RESTACT_BIND=127.0.0.1:9272 RESTACT_JWT_SECRET="$SECRET" "$RD/bin/restactd" &
     HOST=$!
-    until curl -sf -o /dev/null http://127.0.0.1:9272/.well-known/restact; do sleep 0.2; done
+    until curl -sf -o /dev/null http://127.0.0.1:9272/.well-known/restact; do kill -0 "$HOST" || exit 1; sleep 0.2; done
     TOKEN=$(RESTACT_JWT_SECRET="$SECRET" "$RD/bin/restactd" token mint --sub interop-user --ttl 1h)
     RESTACT_URL=http://127.0.0.1:9272 RESTACT_TOKEN="$TOKEN" CLI="$CLI" OUT="$RUN/wf/r1" sh workflow.sh
     kill "$HOST"
@@ -176,11 +181,13 @@ used a private network namespace (`unshare --user --map-root-user --net`, then
 **Core conformance on `restactd`.** Start the host as above with
 `RESTACT_OBJECT_BINDING=implicit`, `RESTACT_ADMIN_RESET=sub:conf-operator` and
 `RESTACT_ADMIN_REOWN=sub:conf-operator`,
-and for the second run `RESTACT_ISOLATION=process RESTACT_POLICY_INHERITANCE=1` with a fresh `RESTACT_DATA_DIR` and
-`RESTACT_COMPILE_CACHE_DIR`. Mint tokens with `restactd token mint`: `alice` and `bob` with
-`--scope identity:disclose`, `gina` with `--group builders`, `conf-operator`, `conf-deleg-reg` and `conf-deleg-door`. The token for
+and for the second run `RESTACT_ISOLATION=process RESTACT_POLICY_INHERITANCE=1` with a fresh
+`RESTACT_DATA_DIR` and `RESTACT_COMPILE_CACHE_DIR`. Mint tokens with `restactd token mint`:
+`alice` and `bob` with `--scope identity:disclose`, `gina` with `--group builders`,
+`conf-operator`, `conf-deleg-reg` and `conf-deleg-door`. The token for
 `RESTACT_TOKEN_DELEGATED_AUD` is a token for subject `alice` with an `aud` claim of
-`restact-delegated`, which `token mint` does not set; sign one HS256 token by hand with `exp` an hour ahead. Then run:
+`restact-delegated`, which `token mint` does not set; sign one HS256 token by hand with `exp` an
+hour ahead. Then run:
 
     env -i PATH="$PATH" RESTACT_BASE_URL=http://127.0.0.1:9272 \
       RESTACT_CONFORMANCE_TOKEN="$ALICE" RESTACT_TOKEN_ALICE="$ALICE" RESTACT_TOKEN_BOB="$BOB" \
