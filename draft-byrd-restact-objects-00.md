@@ -848,10 +848,9 @@ while the server advertised `object-data-access`, MUST give the component's call
 the results a script gets. A server that cannot link such a component treats it as any stored verb
 that no longer links, and the "Errors" section of {{RESTACT}} gives its invocation `500`
 (`verb-unlinkable`). A script whose code writes object data can declare `object-data-access` among
-the features it requires. A server offering only the read tier then MUST refuse to deploy it, and
-SHOULD respond `501` (`unsupported-feature`), as for any required feature it does not advertise
-(the "Conformance and Feature Discovery" section of {{RESTACT}}), rather than run it to fail at its
-first write.
+the features it requires. A server offering only the read tier then refuses to deploy it, as the
+"Conformance and Feature Discovery" section of {{RESTACT}} requires for any required feature a server
+does not advertise (`501`, `unsupported-feature`), rather than run it to fail at its first write.
 
 **What discovery shows.** A verb's `interfaces` in discovery (its `capabilities` member, the
 "Discovery" section of {{RESTACT}}) lists the `object` interface when the verb may call it, under
