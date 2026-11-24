@@ -197,7 +197,11 @@ authority*. Capabilities are **layered interfaces** an implementation grants per
   [#166](https://github.com/stackumi/restact/issues/166)). It reads and writes an object's
   binary value (`get-bytes`/`get-bytes-at`, feature `object-binary`, and `set-bytes`/`set-bytes-at`,
   feature `object-binary-write`), with the authority a `GET` or a binary `PUT` of that object needs
-  **[ADR-0053]**. `invoke` is the separate `compose` interface (§8).
+  **[ADR-0053]**. A server that can read its object store but not write it may grant only the
+  reads: `get` and `get-at`, with `path`, `get-bytes`/`get-bytes-at` and `query` under their own
+  tokens (feature `object-data-read`, which every server that grants the whole interface also
+  advertises). There a component that imports a write is refused at upload, and a script's write
+  fails with `forbidden`. `invoke` is the separate `compose` interface (§8).
 - **domain-specific** — additional host interfaces (key-value storage, typed calls the host makes
   through a governed connector object such as the `llm` model completion, …). None of them is raw
   network access.

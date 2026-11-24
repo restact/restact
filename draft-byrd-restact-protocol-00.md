@@ -1353,8 +1353,9 @@ verb that has to name its caller for such a policy, in a property that a `prop:`
 ({{authz}}), does not write `subject()` there. It has the server write the real subject, with the
 `set-subject` function of the object capability (informative: the "Object Data Access" section of
 {{RESTACT-OBJECTS}}). A server that advertises `prop-matchers` and gives verbs both pairwise
-subjects and that capability MUST offer the function, and so advertises `object-set-subject`:
-without it such a verb has no way to name its caller, and no error tells it so.
+subjects and that capability's writes (feature `object-data-access`) MUST offer the function, and
+so advertises `object-set-subject`: without it such a verb has no way to name its caller, and no
+error tells it so.
 
 **Roles, scopes and groups** are not withheld with the subject: a verb reads them to decide what it
 does for the caller, and they name what the caller may do, not who the caller is. A server MAY
@@ -2067,8 +2068,10 @@ enforces. All members are optional. A client that finds `maxComputeUnits` absent
 `maxDurationSeconds` alone, and can still receive `429` (`cpu-budget`) from such a cap.
 For a verb in a source-only language ({{languages}}), the runtime component's imports do not
 describe the verb, so `interfaces` lists the interfaces the server grants it. These are the
-interfaces the server implements that the verb's record does not withhold, less any whose feature
-token the server does not advertise.
+interfaces the server implements that the verb's record does not withhold, less any for which the
+server advertises none of the interface's feature tokens. An interface may have more than one: the
+`object` interface is listed when the server advertises either `object-data-read` or
+`object-data-access` (the "Object Data Access" section of {{RESTACT-OBJECTS}}).
 
 A server MAY add further fields; clients MUST ignore unknown ones. An extension document MAY define
 a member of the `service` object for a feature it defines; its schema is part of the companion
@@ -2390,8 +2393,9 @@ token of each. The package comprises:
   pairwise ({{caller-identity}}) and `actor` returns a string that identifies no actor.
 * `compose` — `invoke(verb, input) -> result<payload, invocation-error>` (feature `composition`,
   gated; deny-by-default per the declared call graph and {{composition}}).
-* `object` — the object-data capability (feature `object-data-access`, gated). The "Object Data
-  Access" section of {{RESTACT-OBJECTS}} defines its functions and the feature token of each.
+* `object` — the object-data capability (feature `object-data-access`, or `object-data-read` for
+  its reads alone; gated). The "Object Data Access" section of {{RESTACT-OBJECTS}} defines its
+  functions and the feature token of each.
 * `event` — event publication (feature `event-subscriptions`, gated), defined in the "Publishing
   events" section of {{RESTACT-EVENTS}}.
 * `llm` — model completion (feature `llm-connector`, gated), defined in {{RESTACT-CONNECTORS}}.
