@@ -2310,7 +2310,7 @@ part of the trusted computing base and adopt defense in depth.
   "Declared Data Properties" section of {{RESTACT-OBJECTS}}). {{root-scope}} therefore leaves these
   definitions to operator subjects, who run the server and hold its storage in any case. The rule
   only refuses; it grants no caller anything. A server may separately let an operator subject remove
-  such a definition, which introduces no code. Every full credential issued for an operator subject
+  such a definition, since removal introduces no code. Every full credential issued for an operator subject
   can define verbs at root scope, so naming a subject kept for that work, rather than a person's
   everyday one, keeps an ordinary session's credential from carrying that power.
 * **Policy authority.** If the `write` policy admitted a write of `$policy`, any writer could
