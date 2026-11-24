@@ -20,8 +20,8 @@ Licence terms, the sign-off requirement, and how to report a vulnerability are i
 
 The drafts say what a server must do. The conformance suite is the executable form of that text:
 it reads a server's discovery document, runs the core checks and the checks for the features the
-server advertises, and skips the rest. A check has an id such as `OPT/HTTPV-COMMIT`. The table that gives every id its
-draft and section is `CHECK_DOCS` in
+server advertises, and skips the rest. A check has an id such as `OPT/HTTPV-COMMIT`. The table
+that gives every id its draft and section is `CHECK_DOCS` in
 [`conformance/src/checkdocs.rs`](https://github.com/stackumi/restactd/blob/main/conformance/src/checkdocs.rs),
 and the [conformance README](https://github.com/stackumi/restactd/blob/main/conformance/README.md)
 explains how to point the suite at another server. To find the expectation behind a sentence of a
@@ -46,8 +46,8 @@ not changing.
    implementing, say what your host does today.
 2. A maintainer rules on the reading, or on the choice among the options in the issue.
 3. A pull request here changes the text and closes the issue. Its description should say what the
-   text now guarantees and what it does not. The rationale is the issue and the pull request; no ADR is
-   needed unless the answer involved a design decision about the reference host.
+   text now guarantees and what it does not. The rationale is the issue and the pull request; no
+   ADR is needed unless the answer involved a design decision about the reference host.
 4. Conformance: usually no check changes, because the behavior the checks pin has not changed. The
    issue says whether a black-box check could pin the answer. A check, if one is wanted, lands in
    `stackumi/restactd`.
@@ -99,8 +99,8 @@ hosts there.
 
 Before approving, the maintainers also check the clients and applications already deployed against
 the reference host, including the maintainers' own downstream applications, and look in the
-reference host's tests and examples, for any use of the behavior that would change. The result is written on the issue in a sentence or two: what was
-checked and what was found. A downstream application's own approval process does not change what a
+reference host's tests and examples, for any use of the behavior that would change. The result is
+written on the issue in a sentence or two: what was checked and what was found. A downstream application's own approval process does not change what a
 public issue records; the issue states the facts that bear on the decision.
 
 ## How compatibility is assessed
