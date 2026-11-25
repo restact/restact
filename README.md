@@ -68,6 +68,9 @@ the verb declared and the policy of the target. Compute cost is attributed to th
 and schedules run as the principal that registered them. An owner can opt a verb into running with
 the owner's authority at deploy time; the server then advertises `runsAs: "owner"` for it.
 See the draft's section on execution identity.
+restactd's [two-caller walkthrough](https://github.com/stackumi/restactd/blob/main/docs/guides/caller-walkthrough.md)
+shows this on a running server: one function, deployed once, returns different records to two users,
+because each call runs with the caller's own read permissions.
 
 ### Limits and the shared budget
 
@@ -159,6 +162,12 @@ Object Data Access). The last call is stopped by the compute limit (section Reso
 To write your own verbs, continue with restactd's
 [authoring guide](https://github.com/stackumi/restactd/blob/main/docs/authoring-verbs.md).
 
+The tour runs with authentication off, so every request comes from the same anonymous caller. To see
+whose authority a verb uses, follow restactd's
+[walkthrough: one verb, two callers](https://github.com/stackumi/restactd/blob/main/docs/guides/caller-walkthrough.md).
+It downloads a release, starts a server with authentication on, seeds a few library records with
+different read policies, and calls the same URL as two users.
+
 ## Compared with other approaches
 
 ### Plain REST and OpenAPI
@@ -233,6 +242,8 @@ Demos in the restactd repository:
 
 - [`DEMO.md`](https://github.com/stackumi/restactd/blob/main/DEMO.md): an agent writes and deploys a
   verb over MCP against a book library.
+- [One verb, two callers](https://github.com/stackumi/restactd/blob/main/docs/guides/caller-walkthrough.md): the same
+  function, called by two users, answers each from the records that user may read.
 - The built-in site's demo page, at `/demos.html` when the server runs with `RESTACT_BUILTIN_SITE=1`
   (`make docker-run` sets it).
 
@@ -290,9 +301,11 @@ that every reference resolves. It checks the presentation draft against itself o
 
 ## Contributing
 
-Open an issue or pull request here. Report a vulnerability privately through GitHub's private
+Open an issue or pull request here; [CONTRIBUTING.md](CONTRIBUTING.md) says how a clarification,
+a wire change or a new optional feature is proposed and decided, and how a disagreement between
+implementations is settled. Report a vulnerability privately through GitHub's private
 vulnerability reporting (this repository's Security tab), not in a public issue. If you cannot use
-GitHub, email security@restact.org. Every change to normative text or to a registry needs the
+GitHub, email security@restact.org. Every change to normative text or to a registry needs a
 maintainer's approval. A new capability should be optional and advertised through a feature token
 rather than added to the mandatory core, with an ADR in `stackumi/restactd` and a registry entry
 where it applies.

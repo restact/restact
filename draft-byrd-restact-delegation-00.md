@@ -168,10 +168,10 @@ A server MAY let a configured operator reassign ownership. It advertises the `ad
 token when the act is available. The act belongs to the operator, not to the product's users. A
 server that offers it:
 
-* MUST admit it only for operator subjects named in server configuration: never through a role,
-  group, scope, claim, `public`, or `owner` matcher, and never for the anonymous identity or a
-  path-scoped sub-token ({{path-scoped-tokens}}). A delegated request is refused as on every
-  administrative route ({{delegated-tokens}});
+* MUST admit it only for a request made by an operator subject (the "Operator Subjects" section of
+  {{RESTACT}}): never through a role, group, scope, claim, `public`, or `owner` matcher, and never
+  for the anonymous identity or a path-scoped sub-token ({{path-scoped-tokens}}). A delegated
+  request is refused as on every administrative route ({{delegated-tokens}});
 * MUST answer as if the act did not exist when it is not configured;
 * MUST name, in each act, a current owner `from`, a new owner `to`, and an object path. It MUST move
   only resources that path names, and only those `from` currently owns: the object at the path and

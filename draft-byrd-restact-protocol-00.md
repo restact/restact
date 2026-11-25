@@ -324,6 +324,8 @@ In summary, and not exhaustively, the mandatory core of a server is:
   `implicit`, and the verbs available to the caller;
 * the `strict` default under authentication, below, on a server that supports a `strict`
   object-binding mode;
+* on a server with authentication configured, refusing to let any caller but an operator subject
+  define, replace or roll back a verb at root scope ({{root-scope}});
 * the refusal of a cross-origin request ({{security}}) on a server that accepts a credential a
   browser attaches on its own or lets an anonymous caller change state; and
 * TLS on its transport, except over a loopback interface ({{security}}).
@@ -1353,8 +1355,9 @@ verb that has to name its caller for such a policy, in a property that a `prop:`
 ({{authz}}), does not write `subject()` there. It has the server write the real subject, with the
 `set-subject` function of the object capability (informative: the "Object Data Access" section of
 {{RESTACT-OBJECTS}}). A server that advertises `prop-matchers` and gives verbs both pairwise
-subjects and that capability MUST offer the function, and so advertises `object-set-subject`:
-without it such a verb has no way to name its caller, and no error tells it so.
+subjects and that capability's writes (feature `object-data-access`) MUST offer the function, and
+so advertises `object-set-subject`: without it such a verb has no way to name its caller, and no
+error tells it so.
 
 **Roles, scopes and groups** are not withheld with the subject: a verb reads them to decide what it
 does for the caller, and they name what the caller may do, not who the caller is. A server MAY
@@ -1732,6 +1735,75 @@ verb: its input is caller-controlled and MUST be treated as untrusted, and a ser
 surface the real caller's identity to the verb through a forgeable channel (such as the input
 payload).
 
+## Operator Subjects {#operator-subjects}
+
+Some acts belong to whoever runs a server rather than to its users. A server MAY name the subjects
+it trusts with such acts, its **operator subjects**, in configuration that no request can change. A
+request is made by an operator subject only when all of the following hold:
+
+* a mechanism configured on the server ({{authentication}}) authenticated the request, so the
+  anonymous principal is never an operator subject, whatever the configuration names;
+* the principal's subject is one the configuration names, compared as the `sub:<id>` matcher
+  compares it ({{authz}}). A principal never becomes an operator subject through its roles, groups,
+  scopes or other claims, or through an `owner`, `public`, `prop:` or `readers:` matcher;
+* the request carries its principal's full authority. A request under an attenuated principal
+  ({{authz}}), or under a credential that carries less than its principal's full authority, such as
+  the path-scoped and delegated tokens of {{RESTACT-DELEGATION}}, is not made by an operator
+  subject, even when its subject is named.
+
+A server MAY name different operator subjects for different acts. Where it names none for an act,
+no request is made by an operator subject for that act. The configuration that admits the act of
+{{admin-reset}} is a list of subject matchers, not of operator subjects, and this section does not
+change it. An advertised extension that defines an act for operator subjects, such as the ownership
+recovery of {{RESTACT-DELEGATION}}, uses this definition.
+
+## Verbs at Root Scope {#root-scope}
+
+A verb is at **root scope** when the path pattern it is defined on ({{resolution}}) has no literal
+first segment: it is an unbound verb on the service root (`/:verb`, {{grammar}}), or the first
+segment of its pattern is the wildcard `{id}` (`{id}:verb`, `{id}/x:verb`). A server decides this on
+the canonical form of the route ({{grammar}}), reading a segment as the wildcard wherever
+{{grammar}} does, so no other spelling of such a route escapes the rule below. Such a pattern fixes
+no first segment, so the ancestor walk ({{resolution}}) can reach its definition from objects under
+every top-level name, wherever no more specific definition of the same name is found first.
+
+On a server with authentication configured ({{authentication}}), a request that defines a verb at
+root scope, replaces one, or rolls one back MUST be refused with `403` (`forbidden`) unless it is
+made by an operator subject ({{operator-subjects}}). This holds in every object-binding mode,
+`implicit` included ({{conformance}}), and through every interface that defines or replaces a verb:
+a deployment profile ({{deployment}}), a write of a verb property that creates or replaces the verb
+({{verb-properties}}, {{resolution}}), and a rollback (informative: the "Deployment history and
+rollback (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}). A server that accepts
+data-property declarations for a verb (informative: the `props` verb property of the "Declared
+Data Properties" section of {{RESTACT-OBJECTS}}) MUST refuse in the same way a request that sets
+the declarations of a verb at root scope. With no operator subject named for these acts, every such
+request is refused. A refused request defines, replaces and declares nothing.
+
+The rule only adds a condition. A request it admits still needs every authority that this document
+and any advertised extension require of it, such as the `write` action of the existing verb for a
+replacement ({{deployment}}). It does not govern invoking or reading a verb at root scope or writing
+the `policy` of one that exists, and it never refuses a request that removes one: apart from the
+permission below, removal needs the authority the verb's policy requires ({{verb-properties}}) at
+root scope as at any other route.
+
+The refusal depends on the route and on the request's principal and credential, never on anything
+stored, so {{non-reader}} does not change it, and a server gives it whether or not a verb is already
+defined at the route. An anonymous caller is refused with `401` first, as for every owner-gated
+mutation on a server with authentication configured ({{authz}}). Where an advertised extension
+also refuses such a request, that extension says which of the two refusals the server gives
+(informative: the "Object Binding" section of {{RESTACT-OBJECTS}} does so for a pattern that begins
+with the wildcard).
+
+A server MAY let an operator subject remove a verb at root scope without that verb's `write`
+authority. Removal introduces no code, and the permission lets an operator subject clear a verb at
+root scope that was defined before authentication was configured, or by a subject that is no longer
+an operator subject.
+
+A server with no authentication configured is not bound by this section: every caller there is the
+same anonymous principal ({{authz}}), so no principal has data to keep from another. The section
+governs requests only: it does not refuse a verb that a server installs itself outside any request,
+at startup for example.
+
 # Consistency {#consistency-txn}
 
 REST:ACT does **not** mandate a single consistency or storage model. An implementation may range
@@ -2068,7 +2140,9 @@ enforces. All members are optional. A client that finds `maxComputeUnits` absent
 For a verb in a source-only language ({{languages}}), the runtime component's imports do not
 describe the verb, so `interfaces` lists the interfaces the server grants it. These are the
 interfaces the server implements that the verb's record does not withhold, less any whose feature
-token the server does not advertise.
+token the server does not advertise. The `object` interface has two such tokens: it is listed when
+the server advertises either `object-data-read` or `object-data-access` (the "Object Data Access"
+section of {{RESTACT-OBJECTS}}).
 
 A server MAY add further fields; clients MUST ignore unknown ones. An extension document MAY define
 a member of the `service` object for a feature it defines; its schema is part of the companion
@@ -2220,12 +2294,28 @@ part of the trusted computing base and adopt defense in depth.
   verb-property path from a name it did not choose refuses the name `{id}`.
 * **Binding under authentication.** Under `implicit`, a verb's binding does not depend on owning the
   object it is bound under, so on a server with more than one authenticated principal any caller can
-  bind a verb on an ancestor of another principal's objects and act on their requests to it, as can
-  a caller who binds an accessor, a lifecycle hook or a property declaration where an advertised
-  extension defines them. (Informative: the coupled object-binding modes and the ancestor-creation
-  rule of {{RESTACT-OBJECTS}} mitigate this, as its "Security Considerations" section describes.)
-  Creating an object below an
-  existing one still accepts that ancestor's owner as an authority over it.
+  bind a verb on an ancestor of another principal's objects (at root scope, only an operator subject
+  can, {{root-scope}}) and act on their requests to it, as can a caller who binds an accessor, a
+  lifecycle hook or a property declaration where an advertised extension defines them.
+  (Informative: the coupled object-binding modes and the ancestor-creation rule of
+  {{RESTACT-OBJECTS}} mitigate this, as its "Security Considerations" section describes.) Creating
+  an object below an existing one still accepts that ancestor's owner as an authority over it.
+* **Verbs at root scope.** A definition at root scope ({{root-scope}}) can be reached from objects
+  under every top-level name, and ownership cannot guard it, because it binds to no object that a
+  principal owns. A reserved accessor (`get`, `list`, `create`, `update`, `set` or `delete`) defined
+  there would answer every data-plane request that no more specific accessor serves, running with
+  each caller's own authority (informative: the "Active Properties (Accessor Verbs)" section of
+  {{RESTACT-OBJECTS}}), so its author's code could read, rewrite or copy whatever those callers may.
+  A lifecycle hook defined there would learn the path and creator of every object created that its
+  owner may read (informative: the "Events, Triggers, and Scheduling" section of
+  {{RESTACT-EVENTS}}), and data-property declarations there could hide members, make them
+  write-once or supply their values across every object the route reaches (informative: the
+  "Declared Data Properties" section of {{RESTACT-OBJECTS}}). {{root-scope}} therefore leaves these
+  definitions to operator subjects, who run the server and hold its storage in any case. The rule
+  only refuses; it grants no caller anything. A server may separately let an operator subject remove
+  such a definition, since removal introduces no code. Every full credential issued for an operator subject
+  can define verbs at root scope, so naming a subject kept for that work, rather than a person's
+  everyday one, keeps an ordinary session's credential from carrying that power.
 * **Policy authority.** If the `write` policy admitted a write of `$policy`, any writer could
   replace the policy and admit itself to `read` and `delete`: a drop box (`read: [owner]`,
   `write: [public]`) would be readable by anyone. Setting `$policy`, and reading it back, therefore
@@ -2390,8 +2480,9 @@ token of each. The package comprises:
   pairwise ({{caller-identity}}) and `actor` returns a string that identifies no actor.
 * `compose` — `invoke(verb, input) -> result<payload, invocation-error>` (feature `composition`,
   gated; deny-by-default per the declared call graph and {{composition}}).
-* `object` — the object-data capability (feature `object-data-access`, gated). The "Object Data
-  Access" section of {{RESTACT-OBJECTS}} defines its functions and the feature token of each.
+* `object` — the object-data capability (feature `object-data-access`, or `object-data-read` for
+  its read tier; gated). The "Object Data Access" section of {{RESTACT-OBJECTS}} defines its
+  functions and the feature token of each.
 * `event` — event publication (feature `event-subscriptions`, gated), defined in the "Publishing
   events" section of {{RESTACT-EVENTS}}.
 * `llm` — model completion (feature `llm-connector`, gated), defined in {{RESTACT-CONNECTORS}}.
@@ -2400,7 +2491,7 @@ token of each. The package comprises:
 
 Worlds compose these for a component to target, exactly as in `wit/*.wit`:
 
-* `plugin` — `host` only (the frozen base world, `world.wit`).
+* `plugin` — `host` only (the base world, `world.wit`, which freezes at the first release that is not a release candidate).
 * `plugin-compose` — `plugin` plus `compose`.
 * `plugin-identity` — `plugin` plus `identity`.
 * `plugin-object` / `plugin-object-compose` — the object worlds; each adds `object` AND the ambient
