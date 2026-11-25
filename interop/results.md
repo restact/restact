@@ -40,9 +40,9 @@ runners and fixtures included, into `dist/`; their hashes differ from the table.
 on Linux. Extract them and point `RD`, `CLI`, `CONF` and `FIX` as described under Reproducing.
 
 Both hosts run restactd's QuickJS runner component, built at two different releases; the table
-gives each build's hash. The runs show that the host-side protocol
-surface, discovery, deployment, invocation and policy, is portable between two server
-implementations. They do not show that two independent JavaScript engines agree.
+gives each build's hash. The runs show that the host-side protocol surface, discovery, deployment,
+invocation and policy, is portable between two server implementations. They do not show that two
+independent JavaScript engines agree.
 
 ## Workflow
 
@@ -176,22 +176,19 @@ to boot without the cache directory.
 
 **Workflow on `restact-js`.** In a clone of the `restact-js` repository at the commit above, run
 `pnpm install --frozen-lockfile`, then `pnpm build`, then
-`pnpm --filter @restact/example-hono-node start`. The
-example prints a `TOKEN=` line and listens on `127.0.0.1:8787` under `/restact`. Run the script
-with `RESTACT_URL=http://127.0.0.1:8787/restact` and that token. The port is fixed, so this run
-used a private network namespace (`unshare --user --map-root-user --net`, then
-`ip link set lo up`) for the example and the script.
+`pnpm --filter @restact/example-hono-node start`. The example prints a `TOKEN=` line and listens
+on `127.0.0.1:8787` under `/restact`. Run the script with `RESTACT_URL=http://127.0.0.1:8787/restact`
+and that token. The port is fixed, so this run used a private network namespace
+(`unshare --user --map-root-user --net`, then `ip link set lo up`) for the example and the script.
 
-**Core conformance on `restactd`.** Start the host as above with
-`RESTACT_OBJECT_BINDING=implicit`, `RESTACT_ADMIN_RESET=sub:conf-operator` and
-`RESTACT_ADMIN_REOWN=sub:conf-operator`,
-and for the second run `RESTACT_ISOLATION=process RESTACT_POLICY_INHERITANCE=1` with a fresh
-`RESTACT_DATA_DIR` and `RESTACT_COMPILE_CACHE_DIR`. Mint tokens with `restactd token mint`:
-`alice` and `bob` with `--scope identity:disclose`, `gina` with `--group builders`,
-`client:conformance`, `conf-operator`, `conf-deleg-reg` and `conf-deleg-door`. The token for
-`RESTACT_TOKEN_DELEGATED_AUD` is a token for subject `alice` with an `aud` claim of
-`restact-delegated`, which `token mint` does not set; sign one HS256 token by hand with `exp` an
-hour ahead. Then run:
+**Core conformance on `restactd`.** Start the host as above with `RESTACT_OBJECT_BINDING=implicit`,
+`RESTACT_ADMIN_RESET=sub:conf-operator` and `RESTACT_ADMIN_REOWN=sub:conf-operator`, and for the
+second run `RESTACT_ISOLATION=process RESTACT_POLICY_INHERITANCE=1` with a fresh `RESTACT_DATA_DIR`
+and `RESTACT_COMPILE_CACHE_DIR`. Mint tokens with `restactd token mint`: `alice` and `bob` with
+`--scope identity:disclose`, `gina` with `--group builders`, `client:conformance`, `conf-operator`,
+`conf-deleg-reg` and `conf-deleg-door`. The token for `RESTACT_TOKEN_DELEGATED_AUD` is a token for
+subject `alice` with an `aud` claim of `restact-delegated`, which `token mint` does not set; sign
+one HS256 token by hand with `exp` an hour ahead. Then run:
 
     env -i PATH="$PATH" RESTACT_BASE_URL=http://127.0.0.1:9272 \
       RESTACT_CONFORMANCE_TOKEN="$ALICE" RESTACT_TOKEN_ALICE="$ALICE" RESTACT_TOKEN_BOB="$BOB" \
