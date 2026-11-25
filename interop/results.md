@@ -2,6 +2,7 @@
 
 Results of 2026-11-25. One JavaScript function, deployed and called by one script, on more than
 one host. The [guide](README.md) says what a client needs; this page records what happened.
+These results will be re-run at the release candidate.
 
 Two things are reported separately and must not be read as one. The **workflow** shows that a
 function can be deployed and called the same way on each host. **Core conformance** shows whether
@@ -17,7 +18,7 @@ the links to them, and the commands below that fetch from them, work only for pe
 |---|---|
 | `restactd` | commit `5241d9bbc4045bbd1e7ec6c6ec64134cf93b2958`, release `nightly-20261125` |
 | `restact-js` | commit `c9ef9be6763c29cacf8a6c68b927116a3f3bdb9c` |
-| Specification | commit `e4d8db703deddfa01042eb0fbcce2fdedbb1bd81` |
+| Specification | commit `395c171a86ba9e60a07003a70d9fcb33207b0474` |
 | WIT package | `rest-act:plugin@0.1.0`, not frozen; digest `b679e0240dd40649fe26289ae57a60a325f509bb3ea8e5aaf9c6e6bff188c28f` (see below) |
 | `restactd` archive, `x86_64-unknown-linux-gnu` | sha256 `b540fbe91b8292d58f2351473131253579d83e444c5ae987ad9717c40c2740bd` |
 | `restact` client archive | sha256 `31cf7420910f8551cd0f90f4cca8f03ca97dcd0e24824f4f8953feb8d3f5c011` |
@@ -38,8 +39,8 @@ checkout at the commit above. It runs the release scripts and writes tarballs of
 runners and fixtures included, into `dist/`; their hashes differ from the table. It needs Docker
 on Linux. Extract them and point `RD`, `CLI`, `CONF` and `FIX` as described under Reproducing.
 
-Both hosts run builds of the same QuickJS runner component, from two different releases, which is
-why the two `js_runner.wasm` hashes are the ones to compare. The runs show that the host-side protocol
+Both hosts run restactd's QuickJS runner component, built at two different releases; the table
+gives each build's hash. The runs show that the host-side protocol
 surface, discovery, deployment, invocation and policy, is portable between two server
 implementations. They do not show that two independent JavaScript engines agree.
 
@@ -143,8 +144,6 @@ ways:
 - It does not show the binary's exit code. The non-zero exit in the table is inferred from the
   FAIL line and the harness's own rules.
 
-These results will be re-run at the release candidate.
-
 ## Reproducing
 
 The commands assume `$RUN` is an empty working directory, and `$TAG` is `nightly-20261125`. The
@@ -158,9 +157,9 @@ Fetch and check the three archives, one directory each, from the `restactd` rele
     (cd $RUN/dl-host && sha256sum --check --ignore-missing checksums.txt)
 
 Repeat the check in `dl-cli` and `dl-conf`, then extract each archive into its own directory. Set
-`RD` to the extracted `restactd` directory, `CLI` to its `bin/restact`, `CONF` to the extracted
-`bin/restact-conformance`, and `FIX` to the `share/restact-conformance/fixtures` directory of the
-conformance archive.
+`RD` to the extracted `restactd` directory, `CLI` to `bin/restact` in the extracted `restact`
+client directory, `CONF` to the extracted `bin/restact-conformance`, and `FIX` to the
+`share/restact-conformance/fixtures` directory of the conformance archive.
 
 **Workflow on `restactd`.** Start a host with authentication on, mint a token, and run the script.
 For process isolation add `RESTACT_ISOLATION=process`, a fresh `RESTACT_DATA_DIR` and a fresh
@@ -176,7 +175,8 @@ to boot without the cache directory.
     kill "$HOST"
 
 **Workflow on `restact-js`.** In a clone of the `restact-js` repository at the commit above, run
-`pnpm install --frozen-lockfile`, then `pnpm --filter @restact/example-hono-node start`. The
+`pnpm install --frozen-lockfile`, then `pnpm build`, then
+`pnpm --filter @restact/example-hono-node start`. The
 example prints a `TOKEN=` line and listens on `127.0.0.1:8787` under `/restact`. Run the script
 with `RESTACT_URL=http://127.0.0.1:8787/restact` and that token. The port is fixed, so this run
 used a private network namespace (`unshare --user --map-root-user --net`, then
@@ -188,18 +188,18 @@ used a private network namespace (`unshare --user --map-root-user --net`, then
 and for the second run `RESTACT_ISOLATION=process RESTACT_POLICY_INHERITANCE=1` with a fresh
 `RESTACT_DATA_DIR` and `RESTACT_COMPILE_CACHE_DIR`. Mint tokens with `restactd token mint`:
 `alice` and `bob` with `--scope identity:disclose`, `gina` with `--group builders`,
-`conf-operator`, `conf-deleg-reg` and `conf-deleg-door`. The token for
+`client:conformance`, `conf-operator`, `conf-deleg-reg` and `conf-deleg-door`. The token for
 `RESTACT_TOKEN_DELEGATED_AUD` is a token for subject `alice` with an `aud` claim of
 `restact-delegated`, which `token mint` does not set; sign one HS256 token by hand with `exp` an
 hour ahead. Then run:
 
     env -i PATH="$PATH" RESTACT_BASE_URL=http://127.0.0.1:9272 \
       RESTACT_CONFORMANCE_TOKEN="$ALICE" RESTACT_TOKEN_ALICE="$ALICE" RESTACT_TOKEN_BOB="$BOB" \
-      RESTACT_TOKEN_GROUPS="$GINA" RESTACT_TOKEN_OPERATOR="$OPER" \
+      RESTACT_TOKEN_GROUPS="$GINA" RESTACT_TOKEN_CLIENT="$CLIENT" RESTACT_TOKEN_OPERATOR="$OPER" \
       RESTACT_TOKEN_DELEGATED_AUD="$DAUD" RESTACT_TOKEN_DELEG_REG="$DREG" RESTACT_TOKEN_DELEG_DOOR="$DDOOR" \
       RESTACT_FIX_DEMO="$FIX/demo.wasm" RESTACT_FIX_WC="$FIX/word_count.wasm" \
       RESTACT_FIX_NET="$FIX/netizen.wasm" RESTACT_FIX_COUNTER="$FIX/counter.js" \
-      RESTACT_FIX_HTTP="$FIX/http_probe.wasm" \
+      RESTACT_FIX_HTTP="$FIX/http_probe.wasm" RESTACT_CONFORMANCE_TIMING=1 \
       "$CONF" --profile core; echo "exit $?"
 
 **Core conformance on `restact-js`.** In the clone, with both paths absolute:
