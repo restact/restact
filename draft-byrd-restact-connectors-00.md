@@ -362,6 +362,14 @@ its owner and imports `llm` spends its owner's connector for every principal its
 admits. That policy, not the connector's `read` list, is then the effective spend policy, and an
 owner SHOULD narrow it to the principals meant to use the credential.
 
+**Write scope.** On a server that advertises `invocation-write-scope` (the "Invocation write scope
+(OPTIONAL, feature `invocation-write-scope`)" section of {{RESTACT}}), a call from a frame the
+scope binds, through this interface or through `webhook` ({{webhook}}), MUST be refused with
+`forbidden` unless the stored `$owner` of the connector object is the scoping caller. The
+destination, the credential and the budget are the connector owner's, so a call through another
+principal's connector would send out of the scope what the verb can read. The server decides this
+from the connector object the call names and before it sends anything.
+
 **Bounds.** A server MUST hold every call within these ceilings. A server MAY apply lower bounds
 that a connector's `limits` ({{mediated-egress}}) names; nothing raises them.
 

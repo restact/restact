@@ -221,6 +221,12 @@ capability advertises it in discovery (the "Discovery" section of {{RESTACT}}); 
 in which case the capability and the SSE surface ({{event-sse}}) are both withdrawn and the
 discovery token is omitted.
 
+**Write scope.** On a server that advertises `invocation-write-scope` (the "Invocation write scope
+(OPTIONAL, feature `invocation-write-scope`)" section of {{RESTACT}}), a `publish` by a bound frame
+is a write that the scope bounds, and its target is `topic`. A publish the scope refuses fails with
+`forbidden`, and the server MUST NOT retain or deliver the event. An event the server publishes
+itself is not bounded.
+
 **Names and payloads.** An event name MUST be non-empty and MUST NOT contain a control character
 (U+0000 through U+001F, or U+007F), because it travels as a line of the SSE framing
 ({{event-sse}}); a server MAY also bound its length, and documents the bound if it does. The `data`
