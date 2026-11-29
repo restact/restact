@@ -101,7 +101,7 @@ GET    /animals/dogs/fido:noise/code     → read the code (Accept negotiates re
 PUT    /animals/dogs/fido:noise/code     → upload/replace the code (Content-Type = language)
 DELETE /animals/dogs/fido:noise/code     → remove it
 GET|PUT /animals/dogs/fido:noise/policy  → the authorization policy
-GET    /animals/dogs/fido:noise/meta     → owner, limits, signature, declared caps + call-graph
+GET    /animals/dogs/fido:noise/meta     → owner, limits, declared caps + call-graph
 ```
 
 **`code` / `policy` / `meta` are RECOMMENDED conventional property names, not requirements.** An
