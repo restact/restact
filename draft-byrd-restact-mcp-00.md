@@ -122,6 +122,14 @@ them. A server MUST refuse a call whose credential fails verification, with a to
 carries less than its principal's full authority, such as the path-scoped and delegated tokens of
 {{RESTACT-DELEGATION}}, with a tool error carrying a `403` problem.
 
+**Write scope.** The tools' input schemas are fixed, so a write scope is not a tool argument. A
+server that advertises `invocation-write-scope` (the "Invocation write scope (OPTIONAL, feature
+`invocation-write-scope`)" section of {{RESTACT}}) MUST read the `Restact-Write-Scope` field of
+the `POST` to `/mcp` that carries a `tools/call` of `invoke_verb`, and apply it as on the
+equivalent HTTP request, with the response field on the HTTP response. It refuses the field on a
+call of any other tool with a tool error carrying a `400` (`invalid-input`) problem. The program
+that runs the model sets the field, and the model does not.
+
 **Tools.** `tools/list` MUST return these four tools, the same for every caller and connection. Each
 tool's input schema admits only the members listed for it.
 

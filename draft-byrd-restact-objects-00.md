@@ -815,6 +815,15 @@ learns neither. The two functions are bound to the `object-remove` feature token
 refuse at upload a component that imports either function, with `403` (`disallowed-import`), as it
 refuses any import it does not support.
 
+**Write scope.** On a server that advertises `invocation-write-scope` (the "Invocation write scope
+(OPTIONAL, feature `invocation-write-scope`)" section of {{RESTACT}}), every function of the
+`object` interface that writes or removes is a write that the scope bounds: `set`, `set-at`,
+`set-at-if`, `remove`, `remove-at`, `set-bytes`, `set-bytes-at`, `set-subject` and
+`set-subject-at`, and the creation of an object by any of them. The target is the path of the
+object written; for a `shared`-scoped name it is the path of the object the property is declared on
+({{data-properties}}). A call the scope refuses fails with `forbidden` before any step above that reads stored
+state.
+
 ## The read tier (OPTIONAL, feature `object-data-read`) {#object-data-read}
 
 A server MAY advertise the feature token `object-data-read` without `object-data-access`, and so

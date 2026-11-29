@@ -34,6 +34,7 @@ normative:
   RFC6901:
   RFC7493:
   RFC6839:
+  RFC9651:
   JSON-SCHEMA:
     title: "JSON Schema: A Media Type for Describing JSON Documents (draft 2020-12)"
     target: https://json-schema.org/draft/2020-12/json-schema-core
@@ -1735,6 +1736,86 @@ verb: its input is caller-controlled and MUST be treated as untrusted, and a ser
 surface the real caller's identity to the verb through a forgeable channel (such as the input
 payload).
 
+## Invocation write scope (OPTIONAL, feature `invocation-write-scope`) {#write-scope}
+
+A verb can write whatever its caller may write ({{exec-identity}}), so a caller who invokes a verb
+that another principal deployed lends that code its whole write authority. A server MAY let the
+caller bound it for one request. A server that does so advertises the `invocation-write-scope`
+feature token and meets every requirement of this section. A server that does not advertise the
+token ignores the field, so a client MUST NOT rely on a scope unless the token is advertised.
+
+**The field.** `Restact-Write-Scope` is a request and response header field. Its value is a List
+of Structured Fields {{RFC9651}}, in one of two forms:
+
+* one to 16 members, each a String with no parameters that holds an object path as {{grammar}}
+  writes one after `/v1/`: no leading `/`, every segment concrete, no verb. Each member is a
+  **prefix**. A path is **inside** a prefix when the two are equal or when the path begins with the
+  prefix followed by `/`, so `ws/1` holds `ws/1` and `ws/1/a` and does not hold `ws/10`. A path is
+  inside the scope when it is inside any member;
+* the single Token `none`, with no parameters: no path is inside the scope.
+
+A server MUST refuse with `400` (`invalid-input`) a request whose field value is anything else,
+including an empty value, a member that is not a path a client can address ({{addressing}}), and
+a list of more than 16 members. Nothing runs and nothing is written: a server never applies part of
+a scope. (An empty List cannot be told from an absent field {{RFC9651}}, which is why the form that
+admits no write is a token.)
+
+**Where it applies.** A server reads the field on a request that can run a verb as the caller: a
+verb invocation ({{taxonomy}}) and a request on an object's data ({{object-noun}}). On any other
+request that carries the field, such as one on a verb property ({{verb-properties}}), the server
+MUST answer `400` (`invalid-input`), so that a client is never left believing that a request with
+no rule here was bounded. An advertised extension MAY name a further request of its own on which
+the field is read, as {{RESTACT-MCP}} does for a tool call that invokes a verb, and the rule below
+then applies to it unchanged.
+
+**The rule.** The **scoping caller** is the principal the request was authenticated as, and the
+scope lasts for the whole call tree of the request ({{composition}}), including an asynchronous
+operation the request starts ({{operations}}). While it lasts, a server MUST refuse every write
+made with the scoping caller's authority whose target is not inside the scope, whichever verb in
+the tree makes it. The writes are:
+
+* the request's own write, where the request is a `PUT`, `PATCH` or `DELETE` on an object's data,
+  whose target is the object's path;
+* a write, a removal or the creation of an object by a verb, through a capability interface
+  ({{capabilities}}), whose target is the path of the object written;
+* the publication of an event by a verb, whose target is the topic;
+* any other change to stored state that an extension lets a verb make as its caller, whose target
+  that extension names.
+
+A frame of the tree is bound when its principal has the scoping caller's subject. That covers a
+frame that runs as the caller, at any depth, and a frame that runs as its owner
+(`runs_as=owner`) when that owner is the scoping caller: were the second not bound, another
+principal's verb could compose the caller's own owner-run verb with a path of its choosing and
+write outside the scope.
+
+A server MUST refuse, within the scope, to enter a frame that would run with any other principal's
+authority: an invocation of a `runs_as=owner` verb whose owner is not the scoping caller, whether
+it is the request's own verb or one composed beneath it, does not run. Such a frame would receive
+the caller's input and could write wherever its own owner may. The verb's descriptor advertises
+the switch ({{exec-identity}}), so a client knows before it sends the field.
+
+**Refusals.** Each refusal of this rule is `403` (`forbidden`), given to a verb as the
+`forbidden` error of the call it made and to the client as the response when the refused act is
+the request's own. A server MUST decide it before it reads anything stored at the target, so the
+answer is the same whether or not an object exists there, and a caller who may not read the target
+learns nothing from it ({{non-reader}}). The scope only refuses. It admits nothing that this
+document or an extension would refuse without it, and every other check still applies; under a
+credential that is itself bounded, such as a delegated token of {{RESTACT-DELEGATION}}, both
+bounds hold.
+
+**What it does not bound.** Reads are not scoped. A function writes nothing ({{taxonomy}}), so the
+field changes nothing for one. A server-initiated invocation that a write inside the scope causes,
+such as a lifecycle hook, runs with its registrant's authority ({{exec-identity}}) and is not part
+of the tree. Within the scope the verb may write, replace and remove as the caller could.
+
+**The response.** A server that applied a scope MUST send `Restact-Write-Scope` on the response,
+with the scope as applied, on every response to the request other than the `400` above. A server
+MUST NOT send the field otherwise. A client SHOULD treat a response without the field as the
+response to an unbounded request: an intermediary may have removed the request field, and a server
+without the token ignores it. A response that carries the field and may be stored by a cache lists
+`Restact-Write-Scope` in `Vary`. A result replayed for an `Idempotency-Key` ({{taxonomy}})
+carries the scope the original request ran under.
+
 ## Operator Subjects {#operator-subjects}
 
 Some acts belong to whoever runs a server rather than to its users. A server MAY name the subjects
@@ -2198,6 +2279,18 @@ part of the trusted computing base and adopt defense in depth.
 * **Confused deputy.** Granting a verb authority broader than its task risks misuse. The
   runs-as-caller rule ({{exec-identity}}) and capability attenuation ({{composition}}) bound a
   verb to the caller's own authority and its declared capabilities.
+* **Invoking another principal's action.** A verb acts with its caller's authority
+  ({{exec-identity}}), so an action that holds a capability to write can change anything its caller
+  may change, wherever it is. A write scope ({{write-scope}}) bounds that for one request, and has
+  limits a caller needs to know. It does not bound reads, so a verb can still copy what the caller
+  may read into any place inside the scope, and the caller chooses prefixes with that in mind: a
+  prefix that others can read is a way out for the data. Inside the scope there is no finer bound:
+  the verb may overwrite or remove everything there that the caller could. The verb still spends
+  the caller's compute, and objects it creates count against the caller. A hook or subscription
+  that a write inside the scope fires runs outside it, as its registrant. Refusing frames that run
+  as another owner, and connector calls through another owner's connector
+  ({{RESTACT-CONNECTORS}}), closes the direct ways for the caller's data to leave the scope; what a
+  verb can signal through timing or through its own response remains.
 * **Tokens that name an actor.** An identity provider that issues a token naming an actor (an
   `act` claim, {{authentication}}) may expect the resource server to bound that actor. A REST:ACT
   server bounds only the actors of tokens it issued itself under an extension, and serves any other
@@ -2450,6 +2543,7 @@ This document requests the following registrations (details to be completed in a
   for `invalid-input`, `forbidden`, `not-found` and `conflict`, and `no` for every other code this
   document registers, which is also the value of an entry that does not state one. An extension
   specification registers the codes it defines ({{extensions}}).
+* The HTTP field name `Restact-Write-Scope`, a Structured Fields List ({{write-scope}}).
 * The reserved object paths `tokens/sub`, and `tokens/grants` and `tokens/exchange` with
   everything beneath each, under `/v1/`, the reserved path `/mcp`, and the reserved `aud` value
   `restact-delegated` ({{extensions}}).
