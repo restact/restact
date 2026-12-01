@@ -2261,8 +2261,8 @@ carries it shows the token even where an extension returns the `verbs` array wit
 object (informative: the `list_verbs` tool of {{RESTACT-MCP}}).
 
 **The member.** A server MUST give every entry of the `verbs` array an `ownedByCaller` member, a
-boolean beside `route` and `verb`. The member MUST be `true` when the caller is the owner
-({{ownership}}) of the definition deployed at the entry's `route`, decided as the `owner` matcher
+boolean beside `route` and `verb`. The member MUST be `true` when the caller, other than the anonymous
+principal, is the owner ({{ownership}}) of the definition deployed at the entry's `route`, decided as the `owner` matcher
 decides it for that verb ({{authz}}) against current state, and `false` otherwise. The caller is
 the principal the request was authenticated as. A credential can authenticate as a principal other
 than the party that presents it, as a delegated token of {{RESTACT-DELEGATION}} authenticates as
@@ -2280,8 +2280,8 @@ as one that another principal deployed on an object it owns, or one inherited fr
 the path. A server MUST therefore list every definition whose policy admits the caller for
 `execute` ({{authz}}), apart from one it refuses to the caller whatever the request, such as one
 that requires a feature the server does not advertise ({{deployment}}). It MUST list at most one
-entry for a route, compared in canonical form ({{grammar}}): the entry for the definition it runs
-where {{resolution}} selects that route. Where an extension shows a credential no verbs, as
+entry for a route, compared in canonical form ({{grammar}}): the entry for the definition that
+{{resolution}} selects for a path matching that route. Where an extension shows a credential no verbs, as
 {{RESTACT-DELEGATION}} does a path-scoped sub-token, the server lists none to it. A server that
 cannot meet these rules does not advertise the token.
 
@@ -2308,7 +2308,7 @@ A client MUST NOT take the member as describing a verb that the selected definit
 ({{composition}}). A composed verb is resolved when the call is made, so it can be another
 principal's, such as a more specific definition on an object that principal owns or any object's
 verb that a `*:<verbName>` edge reaches, and it can act with the caller's authority
-({{exec-identity}}). A client that bounds another principal's code therefore bounds a request whose
+({{exec-identity}}). A client that bounds another principal's code SHOULD bound a request whose
 selected entry declares a `callGraph`, whatever its member says.
 
 **What it does not do.** The member grants nothing, and a server consults it for no decision. It
