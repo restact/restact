@@ -49,9 +49,9 @@ The system has one organizing structure — a tree of objects — addressed by p
   noun, applied to verbs **[ADR-0006]**.
 - **An object's data and its verbs are independent planes by default**, so a verb can exist
   without stored data (FaaS-style). A server MAY instead *couple* them — making the object the
-  entity that owns its verbs, so defining a verb on a missing object creates it (or is refused)
-  and deleting the object removes its verbs. This is the server's **object-binding** mode
-  (`implicit`/`auto-create`/`strict`), advertised in discovery **[ADR-0030]**.
+  entity that owns its verbs, so defining a verb on a missing object is refused and deleting the
+  object removes its verbs. This is the server's **object-binding** mode (`implicit` or
+  `strict`), advertised in discovery **[ADR-0030]**.
 
 So there are exactly three addressing forms, and the grammar the spec defines normatively is
 tiny:
