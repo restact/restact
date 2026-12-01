@@ -151,8 +151,12 @@ client can observe — it has a `$policy`, an `$owner`, lifecycle events, Proble
 two of its members are **reserved to the mediation**: `value` is write-only and never persisted or
 returned, and `version` is mediation-owned and MUST be refused on any client write. A server MUST
 refuse a non-JSON (binary) `PUT` on a mount path, since a content-addressed blob IS a persisted
-value. A `GET` serves metadata only. A reference created this way MUST be born with an explicit
-owner-only `$policy` established in its creating write, so it is never world-readable for an instant.
+value. A `GET` serves metadata only. A reference MUST be owner-only from its creating write, so no
+other principal can read or resolve it for an instant. This applies to every creating write at a
+mount path, with or without `value`, on the data plane or from a verb. When the creating write
+carries no `$policy`, the server MUST give the reference an owner-only one. When it carries a
+`$policy` broader than owner-only, the server MUST refuse it with `400` (`invalid-input`) and create
+nothing. The owner shares a reference after birth with an ordinary `$policy` write.
 
 **Failure.** When the backend cannot be reached, the server MUST refuse with `503` (`restact_code`
 `unavailable`, which the "Errors" section of {{RESTACT}} registers) and MUST NOT fall back to
