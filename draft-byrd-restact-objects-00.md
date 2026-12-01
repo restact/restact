@@ -225,7 +225,7 @@ object is a first-class entity that must exist before a verb can be defined on i
 verbs. Rather than prescribe one, this
 document defines a vocabulary of **object-binding modes** and requires a server to advertise the one
 it enforces in discovery, as the `objectBinding` member of the discovery document's `service`
-object, which a server omits for `implicit` and sets to `strict` otherwise (the "Discovery" section of
+object: `strict` under `strict`, and under `implicit` either `implicit` or no member at all (the "Discovery" section of
 {{RESTACT}}). This is server policy, not a per-verb declaration; a server MUST NOT advertise a mode it
 does not enforce.
 
