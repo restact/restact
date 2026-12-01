@@ -104,8 +104,8 @@ object's `$policy`. That is enough for a server that keeps object data.
 This document defines the optional features that build on it:
 
 * the object collection listing and its query parameters ({{object-listing}});
-* the object-binding modes, under which an object owns the verbs bound to it, and the rule that
-  guards creating an object below another principal's ({{object-binding}});
+* the `strict` object-binding mode, under which an object owns the verbs bound to it, and the rule
+  that guards creating an object below another principal's ({{object-binding}});
 * policy inherited from a governing ancestor, and governed creation
   ({{object-policy-inheritance}});
 * a JSON:API representation ({{optional-json-api-representation}});
@@ -225,8 +225,9 @@ object is a first-class entity that must exist before a verb can be defined on i
 verbs. Rather than prescribe one, this
 document defines a vocabulary of **object-binding modes** and requires a server to advertise the one
 it enforces in discovery, as the `objectBinding` member of the discovery document's `service`
-object, which a server omits for `implicit` (the "Discovery" section of {{RESTACT}}). This is server policy, not a per-verb declaration; a server
-MUST NOT advertise a mode it does not enforce.
+object: `strict` under `strict`, and under `implicit` either `implicit` or no member at all (the "Discovery" section of
+{{RESTACT}}). This is server policy, not a per-verb declaration; a server MUST NOT advertise a mode it
+does not enforce.
 
 The modes are:
 
@@ -236,41 +237,40 @@ The modes are:
   names no mode uses it (the "Conformance and Feature Discovery" section of {{RESTACT}}). Which mode a server uses by default, and when
   it warns its operator, follows the "Conformance and Feature Discovery" section of {{RESTACT}},
   which binds every server that supports `strict`.
-* **`auto-create`** — the object is the entity that owns its verbs. Deploying a verb on an object that
-  does not yet exist MUST create that object (an empty, caller-owned record), so it thereafter appears
-  in the object data plane and listing.
-* **`strict`** — the same coupling as `auto-create`, except that deploying a verb on an object that
-  does not yet exist MUST be refused (a `409`), rather than creating it.
+* **`strict`** — the object is the entity that owns its verbs. Deploying a verb on an object that
+  does not yet exist MUST be refused (a `409`) rather than creating the object. A caller that wants
+  a verb on a new object creates the object first, for example with a data-plane `PUT` (the "Object
+  data (the noun)" section of {{RESTACT}}), and then deploys. The two requests are not atomic, so a
+  refused deploy leaves the object in place, owned by the caller.
 
-The two coupled modes (`auto-create`, `strict`) test existence against the **deepest concrete
-ancestor** of the verb's binding path: the longest prefix of literal (non-wildcard) segments. A verb
+`strict` tests existence against the **deepest concrete ancestor** of the verb's binding path: the
+longest prefix of literal (non-wildcard) segments. A verb
 bound to a concrete object (`a/b:verb`) tests `a/b`; a *bound* entity verb whose path ends in a
 wildcard (`counters/{id}:verb`) tests its concrete collection ancestor (`counters`); an **unbound**
 verb (`/:verb`) binds to no concrete object and is exempt from this test. A verb whose binding path
-*begins* with a wildcard (`{id}:verb`) has no concrete ancestor yet binds to every entity; under a
-coupled mode a server MUST refuse it with `409` (`object-binding`), since it owns no object, rather
+*begins* with a wildcard (`{id}:verb`) has no concrete ancestor yet binds to every entity; under
+`strict` a server MUST refuse it with `409` (`object-binding`), since it owns no object, rather
 than treat it as exempt. Both are verbs at root scope, and on a server with authentication
 configured the "Verbs at Root Scope" section of {{RESTACT}} admits only an operator subject to
 define, replace or roll back either one, in every mode; the exemption of the unbound verb does not
-lift that rule. On such a server under a coupled mode, a caller who is not an operator subject and
+lift that rule. On such a server under `strict`, a caller who is not an operator subject and
 asks to define a verb whose binding path begins with a wildcard receives the `403` (`forbidden`) of
 that section, which a server decides before this `409`. Existence is tested against
 the server's object registry, not against the caller's read authorization: an object the caller may not
-read still exists for this test, so a coupled mode never creates it again or binds a verb to it for
-that caller. Only the answer such a caller receives differs ({{objects-non-reader}}).
+read still exists for this test and is subject to the authorization rule below. Only the answer such
+a caller receives differs ({{objects-non-reader}}).
 
-Under a coupled mode, because the object owns its verbs, a server MUST require that the caller is
+Under `strict`, because the object owns its verbs, a server MUST require that the caller is
 authorized to **write** the object before defining, replacing, or removing a verb on an object that
 already exists — whether the verb is created by upload or by writing its `code`/`policy` property
 (the "Verb properties (the program itself)" section of {{RESTACT}}). Defining a verb on an object owned by another principal MUST be refused
 (`403`, or, to a caller who may not read the object, the answer an absent object would get,
 {{objects-non-reader}}), and the existence rule above applies equally to these property writes (a `strict` server MUST
-NOT let `PUT …:verb/code` shadow a verb onto a non-existent object). Creating the first verb on a
-not-yet-existing object under `auto-create` makes the caller its owner. This keeps every verb on an
-object within the authority of that object's owner, so the cascading `DELETE` below can never remove a
-verb the caller could not have removed directly.
+NOT let `PUT …:verb/code` shadow a verb onto a non-existent object). These rules keep every verb on
+an object within the authority of that object's owner, so the cascading `DELETE` below can never
+remove a verb the caller could not have removed directly.
 
-**Ancestor creation.** Under a coupled mode, or on a server that advertises
+**Ancestor creation.** Under `strict`, or on a server that advertises
 `object-policy-inheritance`, an object's ancestors carry authority over it: definitions bound on
 an ancestor resolve for it (the "Verb Resolution and Inheritance" section of {{RESTACT}}), lifecycle hooks bound there observe its writes
 (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}), and a governing anchor governs its policy ({{object-policy-inheritance}}). Such a
@@ -286,10 +286,9 @@ creation rule of a governing anchor, and write authorization); a write refused f
 reason receives that refusal. A server MAY bound the work it spends on this check. A creating
 write whose check reaches the bound is refused as if such an object existed, and the refusal's
 status, code and detail MUST NOT reveal which of the two occurred. The rule applies to every
-interface that can create an object, including a verb's object writes and the object an
-`auto-create` deployment would create; a deployment whose object creation the rule refuses MUST
-itself be refused. For a write a verb performs, a server reports the refusal to the verb as that
-write's error with this code where it can decide it at the write; a refusal it can decide only
+interface that can create an object, including a verb's object writes. For a write a verb performs,
+a server reports the refusal to the verb as that write's error with this code where it can decide it
+at the write; a refusal it can decide only
 when the invocation's writes commit discards them as the "Consistency" section of {{RESTACT}} specifies. A server MAY
 exempt operator subjects (the "Operator Subjects" section of {{RESTACT}}: never a role, group,
 scope, claim, `public` or `owner` matcher, never the anonymous identity, a path-scoped sub-token or
@@ -298,17 +297,17 @@ verb (including an accessor) or hook, and MUST NOT extend that exemption to a wr
 verb or hook. The rule governs creation only: it does not remove, re-own or refuse objects or
 verbs that already exist, and does not restrict creating an object below an existing one. A server
 with authentication configured that enforces it advertises the `ancestor-creation-guard` feature
-token, and MUST do so whenever its advertised object-binding mode is `auto-create` or `strict`, or
-it advertises `object-policy-inheritance`.
+token, and MUST do so whenever its advertised object-binding mode is `strict` or it advertises
+`object-policy-inheritance`.
 
-Object **deletion** is symmetric with the mode. Under a coupled mode, `DELETE` on an object removes
+Object **deletion** is symmetric with the mode. Under `strict`, `DELETE` on an object removes
 the object together with the verbs bound *exactly* to it (not those merely inherited from an ancestor
 or matched through a `{id}` pattern, which belong to other objects) and any object-scoped state those
 verbs declared; under `implicit`, `DELETE` removes only the object's stored data and leaves its verbs
 in place. The cascade MUST be **fail-closed**: a server MUST refuse the object `DELETE` (rather than
 remove anything) unless the caller is authorized to delete *every* verb the cascade would remove — the
 same authority a direct `DELETE /obj:verb/code` requires — so the cascade can never remove a verb the
-caller could not have removed directly. A coupled `DELETE` also removes every definition whose
+caller could not have removed directly. The same `DELETE` also removes every definition whose
 binding path's deepest concrete ancestor is the deleted object, under the same fail-closed precheck.
 Removing a verb (`DELETE /obj:verb/code`) never deletes the object in any mode.
 
@@ -436,7 +435,7 @@ executable or source cannot be retrieved, the server MUST fail the request rathe
 Because a rollback IS a code replacement, it is authorized identically to `PUT …:verb/code`
 (the "Verb properties (the program itself)" section of {{RESTACT}}) — including the runs-as-owner and, where supported, invoker-grant
 (the "Caller Identity" section of {{RESTACT}}) restriction to the owner, and the lifecycle-hook restriction to the
-owner (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) — except that, under a coupled object-binding mode
+owner (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) — except that, under the `strict` object-binding mode
 ({{object-binding}}), a server MUST exempt rollback from that mode's ancestor-ownership
 requirement, since a rollback can only rebind code to a hash triple already recorded in the
 route's own history, named by an exact expected echo, and therefore never introduces code the
@@ -959,10 +958,9 @@ section of {{RESTACT-EVENTS}}).
 The non-reader rule (the "Refusing a caller who may not read" section of {{RESTACT}}) covers the
 requests this document defines: the `object` capability's `set`, `set-at`, `set-at-if`, `set-subject`, `set-subject-at`, `remove` and
 `remove-at` ({{object-data}}); a `PUT` with `null` members ({{data-properties}}); a refusal by a
-declared member's `acl` ({{data-properties}}); and, under a coupled object-binding mode
-({{object-binding}}), defining, replacing or removing a verb bound to the object, a coupled
-`DELETE`'s authority over the verbs it would remove, and a coupled mode's authority over the
-object's verbs.
+declared member's `acl` ({{data-properties}}); and, under the `strict` object-binding mode
+({{object-binding}}), defining, replacing or removing a verb bound to the object, a `DELETE`'s
+authority over the verbs it would remove, and that mode's authority over the object's verbs.
 
 The rule governs only how a refusal is answered, so it does not refuse a `set-at-if` by a principal
 who may write a property and may not read it. That call fails with `precondition-failed` without
@@ -986,8 +984,7 @@ For a path that holds no object, the answers to these requests are:
 
 A request that would succeed at a free path, and that the non-reader rule therefore refuses as
 not-found, includes a write the creation rules admit (no governing anchor reaches the path and
-first-writer-owns applies, or an anchor's `write` policy admits the caller) and a deploy under
-`auto-create`, which creates the object. The server MUST NOT define the verb.
+first-writer-owns applies, or an anchor's `write` policy admits the caller).
 
 # Active Properties (Accessor Verbs) {#active-properties}
 
@@ -1270,19 +1267,19 @@ what was written is a server error (`500`).
   principal able to declare a property on a verb whose route reaches another principal's object could
   open it. Declarations can still narrow, hide (a read ACL), make a member write-once (`final`), or
   supply values (`inherit`, `default`) across every object their route reaches, so who may declare is
-  itself an authority: under a coupled object-binding mode ({{object-binding}}) only the owner of the
+  itself an authority: under `strict` ({{object-binding}}) only the owner of the
   route's deepest concrete ancestor may, and at root scope on a server with authentication
   configured only an operator subject may, in every mode (the "Verbs at Root Scope" section of
   {{RESTACT}}).
 * **Existence of unreadable objects.** The limits in the "Security Considerations" section of
   {{RESTACT}} apply here. A caller who may not read an object gets the answer an absent object would
-  get from the listing ({{object-listing}}) and from a refused coupled-mode verb definition
+  get from the listing ({{object-listing}}) and from a verb definition refused under `strict`
   ({{objects-non-reader}}). A request that succeeds at a free path includes a write the creation
-  rules admit ({{object-policy-inheritance}}) and a deploy under `auto-create` ({{object-binding}}).
-  Under a coupled object-binding mode the discovery document lists the definition path of each verb
-  the caller may see, so an object with such a verb bound to it is known to that caller to exist.
+  rules admit ({{object-policy-inheritance}}). Under `strict` the discovery document lists the
+  definition path of each verb the caller may see, so an object with such a verb bound to it is
+  known to that caller to exist.
 * **Binding under authentication.** Under `implicit`, a principal can bind a verb on an ancestor
-  of another principal's objects and act on requests to them. The coupled object-binding modes tie
+  of another principal's objects and act on requests to them. The `strict` object-binding mode ties
   each binding to ownership of the bound object, and the ancestor-creation rule keeps a principal
   from creating an ancestor above objects it does not own ({{object-binding}}). A binding at root
   scope reaches objects under every top-level name and has no owned object to tie it to, so on a
@@ -1328,7 +1325,7 @@ The error codes this document defines, with the HTTP status of each, are:
 
 | `restact_code` | Status | Meaning |
 |---|---|---|
-| `object-binding` | 409 | a coupled object-binding mode ({{object-binding}}) refused the deploy/bind: the object is absent, the caller may not read it, or the verb's path begins with a wildcard ({{objects-non-reader}}) |
+| `object-binding` | 409 | the `strict` object-binding mode ({{object-binding}}) refused the deploy/bind: the object is absent, the caller may not read it, or the verb's path begins with a wildcard ({{objects-non-reader}}) |
 | `invalid-filter` | 400 | a malformed collection/listing `filter` ({{object-listing}}) |
 | `ancestor-claim` | 409 | the object was not created because objects stored below its path might be owned by another principal ({{object-binding}}) |
 | `property-final` | 409 | write to a write-once (`final`) data property, or removal of one that is set |

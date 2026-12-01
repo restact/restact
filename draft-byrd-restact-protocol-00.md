@@ -2474,7 +2474,7 @@ part of the trusted computing base and adopt defense in depth.
   bind a verb on an ancestor of another principal's objects (at root scope, only an operator subject
   can, {{root-scope}}) and act on their requests to it, as can a caller who binds an accessor, a
   lifecycle hook or a property declaration where an advertised extension defines them.
-  (Informative: the coupled object-binding modes and the ancestor-creation rule of
+  (Informative: the `strict` object-binding mode and the ancestor-creation rule of
   {{RESTACT-OBJECTS}} mitigate this, as its "Security Considerations" section describes.) Creating
   an object below an existing one still accepts that ancestor's owner as an authority over it.
 * **Verbs at root scope.** A definition at root scope ({{root-scope}}) can be reached from objects
