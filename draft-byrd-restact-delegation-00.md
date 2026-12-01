@@ -475,8 +475,7 @@ subject's own would be (the **ceiling**). A `read_only` grant additionally admit
 other method with `403` `delegation-bound`, decided from the request and the grant alone, before
 policy or existence is consulted, so the refusal is no existence oracle. At the MCP facet
 ({{RESTACT-MCP}}), where a tool call names no method, it is decided once the route resolves and
-still before policy. Inside a frame, the guest
-sees the same error a policy denial gives it, with no new error case. Read-only blocks changes
+still before policy. Inside a frame, the guest sees the same error a policy denial gives it, with no new error case. Read-only blocks changes
 only: it does not block what a read or a function reaches without changing anything.
 
 **Reach of the bounds.** The bounds apply to every authorization decision the server makes for a
@@ -533,9 +532,9 @@ of any live grant it has exchanged** MUST likewise be refused when it creates or
 EVEN WITH ITS OWN ORDINARY BEARER; its reading, listing and revoking of its own grants stay
 allowed. A server MUST also refuse a delegated principal, `403` `delegation-bound`, on the surfaces
 whose bounds cannot be shown to hold: SSE subscriptions, embedder custom
-routes, the administrative routes, and the MCP facet ({{RESTACT-MCP}}) unless the server advertises a
-feature token whose defining text admits delegated tokens there. Native (embedder) verbs are not refused; they are invoked
-through the ordinary verb path and a server MUST NOT hand them the raw delegated bearer.
+routes, the administrative routes, and the MCP facet ({{RESTACT-MCP}}) unless the server advertises
+a feature token whose defining text admits delegated tokens there. Native (embedder) verbs are not
+refused; they are invoked through the ordinary verb path and a server MUST NOT hand them the raw delegated bearer.
 
 **Traces.**
 

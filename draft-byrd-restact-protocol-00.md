@@ -510,7 +510,7 @@ sub-tokens, delegated tokens, client actors and object provenance; its feature t
 `admin-reown`, `path-scoped-tokens`, `delegated-tokens`, `delegated-client-actors`,
 `identity-actor` and `object-provenance`. REST:ACT Model Context Protocol Facet {{RESTACT-MCP}}
 defines a fixed set of Model Context Protocol tools over a server's verbs and objects, advertised
-by the `mcp-facet` feature token, and by `mcp-delegated-tokens` for a delegated token at `/mcp`. REST:ACT HTTP Verbs {{RESTACT-HTTP-VERBS}} defines verbs that
+by the `mcp-facet` feature token. REST:ACT HTTP Verbs {{RESTACT-HTTP-VERBS}} defines verbs that
 read declared request header fields and set their own response status, header fields and content
 type, and webhook verification, advertised by the `verb-http-handler` and `webhook-verification`
 feature tokens.

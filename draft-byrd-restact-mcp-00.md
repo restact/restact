@@ -74,18 +74,20 @@ read, each governed by policy. This document defines one fixed way to offer them
 so that such a client reaches any server that advertises the `mcp-facet` feature token with the
 same four tools, under the authority its credential has over HTTP.
 
-The decision record for this document is
+The decision records for this document are
 [ADR-0093](https://github.com/stackumi/restactd/blob/main/spec/decisions/0093-remote-mcp-facet.md)
+and [ADR-0188](https://github.com/stackumi/restactd/blob/main/spec/decisions/0188-mcp-facet-admits-delegated-tokens.md)
 in the reference implementation.
 
 ## Relationship to REST:ACT {#mcp-relationship}
 
 This document is a REST:ACT extension, as described in the "Extension specifications" section of
-{{RESTACT}}. Its server requirements bind only a server that advertises `mcp-facet`. A requirement
+{{RESTACT}}. Its server requirements bind only a server that advertises one of its tokens, `mcp-facet` or
+`mcp-delegated-tokens`. A requirement
 that also names a feature or mechanism of another document, such as the refusal of a path-scoped
 sub-token, binds a server that this document binds when that server also offers that feature or
 mechanism. A client does not assume any behavior of this document from a server that does not
-advertise its token.
+advertise the token that covers it.
 
 This document uses one of the extension points that section names, E11: {{mcp-facet}} answers a
 refusal at `/mcp` in an MCP message, a tool error that carries the Problem Details object or a
@@ -181,8 +183,8 @@ does not recognize.
 ## Delegated tokens (OPTIONAL, feature `mcp-delegated-tokens`) {#mcp-delegated}
 
 A server that advertises `mcp-facet` and `delegated-tokens` ({{RESTACT-DELEGATION}}) MAY admit a
-delegated token at `/mcp`. It then advertises `mcp-delegated-tokens`, and it MUST NOT advertise that
-token without the other two. It authenticates the token on each call as it does on an HTTP request.
+delegated token at `/mcp`, and then advertises `mcp-delegated-tokens`. A server that advertises
+`mcp-delegated-tokens` MUST also advertise `mcp-facet` and `delegated-tokens`. It authenticates the token on each call as it does on an HTTP request.
 Each tool's outcome is that of the equivalent HTTP request the "Tools" paragraph defines, made with
 the same token, the delegation's bounds included: for `invoke_verb` the `GET` or `POST` that the kind
 of the resolved route selects, for `list_verbs` the caller's discovery document, for `list_objects`
@@ -206,12 +208,12 @@ attacker who uploaded a verb, and can carry text aimed at a model. A fixed tool 
 text out of tool names and descriptions, which a client shows its model as instructions; a tool
 per verb or route would put it there. A client SHOULD treat every tool result as untrusted data.
 
-A facet client holds the authority of its credential and nothing narrower unless the credential or
-the request says so. A full credential gives it its principal's full authority, and `invoke_verb`
-runs actions that other principals deployed, whose descriptions reach the model through
-`list_verbs`. A client can hold a narrower credential, where the server admits one, and the program
-that runs the model can set a write scope (the "Write scope" paragraph of {{mcp-facet}}) on the calls it sends. A
-delegated token admitted under `mcp-delegated-tokens` reaches nothing at `/mcp` that it does not reach
+A facet client holds the whole authority of its credential; only the credential itself or a field
+of the request narrows it. A full credential gives it its principal's full authority, and
+`invoke_verb` runs actions that other principals deployed, whose descriptions reach the model
+through `list_verbs`. A client can hold a narrower credential, where the server admits one, and the
+program that runs the model can set a write scope (the "Write scope" paragraph of {{mcp-facet}}) on
+the calls it sends, on a server that advertises `invocation-write-scope`. A delegated token admitted under `mcp-delegated-tokens` reaches nothing at `/mcp` that it does not reach
 over HTTP: each tool has the outcome of an equivalent HTTP request, and the work a call causes carries
 the delegation. A read-only grant bounds changes only. An agent holding one can still read whatever
 its subject can read, including verb output and object values that other principals wrote, and
