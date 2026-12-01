@@ -82,9 +82,8 @@ in the reference implementation.
 ## Relationship to REST:ACT {#mcp-relationship}
 
 This document is a REST:ACT extension, as described in the "Extension specifications" section of
-{{RESTACT}}. Its server requirements bind only a server that advertises one of its tokens, `mcp-facet` or
-`mcp-delegated-tokens`. A requirement
-that also names a feature or mechanism of another document, such as the refusal of a path-scoped
+{{RESTACT}}. Its server requirements bind only a server that advertises one of its tokens,
+`mcp-facet` or `mcp-delegated-tokens`. A requirement that also names a feature or mechanism of another document, such as the refusal of a path-scoped
 sub-token, binds a server that this document binds when that server also offers that feature or
 mechanism. A client does not assume any behavior of this document from a server that does not
 advertise the token that covers it.
@@ -184,7 +183,8 @@ does not recognize.
 
 A server that advertises `mcp-facet` and `delegated-tokens` ({{RESTACT-DELEGATION}}) MAY admit a
 delegated token at `/mcp`, and then advertises `mcp-delegated-tokens`. A server that advertises
-`mcp-delegated-tokens` MUST also advertise `mcp-facet` and `delegated-tokens`. It authenticates the token on each call as it does on an HTTP request.
+`mcp-delegated-tokens` MUST also advertise `mcp-facet` and `delegated-tokens`. It authenticates
+the token on each call as it does on an HTTP request.
 Each tool's outcome is that of the equivalent HTTP request the "Tools" paragraph defines, made with
 the same token, the delegation's bounds included: for `invoke_verb` the `GET` or `POST` that the kind
 of the resolved route selects, for `list_verbs` the caller's discovery document, for `list_objects`
@@ -213,7 +213,8 @@ of the request narrows it. A full credential gives it its principal's full autho
 `invoke_verb` runs actions that other principals deployed, whose descriptions reach the model
 through `list_verbs`. A client can hold a narrower credential, where the server admits one, and the
 program that runs the model can set a write scope (the "Write scope" paragraph of {{mcp-facet}}) on
-the calls it sends, on a server that advertises `invocation-write-scope`. A delegated token admitted under `mcp-delegated-tokens` reaches nothing at `/mcp` that it does not reach
+the calls it sends, on a server that advertises `invocation-write-scope`. A delegated token
+admitted under `mcp-delegated-tokens` reaches nothing at `/mcp` that it does not reach
 over HTTP: each tool has the outcome of an equivalent HTTP request, and the work a call causes carries
 the delegation. A read-only grant bounds changes only. An agent holding one can still read whatever
 its subject can read, including verb output and object values that other principals wrote, and
