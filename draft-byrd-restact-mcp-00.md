@@ -120,7 +120,9 @@ not depend on the caller, a server MAY answer `initialize` and `tools/list` with
 them. A server MUST refuse a call whose credential fails verification, with a tool error carrying a
 `401` problem or with an HTTP `401` response. It MUST refuse, for every tool, a credential that
 carries less than its principal's full authority, such as the path-scoped and delegated tokens of
-{{RESTACT-DELEGATION}}, with a tool error carrying a `403` problem.
+{{RESTACT-DELEGATION}}, with a tool error carrying a `403` problem, unless it advertises a feature
+token whose defining text admits that kind of credential at `/mcp` and states how each tool is
+confined. This document defines one such token, for delegated tokens ({{mcp-delegated}}).
 
 **Write scope.** The tools' input schemas are fixed, so a write scope is not a tool argument. A
 server that advertises `invocation-write-scope` (the "Invocation write scope (OPTIONAL, feature
@@ -176,6 +178,23 @@ origin and the request is one a browser sends only after a successful preflight.
 any other cross-origin request to `/mcp` the same way, and SHOULD refuse a request whose `Host` it
 does not recognize.
 
+## Delegated tokens (OPTIONAL, feature `mcp-delegated-tokens`) {#mcp-delegated}
+
+A server that advertises `mcp-facet` and `delegated-tokens` ({{RESTACT-DELEGATION}}) MAY admit a
+delegated token at `/mcp`. It then advertises `mcp-delegated-tokens`, and it MUST NOT advertise that
+token without the other two. It authenticates the token on each call as it does on an HTTP request.
+Each tool's outcome is that of the equivalent HTTP request the "Tools" paragraph defines, made with
+the same token, the delegation's bounds included: for `invoke_verb` the `GET` or `POST` that the kind
+of the resolved route selects, for `list_verbs` the caller's discovery document, for `list_objects`
+the `GET /v1` listing, and for `get_object` a `GET` of the path served from storage, which runs no
+verb. A route that resolves to no verb is refused as it is for any caller. Under a read-only grant a
+server MUST refuse an action with a tool error carrying the `403` (`delegation-bound`) problem the
+`POST` would receive, decided once the route resolves and before any policy is consulted, and it
+invokes a function as `GET` would. The work a call causes carries the delegation as the work of the
+equivalent HTTP request does (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section
+of {{RESTACT-DELEGATION}}). A path-scoped sub-token is refused as the "Requests" paragraph says,
+whether or not the server advertises this token.
+
 # Security Considerations {#mcp-security}
 
 The facet authenticates every call on its own and carries no
@@ -187,9 +206,21 @@ attacker who uploaded a verb, and can carry text aimed at a model. A fixed tool 
 text out of tool names and descriptions, which a client shows its model as instructions; a tool
 per verb or route would put it there. A client SHOULD treat every tool result as untrusted data.
 
+A facet client holds the authority of its credential and nothing narrower unless the credential or
+the request says so. A full credential gives it its principal's full authority, and `invoke_verb`
+runs actions that other principals deployed, whose descriptions reach the model through
+`list_verbs`. A client can hold a narrower credential, where the server admits one, and the program
+that runs the model can set a write scope (the "Write scope" paragraph of {{mcp-facet}}) on the calls it sends. A
+delegated token admitted under `mcp-delegated-tokens` reaches nothing at `/mcp` that it does not reach
+over HTTP: each tool has the outcome of an equivalent HTTP request, and the work a call causes carries
+the delegation. A read-only grant bounds changes only. An agent holding one can still read whatever
+its subject can read, including verb output and object values that other principals wrote, and
+`list_verbs` lists actions the grant refuses.
+
 The security considerations of {{RESTACT}} apply.
 
 # IANA Considerations {#mcp-iana}
 
-This document requests one registration in a registry that {{RESTACT}} creates: `mcp-facet`
-({{mcp-facet}}) in the "REST:ACT Feature Tokens" registry.
+This document requests two registrations in a registry that {{RESTACT}} creates: `mcp-facet`
+({{mcp-facet}}) and `mcp-delegated-tokens` ({{mcp-delegated}}) in the "REST:ACT Feature Tokens"
+registry.
