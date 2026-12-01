@@ -83,9 +83,9 @@ in the reference implementation.
 
 This document is a REST:ACT extension, as described in the "Extension specifications" section of
 {{RESTACT}}. Its server requirements bind only a server that advertises one of its tokens,
-`mcp-facet` or `mcp-delegated-tokens`. A requirement that also names a feature or mechanism of another document, such as the refusal of a path-scoped
-sub-token, binds a server that this document binds when that server also offers that feature or
-mechanism. A client does not assume any behavior of this document from a server that does not
+`mcp-facet` or `mcp-delegated-tokens`. A requirement that also names a feature or mechanism of
+another document, such as the refusal of a path-scoped sub-token, binds a server that this
+document binds when that server also offers that feature or mechanism. A client does not assume any behavior of this document from a server that does not
 advertise the token that covers it.
 
 This document uses one of the extension points that section names, E11: {{mcp-facet}} answers a
