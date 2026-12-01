@@ -34,7 +34,6 @@ normative:
     title: "Model Context Protocol Specification, Revision 2025-06-18"
     date: 2025-06-18
     target: https://modelcontextprotocol.io/specification/2025-06-18
-informative:
   RESTACT-DELEGATION:
     title: "REST:ACT Identity and Delegation"
     author:
@@ -45,6 +44,7 @@ informative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-delegation-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-delegation-00.md
+informative:
   RESTACT-OBJECTS:
     title: "REST:ACT Objects and Data"
     author:
