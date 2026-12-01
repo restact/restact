@@ -2252,6 +2252,74 @@ service-level manifest and the caller's verb listing (and MAY be cached, as abov
 ({{representations}}) is a convenience link map into each verb's **`meta`** ({{verb-properties}}),
 which is the per-verb authoritative record.
 
+## Ownership marker (OPTIONAL, feature `verb-owned-by-caller`) {#ownership-marker}
+
+A server MAY tell a caller which of the verbs listed for it are its own. A server that does so
+advertises the `verb-owned-by-caller` feature token and meets every requirement of this section. A
+server that does not advertise the token MUST NOT send the `ownedByCaller` member, so an entry that
+carries it shows the token even where an extension returns the `verbs` array without the `service`
+object (informative: the `list_verbs` tool of {{RESTACT-MCP}}).
+
+**The member.** A server MUST give every entry of the `verbs` array an `ownedByCaller` member, a
+boolean beside `route` and `verb`. The member MUST be `true` when the caller, other than the anonymous
+principal, is the owner ({{ownership}}) of the definition deployed at the entry's `route`, decided as the `owner` matcher
+decides it for that verb ({{authz}}) against current state, and `false` otherwise. The caller is
+the principal the request was authenticated as. A credential can authenticate as a principal other
+than the party that presents it, as a delegated token of {{RESTACT-DELEGATION}} authenticates as
+its subject; the caller is then that principal, never the presenter. The member MUST be `false`
+for the anonymous principal, even where that principal owns the verb: it is shared by every
+unauthenticated caller ({{authz}}), so its verbs are no one caller's own code. The member belongs to
+the entry, not to the `verb` object, which describes the verb the same way to every caller shown
+it, and a server MUST NOT carry it in `meta` ({{verb-properties}}), in the `$verbs` field
+({{representations}}) or in the OpenAPI document that `service.openapi` names.
+
+**The listing.** The member describes the definition at the entry's `route`, not a request. A
+request on a concrete path runs the definition that {{resolution}} selects when the server serves
+it, and that need not be the definition a client has in mind: it can be a more specific one, such
+as one that another principal deployed on an object it owns, or one inherited from an ancestor of
+the path. A server MUST therefore list every definition whose policy admits the caller for
+`execute` ({{authz}}), apart from one it refuses to the caller whatever the request, such as one
+that requires a feature the server does not advertise ({{deployment}}). It MUST list at most one
+entry for a route, compared in canonical form ({{grammar}}): the entry for the definition that
+{{resolution}} selects for a path matching that route. Where an extension shows a credential no verbs, as
+{{RESTACT-DELEGATION}} does a path-scoped sub-token, the server lists none to it. A server that
+cannot meet these rules does not advertise the token.
+
+**What a client learns.** A client can therefore apply {{resolution}} to the routes the document
+lists and read the member of the entry it selects. That entry's definition is the one the request
+runs, with two exceptions. A more specific definition that the caller is not shown can be
+selected; the server then refuses the request. A definition or a policy can change after the
+document is computed; another principal's definition can then run. A client that acts on the
+member MUST treat the code a request would run as another principal's unless all of the following
+hold:
+
+* the server advertises the token;
+* the request names a verb. A request on an object's data names none, and a server can dispatch
+  it to an accessor verb, falling through from one accessor name to another (informative: the
+  "Active Properties (Accessor Verbs)" section of {{RESTACT-OBJECTS}});
+* the request's path selects a route that exactly one listed entry carries, when the client
+  resolves the path as the server does: in canonical form ({{grammar}}) and decoded as the server
+  decodes it. A server may split a path into segments before or after percent-decoding it
+  ({{grammar}}), so a client that does not know which treats a path holding a percent-encoded
+  octet as selecting no entry; and
+* that entry's member is the JSON value `true`.
+
+A client MUST NOT take the member as describing a verb that the selected definition composes
+({{composition}}). A composed verb is resolved when the call is made, so it can be another
+principal's, such as a more specific definition on an object that principal owns or any object's
+verb that a `*:<verbName>` edge reaches, and it can act with the caller's authority
+({{exec-identity}}). A client that bounds another principal's code SHOULD bound a request whose
+selected entry declares a `callGraph`, whatever its member says.
+
+**What it does not do.** The member grants nothing, and a server consults it for no decision. It
+states what held when the document was computed, so a client that must limit what another
+principal's code can do with its authority uses a bound the server enforces when it serves the
+request, such as a write scope ({{write-scope}}). The member depends on the caller as the listing
+does ({{discovery}}) and adds no request header field to `Vary`. A server SHOULD send the document
+with the `no-cache` directive ({{RFC9111}}, Section 5.2.2.4), and an entity tag it sends with the
+document ({{RFC9110}}, Section 8.8.3) MUST change when a member does. A client SHOULD act on the
+member only from a document it fetched or revalidated for that decision.
+
 # Security Considerations {#security}
 
 REST:ACT servers execute untrusted, possibly malicious code on behalf of clients. The following
@@ -2291,6 +2359,22 @@ part of the trusted computing base and adopt defense in depth.
   as another owner, and connector calls through another owner's connector
   ({{RESTACT-CONNECTORS}}), closes the direct ways for the caller's data to leave the scope; what a
   verb can signal through timing or through its own response remains.
+* **The ownership marker.** The `ownedByCaller` member of the discovery document
+  ({{ownership-marker}}) tells a caller one bit about itself for each verb it is already shown:
+  whether it owns that verb. It names no principal, so it discloses no subject, real or pairwise
+  ({{caller-identity}}), and it tells the caller nothing about any other principal. Under a
+  delegated token it tells the actor which listed verbs the subject owns. The server computes the
+  member, so nothing a deployer writes, such as a verb's description, sets it, and a description
+  that calls a verb the caller's own is not the marker. Owning a verb is not vouching for it: a
+  verb that a delegated actor ({{RESTACT-DELEGATION}}) or an agent holding the caller's credential
+  deployed as the caller is the caller's own. The member is advice to the client, not an
+  authorization, and it can go stale: between the document and a later request another principal
+  can deploy a more specific definition that resolution then selects ({{resolution}}), such as one
+  on an object that principal owns, or widen the `execute` policy of one it deployed earlier and
+  kept hidden, which a `readers:` matcher lets it do through an object's policy alone ({{authz}}).
+  Nor does the member speak for the verbs the selected definition composes ({{composition}}). A
+  client that sends no write scope ({{write-scope}}) with a request to code it believes is its own
+  leaves both open, and a client that cannot accept them scopes every action it sends.
 * **Tokens that name an actor.** An identity provider that issues a token naming an actor (an
   `act` claim, {{authentication}}) may expect the resource server to bound that actor. A REST:ACT
   server bounds only the actors of tokens it issued itself under an extension, and serves any other
