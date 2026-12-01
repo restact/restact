@@ -156,7 +156,9 @@ other principal can read or resolve it for an instant. This applies to every cre
 mount path, with or without `value`, on the data plane or from a verb. When the creating write
 carries no `$policy`, the server MUST give the reference an owner-only one. When it carries a
 `$policy` broader than owner-only, the server MUST refuse it with `400` (`invalid-input`) and create
-nothing. The owner shares a reference after birth with an ordinary `$policy` write.
+nothing. A `$policy` is owner-only when each of `read`, `write` and `delete` admits only the owner,
+an omitted action taking its default from {{RESTACT}}. The owner shares a reference after birth with
+an ordinary `$policy` write.
 
 **Failure.** When the backend cannot be reached, the server MUST refuse with `503` (`restact_code`
 `unavailable`, which the "Errors" section of {{RESTACT}} registers) and MUST NOT fall back to
