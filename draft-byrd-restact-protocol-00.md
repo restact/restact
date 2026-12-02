@@ -2283,14 +2283,15 @@ every caller shown it, and a server MUST NOT carry it in `meta` ({{verb-properti
 
 **Who put a definition in place.** A definition's declarations are those a deployment makes
 ({{deployment}}), its description and schemas included, and, on a server that implements declared
-data properties, the data-property declarations that govern its invocations, however the server
-takes them (informative: the "Declared Data Properties" section of {{RESTACT-OBJECTS}}, through its
+data properties, the data-property declarations it carries, however the server takes
+them (informative: the "Declared Data Properties" section of {{RESTACT-OBJECTS}}, through its
 `props` verb property for example). Its policy is not among them: who may invoke, read or replace a
 verb does not change what the verb does. A deployment through any interface sets the code and every
-declaration it makes, and a replacement of the code alone (`PUT …:verb/code`, or a rollback) sets
-the code and no declaration; each sets them whether or not it changes them. Each of these writes
-also records the kinds of its call graph's edges ({{deployment}}), so those kinds are always set by
-a write counted here. The write that creates a definition sets its code and all of its
+declaration it makes; a replacement of the code alone (`PUT …:verb/code`, or a rollback) sets the
+code and no declaration; and a write of the data-property declarations (`PUT …:verb/props`, for
+example) sets those and nothing else. Each write sets what it sets whether or not it changes it. A
+write that records the kinds of its call graph's edges ({{deployment}}) is one of these, so those
+kinds are always set by a write counted here. The write that creates a definition sets its code and all of its
 declarations, those it leaves at their defaults included. A rollback is a write by the principal
 that requests it, whoever deployed the code it restores (informative: the "Deployment history and
 rollback (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}). A write for which the
@@ -2393,7 +2394,7 @@ part of the trusted computing base and adopt defense in depth.
   member, so nothing a deployer writes, such as a verb's description, sets it, and a description
   that calls a verb the caller's own is not the marker. Owning a verb is not vouching for it: code
   the owner put in place, by deploying it or by rolling back to it, is the owner's own whoever
-  wrote it, and so is a verb that a delegated actor ({{RESTACT-DELEGATION}}) or an agent holding
+  wrote it (the member is `true` only once the owner has also set each declaration), and so is a verb that a delegated actor ({{RESTACT-DELEGATION}}) or an agent holding
   the caller's credential deployed as the caller. A principal that a verb's policy admits for
   `write` can replace the verb's code or declarations without becoming its owner ({{ownership}});
   the member is then `false`, so the marker does not present code that principal put in place as
