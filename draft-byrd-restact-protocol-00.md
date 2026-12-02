@@ -2267,8 +2267,9 @@ boolean beside `route` and `verb`. The member MUST be `true` when both of the fo
 * the caller, other than the anonymous principal, is the owner ({{ownership}}) of the definition
   deployed at the entry's `route`, decided as the `owner` matcher decides it for that verb
   ({{authz}}) against current state; and
-* the owner put that definition's code and declarations in place: the latest write that changed
-  its code, and the latest write that set each of its declarations, were made by the owner.
+* the owner put that definition's code and declarations in place: the latest write that set its
+  code, and the latest write that set each of its declarations, were made by the principal that
+  owns the definition now, decided as the `owner` matcher decides it ({{authz}}).
 
 The caller is the principal the request was authenticated as, and a write is made by the principal
 its own request was authenticated as. A credential can authenticate as a principal other than the
@@ -2281,16 +2282,20 @@ every caller shown it, and a server MUST NOT carry it in `meta` ({{verb-properti
 `$verbs` field ({{representations}}) or in the OpenAPI document that `service.openapi` names.
 
 **Who put a definition in place.** A definition's declarations are those a deployment makes
-({{deployment}}) and, on a server that accepts them for a verb, its data-property declarations
-(informative: the `props` verb property of the "Declared Data Properties" section of
-{{RESTACT-OBJECTS}}). Its policy is not among them: who may invoke, read or replace a verb does not
-change what the verb does. A deployment through any interface sets every declaration it makes,
-whether or not it changes any, and a replacement of the code alone (`PUT …:verb/code`) sets none.
-A rollback is a write by the principal that requests it, even when it restores code the owner
-deployed (informative: the "Deployment history and rollback (OPTIONAL, feature `verb-history`)"
-section of {{RESTACT-OBJECTS}}). A write the server did not record as the owner's, such as its own
-installation of the definition at startup or a write made before it kept that record, counts as
-another principal's.
+({{deployment}}), its description and schemas included, and, on a server that implements declared
+data properties, the data-property declarations that govern its invocations, however the server
+takes them (informative: the "Declared Data Properties" section of {{RESTACT-OBJECTS}}, through its
+`props` verb property for example). Its policy is not among them: who may invoke, read or replace a
+verb does not change what the verb does. A deployment through any interface sets the code and every
+declaration it makes, and a replacement of the code alone (`PUT …:verb/code`, or a rollback) sets
+the code and no declaration; each sets them whether or not it changes them. Each of these writes
+also records the kinds of its call graph's edges ({{deployment}}), so those kinds are always set by
+a write counted here. The write that creates a definition sets its code and all of its
+declarations, those it leaves at their defaults included. A rollback is a write by the principal
+that requests it, whoever deployed the code it restores (informative: the "Deployment history and
+rollback (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}). A write for which the
+server did not record the principal that made it, such as its own installation of the definition at
+startup or a write made before it kept that record, counts as made by another principal.
 
 **The listing.** The member describes the definition at the entry's `route`, not a request. A
 request on a concrete path runs the definition that {{resolution}} selects when the server serves
@@ -2307,10 +2312,10 @@ cannot meet these rules does not advertise the token.
 **What a client learns.** A client can therefore apply {{resolution}} to the routes the document
 lists and read the member of the entry it selects. That entry's definition is the one the request
 runs, with two exceptions. A more specific definition that the caller is not shown can be
-selected; the server then refuses the request. Definitions, their code and policies can change
-after the document is computed; code that another principal put in place can then run. A client
-that acts on the member MUST treat the code a request would run as another principal's unless
-all of the following hold:
+selected; the server then refuses the request. Definitions, their code, declarations and policies
+can change after the document is computed; code or declarations that another principal put in
+place can then take effect. A client that acts on the member MUST treat the code a request would
+run as another principal's unless all of the following hold:
 
 * the server advertises the token;
 * the request names a verb. A request on an object's data names none, and a server can dispatch
@@ -2382,24 +2387,25 @@ part of the trusted computing base and adopt defense in depth.
   ({{ownership-marker}}) tells a caller one bit about itself for each verb it is already shown:
   whether it owns that verb and put the verb's code and declarations in place itself. It names no
   principal, so it discloses no subject, real or pairwise ({{caller-identity}}). About anyone else
-  it tells the caller only whether someone other than the caller last changed a verb the caller
-  owns, and never who. Under a delegated token it tells the actor which listed verbs the subject
-  owns and put in place. The server computes the member, so nothing a deployer writes, such as a
-  verb's description, sets it, and a description that calls a verb the caller's own is not the
-  marker. Owning a verb is not vouching for it: code the owner put in place, by deploying it or by
-  rolling back to it, is the owner's own whoever wrote it, and so is a verb that a delegated actor
-  ({{RESTACT-DELEGATION}}) or an agent holding the caller's credential deployed as the caller. A
-  principal that a verb's policy admits for `write` can replace the verb's code or declarations
-  without becoming its owner ({{ownership}}); the member is then `false`, so the marker never
-  presents that principal's code as the caller's. The member is advice to the client, not an
-  authorization, and it can go stale: between the document and a later request another principal
-  can deploy a more specific definition that resolution then selects ({{resolution}}), such as one
-  on an object that principal owns; widen the `execute` policy of one it deployed earlier and kept
-  hidden, which a `readers:` matcher lets it do through an object's policy alone ({{authz}}); or
-  replace the code or declarations of a verb the caller owns whose policy admits it for `write`.
-  Nor does the member speak for the verbs the selected definition composes ({{composition}}). A
-  client that sends no write scope ({{write-scope}}) with a request to code it believes is its own
-  leaves both open, and a client that cannot accept them scopes every action it sends.
+  it tells the caller only whether someone other than the caller made the latest write to the
+  code, or to a declaration, of a verb the caller owns, and never who. Under a delegated token it
+  tells the actor which listed verbs the subject owns and put in place. The server computes the
+  member, so nothing a deployer writes, such as a verb's description, sets it, and a description
+  that calls a verb the caller's own is not the marker. Owning a verb is not vouching for it: code
+  the owner put in place, by deploying it or by rolling back to it, is the owner's own whoever
+  wrote it, and so is a verb that a delegated actor ({{RESTACT-DELEGATION}}) or an agent holding
+  the caller's credential deployed as the caller. A principal that a verb's policy admits for
+  `write` can replace the verb's code or declarations without becoming its owner ({{ownership}});
+  the member is then `false`, so the marker does not present code that principal put in place as
+  the caller's. The member is advice to the client, not an authorization, and it can go stale:
+  between the document and a later request another principal can deploy a more specific
+  definition that resolution then selects ({{resolution}}), such as one on an object that
+  principal owns; widen the `execute` policy of one it deployed earlier and kept hidden, which a
+  `readers:` matcher lets it do through an object's policy alone ({{authz}}); or replace the code
+  or declarations of a verb the caller owns whose policy admits it for `write`. Nor does the
+  member speak for the verbs the selected definition composes ({{composition}}). A client that
+  sends no write scope ({{write-scope}}) with a request to code it believes is its own leaves both
+  open, and a client that cannot accept them scopes every action it sends.
 * **Tokens that name an actor.** An identity provider that issues a token naming an actor (an
   `act` claim, {{authentication}}) may expect the resource server to bound that actor. A REST:ACT
   server bounds only the actors of tokens it issued itself under an extension, and serves any other
