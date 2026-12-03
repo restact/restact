@@ -475,6 +475,7 @@ extension that defines it, gives it:
 * the verb names `get`, `list`, `create`, `update`, `set` and `delete`, and the verb names that
   {{grammar}} reserves for lifecycle hooks;
 * the verb property names `history` and `rollback` ({{verb-properties}});
+* the verb property names `signature` and `attestation` ({{verb-properties}});
 * the event names `onCreate`, `onChange`, `onDelete` and `gap` ({{grammar}});
 * route and object-path values that begin with a URI scheme followed by `://` ({{grammar}}), for an
   extension that defines calls to other servers.
@@ -850,6 +851,10 @@ Access to each property is governed by the verb's policy ({{authz}}) using prope
 names. A server that does not support the profile that defines them MUST NOT define either name for
 any other purpose. (Informative: the profile is the "Deployment history and rollback (OPTIONAL,
 feature `verb-history`)" section of {{RESTACT-OBJECTS}}.)
+
+**Signatures.** `signature` and `attestation` are further registered property names, reserved for a
+profile not yet defined. A server MUST NOT define either name for any purpose until it supports
+that profile.
 
 **Conditional management.** A server that does not advertise `verb-conditional-requests` MAY
 ignore `If-Match` and `If-None-Match` on the verb-property plane and its deployment profile, and a
