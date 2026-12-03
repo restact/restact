@@ -483,6 +483,9 @@ This document reserves the response header fields `Restact-Read-Set` and `Restac
 (the "The read set of an invocation" section of {{RESTACT-EVENTS}}). A server MUST NOT emit either unless it advertises `targeted-invalidation`.
 It also reserves the response header field `Restact-Webhook-Replay` (the "Replay" section of
 {{RESTACT-HTTP-VERBS}}). A server MUST NOT emit it unless it advertises `webhook-verification`.
+This document reserves the header fields `Restact-Hop-Limit`, `Restact-Budget` and
+`Restact-Deadline` for an extension that defines calls between servers. A server MUST NOT send any
+of them, or give one a meaning on a request it receives, unless it advertises that extension.
 
 A server MUST NOT give a reserved name any other meaning, whether or not it advertises the
 extension that defines the name. This rule binds what the server itself does with the name.
@@ -1483,11 +1486,9 @@ Composition MAY cross servers: invoking a verb on a remote REST:ACT server is it
 request, and the same rules apply at each server boundary. A cross-server hop starts a fresh budget
 and call stack on the remote server, so the intra-server cycle and depth bounds (rules 4–5) do NOT
 see a cycle that crosses servers (A→B→A) and the shared bound does NOT propagate across the
-hop. A server SHOULD therefore propagate a bounded **hop count** (decremented at each boundary,
-refusing at zero) to cap distributed depth, and MAY propagate a budget hint; absent that, the remote
-request's own request timeout ({{limits}}) and the caller's per-tenant quota are the backstops against
-distributed amplification. A full distributed loop-prevention and budget-propagation mechanism is
-left to a future revision.
+hop. Bounding depth and budget across servers is left to that extension ({{extensions}}); until a
+server advertises it, the remote server's request timeout ({{limits}}) and the caller's quotas are
+the backstops against distributed amplification.
 
 # Authorization and Identity {#authz}
 
