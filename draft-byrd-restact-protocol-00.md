@@ -1519,7 +1519,9 @@ a `sub`. Where the identities' own identifiers can coincide, the deployment keep
 subjects apart: it qualifies them, for instance by issuer or by kind of account (`admin:123`,
 `customer:123`), or it reserves a subject prefix for one mechanism and refuses a subject with that
 prefix from every other. A server that supports more than one mechanism SHOULD provide a means to
-do so.
+do so. A deployment does not give a local identity a subject that begins with `https://` or `did:`,
+unless the mechanism that established the principal verified that the identity controls that
+identifier.
 
 **Anonymous.** A client request that no mechanism authenticates carries the anonymous principal
 ({{authz}}), including one the application the server is mounted in leaves unauthenticated. A
