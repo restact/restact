@@ -251,7 +251,8 @@ every event it publishes. The server sets it; it is never taken from the publish
 
 Apart from adding `$publisher`, the server MUST leave the payload as the publisher wrote it. A
 client MUST ignore members of `$publisher` it does not recognize, and MUST treat an event that has
-no `$publisher` member as unattested. The member identifies code, not a principal: it does not name
+no `$publisher` member as unattested. A client MUST treat an event whose `$publisher` `kind` it does
+not recognize as unattested, as it treats an event with no `$publisher`. The member identifies code, not a principal: it does not name
 the principal that invoked the verb, which a verb can put in its own payload if it chooses. A verb
 that publishes to a topic others can read therefore discloses its deployed route to them.
 `$publisher` tells a client that receives an event from the server who published it; it is not a

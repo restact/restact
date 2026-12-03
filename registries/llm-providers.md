@@ -21,7 +21,7 @@ never an edit to an existing one.
   authentication slot the mediated credential splices into (a header name; never a URL component —
   ADR-0094 D4.4); (4) the mapping from the response's usage block to `input-tokens` /
   `output-tokens` / `cache-read-tokens`; (5) the mapping from the vendor's stop reason to the
-  interface's normalized `end` / `max-tokens` / `stop-sequence` / `other`. No ADR is required for a
+  interface's normalized `end` / `max-tokens` / `stop-sequence` / `other`; (6) whether the wire form carries `temperature`. No ADR is required for a
   row; the ADR owns the interface, the registry owns the wires.
 - **Permanence.** An identifier MUST NOT be reused for a different wire shape. A host MAY retire its
   adapter for a registered row (refusing connectors that name it with `llm-provider-unsupported`);
@@ -41,4 +41,4 @@ never an edit to an existing one.
   at call time (`egress-connector-invalid`); a host never guesses a wire shape from a family name.
 - **The expected second registration** is an OpenAI-compatible chat-completions row (it covers the
   widest set of gateways); it is deliberately not pre-registered here — it lands as its own
-  registration PR with the five items above.
+  registration PR with the six items above.

@@ -475,12 +475,18 @@ extension that defines it, gives it:
 * the verb names `get`, `list`, `create`, `update`, `set` and `delete`, and the verb names that
   {{grammar}} reserves for lifecycle hooks;
 * the verb property names `history` and `rollback` ({{verb-properties}});
-* the event names `onCreate`, `onChange`, `onDelete` and `gap` ({{grammar}}).
+* the verb property names `signature` and `attestation` ({{verb-properties}});
+* the event names `onCreate`, `onChange`, `onDelete` and `gap` ({{grammar}});
+* route and object-path values that begin with a URI scheme followed by `://` ({{grammar}}), for an
+  extension that defines calls to other servers.
 
 This document reserves the response header fields `Restact-Read-Set` and `Restact-Read-Set-Coarse`
 (the "The read set of an invocation" section of {{RESTACT-EVENTS}}). A server MUST NOT emit either unless it advertises `targeted-invalidation`.
 It also reserves the response header field `Restact-Webhook-Replay` (the "Replay" section of
 {{RESTACT-HTTP-VERBS}}). A server MUST NOT emit it unless it advertises `webhook-verification`.
+This document reserves the header fields `Restact-Hop-Limit`, `Restact-Budget` and
+`Restact-Deadline` for an extension that defines calls between servers. A server MUST NOT send any
+of them, or give one a meaning on a request it receives, unless it advertises that extension.
 
 A server MUST NOT give a reserved name any other meaning, whether or not it advertises the
 extension that defines the name. This rule binds what the server itself does with the name.
@@ -666,6 +672,16 @@ authorization ({{authz}}), with `404` (`not-found`), never `405`. Examples:
 /:bulkImport                   an unbound verb on the service root
 ~~~
 
+A value that names a route or an object path, wherever it appears (a `calls` entry, a composition
+target, an `object` function's path, a `readers:` matcher, a route given to the MCP facet of {{RESTACT-MCP}}), and that
+begins with a URI scheme followed by `://`, the scheme compared without regard to case, is not a
+route or object path of this document. A server MUST refuse such a value as it refuses any other
+value outside this grammar at that place, and MUST NOT give it any other meaning.
+
+A server MUST refuse with `400` (`invalid-input`) an object path or definition pattern whose decoded
+form holds U+0000 or a code unit sequence that is not well-formed Unicode text; an object path a
+verb names that holds either is not client-addressable.
+
 **Order of refusals.** A request whose path carries a `:verb` segment can draw more than one of the
 refusals that this section, {{authz}} and {{RESTACT-DELEGATION}} define. When more than one of the
 following refusals applies to such a request, a server MUST answer with the earliest in this order;
@@ -835,6 +851,10 @@ Access to each property is governed by the verb's policy ({{authz}}) using prope
 names. A server that does not support the profile that defines them MUST NOT define either name for
 any other purpose. (Informative: the profile is the "Deployment history and rollback (OPTIONAL,
 feature `verb-history`)" section of {{RESTACT-OBJECTS}}.)
+
+**Signatures.** `signature` and `attestation` are further registered property names, reserved for a
+profile not yet defined. A server MUST NOT define either name for any purpose until it supports
+that profile.
 
 **Conditional management.** A server that does not advertise `verb-conditional-requests` MAY
 ignore `If-Match` and `If-None-Match` on the verb-property plane and its deployment profile, and a
@@ -1267,7 +1287,7 @@ verb, through an `identity` capability interface the verb imports (OPTIONAL feat
   one (both below).
 * `subject-kind() -> real | pairwise` — which of the two the server gives verbs (a WIT `enum` of
   those two cases). It depends on the server's setting, never on the caller, so it answers the
-  same for an anonymous caller.
+  same for an anonymous caller. `real` means the subject that policy matchers (`owner`, `sub:<id>`, `prop:<name>`) compare, whatever its form, a global identifier included; a verb that needs to tell forms apart gets a new method, never a new case.
   Available where the server advertises the feature token `identity-subject-kind`, which a server
   that advertises `caller-identity` MUST also advertise.
 * `is-anonymous() -> bool` — true when there is no authenticated subject.
@@ -1436,7 +1456,9 @@ server that permits composition MUST enforce all of the following:
    own fixed compute cap, such as a step cap inside its runner, when all of the following hold: it
    runs the tree's invocations one at a time, so a caller makes no progress while its callee runs;
    it terminates a running invocation when the tree's deadline passes, not only one that next calls
-   the server; and it advertises no `maxComputeUnits` ({{discovery}}). The tree's one wall-clock
+   the server; an invocation that reaches no point at which the server can stop it is ended by a
+   limit the server armed before it started, and the server documents how far after the deadline
+   that end can land ({{limits}}); and it advertises no `maxComputeUnits` ({{discovery}}). The tree's one wall-clock
    deadline still binds, and it bounds the tree's compute to its length on one processor; a
    per-invocation cap only ends an invocation sooner. Such a server answers an invocation its cap
    ends with `429` (`cpu-budget`). It offers no deterministic compute bound for the tree
@@ -1470,11 +1492,9 @@ Composition MAY cross servers: invoking a verb on a remote REST:ACT server is it
 request, and the same rules apply at each server boundary. A cross-server hop starts a fresh budget
 and call stack on the remote server, so the intra-server cycle and depth bounds (rules 4–5) do NOT
 see a cycle that crosses servers (A→B→A) and the shared bound does NOT propagate across the
-hop. A server SHOULD therefore propagate a bounded **hop count** (decremented at each boundary,
-refusing at zero) to cap distributed depth, and MAY propagate a budget hint; absent that, the remote
-request's own request timeout ({{limits}}) and the caller's per-tenant quota are the backstops against
-distributed amplification. A full distributed loop-prevention and budget-propagation mechanism is
-left to a future revision.
+hop. Bounding depth and budget across servers is left to an extension that defines calls between servers ({{extensions}}); until a
+server advertises it, the remote server's request timeout ({{limits}}) and the caller's quotas are
+the backstops against distributed amplification.
 
 # Authorization and Identity {#authz}
 
@@ -1518,7 +1538,11 @@ a `sub`. Where the identities' own identifiers can coincide, the deployment keep
 subjects apart: it qualifies them, for instance by issuer or by kind of account (`admin:123`,
 `customer:123`), or it reserves a subject prefix for one mechanism and refuses a subject with that
 prefix from every other. A server that supports more than one mechanism SHOULD provide a means to
-do so.
+do so. A deployment does not give a local identity a subject that begins with `https://` or `did:`,
+unless the mechanism that established the principal verified that the identity controls that
+identifier.
+
+**Subject text.** A subject holds no U+0000 and is well-formed Unicode text.
 
 **Anonymous.** A client request that no mechanism authenticates carries the anonymous principal
 ({{authz}}), including one the application the server is mounted in leaves unauthenticated. A
@@ -2117,6 +2141,8 @@ For multi-field validation failures, a response MAY include an `errors` array wh
 interoperability a server MAY include a `restact_grpc_code` member carrying the `google.rpc.Code`
 name as a string (e.g. `RESOURCE_EXHAUSTED`).
 
+An `invocation-error` is a code and a message. Structured detail would come through a new imported method, never a change to the record.
+
 # Operator Reset (OPTIONAL, feature `admin-reset`) {#admin-reset}
 
 A server MAY let a configured operator return it, without a restart, to the state of a fresh start
@@ -2374,7 +2400,8 @@ part of the trusted computing base and adopt defense in depth.
   verb to the caller's own authority and its declared capabilities.
 * **Invoking another principal's action.** A verb acts with its caller's authority
   ({{exec-identity}}), so an action that holds a capability to write can change anything its caller
-  may change, wherever it is. A write scope ({{write-scope}}) bounds that for one request, and has
+  may change, wherever it is. The "Security Considerations" section of {{RESTACT-OBJECTS}} says what such an action can
+  and cannot do. A write scope ({{write-scope}}) bounds that for one request, and has
   limits a caller needs to know. It does not bound reads, so a verb can still copy what the caller
   may read into any place inside the scope, and the caller chooses prefixes with that in mind: a
   prefix that others can read is a way out for the data. Inside the scope there is no finer bound:

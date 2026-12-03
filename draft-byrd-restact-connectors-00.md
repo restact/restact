@@ -149,7 +149,9 @@ path on the server ever returns it.
 **The reference object.** An object under the mount is an ordinary governed object in every respect a
 client can observe — it has a `$policy`, an `$owner`, lifecycle events, Problem Details — except that
 two of its members are **reserved to the mediation**: `value` is write-only and never persisted or
-returned, and `version` is mediation-owned and MUST be refused on any client write. A server MUST
+returned, and `version` is mediation-owned and MUST be refused on any client write. `value` is a JSON
+string, and the secret is that string's UTF-8 octets; a server MUST refuse a `PUT`
+whose `value` is any other JSON type with `400` (`invalid-input`). A server MUST
 refuse a non-JSON (binary) `PUT` on a mount path, since a content-addressed blob IS a persisted
 value. A `GET` serves metadata only. A reference MUST be owner-only from its creating write, so no
 other principal can read or resolve it for an instant. This applies to every creating write at a
@@ -308,6 +310,8 @@ request or response on the wire, and never the credential. The interface has one
   the provider reports having used; and `usage`: input, output and cache-read token counts, an
   optional `estimated-usd-micros`, and the `meter-tier` that produced them ({{llm-budget}}).
 
+A server MUST pass a finite `temperature` to the provider as given and never drop it silently.
+
 Every refusal is an `invocation-error` carrying a stable code ({{llm-discovery}}), never a trap, so
 a verb can degrade.
 
@@ -390,7 +394,7 @@ that a connector's `limits` ({{mediated-egress}}) names; nothing raises them.
 
 Text is the only content. Images, documents, tool definitions and tool results, structured-output
 schemas, streaming, and multi-turn continuation handles are not part of `complete`; each would be a
-new method or a new interface (the "The guest contract (WIT)" section of {{RESTACT}}), never an overload of this one.
+new method with its own records, behind its own feature token, or a new interface (the "The guest contract (WIT)" section of {{RESTACT}}), never an overload of this one. Later usage counts, such as cache-write or reasoning tokens, likewise arrive as new methods or records, never as a change to `usage`.
 
 **Output.** The completion `text` is opaque, untrusted data to the verb and to everything
 downstream. The server never interprets, parses or executes it, and a verb that renders it does so
