@@ -672,7 +672,12 @@ object data but not write it can offer its read tier alone (token `object-data-r
   unmodified. A server MUST bound the page: it MUST clamp `limit` to a server-chosen maximum and
   MUST NOT interpret any `limit` as unbounded, so a guest cannot force an unbounded result set into
   its runtime. A page MAY be shorter than `limit` while further rows remain, so a caller MUST drive
-  pagination off the returned cursor rather than off a short page. Every row is filtered by exactly
+  pagination off the returned cursor rather than off a short page.
+  A server MAY bound the objects one query call examines, at a limit not less than 10,000 that counts objects
+  the caller may not read. On reaching its bound the server either returns the rows it found with a cursor from
+  which a later call continues, or fails the invocation with `unsupported-feature`, meaning this server does
+  not examine that many objects in one call; at its bound it MUST NOT return a page with no cursor while
+  objects it has not examined remain. Every row is filtered by exactly
   the gate `get-at` applies — the query is an access *accelerator*, never a widening of authority —
   and it is a pure read, so a `function` verb MAY call it.
 
@@ -1257,6 +1262,9 @@ what was written is a server error (`500`).
   under a path can create enough of them to keep another child out of what a call examines, so a
   verb whose correctness depends on seeing every child, such as one that checks that no child holds
   a value, uses `query`.
+* **A bounded query.** A server that fails a query at its bound lets anyone who can create more objects
+  than that bound under a shared prefix make every caller's property-ordered query there fail; a server
+  that returns a short page with a cursor instead makes those callers page further.
 * **What an action that holds the `object` capability can do.** An action that runs as its caller
   can make every data-property write its caller could make directly, and create objects. It cannot
   write `$policy`, ownership, code or credentials; and a function can write nothing at all. A caller sees before calling
