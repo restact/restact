@@ -664,7 +664,8 @@ object data but not write it can offer its read tier alone (token `object-data-r
   before `true`, arrays and objects unordered, with the path breaking ties (`order-by` absent = path
   order). A row whose order-by property the caller may not read is ordered as a row where it is
   absent, with an order-value of `text("")`. `descending` reverses the whole order, the path
-  tie-break included. `predicate` is a single `key == literal` equality, the
+  tie-break included. `prefix` is empty or ends in `/`, as the object-listing prefix ({{object-listing}}); any other prefix
+  returns a `query-page` with no rows and no cursor. `predicate` is a single `key == literal` equality, the
   literal being a string that matches a stored string byte-for-byte and any other stored value whose
   canonical form equals the literal parsed as JSON, applied to the **readable** value, so a property the caller may not read never matches and the filter is no
   information-leak oracle; `cursor` is an opaque keyset continuation the caller threads back
