@@ -1262,6 +1262,9 @@ what was written is a server error (`500`).
   under a path can create enough of them to keep another child out of what a call examines, so a
   verb whose correctness depends on seeing every child, such as one that checks that no child holds
   a value, uses `query`.
+* **A bounded query.** A server that fails a query at its bound lets anyone who can create more objects
+  than that bound under a shared prefix make every caller's property-ordered query there fail; a server
+  that returns a short page with a cursor instead makes those callers page further.
 * **What an action that holds the `object` capability can do.** An action that runs as its caller
   can make every data-property write its caller could make directly, and create objects. It cannot
   write `$policy`, ownership, code or credentials; and a function can write nothing at all. A caller sees before calling
