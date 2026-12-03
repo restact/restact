@@ -2403,7 +2403,8 @@ part of the trusted computing base and adopt defense in depth.
   verb to the caller's own authority and its declared capabilities.
 * **Invoking another principal's action.** A verb acts with its caller's authority
   ({{exec-identity}}), so an action that holds a capability to write can change anything its caller
-  may change, wherever it is. A write scope ({{write-scope}}) bounds that for one request, and has
+  may change, wherever it is. The "Security Considerations" section of {{RESTACT-OBJECTS}} says what such an action can
+  and cannot do. A write scope ({{write-scope}}) bounds that for one request, and has
   limits a caller needs to know. It does not bound reads, so a verb can still copy what the caller
   may read into any place inside the scope, and the caller chooses prefixes with that in mind: a
   prefix that others can read is a way out for the data. Inside the scope there is no finer bound:

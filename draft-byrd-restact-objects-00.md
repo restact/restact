@@ -1254,6 +1254,14 @@ what was written is a server error (`500`).
   under a path can create enough of them to keep another child out of what a call examines, so a
   verb whose correctness depends on seeing every child, such as one that checks that no child holds
   a value, uses `query`.
+* **What an action that holds the `object` capability can do.** Such an action can make every
+  data-property write its caller could make directly, and create objects. It cannot write `$policy`,
+  ownership, code or credentials, and nothing at all from a function. A caller sees before calling
+  what the action may do: the discovery document lists its `interfaces`, its `callGraph` and its
+  kind, and carries the `ownedByCaller` member (the "Ownership marker (OPTIONAL, feature
+  `verb-owned-by-caller`)" section of {{RESTACT}}). A caller can do something about it: call a
+  function, use a read-only grant ({{object-data-read}}), or set a write scope (the "Invocation write
+  scope (OPTIONAL, feature `invocation-write-scope`)" section of {{RESTACT}}).
 * **A read-only grant.** The read tier ({{object-data-read}}) limits what a verb writes through the
   `object` interface, not what it reads. A verb with the read tier alone reads whatever its
   runs-as-caller principal may read, as a verb with the whole interface does, and can return it in
