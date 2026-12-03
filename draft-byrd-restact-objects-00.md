@@ -666,7 +666,7 @@ object data but not write it can offer its read tier alone (token `object-data-r
   literal being a string that matches a stored string byte-for-byte and any other stored value whose
   canonical form equals the literal parsed as JSON, applied to the **readable** value, so a property the caller may not read never matches and the filter is no
   information-leak oracle; `cursor` is an opaque keyset continuation the caller threads back
-  unmodified. A server MUST bound the page: it MUST clamp `limit` to a server-chosen maximum and
+  unmodified, and the server chooses what both of its members hold. A server MUST bound the page: it MUST clamp `limit` to a server-chosen maximum and
   MUST NOT interpret any `limit` as unbounded, so a guest cannot force an unbounded result set into
   its runtime. A page MAY be shorter than `limit` while further rows remain, so a caller MUST drive
   pagination off the returned cursor rather than off a short page. Every row is filtered by exactly
@@ -755,7 +755,8 @@ interface object {
 In a `query-object`, `properties` is sorted by name, and `order-value` is the value the row was
 ordered on: the `order-by` property, or the path as `text` when `order-by` is none, and `text("")`
 when the property is absent. A `query-cursor` is opaque to the verb, which passes back the one it
-received unchanged.
+received unchanged. The server chooses what both members hold, and a server MAY refuse a cursor it
+did not issue with `invalid-input`.
 
 Whether mutations are durable, and their consistency across a composition tree, follow the server's
 advertised consistency level (the "Consistency" section of {{RESTACT}}). At every level, a verb's writes

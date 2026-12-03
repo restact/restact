@@ -4,7 +4,7 @@ A typed `rest-act:plugin/llm` connector (REST:ACT Connectors,
 [`../draft-byrd-restact-connectors-00.md`](../draft-byrd-restact-connectors-00.md) §Model Completion;
 [ADR-0095](https://github.com/stackumi/restactd/blob/main/spec/decisions/0095-typed-connectors-llm.md))
 names the wire protocol the host speaks to its destination through a **registered, versioned
-`provider` identifier**. The host implements each registered row as a fixed adapter — request
+`provider` identifier**. Each row says whether its wire form carries `temperature`. The host implements each registered row as a fixed adapter — request
 serialization from the interface's `completion-request`, response parsing into `completion`, usage
 extraction for Tier-2 metering, and `stop-reason` normalization — and the verb never sees the wire.
 This registry exists so that vendor wire formats, which change under a fixed marketing name, are

@@ -1267,7 +1267,8 @@ verb, through an `identity` capability interface the verb imports (OPTIONAL feat
   one (both below).
 * `subject-kind() -> real | pairwise` — which of the two the server gives verbs (a WIT `enum` of
   those two cases). It depends on the server's setting, never on the caller, so it answers the
-  same for an anonymous caller.
+  same for an anonymous caller. `real` is the subject that policy compares; a later distinction
+  arrives as a new function, never as a new case.
   Available where the server advertises the feature token `identity-subject-kind`, which a server
   that advertises `caller-identity` MUST also advertise.
 * `is-anonymous() -> bool` — true when there is no authenticated subject.
@@ -2116,6 +2117,10 @@ For multi-field validation failures, a response MAY include an `errors` array wh
 `source` object with `pointer` and/or `parameter` members (the convention of {{JSONAPI}}). For gRPC
 interoperability a server MAY include a `restact_grpc_code` member carrying the `google.rpc.Code`
 name as a string (e.g. `RESOURCE_EXHAUSTED`).
+
+An `invocation-error` carries a code and a message. Structured detail for a verb's error will arrive
+through an imported function, leaving the record unchanged; until then a verb that must report many
+field errors does so in the body of an HTTP verb's own response.
 
 # Operator Reset (OPTIONAL, feature `admin-reset`) {#admin-reset}
 

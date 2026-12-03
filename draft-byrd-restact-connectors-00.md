@@ -308,6 +308,10 @@ request or response on the wire, and never the credential. The interface has one
   the provider reports having used; and `usage`: input, output and cache-read token counts, an
   optional `estimated-usd-micros`, and the `meter-tier` that produced them ({{llm-budget}}).
 
+This is the first version of the operation, and it carries text only. A server passes `temperature` to
+the provider as given and never drops it silently; a provider that refuses it gives
+`llm-upstream-error`, as for any refused parameter.
+
 Every refusal is an `invocation-error` carrying a stable code ({{llm-discovery}}), never a trap, so
 a verb can degrade.
 
@@ -390,7 +394,7 @@ that a connector's `limits` ({{mediated-egress}}) names; nothing raises them.
 
 Text is the only content. Images, documents, tool definitions and tool results, structured-output
 schemas, streaming, and multi-turn continuation handles are not part of `complete`; each would be a
-new method or a new interface (the "The guest contract (WIT)" section of {{RESTACT}}), never an overload of this one.
+new method with its own records, behind its own feature token, or a new interface (the "The guest contract (WIT)" section of {{RESTACT}}), never an overload of this one.
 
 **Output.** The completion `text` is opaque, untrusted data to the verb and to everything
 downstream. The server never interprets, parses or executes it, and a verb that renders it does so
