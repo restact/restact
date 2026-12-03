@@ -475,7 +475,9 @@ extension that defines it, gives it:
 * the verb names `get`, `list`, `create`, `update`, `set` and `delete`, and the verb names that
   {{grammar}} reserves for lifecycle hooks;
 * the verb property names `history` and `rollback` ({{verb-properties}});
-* the event names `onCreate`, `onChange`, `onDelete` and `gap` ({{grammar}}).
+* the event names `onCreate`, `onChange`, `onDelete` and `gap` ({{grammar}});
+* route and object-path values that begin with a URI scheme followed by `://` ({{grammar}}), for an
+  extension that defines calls to other servers.
 
 This document reserves the response header fields `Restact-Read-Set` and `Restact-Read-Set-Coarse`
 (the "The read set of an invocation" section of {{RESTACT-EVENTS}}). A server MUST NOT emit either unless it advertises `targeted-invalidation`.
@@ -665,6 +667,12 @@ authorization ({{authz}}), with `404` (`not-found`), never `405`. Examples:
 /animals/dogs/fido:noise/code  the 'code' property of the verb
 /:bulkImport                   an unbound verb on the service root
 ~~~
+
+A value that names a route or an object path, wherever it appears (a `calls` entry, a composition
+target, an `object` function's path, a `readers:` matcher, a route given to the MCP facet), and that
+begins with a URI scheme followed by `://`, the scheme compared without regard to case, is not a
+route or object path of this document. A server MUST refuse such a value as it refuses any other
+value outside this grammar at that place, and MUST NOT give it any other meaning.
 
 A server MUST refuse with `400` (`invalid-input`) an object path or definition pattern whose decoded
 form holds U+0000 or a code unit sequence that is not well-formed Unicode text; an object path a
