@@ -903,7 +903,8 @@ route does not inherit the binding.
 ## Verifying a delivery {#http-verify-order}
 
 For a request to a verify-gated verb, a server MUST take these steps, in this order, before the
-verb runs. Each step's failure ends the request with the answer given.
+verb runs. Each step's failure ends the request with the answer given. (Informative: a request whose
+method the verb's kind does not accept is refused as for any verb, before step 1.)
 
 1. **Size.** The content is no larger than the server verifies; otherwise `413`
    (`payload-too-large`). The server reads the whole content before step 6 and never passes a

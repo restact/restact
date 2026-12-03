@@ -662,7 +662,10 @@ object data but not write it can offer its read tier alone (token `object-data-r
   booleans, arrays, objects), then within a type: strings bytewise, with an absent property
   ordering as the empty string, numbers numerically, `false`
   before `true`, arrays and objects unordered, with the path breaking ties (`order-by` absent = path
-  order). `predicate` is a single `key == literal` equality, the
+  order). A row whose order-by property the caller may not read is ordered as a row where it is
+  absent, with an order-value of `text("")`. `descending` reverses the whole order, the path
+  tie-break included. `prefix` is empty or ends in `/`, as the object-listing prefix ({{object-listing}}); any other prefix
+  returns a `query-page` with no rows and no cursor. `predicate` is a single `key == literal` equality, the
   literal being a string that matches a stored string byte-for-byte and any other stored value whose
   canonical form equals the literal parsed as JSON, applied to the **readable** value, so a property the caller may not read never matches and the filter is no
   information-leak oracle; `cursor` is an opaque keyset continuation the caller threads back
@@ -755,7 +758,8 @@ interface object {
 In a `query-object`, `properties` is sorted by name, and `order-value` is the value the row was
 ordered on: the `order-by` property, or the path as `text` when `order-by` is none, and `text("")`
 when the property is absent. A `query-cursor` is opaque to the verb, which passes back the one it
-received unchanged.
+received unchanged. The server chooses what both members hold, and a server MAY fail the invocation
+with `invalid-input` on a cursor it did not issue for the same query and caller.
 
 Whether mutations are durable, and their consistency across a composition tree, follow the server's
 advertised consistency level (the "Consistency" section of {{RESTACT}}). At every level, a verb's writes
@@ -1253,6 +1257,14 @@ what was written is a server error (`500`).
   under a path can create enough of them to keep another child out of what a call examines, so a
   verb whose correctness depends on seeing every child, such as one that checks that no child holds
   a value, uses `query`.
+* **What an action that holds the `object` capability can do.** An action that runs as its caller
+  can make every data-property write its caller could make directly, and create objects. It cannot
+  write `$policy`, ownership, code or credentials; and a function can write nothing at all. A caller sees before calling
+  what the action may do: the discovery document lists its `interfaces`, its `callGraph` and its
+  kind, and carries the `ownedByCaller` member (the "Ownership marker (OPTIONAL, feature
+  `verb-owned-by-caller`)" section of {{RESTACT}}). A caller can do something about it: call a
+  function, use a read-only grant ({{object-data-read}}), or set a write scope (the "Invocation write
+  scope (OPTIONAL, feature `invocation-write-scope`)" section of {{RESTACT}}).
 * **A read-only grant.** The read tier ({{object-data-read}}) limits what a verb writes through the
   `object` interface, not what it reads. A verb with the read tier alone reads whatever its
   runs-as-caller principal may read, as a verb with the whole interface does, and can return it in
