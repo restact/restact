@@ -1457,7 +1457,9 @@ server that permits composition MUST enforce all of the following:
    own fixed compute cap, such as a step cap inside its runner, when all of the following hold: it
    runs the tree's invocations one at a time, so a caller makes no progress while its callee runs;
    it terminates a running invocation when the tree's deadline passes, not only one that next calls
-   the server; and it advertises no `maxComputeUnits` ({{discovery}}). The tree's one wall-clock
+   the server; an invocation that reaches no point at which the server can stop it is ended by a
+   limit the server armed before it started, and the server documents how far after the deadline
+   that end can land ({{limits}}); and it advertises no `maxComputeUnits` ({{discovery}}). The tree's one wall-clock
    deadline still binds, and it bounds the tree's compute to its length on one processor; a
    per-invocation cap only ends an invocation sooner. Such a server answers an invocation its cap
    ends with `429` (`cpu-budget`). It offers no deterministic compute bound for the tree
