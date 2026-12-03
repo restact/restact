@@ -1257,9 +1257,9 @@ what was written is a server error (`500`).
   under a path can create enough of them to keep another child out of what a call examines, so a
   verb whose correctness depends on seeing every child, such as one that checks that no child holds
   a value, uses `query`.
-* **What an action that holds the `object` capability can do.** Such an action can make every
-  data-property write its caller could make directly, and create objects. It cannot write `$policy`,
-  ownership, code or credentials, and nothing at all from a function. A caller sees before calling
+* **What an action that holds the `object` capability can do.** An action that runs as its caller
+  can make every data-property write its caller could make directly, and create objects. It cannot
+  write `$policy`, ownership, code or credentials; and a function can write nothing at all. A caller sees before calling
   what the action may do: the discovery document lists its `interfaces`, its `callGraph` and its
   kind, and carries the `ownedByCaller` member (the "Ownership marker (OPTIONAL, feature
   `verb-owned-by-caller`)" section of {{RESTACT}}). A caller can do something about it: call a

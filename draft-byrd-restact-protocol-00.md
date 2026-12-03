@@ -673,7 +673,7 @@ authorization ({{authz}}), with `404` (`not-found`), never `405`. Examples:
 ~~~
 
 A value that names a route or an object path, wherever it appears (a `calls` entry, a composition
-target, an `object` function's path, a `readers:` matcher, a route given to the MCP facet), and that
+target, an `object` function's path, a `readers:` matcher, a route given to the MCP facet of {{RESTACT-MCP}}), and that
 begins with a URI scheme followed by `://`, the scheme compared without regard to case, is not a
 route or object path of this document. A server MUST refuse such a value as it refuses any other
 value outside this grammar at that place, and MUST NOT give it any other meaning.
@@ -1492,7 +1492,7 @@ Composition MAY cross servers: invoking a verb on a remote REST:ACT server is it
 request, and the same rules apply at each server boundary. A cross-server hop starts a fresh budget
 and call stack on the remote server, so the intra-server cycle and depth bounds (rules 4–5) do NOT
 see a cycle that crosses servers (A→B→A) and the shared bound does NOT propagate across the
-hop. Bounding depth and budget across servers is left to that extension ({{extensions}}); until a
+hop. Bounding depth and budget across servers is left to an extension that defines calls between servers ({{extensions}}); until a
 server advertises it, the remote server's request timeout ({{limits}}) and the caller's quotas are
 the backstops against distributed amplification.
 
