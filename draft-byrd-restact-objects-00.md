@@ -792,7 +792,7 @@ of the first step that fails. A call that fails removes nothing.
 3. The name, and for `remove-at` the path, pass the checks `set` and `set-at` make, with the same
    `forbidden` refusals: no name in the reserved `@` or `$` namespaces, so no verb removes `$policy`
    or `$owner`; no path that is not client-addressable (the "Addressing" section of {{RESTACT}}); no member the server
-   reserves at that path, such as `value` and `version` on a secrets-mount path (informative example: the "The mediated secrets mount (OPTIONAL, feature `secrets-management`)" section of {{RESTACT-CONNECTORS}});
+   reserves at that path, such as `value` on a secrets-mount path (informative example: the "The mediated secrets mount (OPTIONAL, feature `secrets-management`)" section of {{RESTACT-CONNECTORS}}), except that a write naming `version` there is refused with `400` (`invalid-input`) as on the data plane;
    and, for `remove-at`, no `shared`-scoped name. The credential's own bounds
    ({{objects-relationship}}) are checked at this step too: they do not depend
    on what is stored, so their refusal is the same whether or not an object exists (the "Refusing a caller who may not read" section of {{RESTACT}}).
