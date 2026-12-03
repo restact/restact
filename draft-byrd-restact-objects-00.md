@@ -675,8 +675,9 @@ object data but not write it can offer its read tier alone (token `object-data-r
   pagination off the returned cursor rather than off a short page.
   A server MAY bound the objects one query call examines, at a limit not less than 10,000 that counts objects
   the caller may not read. On reaching its bound the server either returns the rows it found with a cursor from
-  which a later call continues, or fails the call with `unsupported-feature`; it MUST NOT return a page with
-  no cursor while objects it has not examined remain. Every row is filtered by exactly
+  which a later call continues, or fails the invocation with `unsupported-feature`, meaning this server does
+  not examine that many objects in one call; at its bound it MUST NOT return a page with no cursor while
+  objects it has not examined remain. Every row is filtered by exactly
   the gate `get-at` applies — the query is an access *accelerator*, never a widening of authority —
   and it is a pure read, so a `function` verb MAY call it.
 
