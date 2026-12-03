@@ -666,6 +666,10 @@ authorization ({{authz}}), with `404` (`not-found`), never `405`. Examples:
 /:bulkImport                   an unbound verb on the service root
 ~~~
 
+A server MUST refuse with `400` (`invalid-input`) an object path or definition pattern whose decoded
+form holds U+0000 or a code unit sequence that is not well-formed Unicode text; an object path a
+verb names that holds either is not client-addressable.
+
 **Order of refusals.** A request whose path carries a `:verb` segment can draw more than one of the
 refusals that this section, {{authz}} and {{RESTACT-DELEGATION}} define. When more than one of the
 following refusals applies to such a request, a server MUST answer with the earliest in this order;
@@ -1522,6 +1526,8 @@ prefix from every other. A server that supports more than one mechanism SHOULD p
 do so. A deployment does not give a local identity a subject that begins with `https://` or `did:`,
 unless the mechanism that established the principal verified that the identity controls that
 identifier.
+
+**Subject text.** A subject holds no U+0000 and is well-formed Unicode text.
 
 **Anonymous.** A client request that no mechanism authenticates carries the anonymous principal
 ({{authz}}), including one the application the server is mounted in leaves unauthenticated. A
