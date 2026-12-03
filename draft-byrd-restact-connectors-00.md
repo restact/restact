@@ -149,9 +149,8 @@ path on the server ever returns it.
 **The reference object.** An object under the mount is an ordinary governed object in every respect a
 client can observe — it has a `$policy`, an `$owner`, lifecycle events, Problem Details — except that
 two of its members are **reserved to the mediation**: `value` is write-only and never persisted or
-returned, and `version` is mediation-owned and MUST be refused on any client write. A data-plane or verb-tier
-write naming `version` on a mount path is refused with `400` (`invalid-input`), the code the `null`
-rule below uses. `value` is a JSON string, and the secret is that string's UTF-8 octets; a server MUST refuse a `PUT`
+returned, and `version` is mediation-owned and MUST be refused on any client write. `value` is a JSON
+string, and the secret is that string's UTF-8 octets; a server MUST refuse a `PUT`
 whose `value` is any other JSON type with `400` (`invalid-input`). A server MUST
 refuse a non-JSON (binary) `PUT` on a mount path, since a content-addressed blob IS a persisted
 value. A `GET` serves metadata only. A reference MUST be owner-only from its creating write, so no
