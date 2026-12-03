@@ -1405,7 +1405,11 @@ A server MUST enforce, per invocation, at minimum a wall-clock time limit and a 
 MUST terminate a verb that exceeds either. A server SHOULD also enforce a compute limit counted in a
 deterministic unit, such as fuel, instructions or interpreter steps, because a wall-clock limit
 alone is non-deterministic: the same verb on the same input can finish on one run and be terminated
-on the next. The wall-clock limit still bounds a verb that stalls without consuming compute. A verb
+on the next. The wall-clock limit still bounds a verb that stalls without consuming compute. A server that
+cannot end a verb at the instant a limit passes, such as one that checks the limit at intervals or ends the
+verb by a budget armed before it started, SHOULD document how long after the limit the verb can run on.
+The verb still ends with `504` (`timeout`), which the server SHOULD send at the limit, and no host call
+that the verb starts after the limit takes effect; a call already running at the limit may complete. A verb
 terminated for exceeding the wall-clock limit results in `504` (`timeout`), not `408`, which reports
 a client that was too slow to send its request ({{RFC9110}}, Section 15.5.9); for memory, `507`; for a compute
 limit, `429`. A server that ends any other request because its own deadline for handling it passed answers `504`
