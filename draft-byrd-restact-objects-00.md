@@ -830,8 +830,8 @@ refuses any import it does not support.
 `set-subject-at`, and the creation of an object by any of them. The target is the path of the
 object written; for a `shared`-scoped name it is the path of the object the property is declared on
 ({{data-properties}}). When that path is a definition pattern with a wildcard segment, such as
-`counters/{id}`, no member can name it, since a member holds no brace, so the write is inside only a
-member that ends above the first wildcard segment, such as `counters`. A call the scope refuses
+`counters/{id}`, no member names it, since a member holds no brace. Such a target is inside only a
+member that stops before its first wildcard segment, such as `counters`. A call the scope refuses
 fails with `forbidden` before any step above that reads stored state.
 
 ## The read tier (OPTIONAL, feature `object-data-read`) {#object-data-read}

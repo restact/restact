@@ -1777,18 +1777,17 @@ of Structured Fields {{RFC9651}}, in one of two forms:
 
 * one to 16 members, each a String with no parameters that holds an object path as {{grammar}}
   writes one after `/v1/`: no leading `/`, every segment concrete, no verb, and no `*`, `{` or `}`,
-  whether written as itself or percent-encoded (`%2A`, `%7B`, `%7D`, in either case). Each member
-  is a **prefix**. A path is **inside** a prefix when the two are equal or when the path begins with the
-  prefix followed by `/`, so `ws/1` holds `ws/1` and `ws/1/a` and does not hold `ws/10`. A path is
-  inside the scope when it is inside any member;
+  whether written literally or percent-encoded once (`%2A`, `%7B`, `%7D`, with either hex case;
+  `%252A` names `%2A`). Each member is a **prefix**. A path is **inside** a prefix when the two are
+  equal or when the path begins with the prefix followed by `/`, so `ws/1` holds `ws/1` and `ws/1/a`
+  and does not hold `ws/10`. A path is inside the scope when it is inside any member;
 * the single Token `none`, with no parameters: no path is inside the scope.
 
 A server MUST refuse with `400` (`invalid-input`) a request whose field value is anything else,
 including an empty value, a member that is not a path a client can address ({{addressing}}), a
-member whose text holds `*`, `{` or `}` before or after percent-decoding, and a list of more than
-16 members. Nothing runs and nothing is written: a server never applies part of
-a scope. (An empty List cannot be told from an absent field {{RFC9651}}, which is why the form that
-admits no write is a token.)
+member that holds `*`, `{` or `}` as above, and a list of more than 16 members. Nothing runs and
+nothing is written: a server never applies part of a scope. (An empty List cannot be told from an
+absent field {{RFC9651}}, which is why the form that admits no write is a token.)
 
 **Where it applies.** A server reads the field on a request that can run a verb as the caller: a
 verb invocation ({{taxonomy}}) and a request on an object's data ({{object-noun}}). On any other
