@@ -179,8 +179,8 @@ server MUST NOT dispatch such a request to an accessor verb (the "Active Propert
 Verbs)" section of {{RESTACT-OBJECTS}}), wherever the accessor is deployed: it would run code
 another principal may have deployed on the request's body, `value` included, and its answer would
 stand in for the server's own. A server MUST NOT give a mount path's `value` to a verb in any other
-way either: a lifecycle hook's input and an event's payload never carry it (the "Events, Triggers,
-and Scheduling" section of {{RESTACT-EVENTS}}). A request that names a verb, such as `POST
+way either, and a lifecycle hook's input and an event's payload never carry it (the "Events,
+Triggers, and Scheduling" section of {{RESTACT-EVENTS}}). A request that names a verb, such as `POST
 …:update`, is an ordinary invocation, which the mediation does not serve: its body is the named
 verb's input, so a client sends a `value` only in a `PUT` of the path.
 
