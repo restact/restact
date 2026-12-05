@@ -1048,8 +1048,9 @@ MAY serve stored representations by default, or MAY make it configurable, and a 
 MUST advertise it in discovery (the "Discovery" section of {{RESTACT}}): the `bare-path-accessor-dispatch` feature, and
 `true` as the `accessorDispatch` member of the discovery document's `service` object while
 dispatch is enabled (a document without the member describes a server that does not dispatch). When dispatch is enabled but no accessor is defined for the request, the
-server serves the stored representation unchanged. A bare-path request names no verb, so it is never
-answered `verb-not-deployed`; an explicit accessor invocation such as `GET /pet/dog:get` is an
+server serves the stored representation unchanged. A path that a server mediates is never
+dispatched (informative: the secrets mount of {{RESTACT-CONNECTORS}}). A bare-path request names
+no verb, so it is never answered `verb-not-deployed`; an explicit accessor invocation such as `GET /pet/dog:get` is an
 ordinary invocation. Whether an accessor wraps underlying storage or
 computes a purely virtual representation is determined solely by the capabilities granted to the verb
 (the "Capability Model" section of {{RESTACT}}); neither {{RESTACT}} nor this document defines a

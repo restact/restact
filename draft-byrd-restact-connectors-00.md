@@ -164,6 +164,13 @@ owner-only one. When it carries a `$policy` broader than owner-only, the server 
 and `delete` admits only the owner, an omitted action taking its default from {{RESTACT}}. The owner
 shares a reference after birth with an ordinary `$policy` write.
 
+**No accessor dispatch.** The mediation serves every data-plane method on a mount path. A server
+MUST NOT dispatch one to an accessor verb (the "Active Properties (Accessor Verbs)" section of
+{{RESTACT-OBJECTS}}), whether the accessor is deployed at the path or at an ancestor, and whether or
+not the server dispatches on other paths. An accessor that resolved there would run code another
+principal deployed on the request's body, `value` included. A request that names a verb, such as
+`POST …:update`, is an ordinary invocation and writes no reference.
+
 **Failure.** When the backend cannot be reached, the server MUST refuse with `503` (`restact_code`
 `unavailable`, which the "Errors" section of {{RESTACT}} registers) and MUST NOT fall back to
 storing the value.
