@@ -2328,15 +2328,15 @@ that those declarations cannot govern. A server that instead derives a declarati
 such as a limit that depends on the code's language or the interfaces a component imports, and
 changes it when it stores new code, counts the replacement as a write of each declaration it changes
 that way. A server that keeps one record of who wrote all of a definition's declarations meets this
-rule when a code-only replacement that changes such a derived declaration moves that record to its
-writer if the writer is not the owner, and otherwise leaves it as it is; only the owner's write that
-sets every declaration then returns the record to the owner. The write that creates a definition
-sets its code and all of its declarations, those it leaves at their defaults included. A rollback is
-a write by the principal that requests it, whoever deployed the code it restores (informative: the
-"Deployment history and rollback (OPTIONAL, feature `verb-history`)" section of
-{{RESTACT-OBJECTS}}). A write for which the server did not record the principal that made it, such
-as its own installation of the definition at startup or a write made before it kept that record,
-counts as made by another principal.
+rule when a code-only replacement that changes such a derived declaration leaves that record as it
+is if it names the writer, and otherwise sets it to name no principal, which counts as another
+principal; a later write that sets every declaration, such as a deployment that carries them all,
+names its writer again. The write that creates a definition sets its code and all of its
+declarations, those it leaves at their defaults included. A rollback is a write by the principal
+that requests it, whoever deployed the code it restores (informative: the "Deployment history and
+rollback (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}). A write for which the
+server did not record the principal that made it, such as its own installation of the definition at
+startup or a write made before it kept that record, counts as made by another principal.
 
 **The listing.** The member describes the definition at the entry's `route`, not a request. A
 request on a concrete path runs the definition that {{resolution}} selects when the server serves
