@@ -168,9 +168,14 @@ resource whose `uri` is the URI of the equivalent HTTP request. Its `mimeType` i
 type, or `application/octet-stream` when the response has none. A server MAY return content of a media
 type that is not textual the same way when its bytes are valid UTF-8. A refusal is a tool error (`isError` true) whose
 structured content is the Problem Details object (the "Errors" section of {{RESTACT}}) that the HTTP request would have
-received. A refusal of the `/mcp` request itself, made before the server has read its JSON-RPC message (for the
-request's size, for a credential that fails verification, or at the server's admission of the caller), is an HTTP
-response carrying the Problem Details object, not a tool error, as the `403` of the "Origin" paragraph is. A verb's own response that an advertised extension admits at E12 of the "Extension
+received. A refusal of the `/mcp` request itself, made before the server has read its JSON-RPC
+message, such as one for the request's size (`413`, `payload-too-large`), for a credential that fails
+verification (`401`), or because the server cannot take the request now (`429` `quota`, `503`
+`unavailable`), is an HTTP response with the status and Problem Details object that {{RESTACT}} sets for
+that refusal, not a tool error, as the `403` of the "Origin" paragraph is. A credential that verifies
+but carries less than its principal's full authority is still refused with the tool error of the
+"Requests" paragraph.
+A verb's own response that an advertised extension admits at E12 of the "Extension
 specifications" section of {{RESTACT}} is returned as that extension sets. A server MAY refuse
 arguments that do not match a tool's input schema, with a tool error
 carrying a `400` (`invalid-input`) problem or with the JSON-RPC invalid-parameters error. A server
