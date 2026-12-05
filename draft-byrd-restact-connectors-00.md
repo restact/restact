@@ -149,7 +149,10 @@ path on the server ever returns it.
 **The reference object.** An object under the mount is an ordinary governed object in every respect a
 client can observe — it has a `$policy`, an `$owner`, lifecycle events, Problem Details — except that
 two of its members are **reserved to the mediation**: `value` is write-only and never persisted or
-returned, and `version` is mediation-owned and MUST be refused on any client write. `value` is a JSON
+returned, and `version` is mediation-owned and MUST be refused on any client write. A server MUST
+refuse a data-plane write that names `version` with `400` (`invalid-input`); a verb's write that
+names it is refused with `forbidden`, as for any member the server reserves at a path (the "Object
+Data Access" section of {{RESTACT-OBJECTS}}). `value` is a JSON
 string, and the secret is that string's UTF-8 octets; a server MUST refuse a `PUT`
 whose `value` is any other JSON type with `400` (`invalid-input`). A server MUST
 refuse a non-JSON (binary) `PUT` on a mount path, since a content-addressed blob IS a persisted
