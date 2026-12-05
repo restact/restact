@@ -53,6 +53,16 @@ informative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-delegation-00
     target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-delegation-00.md
+  RESTACT-EVENTS:
+    title: "REST:ACT Events"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-events-00
+    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-events-00.md
   RESTACT-OBJECTS:
     title: "REST:ACT Objects and Data"
     author:
@@ -163,6 +173,16 @@ owner-only one. When it carries a `$policy` broader than owner-only, the server 
 `400` (`invalid-input`) and create nothing. A `$policy` is owner-only when each of `read`, `write`
 and `delete` admits only the owner, an omitted action taking its default from {{RESTACT}}. The owner
 shares a reference after birth with an ordinary `$policy` write.
+
+**No accessor dispatch.** The server serves every data-plane request on a mount path itself, and a
+server MUST NOT dispatch such a request to an accessor verb (the "Active Properties (Accessor
+Verbs)" section of {{RESTACT-OBJECTS}}), wherever the accessor is deployed: it would run code
+another principal may have deployed on the request's body, `value` included, and its answer would
+stand in for the server's own. A server MUST NOT give a mount path's `value` to a verb in any other
+way either, and a lifecycle hook's input and an event's payload never carry it (the "Events,
+Triggers, and Scheduling" section of {{RESTACT-EVENTS}}). A request that names a verb, such as `POST
+…:update`, is an ordinary invocation, which the mediation does not serve: its body is the named
+verb's input, so a client sends a `value` only in a `PUT` of the path.
 
 **Failure.** When the backend cannot be reached, the server MUST refuse with `503` (`restact_code`
 `unavailable`, which the "Errors" section of {{RESTACT}} registers) and MUST NOT fall back to
@@ -750,10 +770,11 @@ and the owner of a connector or a mount.
   admits, at an address that passes the range check unless the operator has explicitly acknowledged
   that destination as a deterministic test harness, without following a redirect ({{mediated-egress}}). Holding `read` on a connector lets a caller have the server splice the
   owner's credential into a call; it never lets the caller see the credential.
-* A value written to a mount path goes to the secrets backend and is never persisted or returned
-  ({{secrets-mount}}). The server refuses a call through a connector whose own `$policy` does not
-  limit `write` and `delete` to its owner, and refuses to use a budget `state` whose own `$policy`
-  does not, since those objects decide where a credential goes and how much may be spent
+* A value written to a mount path goes to the secrets backend and is never persisted or returned,
+  and no verb receives it: no accessor serves a mount path, and no hook input or event payload
+  carries it ({{secrets-mount}}). The server refuses a call through a connector whose own `$policy`
+  does not limit `write` and `delete` to its owner, and refuses to use a budget `state` whose own
+  `$policy` does not, since those objects decide where a credential goes and how much may be spent
   ({{mediated-egress}}, {{llm-budget}}).
 * A budget records, for each principal billed to it, what it spent and when, under its budget key
   ({{llm-budget}}). The key is what the budget owner's own verbs read for that principal, so on a
