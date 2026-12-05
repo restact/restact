@@ -1841,11 +1841,12 @@ of the tree. Within the scope the verb may write, replace and remove as the call
 **The response.** A server that applied a scope MUST send `Restact-Write-Scope` on the response,
 with the scope as applied, on every response to the request other than the `400` above. A server
 MUST NOT send the field otherwise, so a request refused before the server reads the field, such as
-one refused for its `Host` or as a cross-origin request ({{security}}), gets a response without it. A client SHOULD treat a response without the field as the response to
-an unbounded request: an intermediary may have removed the request field, and a server
-without the token ignores it. A response that carries the field and may be stored by a cache lists
-`Restact-Write-Scope` in `Vary`. A result replayed for an `Idempotency-Key` ({{taxonomy}})
-carries the scope the original request ran under.
+one refused for its `Host` or as a cross-origin request ({{security}}), gets a response without it.
+A client SHOULD treat a response without the field as the response to an unbounded request: an
+intermediary may have removed the request field, and a server without the token ignores it. A
+response that carries the field and may be stored by a cache lists `Restact-Write-Scope` in `Vary`.
+A result replayed for an `Idempotency-Key` ({{taxonomy}}) carries the scope the original request ran
+under.
 
 ## Operator Subjects {#operator-subjects}
 

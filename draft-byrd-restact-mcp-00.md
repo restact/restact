@@ -129,7 +129,7 @@ confined. This document defines one such token, for delegated tokens ({{mcp-dele
 server that advertises `invocation-write-scope` (the "Invocation write scope (OPTIONAL, feature
 `invocation-write-scope`)" section of {{RESTACT}}) MUST read the `Restact-Write-Scope` field of
 the `POST` to `/mcp` that carries a `tools/call` of `invoke_verb`, and apply it as on the
-equivalent HTTP request, with the response field on the HTTP response. A server MUST refuse a
+equivalent HTTP request, with the response field on the HTTP response. Such a server MUST refuse a
 malformed value on a call of `invoke_verb`, and the field on a call of any other tool, with a tool
 error carrying a `400` (`invalid-input`) problem, not with an HTTP `400`. The program that runs the
 model sets the field, and the model does not.
