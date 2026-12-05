@@ -77,13 +77,17 @@ that applies; "verifies" means the signature matches.
 | `standard-webhooks` | the row's values in `svix-id`, `svix-timestamp` and `svix-signature` only | `missing-header` |
 | `standard-webhooks` | the key `whsec_!!!!not base64!!!!`, or the 16-byte key `whsec_AQEBAQEBAQEBAQEBAQEBAQ` written without its `==` padding | `key-too-short` (a `503` to the sender) |
 | every scheme | a key of 15 bytes, with a signature computed under it | `key-too-short` (a `503` to the sender) |
-| `github`, `slack` | a signature field holding a byte other than visible ASCII, space or tab | `malformed-header` |
+| every scheme | a field the scheme reads holding a byte other than visible ASCII, space or tab, such as a `webhook-id` of `msg_é` or one holding `\x01` | `malformed-header` |
 
 ## Notes
 
 - **The key floor is fixed.** A server refuses a key shorter than 16 bytes and accepts every longer
   one, whatever the provider's own guidance, so a key that verifies on one server verifies on all.
   Svix's documented example key is 18 bytes, below the Standard Webhooks range and above the floor.
+- **A field holds visible ASCII, space and tab only.** A server refuses a field the scheme reads that
+  holds any other byte as `malformed-header`, in every scheme. Where a field is signed, as
+  `webhook-id` and the timestamps are, no server has to choose an encoding for such a byte, so the
+  signed bytes are the same on every server.
 - **Handshakes that MAC sender-chosen content are refused by design.** Standard Webhooks endpoint
   verification and Zoom's CRC challenge ask the receiver to compute with its key over a value the
   sender picks, which would make the key a signing key for anyone who can start the handshake. A
