@@ -146,24 +146,23 @@ server MAY designate an operator-configured **mount** (a route pattern over the 
 `value` member forwards that value to an external secrets backend and persists metadata only, and no
 path on the server ever returns it.
 
-**The reference object.** An object under the mount is an ordinary governed object in every respect a
-client can observe — it has a `$policy`, an `$owner`, lifecycle events, Problem Details — except that
-two of its members are **reserved to the mediation**: `value` is write-only and never persisted or
-returned, and `version` is mediation-owned and MUST be refused on any client write. A server MUST
-refuse a data-plane write that names `version` with `400` (`invalid-input`); a verb's write that
-names it is refused with `forbidden`, as for any member the server reserves at a path (the "Object
-Data Access" section of {{RESTACT-OBJECTS}}). `value` is a JSON
-string, and the secret is that string's UTF-8 octets; a server MUST refuse a `PUT`
-whose `value` is any other JSON type with `400` (`invalid-input`). A server MUST
-refuse a non-JSON (binary) `PUT` on a mount path, since a content-addressed blob IS a persisted
-value. A `GET` serves metadata only. A reference MUST be owner-only from its creating write, so no
-other principal can read or resolve it for an instant. This applies to every creating write at a
-mount path, with or without `value`, on the data plane or from a verb. When the creating write
-carries no `$policy`, the server MUST give the reference an owner-only one. When it carries a
-`$policy` broader than owner-only, the server MUST refuse it with `400` (`invalid-input`) and create
-nothing. A `$policy` is owner-only when each of `read`, `write` and `delete` admits only the owner,
-an omitted action taking its default from {{RESTACT}}. The owner shares a reference after birth with
-an ordinary `$policy` write.
+**The reference object.** An object under the mount is an ordinary governed object in every respect
+a client can observe — it has a `$policy`, an `$owner`, lifecycle events, Problem Details — except
+that two of its members are **reserved to the mediation**: `value` is write-only and never persisted
+or returned, and `version` is mediation-owned and MUST be refused on any client write. A server MUST
+refuse a `PUT` that names `version` with `400` (`invalid-input`), and a verb's write that names
+either reserved member with `forbidden`, as it refuses any member it reserves at a path (the "Object
+Data Access" section of {{RESTACT-OBJECTS}}). `value` is a JSON string, and the secret is that
+string's UTF-8 octets; a server MUST refuse a `PUT` whose `value` is any other JSON type with `400`
+(`invalid-input`). A server MUST refuse a non-JSON (binary) `PUT` on a mount path, since a
+content-addressed blob IS a persisted value. A `GET` serves metadata only. A reference MUST be
+owner-only from its creating write, so no other principal can read or resolve it for an instant.
+This applies to every creating write at a mount path, with or without `value`, on the data plane or
+from a verb. When the creating write carries no `$policy`, the server MUST give the reference an
+owner-only one. When it carries a `$policy` broader than owner-only, the server MUST refuse it with
+`400` (`invalid-input`) and create nothing. A `$policy` is owner-only when each of `read`, `write`
+and `delete` admits only the owner, an omitted action taking its default from {{RESTACT}}. The owner
+shares a reference after birth with an ordinary `$policy` write.
 
 **Failure.** When the backend cannot be reached, the server MUST refuse with `503` (`restact_code`
 `unavailable`, which the "Errors" section of {{RESTACT}} registers) and MUST NOT fall back to
