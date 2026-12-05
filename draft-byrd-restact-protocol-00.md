@@ -1776,18 +1776,19 @@ token ignores the field, so a client MUST NOT rely on a scope unless the token i
 of Structured Fields {{RFC9651}}, in one of two forms:
 
 * one to 16 members, each a String with no parameters that holds an object path as {{grammar}}
-  writes one after `/v1/`: no leading `/`, every segment concrete, no verb, and no `*`, `{` or `}`,
-  whether written literally or percent-encoded once (`%2A`, `%7B`, `%7D`, with either hex case;
-  `%252A` names `%2A`). Each member is a **prefix**. A path is **inside** a prefix when the two are
-  equal or when the path begins with the prefix followed by `/`, so `ws/1` holds `ws/1` and `ws/1/a`
-  and does not hold `ws/10`. A path is inside the scope when it is inside any member;
+  writes one after `/v1/`: no leading `/`, every segment concrete, and no `:`, `*`, `{` or `}`,
+  whether written literally or percent-encoded (`%3A`, `%2A`, `%7B`, `%7D`, with either hex case).
+  A server percent-decodes a member once, as it decodes a request path ({{grammar}}), so `%252A`
+  names `%2A`. Each member is a **prefix**. A path is **inside** a prefix when the two are equal or
+  when the path begins with the prefix followed by `/`, so `ws/1` holds `ws/1` and `ws/1/a` and does
+  not hold `ws/10`. A path is inside the scope when it is inside any member;
 * the single Token `none`, with no parameters: no path is inside the scope.
 
 A server MUST refuse with `400` (`invalid-input`) a request whose field value is anything else,
 including an empty value, a member that is not a path a client can address ({{addressing}}), a
-member that holds `*`, `{` or `}` as above, and a list of more than 16 members. Nothing runs and
-nothing is written: a server never applies part of a scope. (An empty List cannot be told from an
-absent field {{RFC9651}}, which is why the form that admits no write is a token.)
+member that holds `:`, `*`, `{` or `}` as above, and a list of more than 16 members. Nothing runs
+and nothing is written: a server never applies part of a scope. (An empty List cannot be told from
+an absent field {{RFC9651}}, which is why the form that admits no write is a token.)
 
 **Where it applies.** A server reads the field on a request that can run a verb as the caller: a
 verb invocation ({{taxonomy}}) and a request on an object's data ({{object-noun}}). On any other
@@ -1839,11 +1840,13 @@ of the tree. Within the scope the verb may write, replace and remove as the call
 
 **The response.** A server that applied a scope MUST send `Restact-Write-Scope` on the response,
 with the scope as applied, on every response to the request other than the `400` above. A server
-MUST NOT send the field otherwise. A client SHOULD treat a response without the field as the
-response to an unbounded request: an intermediary may have removed the request field, and a server
-without the token ignores it. A response that carries the field and may be stored by a cache lists
-`Restact-Write-Scope` in `Vary`. A result replayed for an `Idempotency-Key` ({{taxonomy}})
-carries the scope the original request ran under.
+MUST NOT send the field otherwise, so a request refused before the server reads the field, such as
+one refused for its `Host` or as a cross-origin request ({{security}}), gets a response without it.
+A client SHOULD treat a response without the field as the response to an unbounded request: an
+intermediary may have removed the request field, and a server without the token ignores it. A
+response that carries the field and may be stored by a cache lists `Restact-Write-Scope` in `Vary`.
+A result replayed for an `Idempotency-Key` ({{taxonomy}}) carries the scope the original request ran
+under.
 
 ## Operator Subjects {#operator-subjects}
 
