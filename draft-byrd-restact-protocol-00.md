@@ -2319,15 +2319,24 @@ them (informative: the "Declared Data Properties" section of {{RESTACT-OBJECTS}}
 `props` verb property for example). Its policy is not among them: who may invoke, read or replace a
 verb does not change what the verb does. A deployment through any interface sets the code and every
 declaration it makes; a replacement of the code alone (`PUT …:verb/code`, or a rollback) sets the
-code and no declaration; and a write of the data-property declarations (`PUT …:verb/props`, for
-example) sets those and nothing else. Each write sets what it sets whether or not it changes it. A
-write that records the kinds of its call graph's edges ({{deployment}}) is one of these, so those
-kinds are always set by a write counted here. The write that creates a definition sets its code and all of its
-declarations, those it leaves at their defaults included. A rollback is a write by the principal
-that requests it, whoever deployed the code it restores (informative: the "Deployment history and
-rollback (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}). A write for which the
-server did not record the principal that made it, such as its own installation of the definition at
-startup or a write made before it kept that record, counts as made by another principal.
+code, and no declaration except one the server changes in taking it; and a write of the
+data-property declarations (`PUT …:verb/props`, for example) sets those and nothing else. Each
+write sets what it sets whether or not it changes it. A server SHOULD keep every declaration across
+a replacement of the code alone, and refuse code that those declarations cannot govern. A server
+that instead derives a declaration from the code, such as a limit that depends on the code's
+language or the interfaces a component imports, and changes it in such a replacement, counts the
+replacement as a write of each declaration it changes that way. A server that keeps one record of
+who wrote all of a definition's declarations meets this when a code-only replacement that changes a
+declaration moves that record to its writer if the writer is not the owner, and otherwise leaves it
+as it is; only a write that sets every declaration, such as a deployment, then returns the record
+to the owner. A write that records the kinds of its call graph's edges ({{deployment}}) is one of
+these, so those kinds are always set by a write counted here. The write that creates a definition
+sets its code and all of its declarations, those it leaves at their defaults included. A rollback is
+a write by the principal that requests it, whoever deployed the code it restores (informative: the
+"Deployment history and rollback (OPTIONAL, feature `verb-history`)" section of
+{{RESTACT-OBJECTS}}). A write for which the server did not record the principal that made it, such
+as its own installation of the definition at startup or a write made before it kept that record,
+counts as made by another principal.
 
 **The listing.** The member describes the definition at the entry's `route`, not a request. A
 request on a concrete path runs the definition that {{resolution}} selects when the server serves
