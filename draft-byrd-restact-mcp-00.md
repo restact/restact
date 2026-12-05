@@ -168,7 +168,9 @@ resource whose `uri` is the URI of the equivalent HTTP request. Its `mimeType` i
 type, or `application/octet-stream` when the response has none. A server MAY return content of a media
 type that is not textual the same way when its bytes are valid UTF-8. A refusal is a tool error (`isError` true) whose
 structured content is the Problem Details object (the "Errors" section of {{RESTACT}}) that the HTTP request would have
-received. A verb's own response that an advertised extension admits at E12 of the "Extension
+received. A refusal of the `/mcp` request itself, made before the server has read its JSON-RPC message (for the
+request's size, for a credential that fails verification, or at the server's admission of the caller), is an HTTP
+response carrying the Problem Details object, not a tool error, as the `403` of the "Origin" paragraph is. A verb's own response that an advertised extension admits at E12 of the "Extension
 specifications" section of {{RESTACT}} is returned as that extension sets. A server MAY refuse
 arguments that do not match a tool's input schema, with a tool error
 carrying a `400` (`invalid-input`) problem or with the JSON-RPC invalid-parameters error. A server
