@@ -2,7 +2,7 @@
 
 A shared corpus for the registry's [**`cell`**](../../ui-catalog-nodes.md#cell) entry and the
 registry-wide authoring-material rule (Since v0.20,
-[ADR-0107](https://github.com/stackumi/restactd/blob/main/spec/decisions/0107-ui-catalog-v020-cell.md)). Any client that renders `cell` can run
+[ADR-0107](https://github.com/restact/restactd/blob/main/spec/decisions/0107-ui-catalog-v020-cell.md)). Any client that renders `cell` can run
 it. It pins the parts a second client is most likely to get wrong:
 - the rendering order;
 - the typed `run` slot and `settings` list;

@@ -123,7 +123,7 @@ The full list is in the output of a run (see Reproducing).
 `CORE/LIM-01` passes: a verb that exhausts its memory limit gets `507`.
 
 The two root-scope checks are in the suite release the run used. The `restact-js` list of
-[expected results](https://github.com/stackumi/restact-js/blob/c9ef9be6763c29cacf8a6c68b927116a3f3bdb9c/packages/hono/test/conformance/expected.ts)
+[expected results](https://github.com/restact/restact-js/blob/c9ef9be6763c29cacf8a6c68b927116a3f3bdb9c/packages/hono/test/conformance/expected.ts)
 pins the suite of release `nightly-20261122` and does not include them. The harness reported
 `core: 4 problem(s)` and exited non-zero: the unexpected FAIL, the pass count (92, where the list
 expects 90), the skip count (67, where it expects 68) and the skipped root-scope check. Its
@@ -151,9 +151,9 @@ downloads are untrusted data, so each goes in its own directory.
 
 Fetch and check the three archives, one directory each, from the `restactd` release:
 
-    gh release download $TAG -R stackumi/restactd -D $RUN/dl-host -p 'restactd-v0.0.0-nightly.20261125-x86_64-unknown-linux-gnu.tar.gz' -p checksums.txt
-    gh release download $TAG -R stackumi/restactd -D $RUN/dl-cli  -p 'restact-v0.0.0-nightly.20261125-x86_64-unknown-linux-gnu.tar.gz' -p checksums.txt
-    gh release download $TAG -R stackumi/restactd -D $RUN/dl-conf -p 'restact-conformance-v0.0.0-nightly.20261125-x86_64-unknown-linux-gnu.tar.gz' -p checksums.txt
+    gh release download $TAG -R restact/restactd -D $RUN/dl-host -p 'restactd-v0.0.0-nightly.20261125-x86_64-unknown-linux-gnu.tar.gz' -p checksums.txt
+    gh release download $TAG -R restact/restactd -D $RUN/dl-cli  -p 'restact-v0.0.0-nightly.20261125-x86_64-unknown-linux-gnu.tar.gz' -p checksums.txt
+    gh release download $TAG -R restact/restactd -D $RUN/dl-conf -p 'restact-conformance-v0.0.0-nightly.20261125-x86_64-unknown-linux-gnu.tar.gz' -p checksums.txt
     (cd $RUN/dl-host && sha256sum --check --ignore-missing checksums.txt)
 
 Repeat the check in `dl-cli` and `dl-conf`, then extract each archive into its own directory. Set

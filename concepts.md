@@ -4,7 +4,7 @@ This document is the canonical, implementation-facing description of the REST:AC
 ideas. The normative text is in the Internet-Drafts: the core protocol
 ([`draft-byrd-restact-protocol-00.md`](draft-byrd-restact-protocol-00.md)) and the drafts that
 extend it, listed in the [README](README.md#specification-documents). This file explains *why* the protocol is shaped the way it is. Decisions marked **[ADR-NNNN]** have a
-record in the ADRs in [`stackumi/restactd`](https://github.com/stackumi/restactd/tree/main/spec/decisions).
+record in the ADRs in [`restact/restactd`](https://github.com/restact/restactd/tree/main/spec/decisions).
 
 > **Design north star.** A *small normative grammar* + *layered conventions*. The core protocol
 > is tiny and stable; everything rich (a world API, an authorization vocabulary, extra languages,
@@ -177,7 +177,7 @@ authority*. Capabilities are **layered interfaces** an implementation grants per
   subject** (opaque, stable, different for each verb owner) and no claims, and the real identity
   only where the operator has configured the server to disclose it (`identity-real`);
   `subject-kind` tells a verb which it has. The reference host does not yet do this
-  ([#150](https://github.com/stackumi/restact/issues/150)).
+  ([#150](https://github.com/restact/restact/issues/150)).
 - **world** — the object-graph API for environment-grade use: read/write `this`'s data, read up
   the parent chain, list children, and `invoke` sibling/child/parent verbs. The first slice of this
   tier is **specified and implemented** as the gated `object` interface **[ADR-0023]** — a verb
@@ -192,9 +192,9 @@ authority*. Capabilities are **layered interfaces** an implementation grants per
   creates an object (feature `object-remove`) **[ADR-0127]**. A verb given a pairwise subject
   names its caller for a `prop:` matcher with `set-subject`/`set-subject-at`, which have the host
   write the caller's real subject (feature `object-set-subject`; specified, not yet implemented;
-  [#155](https://github.com/stackumi/restact/issues/155)). A server may seal that value, so that
+  [#155](https://github.com/restact/restact/issues/155)). A server may seal that value, so that
   verbs read it back only in pairwise form (feature `sealed-subjects`; proposed,
-  [#166](https://github.com/stackumi/restact/issues/166)). It reads and writes an object's
+  [#166](https://github.com/restact/restact/issues/166)). It reads and writes an object's
   binary value (`get-bytes`/`get-bytes-at`, feature `object-binary`, and `set-bytes`/`set-bytes-at`,
   feature `object-binary-write`), with the authority a `GET` or a binary `PUT` of that object needs
   **[ADR-0053]**. A server that can read its object store but not write it may grant only a read

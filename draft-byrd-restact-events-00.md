@@ -29,7 +29,7 @@ normative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-protocol-00.md
 informative:
   RESTACT-DELEGATION:
     title: "REST:ACT Identity and Delegation"
@@ -40,7 +40,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-delegation-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-delegation-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-delegation-00.md
   RESTACT-PRESENTATION:
     title: "REST:ACT Presentation Verbs"
     author:
@@ -50,7 +50,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-presentation-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-presentation-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-presentation-00.md
   RESTACT-OBJECTS:
     title: "REST:ACT Objects and Data"
     author:
@@ -60,7 +60,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-objects-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-objects-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-objects-00.md
 
 --- abstract
 

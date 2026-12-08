@@ -306,7 +306,7 @@ def check_textual_cite(level, name, n, cell, drafts):
 
 # A row whose defining section is not written yet carries this placeholder at the start of its Reference cell,
 # naming the issue that tracks the section. The checker accepts exactly this form and nothing looser.
-PLACEHOLDER = re.compile(r"none yet \(stackumi/restact#[1-9][0-9]*\)(;|$)")
+PLACEHOLDER = re.compile(r"none yet \(restact/restact#[1-9][0-9]*\)(;|$)")
 
 
 def check_registries(root, drafts):

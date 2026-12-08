@@ -29,7 +29,7 @@ normative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-protocol-00.md
   MCP:
     title: "Model Context Protocol Specification, Revision 2025-06-18"
     date: 2025-06-18
@@ -43,7 +43,7 @@ normative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-delegation-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-delegation-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-delegation-00.md
 informative:
   RESTACT-OBJECTS:
     title: "REST:ACT Objects and Data"
@@ -54,7 +54,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-objects-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-objects-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-objects-00.md
 
 --- abstract
 
@@ -75,8 +75,8 @@ so that such a client reaches any server that advertises the `mcp-facet` feature
 same four tools, under the authority its credential has over HTTP.
 
 The decision records for this document are
-[ADR-0093](https://github.com/stackumi/restactd/blob/main/spec/decisions/0093-remote-mcp-facet.md)
-and [ADR-0188](https://github.com/stackumi/restactd/blob/main/spec/decisions/0188-mcp-facet-admits-delegated-tokens.md)
+[ADR-0093](https://github.com/restact/restactd/blob/main/spec/decisions/0093-remote-mcp-facet.md)
+and [ADR-0188](https://github.com/restact/restactd/blob/main/spec/decisions/0188-mcp-facet-admits-delegated-tokens.md)
 in the reference implementation.
 
 ## Relationship to REST:ACT {#mcp-relationship}

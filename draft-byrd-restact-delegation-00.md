@@ -30,7 +30,7 @@ normative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-protocol-00.md
 informative:
   RFC8252:
   RFC9700:
@@ -46,7 +46,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-connectors-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-connectors-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-connectors-00.md
   RESTACT-EVENTS:
     title: "REST:ACT Events"
     author:
@@ -56,7 +56,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-events-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-events-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-events-00.md
   RESTACT-MCP:
     title: "REST:ACT Model Context Protocol Facet"
     author:
@@ -66,7 +66,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-mcp-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-mcp-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-mcp-00.md
   RESTACT-OBJECTS:
     title: "REST:ACT Objects and Data"
     author:
@@ -76,7 +76,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-objects-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-objects-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-objects-00.md
 
 --- abstract
 
@@ -106,10 +106,10 @@ change one of those facts or record who acted:
 * the provenance facet, which says who created and last changed an object ({{provenance-facet}}).
 
 The decision records for this document are
-[ADR-0092](https://github.com/stackumi/restactd/blob/main/spec/decisions/0092-path-scoped-sub-tokens.md),
-[ADR-0109](https://github.com/stackumi/restactd/blob/main/spec/decisions/0109-delegated-tokens.md),
-[ADR-0111](https://github.com/stackumi/restactd/blob/main/spec/decisions/0111-ownership-is-fixed-admin-reown.md)
-and [ADR-0131](https://github.com/stackumi/restactd/blob/main/spec/decisions/0131-offline-reown.md)
+[ADR-0092](https://github.com/restact/restactd/blob/main/spec/decisions/0092-path-scoped-sub-tokens.md),
+[ADR-0109](https://github.com/restact/restactd/blob/main/spec/decisions/0109-delegated-tokens.md),
+[ADR-0111](https://github.com/restact/restactd/blob/main/spec/decisions/0111-ownership-is-fixed-admin-reown.md)
+and [ADR-0131](https://github.com/restact/restactd/blob/main/spec/decisions/0131-offline-reown.md)
 in the reference implementation.
 
 ## Relationship to REST:ACT {#delegation-relationship}

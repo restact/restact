@@ -2,7 +2,7 @@
 
 This file says how a change to the specification is proposed, decided and recorded. It is written
 for someone who implements a REST:ACT host or client and has only public material: this repository,
-[`stackumi/restactd`](https://github.com/stackumi/restactd) (the reference host, its conformance
+[`restact/restactd`](https://github.com/restact/restactd) (the reference host, its conformance
 suite and its decision records), and each project's issues and pull requests.
 
 Licence terms, the sign-off requirement, and how to report a vulnerability are in the
@@ -14,16 +14,16 @@ Licence terms, the sign-off requirement, and how to report a vulnerability are i
 |---|---|
 | Normative text: the core draft and the extension drafts | `draft-*.md` in this repository |
 | Registries, including the feature tokens | [`registries/`](registries/README.md) in this repository |
-| Conformance checks | [`conformance/`](https://github.com/stackumi/restactd/tree/main/conformance) in `stackumi/restactd` |
-| Decision records (ADRs) | [`spec/decisions/`](https://github.com/stackumi/restactd/tree/main/spec/decisions) in `stackumi/restactd` |
-| The WIT package `rest-act:plugin` | [`wit/`](https://github.com/stackumi/restactd/tree/main/wit) in `stackumi/restactd` |
+| Conformance checks | [`conformance/`](https://github.com/restact/restactd/tree/main/conformance) in `restact/restactd` |
+| Decision records (ADRs) | [`spec/decisions/`](https://github.com/restact/restactd/tree/main/spec/decisions) in `restact/restactd` |
+| The WIT package `rest-act:plugin` | [`wit/`](https://github.com/restact/restactd/tree/main/wit) in `restact/restactd` |
 
 The drafts say what a server must do. The conformance suite is the executable form of that text:
 it reads a server's discovery document, runs the core checks and the checks for the features the
 server advertises, and skips the rest. A check has an id such as `OPT/HTTPV-COMMIT`. The table
 that gives every id its draft and section is `CHECK_DOCS` in
-[`conformance/src/checkdocs.rs`](https://github.com/stackumi/restactd/blob/main/conformance/src/checkdocs.rs),
-and the [conformance README](https://github.com/stackumi/restactd/blob/main/conformance/README.md)
+[`conformance/src/checkdocs.rs`](https://github.com/restact/restactd/blob/main/conformance/src/checkdocs.rs),
+and the [conformance README](https://github.com/restact/restactd/blob/main/conformance/README.md)
 explains how to point the suite at another server. To find the expectation behind a sentence of a
 draft, search that table for the section's heading.
 
@@ -50,7 +50,7 @@ not changing.
    ADR is needed unless the answer involved a design decision about the reference host.
 4. Conformance: usually no check changes, because the behavior the checks pin has not changed. The
    issue says whether a black-box check could pin the answer. A check, if one is wanted, lands in
-   `stackumi/restactd`.
+   `restact/restactd`.
 
 ### A wire change
 
@@ -66,10 +66,10 @@ discovery member, a verb property, a new method on a WIT interface.
    the old behavior. [How compatibility is assessed](#how-compatibility-is-assessed) says how.
 3. A maintainer approves the direction on the issue. The pull request here carries the draft text,
    the registry rows and the feature token, and closes the issue.
-4. The rationale for the design lives in an ADR in `stackumi/restactd`, written when the change is
+4. The rationale for the design lives in an ADR in `restact/restactd`, written when the change is
    made in the reference host. The pull request here links it when it exists.
 5. Conformance: the change comes with at least one check, gated on the token, in
-   `stackumi/restactd`. A change is not complete until a second implementation could be tested
+   `restact/restactd`. A change is not complete until a second implementation could be tested
    against it.
 
 ### A new optional feature
@@ -84,9 +84,9 @@ capability interface.
 3. The pull request adds the draft text, a row in
    [`registries/feature-tokens.md`](registries/feature-tokens.md) (and in the other registries the
    feature touches), and states what discovery advertises.
-4. An ADR in `stackumi/restactd` records the design decision. The registry row's [Reference
+4. An ADR in `restact/restactd` records the design decision. The registry row's [Reference
    cell](registries/README.md#the-reference-cell) cites the defining draft section, then the ADR.
-5. Conformance: checks gated on the token, in `stackumi/restactd`. The suite skips them on a server
+5. Conformance: checks gated on the token, in `restact/restactd`. The suite skips them on a server
    that does not advertise the token.
 
 ## How maintainers gather input
@@ -129,7 +129,7 @@ that case.
 3. A pull request here changes the draft to match the ruling and closes the issue. A host whose
    behavior differs from what the text now permits is non-conformant on that point until it changes.
 4. The issue says whether a black-box check could pin the ruling. A check, if one is wanted, lands
-   in `stackumi/restactd`. If the ruling permits both behaviors, the check does not pin either.
+   in `restact/restactd`. If the ruling permits both behaviors, the check does not pin either.
 
 The record is the issue, the dated ruling in it, and the pull request. An ADR is written when the
 ruling is also a design decision of the reference host.
