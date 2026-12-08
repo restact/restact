@@ -2,7 +2,7 @@
 
 A shared corpus for the registry's
 [**Markdown rendering contract**](../../ui-catalog-nodes.md#markdown-rendering-contract-since-v018)
-(Since v0.18, [ADR-0103](https://github.com/stackumi/restactd/blob/main/spec/decisions/0103-ui-catalog-v018-text-markdown.md)). Any client
+(Since v0.18, [ADR-0103](https://github.com/restact/restactd/blob/main/spec/decisions/0103-ui-catalog-v018-text-markdown.md)). Any client
 that consumes `text.markdown` can run it. The contract names a grammar and a structure, not a
 parser, and this corpus is how that is checked across parsers.
 

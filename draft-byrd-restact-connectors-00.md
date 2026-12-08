@@ -29,7 +29,7 @@ normative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-protocol-00.md
   RESTACT-HTTP-VERBS:
     title: "REST:ACT HTTP Verbs"
     author:
@@ -39,7 +39,7 @@ normative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-http-verbs-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-http-verbs-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-http-verbs-00.md
   RFC3986:
   RFC8259:
 informative:
@@ -52,7 +52,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-delegation-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-delegation-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-delegation-00.md
   RESTACT-EVENTS:
     title: "REST:ACT Events"
     author:
@@ -62,7 +62,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-events-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-events-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-events-00.md
   RESTACT-OBJECTS:
     title: "REST:ACT Objects and Data"
     author:
@@ -72,7 +72,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-objects-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-objects-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-objects-00.md
   RFC8126:
 
 --- abstract
@@ -126,9 +126,9 @@ shape these interfaces do not offer is reached through a further typed interface
 feature token, or not from a verb.
 
 The decision records for this document are
-[ADR-0087](https://github.com/stackumi/restactd/blob/main/spec/decisions/0087-secrets-backend-and-mediated-mount.md),
-[ADR-0094](https://github.com/stackumi/restactd/blob/main/spec/decisions/0094-mediated-outbound-call.md)
-and [ADR-0095](https://github.com/stackumi/restactd/blob/main/spec/decisions/0095-typed-connectors-llm.md)
+[ADR-0087](https://github.com/restact/restactd/blob/main/spec/decisions/0087-secrets-backend-and-mediated-mount.md),
+[ADR-0094](https://github.com/restact/restactd/blob/main/spec/decisions/0094-mediated-outbound-call.md)
+and [ADR-0095](https://github.com/restact/restactd/blob/main/spec/decisions/0095-typed-connectors-llm.md)
 in the reference implementation.
 
 ## Relationship to REST:ACT {#connectors-relationship}

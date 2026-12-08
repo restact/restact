@@ -37,7 +37,7 @@ normative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-protocol-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-protocol-00.md
   RESTACT-CONNECTORS:
     title: "REST:ACT Connectors"
     author:
@@ -47,7 +47,7 @@ normative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-connectors-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-connectors-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-connectors-00.md
   UNICODE:
     title: "The Unicode Standard"
     author:
@@ -70,7 +70,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-objects-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-objects-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-objects-00.md
   RESTACT-EVENTS:
     title: "REST:ACT Events"
     author:
@@ -80,7 +80,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-events-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-events-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-events-00.md
   RESTACT-MCP:
     title: "REST:ACT Model Context Protocol Facet"
     author:
@@ -90,7 +90,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-mcp-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-mcp-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-mcp-00.md
   GITHUB-WEBHOOKS:
     title: "Validating webhook deliveries (GitHub Docs)"
     target: https://github.com/github/docs/blob/44442041dd7f/content/webhooks/using-webhooks/validating-webhook-deliveries.md

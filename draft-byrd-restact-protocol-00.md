@@ -104,7 +104,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-presentation-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-presentation-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-presentation-00.md
   RESTACT-CONNECTORS:
     title: "REST:ACT Connectors"
     author:
@@ -114,7 +114,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-connectors-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-connectors-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-connectors-00.md
   RESTACT-OBJECTS:
     title: "REST:ACT Objects and Data"
     author:
@@ -124,7 +124,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-objects-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-objects-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-objects-00.md
   RESTACT-EVENTS:
     title: "REST:ACT Events"
     author:
@@ -134,7 +134,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-events-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-events-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-events-00.md
   RESTACT-DELEGATION:
     title: "REST:ACT Identity and Delegation"
     author:
@@ -144,7 +144,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-delegation-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-delegation-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-delegation-00.md
   RESTACT-MCP:
     title: "REST:ACT Model Context Protocol Facet"
     author:
@@ -154,7 +154,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-mcp-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-mcp-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-mcp-00.md
   RESTACT-HTTP-VERBS:
     title: "REST:ACT HTTP Verbs"
     author:
@@ -164,7 +164,7 @@ informative:
     date: 2026-11
     seriesinfo:
       Internet-Draft: draft-byrd-restact-http-verbs-00
-    target: https://github.com/stackumi/restact/blob/main/draft-byrd-restact-http-verbs-00.md
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-http-verbs-00.md
 
 --- abstract
 

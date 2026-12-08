@@ -14,7 +14,7 @@ POST /v1/notes/42:archive         an action: may change state
 GET  /v1/notes/42:archive/meta    the verb's own metadata: kind, capabilities, limits
 ```
 
-This repository is the specification. [`stackumi/restactd`](https://github.com/stackumi/restactd)
+This repository is the specification. [`restact/restactd`](https://github.com/restact/restactd)
 is the reference server. The normative text is the core Internet-Draft
 [`draft-byrd-restact-protocol-00.md`](draft-byrd-restact-protocol-00.md) and the drafts that extend
 it ([Specification documents](#specification-documents)), and [`concepts.md`](concepts.md) explains
@@ -68,7 +68,7 @@ the verb declared and the policy of the target. Compute cost is attributed to th
 and schedules run as the principal that registered them. An owner can opt a verb into running with
 the owner's authority at deploy time; the server then advertises `runsAs: "owner"` for it.
 See the draft's section on execution identity.
-restactd's [two-caller walkthrough](https://github.com/stackumi/restactd/blob/main/docs/guides/caller-walkthrough.md)
+restactd's [two-caller walkthrough](https://github.com/restact/restactd/blob/main/docs/guides/caller-walkthrough.md)
 shows this on a running server: one function, deployed once, returns different records to two users,
 because each call runs with the caller's own read permissions.
 
@@ -120,15 +120,15 @@ You need git, make, Docker and curl, and optionally jq. The first build compiles
 it takes a while.
 
 ```sh
-git clone https://github.com/stackumi/restactd
+git clone https://github.com/restact/restactd
 cd restactd
 make docker-build                     # host, example verbs, JavaScript and Python runners
 make docker-run                       # serves http://localhost:8080 until Ctrl-C
 ```
 
 This mode has no access control, so `make docker-run` publishes the port on loopback only. The
-restactd [quick start](https://github.com/stackumi/restactd#quick-start) covers building from
-source, and its [configuration](https://github.com/stackumi/restactd#configuration) section lists
+restactd [quick start](https://github.com/restact/restactd#quick-start) covers building from
+source, and its [configuration](https://github.com/restact/restactd#configuration) section lists
 the authentication settings.
 
 The tour below runs against that server. `counters/{id}:increment` is one of the example verbs
@@ -160,11 +160,11 @@ come from the method taxonomy (section HTTP Method Semantics). The `counters/{id
 deployed once and acts on the data of each counter it is called on (sections Verb Resolution and
 Object Data Access). The last call is stopped by the compute limit (section Resource Limits).
 To write your own verbs, continue with restactd's
-[authoring guide](https://github.com/stackumi/restactd/blob/main/docs/authoring-verbs.md).
+[authoring guide](https://github.com/restact/restactd/blob/main/docs/authoring-verbs.md).
 
 The tour runs with authentication off, so every request comes from the same anonymous caller. To see
 whose authority a verb uses, follow restactd's
-[walkthrough: one verb, two callers](https://github.com/stackumi/restactd/blob/main/docs/guides/caller-walkthrough.md).
+[walkthrough: one verb, two callers](https://github.com/restact/restactd/blob/main/docs/guides/caller-walkthrough.md).
 It downloads a release, starts a server with authentication on, seeds a few library records with
 different read policies, and calls the same URL as two users.
 
@@ -240,9 +240,9 @@ one implementation.
 
 Demos in the restactd repository:
 
-- [`DEMO.md`](https://github.com/stackumi/restactd/blob/main/DEMO.md): an agent writes and deploys a
+- [`DEMO.md`](https://github.com/restact/restactd/blob/main/DEMO.md): an agent writes and deploys a
   verb over MCP against a book library.
-- [One verb, two callers](https://github.com/stackumi/restactd/blob/main/docs/guides/caller-walkthrough.md): the same
+- [One verb, two callers](https://github.com/restact/restactd/blob/main/docs/guides/caller-walkthrough.md): the same
   function, called by two users, answers each from the records that user may read.
 - The built-in site's demo page, at `/demos.html` when the server runs with `RESTACT_BUILTIN_SITE=1`
   (`make docker-run` sets it).
@@ -261,13 +261,13 @@ Demos in the restactd repository:
 | [`draft-byrd-restact-http-verbs-00.md`](draft-byrd-restact-http-verbs-00.md) | Normative, optional extension | This repository |
 | [`registries/`](registries/) | Normative initial contents | This repository |
 | [`concepts.md`](concepts.md) | Explanatory | This repository |
-| WIT package `rest-act:plugin@0.1.0` | Normative (draft appendix) | [`wit/`](https://github.com/stackumi/restactd/tree/main/wit) in restactd |
-| `x-restact` OpenAPI extension schema | Companion schema | [`openapi/`](https://github.com/stackumi/restactd/tree/main/openapi) in restactd |
-| Architecture decision records | Explanatory | [`spec/decisions/`](https://github.com/stackumi/restactd/tree/main/spec/decisions) in restactd |
+| WIT package `rest-act:plugin@0.1.0` | Normative (draft appendix) | [`wit/`](https://github.com/restact/restactd/tree/main/wit) in restactd |
+| `x-restact` OpenAPI extension schema | Companion schema | [`openapi/`](https://github.com/restact/restactd/tree/main/openapi) in restactd |
+| Architecture decision records | Explanatory | [`spec/decisions/`](https://github.com/restact/restactd/tree/main/spec/decisions) in restactd |
 
 The registries' registration policy is in [`registries/README.md`](registries/README.md).
 
-<!-- TODO(stackumi/restactd#357): link the rendered draft -->
+<!-- TODO(restact/restactd#357): link the rendered draft -->
 
 ### Cross-references
 
@@ -285,18 +285,18 @@ that every reference resolves. It checks the presentation draft against itself o
 
 ## Implementations and tools
 
-- [`restactd`](https://github.com/stackumi/restactd): the reference server, in Rust on Wasmtime.
-- [`restact-conformance`](https://github.com/stackumi/restactd/blob/main/conformance/README.md): a
+- [`restactd`](https://github.com/restact/restactd): the reference server, in Rust on Wasmtime.
+- [`restact-conformance`](https://github.com/restact/restactd/blob/main/conformance/README.md): a
   black-box test runner for any server, pointed at it with `RESTACT_BASE_URL`. It skips the checks
   for features the server does not advertise.
-- [`restact mcp`](https://github.com/stackumi/restactd/blob/main/cli/docs/mcp/README.md): the MCP
+- [`restact mcp`](https://github.com/restact/restactd/blob/main/cli/docs/mcp/README.md): the MCP
   bridge in the `restact` client, which serves a host's verbs as tools.
-- [`restact-sdk`](https://github.com/stackumi/restactd/tree/main/sdk/rust): a Rust crate for writing
+- [`restact-sdk`](https://github.com/restact/restactd/tree/main/sdk/rust): a Rust crate for writing
   verbs.
 - [Interoperability results](interop/results.md): one JavaScript verb deployed and called by the
   same script on more than one host, with each host's core conformance reported separately from
   whether the workflow worked.
-- [Agent plugins](https://github.com/stackumi/restactd/blob/main/plugins/README.md): skills that
+- [Agent plugins](https://github.com/restact/restactd/blob/main/plugins/README.md): skills that
   teach coding agents to author and call verbs.
 
 ## Contributing
@@ -307,7 +307,7 @@ implementations is settled. Report a vulnerability privately through GitHub's pr
 vulnerability reporting (this repository's Security tab), not in a public issue. If you cannot use
 GitHub, email security@restact.org. Every change to normative text or to a registry needs a
 maintainer's approval. A new capability should be optional and advertised through a feature token
-rather than added to the mandatory core, with an ADR in `stackumi/restactd` and a registry entry
+rather than added to the mandatory core, with an ADR in `restact/restactd` and a registry entry
 where it applies.
 
 Contributions are accepted under the repository's licence, CC BY 4.0. Every commit must carry a

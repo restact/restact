@@ -37,7 +37,7 @@ section of the [core draft](../draft-byrd-restact-protocol-00.md). The registrie
 
 The core draft's "Discovery" section requires discovery to carry the accepted source languages and
 leaves the schema to the companion OpenAPI extension. The
-[x-restact schema](https://github.com/stackumi/restactd/blob/5241d9bbc4045bbd1e7ec6c6ec64134cf93b2958/openapi/x-restact-extension.schema.json)
+[x-restact schema](https://github.com/restact/restactd/blob/5241d9bbc4045bbd1e7ec6c6ec64134cf93b2958/openapi/x-restact-extension.schema.json)
 names that member `acceptedSourceLanguages`, as does [concepts](../concepts.md).
 
 Two things stay server-defined, so a client must not depend on them: the body of the `meta`
@@ -50,10 +50,10 @@ The WIT package a guest component targets and the schema of the `x-restact` Open
 maintained with the reference server. These links are pinned to the revision the results were
 produced on:
 
-- [`wit/`](https://github.com/stackumi/restactd/tree/5241d9bbc4045bbd1e7ec6c6ec64134cf93b2958/wit),
+- [`wit/`](https://github.com/restact/restactd/tree/5241d9bbc4045bbd1e7ec6c6ec64134cf93b2958/wit),
   package `rest-act:plugin@0.1.0`. The package is not frozen and may still change before the final
   release.
-- [`openapi/x-restact-extension.schema.json`](https://github.com/stackumi/restactd/blob/5241d9bbc4045bbd1e7ec6c6ec64134cf93b2958/openapi/x-restact-extension.schema.json),
+- [`openapi/x-restact-extension.schema.json`](https://github.com/restact/restactd/blob/5241d9bbc4045bbd1e7ec6c6ec64134cf93b2958/openapi/x-restact-extension.schema.json),
   the schema of the `x-restact` extension.
 
 ## The workflow, as HTTP
