@@ -6,20 +6,51 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
+# A newer push to the same PR supersedes the older run. Each push to main gets its own group, so none
+# is cancelled while it waits.
+concurrency:
+  group: render-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   render:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    runs-on: ubuntu-latest
+    # Pinned so an image move arrives as a deliberate PR.
+    runs-on: ubuntu-26.04
+    # A green run takes under a minute.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
         with:
           ruby-version: "3.3"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: gem install kramdown-rfc -v 1.7.43
-      - run: pip install xml2rfc==3.34.1 pyyaml==6.0.3
-      - run: for d in draft-*.md; do ./render-draft.sh "$d"; done
+      # Downloads are retried; checks never are.
+      - name: install kramdown-rfc
+        timeout-minutes: 5
+        run: for i in 1 2 3; do gem install kramdown-rfc -v 1.7.43 && exit 0; [ "$i" = 3 ] || sleep 10; done; exit 1
+      - name: install xml2rfc
+        timeout-minutes: 5
+        run: pip install --timeout 30 xml2rfc==3.34.1 pyyaml==6.0.3
+      # kramdown-rfc fetches every cited reference from bib.ietf.org, and on a fetch error or an
+      # unknown reference it writes a BROKEN REFERENCE placeholder and still exits 0. So the step
+      # fails on the placeholder, and one retry 30 s later rides out a short outage; a mistyped
+      # reference fails both.
+      - name: render
+        timeout-minutes: 5
+        run: |
+          render() {
+            for d in draft-*.md; do
+              ./render-draft.sh "$d" || return 1
+              if grep -n 'BROKEN REFERENCE' "${d%.md}.xml"; then
+                echo "unresolved reference in $d"
+                return 1
+              fi
+            done
+          }
+          render || { echo "::warning::render failed; retrying once in 30 s"; sleep 30; render; }
       - run: python3 .github/scripts/check-links.py
       - run: python3 .github/scripts/check-xrefs.py
