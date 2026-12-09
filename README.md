@@ -244,8 +244,8 @@ Demos in the restactd repository:
   verb over MCP against a book library.
 - [One verb, two callers](https://github.com/restact/restactd/blob/main/docs/guides/caller-walkthrough.md): the same
   function, called by two users, answers each from the records that user may read.
-- The built-in site's demo page, at `/demos.html` when the server runs with `RESTACT_BUILTIN_SITE=1`
-  (`make docker-run` sets it).
+- [The playground](https://github.com/restact/restactd/tree/main/examples/playground): a static page that lists what
+  a server advertises and deploys, invokes and edits JavaScript and Python verbs (`make run` and `make playground`).
 
 ## Specification documents
 
