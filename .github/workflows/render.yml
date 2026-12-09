@@ -6,9 +6,10 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
-# A newer push to the same PR supersedes the older run; pushes to main all finish.
+# A newer push to the same PR supersedes the older run. Each push to main gets its own group, so none
+# is cancelled while it waits.
 concurrency:
-  group: render-${{ github.event.pull_request.number || github.ref }}
+  group: render-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   render:
@@ -30,16 +31,25 @@ jobs:
       # Downloads are retried; checks never are.
       - name: install kramdown-rfc
         timeout-minutes: 5
-        run: for _ in 1 2 3; do gem install kramdown-rfc -v 1.7.43 && exit 0; sleep 10; done; exit 1
+        run: for i in 1 2 3; do gem install kramdown-rfc -v 1.7.43 && exit 0; [ "$i" = 3 ] || sleep 10; done; exit 1
       - name: install xml2rfc
         timeout-minutes: 5
-        run: pip install --retries 5 --timeout 30 xml2rfc==3.34.1 pyyaml==6.0.3
-      # kramdown-rfc fetches every cited reference from bib.ietf.org, so one retry rides out an
-      # outage there; a content error fails both tries.
+        run: pip install --timeout 30 xml2rfc==3.34.1 pyyaml==6.0.3
+      # kramdown-rfc fetches every cited reference from bib.ietf.org, and on a fetch error or an
+      # unknown reference it writes a BROKEN REFERENCE placeholder and still exits 0. So the step
+      # fails on the placeholder, and one retry rides out an outage; a mistyped reference fails both.
       - name: render
         timeout-minutes: 5
         run: |
-          render() { for d in draft-*.md; do ./render-draft.sh "$d" || return 1; done; }
+          render() {
+            for d in draft-*.md; do
+              ./render-draft.sh "$d" || return 1
+              if grep -n 'BROKEN REFERENCE' "${d%.md}.xml"; then
+                echo "::error file=$d::unresolved reference in $d"
+                return 1
+              fi
+            done
+          }
           render || { echo "::warning::render failed; retrying once in 30 s"; sleep 30; render; }
       - run: python3 .github/scripts/check-links.py
       - run: python3 .github/scripts/check-xrefs.py
