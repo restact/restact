@@ -1093,6 +1093,9 @@ the `object`, `event`, `llm` and `webhook` capabilities), `exec` (the `execute`-
 alongside the code body; a server MAY offer an
 equivalent manifest form, but MUST document a profile through which every declaration above is
 expressible, so a verb's deployment is portable rather than reference-only.
+A server decodes the reference profile's query parameters as `application/x-www-form-urlencoded`
+does, reading a `+` as a space before it percent-decodes, so a client sends a literal `+` in a
+value, such as one in a schema's `pattern`, as `%2B`.
 
 **The `calls` parameter.** `calls` is a comma-separated list of the concrete routes the verb may
 compose, each written as the `route` of a discovery entry writes it ({{discovery}}), in canonical
@@ -1170,28 +1173,65 @@ against it, it has no effect on invocation, authorization, or any other property
 still treat its input as untrusted. A server that advertises the `verb-schemas` feature token
 MUST accept both through the reference profile, as the `input_schema` and `output_schema` query
 parameters of `POST /v1/modules`, each carrying the schema's JSON text {{RFC8259}}; an empty value
-declares none. It MUST refuse the deployment (`400`, `invalid-input`), deploying nothing, when a
-value is not JSON; is neither a JSON object nor a boolean; carries `$schema` other than at its
-root, or with a value other than `https://json-schema.org/draft/2020-12/schema`; contains `$id`,
-`$anchor`, `$dynamicAnchor`, `$dynamicRef` or `$vocabulary`; or contains a `$ref` that is not `#`
-or a JSON Pointer fragment ({{RFC6901}}) resolving, within the same document, to a subschema (a value in a
-schema position of a keyword in {{JSON-SCHEMA}}), not to a value under an unknown keyword or a data
-keyword. These rules keep a schema self-contained, so a consumer can embed it in another document
-(an OpenAPI operation, a tool definition) by rewriting its references mechanically, and so no
-consumer is led to fetch a URL the deployer chose. A server SHOULD also refuse a schema that is
-invalid against the draft 2020-12 meta-schema, and MAY bound a schema's size and nesting depth,
-refusing one over a bound rather than altering it. A server MAY also refuse a schema containing a cycle of `$ref` references that never applies another keyword to a different instance location ({{JSON-SCHEMA}}, Section 9.4.1), which a consumer cannot evaluate. A server reflects each declared schema in the
-verb's discovery entry and `meta` ({{discovery}}, {{verb-properties}}) as the member `inputSchema`
-or `outputSchema`, with the same JSON value it accepted as I-JSON {{RFC7493}} reads it (member
-order and number spelling aside), and omits a member that was not declared. The description's
-lifecycle applies to both: a replacement of the verb's code alone (`PUT …:verb/code`, or a
-rollback, the "Deployment history and rollback (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}) preserves them, and a deployment through a profile that declares the
-verb's properties re-declares them. A server that does not implement these parameters refuses them
-as unrecognized parameters (above), so a client MUST NOT send them to a server that does not
-advertise the token expecting them to be honored. Schemas
-are disclosed wherever discovery is, to every caller who may see the verb ({{discovery}}), and are authored by
-the verb's deployer: a client that presents one to a model SHOULD attribute it to that deployer
-and treat it, including every `title` and `description` inside it, as untrusted input.
+declares none.
+
+A **schema position** is the root of the document and, within a JSON object in a schema position,
+the value of `items`, `contains`, `additionalProperties`, `propertyNames`, `if`, `then`,
+`else`, `not`, `unevaluatedItems`, `unevaluatedProperties` or `contentSchema`; each member value
+of `$defs`, `properties`, `patternProperties` or `dependentSchemas`; and each element of
+`prefixItems`, `allOf`, `anyOf` or `oneOf`.
+The keyword rules below apply to the members of an object in a schema position. Any other value,
+such as one under `const`, `default`, `enum`, `examples` or a keyword not named here, is data
+that they do not inspect. A member name inside `properties` or another schema map is a name, not a
+keyword, so a property may be named `$id`.
+
+A server MUST refuse the deployment (`400`, `invalid-input`), deploying nothing,
+when either parameter appears more than once;
+when a value is not JSON, or repeats a member name within an object, holds an unpaired surrogate,
+or holds a number outside the range of an IEEE 754 binary64, which I-JSON {{RFC7493}} forbids or
+advises against;
+when a value is neither a JSON object nor a boolean; or when an object in a schema position
+carries `$schema` anywhere but at the root, or with a value other than
+`https://json-schema.org/draft/2020-12/schema`; carries `$id`, `$anchor`, `$dynamicAnchor`,
+`$dynamicRef` or `$vocabulary`;
+carries `definitions`, `dependencies`, `$recursiveAnchor` or `$recursiveRef`, which earlier
+drafts define and draft 2020-12 replaces (a schema writes `$defs`, `dependentSchemas` and
+`dependentRequired` instead);
+or carries a `$ref` that this paragraph does not allow.
+A `$ref` is a string that is `#`, or `#/` followed by characters that the `fragment` rule of
+{{RFC3986}} (Section 3.5) allows, with no `%2F` (in either case) among them, so a `/` inside a name
+is written `~1`.
+A server reads it as a JSON Pointer {{RFC6901}}: it first percent-decodes the text after `#` as
+UTF-8, refusing a `%` not followed by two hexadecimal digits and decoded bytes that are not
+UTF-8, and then evaluates the result as RFC 6901 does, so `%7E1` stands for a `/` in a name. The
+pointer MUST resolve, within the same document, to a value in a schema position.
+These rules keep a schema self-contained, so a consumer can embed it in another document (an
+OpenAPI operation, a tool definition) by rewriting each `$ref` in a schema position mechanically,
+and so no consumer that reads it as draft 2020-12 is led to fetch a URL the deployer chose.
+Because no `$ref` encodes a `/`, a consumer that splits a pointer before percent-decoding it
+reaches the same schema as one that decodes first.
+
+A server SHOULD also refuse a schema that is invalid against the draft 2020-12 meta-schema.
+It MAY refuse a value holding a noncharacter, an integer outside ±(2^53−1) or U+0000, MAY bound a
+schema's size and nesting depth, refusing one over a bound rather than altering it, and MAY refuse
+a schema containing a cycle of `$ref` references that never applies another keyword to a different
+instance location ({{JSON-SCHEMA}}, Section 9.4.1), which a consumer cannot evaluate. It MUST NOT
+refuse, under its size or nesting bound or for holding such a value, a schema whose decoded JSON
+text is at most 4096 bytes, that nests at most 32 levels (an object or array at the root is level
+1), and that holds none of those values; a limit the server sets on the length of the request
+target still applies first.
+A server reflects each declared schema in the verb's discovery entry and `meta` ({{discovery}},
+{{verb-properties}}) as the member `inputSchema` or `outputSchema`, with the same JSON value it
+accepted as I-JSON {{RFC7493}} reads it (member order and number spelling aside), and omits a
+member that was not declared. The description's lifecycle applies to both: a replacement of the
+verb's code alone (`PUT …:verb/code`, or a rollback, the "Deployment history and rollback
+(OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}) preserves them, and a deployment
+through a profile that declares the verb's properties re-declares them. A server that does not
+implement these parameters refuses them as unrecognized parameters (above), so a client MUST NOT
+send them to a server that does not advertise the token expecting them to be honored. Schemas are
+disclosed wherever discovery is, to every caller who may see the verb ({{discovery}}), and are
+authored by the verb's deployer: a client that presents one to a model SHOULD attribute it to that
+deployer and treat it, including every `title` and `description` inside it, as untrusted input.
 
 **Born policy.** A verb created through a deployment profile is born with a policy ({{authz}})
 whose owner is the deployer. On a server that does not advertise the `verb-private-default`
