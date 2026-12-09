@@ -29,6 +29,17 @@ normative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
     target: https://github.com/restact/restact/blob/main/draft-byrd-restact-protocol-00.md
+  RESTACT-HTTP-VERBS:
+    title: "REST:ACT HTTP Verbs"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-http-verbs-00
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-http-verbs-00.md
+  RFC9110:
 informative:
   RFC8126:
 
@@ -186,7 +197,11 @@ registry both speak, they agree.
   presentational only, never an authorization or confidentiality control.
 - A client MUST restrict any URL-valued field to safe schemes.
 - The root node of a UI document MUST be a `page`.
-- A verb producing `application/vnd.restact.ui+json` MUST be `kind=function`.
+- A verb that may answer with `application/vnd.restact.ui+json`, by its `produces` type or by any
+  type it declares it may send (`http_produces`, the "Deployment parameters" section of
+  {{RESTACT-HTTP-VERBS}}), MUST be `kind=function`. Each declared type is compared by its type and
+  subtype, case-insensitively, ignoring parameters ({{RFC9110}}, Section 8.3.1). A server MUST refuse
+  the deployment of a verb that breaks this, deploying nothing, with `400` (`invalid-input`).
 
 `link.view` and `action.verb`/`form.submit.verb` are **verb routes** the client resolves against the
 discovery document / data plane; a route is *unresolvable* when it cannot be resolved against that
@@ -226,9 +241,16 @@ implementation.
 A host advertises support additively:
 
 - `service.features` includes **`presentation-verbs`**.
-- A verb descriptor carries **`role: "view"`** when its `produces` is `application/vnd.restact.ui+json`
-  and its name is not a reserved accessor/lifecycle name. (`produces` itself already appears in the
-  descriptor, so a client can key on either signal.)
+- A verb descriptor carries **`role: "view"`** when the verb is `kind=function`, the type and
+  subtype of its `produces`, compared case-insensitively and ignoring parameters ({{RFC9110}},
+  Section 8.3.1), are `application/vnd.restact.ui+json`, and its name is not reserved. The reserved
+  names are the accessor names `get`, `list`, `create`, `update`, `set` and `delete`, and every
+  name that begins with `on` followed by an uppercase letter, which the "Grammar" section of
+  {{RESTACT}} keeps for lifecycle hooks. A server tags no other descriptor `view`, so an action
+  that declares the type, deployed before the server refused such a deployment or written to the
+  store by other means, is not a view.
+- A client SHOULD key on `role`. A client that keys on `produces` instead compares it as above
+  and treats a verb whose `kind` is not `function` as no view.
 
 A client builds its UI **from discovery**: fetch `GET /.well-known/restact` relative to the server's
 base URL, take every `role == "view"`
