@@ -103,8 +103,8 @@ advertise, a source language it does not accept (`text/x-python`), a weaker cons
 check written for `implicit` binding that a strict host gates differently
 (`AUTHZ/REDEPLOY-GRANTEE`, `AUTHZ/REDEPLOY-MANAGE-403`, `OPT/VERB-OWNED-04`), or a behavior the
 host lacks (it exposes no properties for a deployed verb). The features involved include
-`async-operations`, `binary-values`, `event-subscriptions`, `object-policy-read`,
-`object-query`, `openapi-document`, `prop-matchers`, `readers-matchers`, `runs-as-owner`,
+`active-properties`, `async-operations`, `binary-values`, `event-subscriptions`,
+`object-binary-write`, `object-policy-read`, `object-query`, `openapi-document`, `prop-matchers`, `readers-matchers`, `runs-as-owner`,
 `verb-conditional-requests` (`OPT/COND-01`, `OPT/COND-02`, `OPT/CODE-01`), `verb-not-deployed`,
 `verb-private-default`, `verb-schemas`, `identity-invoker`, `identity-real` and
 `compose-patterns`.
@@ -113,12 +113,12 @@ The full list is in the output of a run (see Reproducing).
 
 ### `restact-js` passes core
 
-The harness reported `conformance: pass core` and `core: as expected`: 126 passes and 72 skips,
+The harness reported `conformance: core: as expected`: 126 passes and 72 skips,
 the counts of its list of
 [expected results](https://github.com/restact/restact-js/blob/a01844eb33719b52e6590b4a0e4ca6d345f95281/packages/hono/test/conformance/expected.ts),
 and exited 0. Its HTTP-verbs pass matched its expected results, with 26 passed and 2 skipped. A
-third pass over the accessor checks also matched its expected results; it is not part of the core
-claim.
+third pass over the accessor checks also matched its expected results, which include two FAILs,
+`OPT/ACCESSOR-GET` and `OPT/ACCESSOR-LIST` (restactd#1976); it is not part of the core claim.
 
 - **`CORE/LIM-02` warns.** The check wants `429` for a runaway loop. The host reaches its
   two-second time limit first and answers `504`. The harness lists it as expected.
@@ -189,7 +189,15 @@ and `RESTACT_COMPILE_CACHE_DIR`. Mint tokens with `restactd token mint`: `alice`
 `conf-deleg-door`. Two tokens `token mint` cannot make are signed by hand with HS256, `exp` an
 hour ahead and the host's secret: one for subject `client:conformance`, which `token mint` refuses
 as a reserved prefix, and the token for `RESTACT_TOKEN_DELEGATED_AUD`, which is subject `alice`
-with an `aud` claim of `restact-delegated`. Then run:
+with an `aud` claim of `restact-delegated`. The HMAC key is the `$SECRET` string itself, not its hex
+decoding, and the claims are `sub` and `exp`, plus `aud` on the delegated token:
+
+    b64() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+    H=$(printf '{"alg":"HS256","typ":"JWT"}' | b64)
+    P=$(printf '{"sub":"client:conformance","exp":%d}' $(( $(date +%s) + 3600 )) | b64)
+    CLIENT="$H.$P.$(printf '%s.%s' "$H" "$P" | openssl dgst -sha256 -hmac "$SECRET" -binary | b64)"
+
+For `$DAUD` the payload is `{"sub":"alice","aud":"restact-delegated","exp":...}`. Then run:
 
     env -i PATH="$PATH" RESTACT_BASE_URL=http://127.0.0.1:9272 \
       RESTACT_CONFORMANCE_TOKEN="$ALICE" RESTACT_TOKEN_ALICE="$ALICE" RESTACT_TOKEN_BOB="$BOB" \
