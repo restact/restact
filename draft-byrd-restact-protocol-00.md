@@ -1093,9 +1093,13 @@ the `object`, `event`, `llm` and `webhook` capabilities), `exec` (the `execute`-
 alongside the code body; a server MAY offer an
 equivalent manifest form, but MUST document a profile through which every declaration above is
 expressible, so a verb's deployment is portable rather than reference-only.
-A server decodes the reference profile's query parameters as `application/x-www-form-urlencoded`
-does, reading a `+` as a space before it percent-decodes, so a client sends a literal `+` in a
-value, such as one in a schema's `pattern`, as `%2B`.
+A server decodes the reference profile's query as follows. It splits the query at each `&` and each
+pair at its first `=`, reads each `+` in a name or value as a space, and then percent-decodes the
+name or value as UTF-8, where a `%` not followed by two hexadecimal digits stands for itself. It
+refuses the deployment (`400`, `invalid-input`) when a value's decoded bytes are not UTF-8, and it
+compares parameter names after decoding them, so `input%5Fschema` names the `input_schema`
+parameter. A client therefore sends a literal `+` in a value, such as one in a schema's `pattern`,
+as `%2B`.
 
 **The `calls` parameter.** `calls` is a comma-separated list of the concrete routes the verb may
 compose, each written as the `route` of a discovery entry writes it ({{discovery}}), in canonical
@@ -1179,24 +1183,34 @@ A **schema position** is the root of the document and, within a JSON object in a
 the value of `items`, `contains`, `additionalProperties`, `propertyNames`, `if`, `then`,
 `else`, `not`, `unevaluatedItems`, `unevaluatedProperties` or `contentSchema`; each member value
 of `$defs`, `properties`, `patternProperties` or `dependentSchemas`; and each element of
-`prefixItems`, `allOf`, `anyOf` or `oneOf`.
-The keyword rules below apply to the members of an object in a schema position. Any other value,
-such as one under `const`, `default`, `enum`, `examples` or a keyword not named here, is data
-that they do not inspect. A member name inside `properties` or another schema map is a name, not a
-keyword, so a property may be named `$id`.
+`prefixItems`, `allOf`, `anyOf` or `oneOf`. The keywords this sentence names are the **schema
+keywords**; `const`, `default`, `enum` and `examples`, whose values are instances, are the **data
+keywords**.
+The keyword rules below apply to the members of an object in a schema position. They never look
+inside the value of a data keyword, and they look inside the value of any other keyword (another
+draft 2020-12 keyword, or one that draft 2020-12 does not define, such as `x-foo`) only for the
+identifiers that the identifier rule below names. A member name inside `properties` or another
+schema map is a name, not a keyword, so a property may be named `$id`.
 
 A server MUST refuse the deployment (`400`, `invalid-input`), deploying nothing,
-when either parameter appears more than once;
-when a value is not JSON, or repeats a member name within an object, holds an unpaired surrogate,
-or holds a number outside the range of an IEEE 754 binary64, which I-JSON {{RFC7493}} forbids or
-advises against;
-when a value is neither a JSON object nor a boolean; or when an object in a schema position
+when either parameter appears more than once, names compared after decoding (above);
+when a parameter's value is not JSON, or repeats a member name within an object, holds an unpaired
+surrogate, or holds a number outside the range of an IEEE 754 binary64, which I-JSON {{RFC7493}}
+forbids or advises against;
+when a value in a schema position, the root included, is neither an object nor a boolean, the
+value of `$defs`, `properties`, `patternProperties` or `dependentSchemas` is not an object, or the
+value of `prefixItems`, `allOf`, `anyOf` or `oneOf` is not a non-empty array;
+or when an object in a schema position
 carries `$schema` anywhere but at the root, or with a value other than
 `https://json-schema.org/draft/2020-12/schema`; carries `$id`, `$anchor`, `$dynamicAnchor`,
 `$dynamicRef` or `$vocabulary`;
-carries `definitions`, `dependencies`, `$recursiveAnchor` or `$recursiveRef`, which earlier
-drafts define and draft 2020-12 replaces (a schema writes `$defs`, `dependentSchemas` and
-`dependentRequired` instead);
+carries `definitions`, `dependencies`, `additionalItems`, `id`, `$recursiveAnchor` or
+`$recursiveRef`, which earlier drafts define (a schema writes `$defs` for `definitions`,
+`dependentSchemas` or `dependentRequired` for `dependencies`, and `items` after `prefixItems` for
+`additionalItems`; the successors of the other three are refused above);
+has a member, neither a schema keyword nor a data keyword, whose value is, or holds at any depth
+within objects and arrays, an object with a member named `$id`, `$anchor` or `$dynamicAnchor` (the
+**identifier rule**);
 or carries a `$ref` that this paragraph does not allow.
 A `$ref` is a string that is `#`, or `#/` followed by characters that the `fragment` rule of
 {{RFC3986}} (Section 3.5) allows, with no `%2F` (in either case) among them, so a `/` inside a name
@@ -1207,23 +1221,26 @@ UTF-8, and then evaluates the result as RFC 6901 does, so `%7E1` stands for a `/
 pointer MUST resolve, within the same document, to a value in a schema position.
 These rules keep a schema self-contained, so a consumer can embed it in another document (an
 OpenAPI operation, a tool definition) by rewriting each `$ref` in a schema position mechanically,
-and so no consumer that reads it as draft 2020-12 is led to fetch a URL the deployer chose.
+and so no consumer that reads it as draft 2020-12 is led to fetch a URL the deployer chose, or to
+record an identifier the deployer chose, as a validator that collects identifiers from every
+object it walks would otherwise do.
 Because no `$ref` encodes a `/`, a consumer that splits a pointer before percent-decoding it
 reaches the same schema as one that decodes first.
 
 A server SHOULD also refuse a schema that is invalid against the draft 2020-12 meta-schema.
-It MAY refuse a value holding a noncharacter, an integer outside ±(2^53−1) or U+0000, MAY bound a
-schema's size and nesting depth, refusing one over a bound rather than altering it, and MAY refuse
-a schema containing a cycle of `$ref` references that never applies another keyword to a different
-instance location ({{JSON-SCHEMA}}, Section 9.4.1), which a consumer cannot evaluate. It MUST NOT
-refuse, under its size or nesting bound or for holding such a value, a schema whose decoded JSON
-text is at most 4096 bytes, that nests at most 32 levels (an object or array at the root is level
-1), and that holds none of those values; a limit the server sets on the length of the request
-target still applies first.
+It MAY refuse a value holding a noncharacter or U+0000, MAY bound a schema's size and nesting
+depth, refusing one over a bound rather than altering it, and MAY refuse a schema containing a
+cycle of `$ref` references that never applies another keyword to a different instance location
+({{JSON-SCHEMA}}, Section 9.4.1), which a consumer cannot evaluate. It MUST NOT refuse, under its
+size or nesting bound, under a limit on the length of the request target, or for holding such a
+value, a deployment whose request target is at most 8000 bytes long, when each schema parameter's
+value is at most 4096 bytes as sent (percent-encoded) and its schema nests at most 32 levels (an
+object or array at the root is level 1) and holds none of those values.
 A server reflects each declared schema in the verb's discovery entry and `meta` ({{discovery}},
 {{verb-properties}}) as the member `inputSchema` or `outputSchema`, with the same JSON value it
-accepted as I-JSON {{RFC7493}} reads it (member order and number spelling aside), and omits a
-member that was not declared. The description's lifecycle applies to both: a replacement of the
+accepted as I-JSON {{RFC7493}} reads it (member order and number spelling aside, so a server
+that holds numbers as binary64 can write `9007199254740993` back as `9007199254740992`), and omits
+a member that was not declared. The description's lifecycle applies to both: a replacement of the
 verb's code alone (`PUT …:verb/code`, or a rollback, the "Deployment history and rollback
 (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}) preserves them, and a deployment
 through a profile that declares the verb's properties re-declares them. A server that does not
