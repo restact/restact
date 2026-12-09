@@ -37,7 +37,8 @@ jobs:
         run: pip install --timeout 30 xml2rfc==3.34.1 pyyaml==6.0.3
       # kramdown-rfc fetches every cited reference from bib.ietf.org, and on a fetch error or an
       # unknown reference it writes a BROKEN REFERENCE placeholder and still exits 0. So the step
-      # fails on the placeholder, and one retry rides out an outage; a mistyped reference fails both.
+      # fails on the placeholder, and one retry 30 s later rides out a short outage; a mistyped
+      # reference fails both.
       - name: render
         timeout-minutes: 5
         run: |
@@ -45,7 +46,7 @@ jobs:
             for d in draft-*.md; do
               ./render-draft.sh "$d" || return 1
               if grep -n 'BROKEN REFERENCE' "${d%.md}.xml"; then
-                echo "::error file=$d::unresolved reference in $d"
+                echo "unresolved reference in $d"
                 return 1
               fi
             done
