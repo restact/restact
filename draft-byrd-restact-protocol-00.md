@@ -1424,6 +1424,23 @@ unit. A count is meaningful only on the server that reports it: a client MUST NO
 number of units names the same amount of work on another server, and can compare a verb's limit
 only with that server's own default (`defaultCapabilities`, {{discovery}}).
 
+**Server-provided verbs.** A server MAY provide verbs whose implementation is part of the server
+rather than code deployed to it, such as verbs that an application embedding the server registers
+with it. Such an implementation is server code. The memory and compute limits of this section, and
+the per-invocation cap that {{composition}} rule 3 permits, govern code that the server runs in its
+sandbox and do not apply to it; the memory and compute members of `defaultCapabilities`
+({{discovery}}) describe the verbs deployed to the server, not these. The wall-clock limit applies,
+and the server ends an invocation that passes it as it ends a verb it cannot stop at the instant a
+limit passes: it answers `504` (`timeout`) at the limit, no host call that the invocation starts
+after the limit takes effect, and the server discards any result the invocation produces later.
+When {{composition}} rule 3 has a server run a tree's invocations one at a time, a server-provided
+verb is not counted: it MAY keep running while a verb it composed runs, provided the server never
+runs two invocations of code deployed to it in one tree at once. A server-provided verb otherwise
+obeys every rule this document places on a verb, including those of {{resolution}}, {{taxonomy}},
+{{exec-identity}}, {{composition}} and {{discovery}}. Discovery does not mark a verb as
+server-provided, so a client treats it as it treats any verb. A server SHOULD document which of its
+verbs are server-provided and the limits it enforces on them.
+
 # Composition {#composition}
 
 A verb MAY invoke another verb (by path, resolved per {{resolution}}) through a host interface. A
@@ -2140,7 +2157,11 @@ or `Retry-After`), and with a detail that names the code the verb returned. This
 capability interfaces the verb imports, and in every answer that carries the invocation's outcome: a
 response, an operation's `error` ({{operations}}), and the result that a composed call returns to
 its calling verb ({{composition}}). For a verb in a source-only language ({{languages}}), the
-server's runtime component is part of the server, and the script it runs is the verb. A code that
+server's runtime component is part of the server, and the script it runs is the verb. A
+server-provided verb ({{limits}}) is part of the server: a refusal it raises is the server's own,
+and the server MAY answer with its code. A server SHOULD NOT let such a verb raise a code whose
+condition a separate part of the server tracks, such as `quota` or `timeout`, unless that part
+raised a refusal with that code in the same invocation tree. A code that
 the registry does not list and that the server does not use for a condition of its own stays the
 verb's own.
 
