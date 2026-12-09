@@ -1,32 +1,34 @@
 # Interoperability results
 
-Results of 2026-11-25. One JavaScript function, deployed and called by one script, on more than
+Results of 2026-12-09. One JavaScript function, deployed and called by one script, on more than
 one host. The [guide](README.md) says what a client needs; this page records what happened.
 These results will be re-run at the release candidate.
 
 Two things are reported separately and must not be read as one. The **workflow** shows that a
 function can be deployed and called the same way on each host. **Core conformance** shows whether
 a host passes the core profile of the conformance suite. A host can succeed at the first and not
-pass the second.
-
-The `restactd` and `restact-js` repositories become public at the open-source release. Until then
-the links to them, and the commands below that fetch from them, work only for people with access.
+pass the second. Both hosts did both.
 
 ## Revisions
 
 | Item | Value |
 |---|---|
-| `restactd` | commit `5241d9bbc4045bbd1e7ec6c6ec64134cf93b2958`, release `nightly-20261125` |
-| `restact-js` | commit `c9ef9be6763c29cacf8a6c68b927116a3f3bdb9c` |
-| Specification | commit `395c171a86ba9e60a07003a70d9fcb33207b0474` |
-| WIT package | `rest-act:plugin@0.1.0`, not frozen; digest `b679e0240dd40649fe26289ae57a60a325f509bb3ea8e5aaf9c6e6bff188c28f` (see below) |
-| `restactd` archive, `x86_64-unknown-linux-gnu` | sha256 `b540fbe91b8292d58f2351473131253579d83e444c5ae987ad9717c40c2740bd` |
-| `restact` client archive | sha256 `31cf7420910f8551cd0f90f4cca8f03ca97dcd0e24824f4f8953feb8d3f5c011` |
-| `restact-conformance` archive | sha256 `cac848cad3a8b3fadf8c8aed503e92c7ebb560b3e9fb8076e90c98310a8d165a` |
-| `js_runner.wasm` in the `restactd` archive | sha256 `d31de8cdb02da18b9ea951bc983fb65081c5f62e634a3bc8f6d1847f6bca3b45` |
+| `restactd` | commit `f8adf552773d7e8ff44d40391296e6993fdd2cdb`, release `nightly-20261207` |
+| `restact-js` | commit `a01844eb33719b52e6590b4a0e4ca6d345f95281` |
+| Specification | commit `172a604ef8fef78b435b28487793b058419ec020` |
+| WIT package | `rest-act:plugin@0.1.0`, not frozen; digest `628933f3cbafca173c9a63b15d81dc0ad7ae7028421b3ab3b17c790dfcf03beb` (see below) |
+| `restactd` archive, `x86_64-unknown-linux-gnu` | sha256 `3540547b1578ea548ebc5ddedb854b643cc7c31510106764e1f114b893f1ba23` |
+| `restact` client archive | sha256 `5394bfe37026520b20f663508783c3c89cb1fce6905adab491c60543efd0ec7e` |
+| `restact-conformance` archive | sha256 `5915b9cfd3593e255c8fddf296812faec1a58340ea7f0195907c394323a1eb08` |
+| `js_runner.wasm` in the `restactd` archive | sha256 `a574114f856413bdfeac9ef2fd478b99f9d8f29a920f3a86e0ffba09ce2ba85e` |
 | `js_runner.wasm` vendored in `restact-js` | sha256 `d7e4ac38341505eae13b697c98b04b850476dc6ec0f3b07a612a34d16461b991`, the runner of release `nightly-20261123` |
 | Workflow script | sha256 `2ec76e1c77dd7845dd5553211af42912be3b2eabc2aaeffbbab64a1900943d28` |
-| Tools and system | Node 22.23.4, pnpm 12.15.0, Linux 7.2.15 on x86_64 |
+| Tools and system | Node 22.23.4, pnpm 12.15.0, Linux 7.3.6 on x86_64 |
+
+The conformance suite is the one in the `restact-conformance` archive above, release
+`nightly-20261207`, for every row. The `restact-js` repository pins the suite of release
+`nightly-20261205` in its CI; its harness accepted the newer suite with the same counts, so no
+second run was needed.
 
 The WIT digest is the output of this command, run in the `restactd` checkout at the commit above:
 
@@ -53,9 +55,9 @@ the credential changed between hosts. Steps W1 to W8 are the steps of the [guide
 | Configuration | Result | Object binding | Notes |
 |---|---|---|---|
 | `restactd`, in-process, authentication on | pass, W1 to W8 | `strict`, so W2 created the anchor | |
-| `restactd`, `RESTACT_ISOLATION=process`, authentication on | pass, W1 to W8 | `strict`, so W2 created the anchor | |
-| `restact-js`, `examples/hono-node` (Node worker pool), unmodified | pass, W1 to W8 | `implicit`, so W2 was not needed | The example listens on a fixed port, so it and the script ran inside a private network namespace. |
-| Control: `restactd` started without the JavaScript runner | fail at W1, as intended | | `acceptedSourceLanguages` lacks `text/javascript`. |
+| `restactd`, `RESTACT_ISOLATION=process`, authentication on | pass, W1 to W8 | `strict`, so W2 created the anchor | Worker confinement `required`, Landlock ABI 9. |
+| `restact-js`, `examples/hono-node` (Node worker pool), unmodified | pass, W1 to W8 | `strict`, so W2 created the anchor | The example listens on a fixed port, so it and the script ran inside a private network namespace. |
+| Control: `restactd` started without the JavaScript runner | fail at W1, as intended | | Discovery lacks the `source-languages` feature and `acceptedSourceLanguages` is only `application/wasm`. |
 
 Two observations were recorded and not asserted, because the drafts leave them open:
 
@@ -79,9 +81,9 @@ does not block it.
 
 | Configuration | Exit | Pass / fail / warn / skip | Mandatory failures | Warnings | Skips for a missing harness input | Passes core |
 |---|---|---|---|---|---|---|
-| `restactd`, in-process, `implicit` binding | 0 | 153 / 0 / 0 / 5 | none | none | none | yes |
-| `restactd`, `RESTACT_ISOLATION=process`, `implicit` binding | 0 | 154 / 0 / 0 / 4 | none | none | none | yes |
-| `restact-js`, through its own conformance harness | not shown by the harness; non-zero follows from the FAIL | 92 / 1 / 2 / 67 | `AUTHZ/ROOT-SCOPE-DEFINE-403` | `CORE/LIM-02`, `CORE/LIM-05` | `AUTHZ/ROOT-SCOPE-REPLACE-403` | **no** |
+| `restactd`, in-process, `implicit` binding | 0 | 190 / 0 / 0 / 5 | none | none | none | yes |
+| `restactd`, `RESTACT_ISOLATION=process`, `implicit` binding | 0 | 191 / 0 / 0 / 4 | none | none | none | yes |
+| `restact-js`, through its own conformance harness, `strict` binding | 0, as the harness checks it against the FAIL count | 126 / 0 / 1 / 72 | none | `CORE/LIM-02` | none | yes |
 
 `restactd` was run with `implicit` binding because the suite's setup deploys its fixtures onto
 objects that do not exist, which `strict` binding refuses. The workflow table above used `strict`.
@@ -96,38 +98,32 @@ advertised).
 
 `restactd`, process isolation (4): the same, without `CORE/RESERVED-READSET-01`.
 
-`restact-js` (67): one names a missing harness input, `AUTHZ/ROOT-SCOPE-REPLACE-403` (its harness
-does not set `RESTACT_TOKEN_OPERATOR`, so there is no existing root verb to replace). Every other
-skip is a feature the host does not advertise, a source language it does not accept
-(`text/x-python`), a weaker consistency level, or a behavior the host lacks (it does not honor
-`Idempotency-Key`, and exposes no properties for a deployed verb). The features involved include `async-operations`, `binary-values`,
-`event-subscriptions`, `object-policy-read`, `object-query`, `openapi-document`, `prop-matchers`,
-`readers-matchers`, `runs-as-owner`, `verb-conditional-requests` (`OPT/COND-01`, `OPT/COND-02`,
-`OPT/CODE-01`), `verb-not-deployed`, `verb-private-default`, `verb-schemas`, the caller-identity
-features and `compose-patterns`.
+`restact-js` (72): none names a missing harness input. Every skip is a feature the host does not
+advertise, a source language it does not accept (`text/x-python`), a weaker consistency level, a
+check written for `implicit` binding that a strict host gates differently
+(`AUTHZ/REDEPLOY-GRANTEE`, `AUTHZ/REDEPLOY-MANAGE-403`, `OPT/VERB-OWNED-04`), or a behavior the
+host lacks (it exposes no properties for a deployed verb). The features involved include
+`active-properties`, `async-operations`, `binary-values`, `event-subscriptions`,
+`object-binary-write`, `object-policy-read`, `object-query`, `openapi-document`, `prop-matchers`, `readers-matchers`, `runs-as-owner`,
+`verb-conditional-requests` (`OPT/COND-01`, `OPT/COND-02`, `OPT/CODE-01`), `verb-not-deployed`,
+`verb-private-default`, `verb-schemas`, `identity-invoker`, `identity-real` and
+`compose-patterns`.
 
 The full list is in the output of a run (see Reproducing).
 
-### `restact-js` does not pass core
+### `restact-js` passes core
 
-- **`AUTHZ/ROOT-SCOPE-DEFINE-403` fails.** The check has an ordinary credential define a verb at
-  the server root, `:confrootd`, and wants `403`. The host answers `201` and deploys it.
-- **`AUTHZ/ROOT-SCOPE-REPLACE-403` is skipped for a missing harness input.** The `restact-js`
-  harness does not set `RESTACT_TOKEN_OPERATOR`, so the check has no existing root verb to
-  replace. Under the claim rule that skip alone is enough to withhold the claim.
+The harness reported `conformance: core: as expected`: 126 passes and 72 skips,
+the counts of its list of
+[expected results](https://github.com/restact/restact-js/blob/a01844eb33719b52e6590b4a0e4ca6d345f95281/packages/hono/test/conformance/expected.ts),
+and exited 0. Its HTTP-verbs pass matched its expected results, with 26 passed and 2 skipped. A
+third pass over the accessor checks also matched its expected results, which include two FAILs,
+`OPT/ACCESSOR-GET` and `OPT/ACCESSOR-LIST` (restactd#1976); it is not part of the core claim.
+
 - **`CORE/LIM-02` warns.** The check wants `429` for a runaway loop. The host reaches its
-  two-second time limit first and answers `504`.
-- **`CORE/LIM-05` warns.** The host refuses a `mem_mb` below 24 with `501`, where the check
-  wants `201`.
-
-`CORE/LIM-01` passes: a verb that exhausts its memory limit gets `507`.
-
-The two root-scope checks are in the suite release the run used. The `restact-js` list of
-[expected results](https://github.com/restact/restact-js/blob/c9ef9be6763c29cacf8a6c68b927116a3f3bdb9c/packages/hono/test/conformance/expected.ts)
-pins the suite of release `nightly-20261122` and does not include them. The harness reported
-`core: 4 problem(s)` and exited non-zero: the unexpected FAIL, the pass count (92, where the list
-expects 90), the skip count (67, where it expects 68) and the skipped root-scope check. Its
-HTTP-verbs pass matched its expected results, with 21 passed and 1 skipped.
+  two-second time limit first and answers `504`. The harness lists it as expected.
+- `AUTHZ/ROOT-SCOPE-DEFINE-403` and `AUTHZ/ROOT-SCOPE-REPLACE-403` pass, as do `CORE/LIM-01`
+  (a verb that exhausts its memory limit gets `507`) and `CORE/LIM-05`.
 
 ### How the `restact-js` run departs from the suite as shipped
 
@@ -139,21 +135,24 @@ ways:
 - It runs with `RESTACT_CONFORMANCE_NO_SETUP=1`, so the suite deploys nothing itself.
 - It deploys JavaScript ports of the fixtures through `POST /v1/modules` beforehand, at the
   routes the suite expects. A port can drift from the fixture it stands in for.
+- It runs the host with `strict` binding, so it creates each port's anchor object first, and it
+  deploys the root-scope ports under an operator token.
 - It deploys the slow-verb fixture without `fuel`.
 - It enables its MCP endpoint.
-- It does not show the binary's exit code. The non-zero exit in the table is inferred from the
-  FAIL line and the harness's own rules.
+- It does not print the binary's exit code. It checks the code against the FAIL lines (0 with
+  none, 1 with some) and reports a problem when they disagree, so the exit 0 in the table is the
+  harness's own finding.
 
 ## Reproducing
 
-The commands assume `$RUN` is an empty working directory, and `$TAG` is `nightly-20261125`. The
+The commands assume `$RUN` is an empty working directory, and `$TAG` is `nightly-20261207`. The
 downloads are untrusted data, so each goes in its own directory.
 
 Fetch and check the three archives, one directory each, from the `restactd` release:
 
-    gh release download $TAG -R restact/restactd -D $RUN/dl-host -p 'restactd-v0.0.0-nightly.20261125-x86_64-unknown-linux-gnu.tar.gz' -p checksums.txt
-    gh release download $TAG -R restact/restactd -D $RUN/dl-cli  -p 'restact-v0.0.0-nightly.20261125-x86_64-unknown-linux-gnu.tar.gz' -p checksums.txt
-    gh release download $TAG -R restact/restactd -D $RUN/dl-conf -p 'restact-conformance-v0.0.0-nightly.20261125-x86_64-unknown-linux-gnu.tar.gz' -p checksums.txt
+    gh release download $TAG -R restact/restactd -D $RUN/dl-host -p 'restactd-v0.0.0-nightly.20261207-x86_64-unknown-linux-gnu.tar.gz' -p checksums.txt
+    gh release download $TAG -R restact/restactd -D $RUN/dl-cli  -p 'restact-v0.0.0-nightly.20261207-x86_64-unknown-linux-gnu.tar.gz' -p checksums.txt
+    gh release download $TAG -R restact/restactd -D $RUN/dl-conf -p 'restact-conformance-v0.0.0-nightly.20261207-x86_64-unknown-linux-gnu.tar.gz' -p checksums.txt
     (cd $RUN/dl-host && sha256sum --check --ignore-missing checksums.txt)
 
 Repeat the check in `dl-cli` and `dl-conf`, then extract each archive into its own directory. Set
@@ -164,7 +163,8 @@ client directory, `CONF` to the extracted `bin/restact-conformance`, and `FIX` t
 **Workflow on `restactd`.** Start a host with authentication on, mint a token, and run the script.
 For process isolation add `RESTACT_ISOLATION=process`, a fresh `RESTACT_DATA_DIR` and a fresh
 `RESTACT_COMPILE_CACHE_DIR` outside the data directory. Under `env -i` an isolating host refuses
-to boot without the cache directory.
+to boot without the cache directory. The control copies `bin/restactd` alone into a directory
+with no `share/restactd/runners`.
 
     SECRET=$(openssl rand -hex 32)
     env -i PATH="$PATH" RESTACT_BIND=127.0.0.1:9272 RESTACT_JWT_SECRET="$SECRET" "$RD/bin/restactd" &
@@ -185,10 +185,19 @@ and that token. The port is fixed, so this run used a private network namespace
 `RESTACT_ADMIN_RESET=sub:conf-operator` and `RESTACT_ADMIN_REOWN=sub:conf-operator`, and for the
 second run `RESTACT_ISOLATION=process RESTACT_POLICY_INHERITANCE=1` with a fresh `RESTACT_DATA_DIR`
 and `RESTACT_COMPILE_CACHE_DIR`. Mint tokens with `restactd token mint`: `alice` and `bob` with
-`--scope identity:disclose`, `gina` with `--group builders`, `client:conformance`, `conf-operator`,
-`conf-deleg-reg` and `conf-deleg-door`. The token for `RESTACT_TOKEN_DELEGATED_AUD` is a token for
-subject `alice` with an `aud` claim of `restact-delegated`, which `token mint` does not set; sign
-one HS256 token by hand with `exp` an hour ahead. Then run:
+`--scope identity:disclose`, `gina` with `--group builders`, `conf-operator`, `conf-deleg-reg` and
+`conf-deleg-door`. Two tokens `token mint` cannot make are signed by hand with HS256, `exp` an
+hour ahead and the host's secret: one for subject `client:conformance`, which `token mint` refuses
+as a reserved prefix, and the token for `RESTACT_TOKEN_DELEGATED_AUD`, which is subject `alice`
+with an `aud` claim of `restact-delegated`. The HMAC key is the `$SECRET` string itself, not its hex
+decoding, and the claims are `sub` and `exp`, plus `aud` on the delegated token:
+
+    b64() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+    H=$(printf '{"alg":"HS256","typ":"JWT"}' | b64)
+    P=$(printf '{"sub":"client:conformance","exp":%d}' $(( $(date +%s) + 3600 )) | b64)
+    CLIENT="$H.$P.$(printf '%s.%s' "$H" "$P" | openssl dgst -sha256 -hmac "$SECRET" -binary | b64)"
+
+For `$DAUD` the payload is `{"sub":"alice","aud":"restact-delegated","exp":...}`. Then run:
 
     env -i PATH="$PATH" RESTACT_BASE_URL=http://127.0.0.1:9272 \
       RESTACT_CONFORMANCE_TOKEN="$ALICE" RESTACT_TOKEN_ALICE="$ALICE" RESTACT_TOKEN_BOB="$BOB" \
@@ -203,7 +212,9 @@ one HS256 token by hand with `exp` an hour ahead. Then run:
 
     RESTACT_CONFORMANCE_BIN="$CONF" RESTACT_CONFORMANCE_FIXTURES="$FIX" pnpm conformance
 
-The harness runs the core profile, then the HTTP-verbs profile. Read the core pass.
+The harness runs the core profile, the HTTP-verbs profile and the accessors profile. Read the core
+pass. The harness listens on an ephemeral port; this run put it in the same kind of private network
+namespace as the example.
 
 ### The workflow script
 
