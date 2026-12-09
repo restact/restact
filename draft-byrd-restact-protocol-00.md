@@ -315,8 +315,8 @@ In summary, and not exhaustively, the mandatory core of a server is:
 * the addressing grammar ({{addressing}}) and verb **invocation** with the function/action method
   semantics ({{taxonomy}}), including a function's input in the `?input=` query parameter;
 * **capability confinement** (deny-by-default; {{capabilities}}) and enforced per-invocation
-  resource **limits**, at least a wall-clock limit and a memory limit ({{limits}}), for any verb it
-  executes;
+  resource **limits**, at least a wall-clock limit and a memory limit ({{limits}}), for code
+  deployed to it, and the wall-clock limit for its server-provided verbs ({{limits}});
 * the **runs-as-caller** authority rule ({{exec-identity}});
 * **Problem Details** error responses ({{errors}});
 * `OPTIONS` on object, verb and verb-property paths ({{discovery}});
@@ -1401,8 +1401,9 @@ the interface to use it, so it remains visible in the verb's capability manifest
 
 # Resource Limits {#limits}
 
-A server MUST enforce, per invocation, at minimum a wall-clock time limit and a memory limit, and
-MUST terminate a verb that exceeds either. A server SHOULD also enforce a compute limit counted in a
+A server MUST enforce, per invocation of code deployed to it, at minimum a wall-clock time limit
+and a memory limit, and MUST terminate a verb that exceeds either. A verb whose implementation is
+part of the server is bounded as the last paragraph of this section says. A server SHOULD also enforce a compute limit counted in a
 deterministic unit, such as fuel, instructions or interpreter steps, because a wall-clock limit
 alone is non-deterministic: the same verb on the same input can finish on one run and be terminated
 on the next. The wall-clock limit still bounds a verb that stalls without consuming compute. A verb
@@ -1423,6 +1424,24 @@ MUST count as the same number of units whatever the timing, load or scheduling. 
 unit. A count is meaningful only on the server that reports it: a client MUST NOT assume that a
 number of units names the same amount of work on another server, and can compare a verb's limit
 only with that server's own default (`defaultCapabilities`, {{discovery}}).
+
+**Server-provided verbs.** A server MAY provide verbs whose implementation is part of the server
+rather than code deployed to it, such as verbs that an application embedding the server registers
+with it. Such an implementation is server code. The memory and compute limits of this section, and
+the per-invocation cap that {{composition}} rule 3 permits, govern code that the server runs in its
+sandbox and do not apply to it; the memory and compute members of `defaultCapabilities`
+({{discovery}}) describe the verbs deployed to the server, not these. The wall-clock limit applies,
+and the server ends an invocation that passes it as it ends a verb it cannot stop at the instant a
+limit passes: the invocation ends with `504` (`timeout`), which the server SHOULD send at the
+limit, no host call that the invocation starts after the limit takes effect, and the server
+discards any result the invocation produces later. A server that uses the per-invocation cap of
+{{composition}} rule 3 does not count a server-provided verb in that option's conditions: such a
+verb MAY keep running while a verb it composed runs, provided the server never runs two invocations
+of code deployed to it in one tree at once. A server-provided verb otherwise
+obeys every rule this document places on a verb, including those of {{resolution}}, {{taxonomy}},
+{{exec-identity}}, {{composition}} and {{discovery}}. This document defines no discovery member that
+marks a verb as server-provided. A server SHOULD document which of its
+verbs are server-provided and the limits it enforces on them.
 
 # Composition {#composition}
 
@@ -2140,7 +2159,11 @@ or `Retry-After`), and with a detail that names the code the verb returned. This
 capability interfaces the verb imports, and in every answer that carries the invocation's outcome: a
 response, an operation's `error` ({{operations}}), and the result that a composed call returns to
 its calling verb ({{composition}}). For a verb in a source-only language ({{languages}}), the
-server's runtime component is part of the server, and the script it runs is the verb. A code that
+server's runtime component is part of the server, and the script it runs is the verb. A
+server-provided verb ({{limits}}) is part of the server: a refusal it raises is the server's own,
+and the server MAY answer with its code. A server SHOULD NOT let such a verb raise a code whose
+condition a separate part of the server tracks, such as `quota` or `timeout`, unless that part
+raised a refusal with that code in the same invocation tree. A code that
 the registry does not list and that the server does not use for a condition of its own stays the
 verb's own.
 
@@ -2222,7 +2245,8 @@ MUST carry:
   `consistency` string, an `objectBinding` string naming its object-binding mode whenever that mode
   is not `implicit` (a document without it describes `implicit`; {{conformance}}),
   and a `defaultCapabilities` object: the capability and resource envelope
-  applied to verbs that do not override it; and
+  applied to verbs that do not override it (its memory and compute members do not describe a
+  server-provided verb, {{limits}}); and
 * a `verbs` array, each entry naming a verb's `route` and a `verb` object giving its `name` and
   `kind` (`function`/`action`) and, where declared, its `binding`, `callGraph`, and a
   `capabilities` object.
