@@ -644,8 +644,8 @@ object data but not write it can offer its read tier alone (token `object-data-r
   feature, token `object-binary-write`). Each is authorized exactly as a binary `PUT` of that object
   by the **runs-as-caller** principal would be ({{binary-values}}), and `set-bytes-at` under the same
   cross-object write-policy intersection as `set-at`, so a verb is never a confused deputy.
-  A `content-type` that is not exactly one media type, that contains a control character, or that
-  is one of the JSON media types of {{binary-values}} fails with `invalid-input`; an empty one
+  A `content-type` that is not exactly one media type, that contains a control character or a
+  character outside ASCII, or that is one of the JSON media types of {{binary-values}} fails with `invalid-input`; an empty one
   stores `application/octet-stream`. A `set-bytes-at` whose path does not address an object, such
   as an empty path or one in the reserved `@` namespace, fails with `forbidden`. A value over the
   server's size cap fails with `object-too-large` and a refused write with `forbidden`; when the
