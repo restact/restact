@@ -1,0 +1,16 @@
+# A version must be published for a few days before Dependabot proposes it. Security updates for
+# known advisories are still raised promptly. The workflows' gem and pip pins live in run: lines,
+# which Dependabot doesn't read, so they're bumped by hand. Check the "Dependabot" tab under
+# Insights > Dependency graph after editing this file: a key the parser rejects stops every update.
+version: 2
+updates:
+  # The github-actions ecosystem accepts only `default-days` in its cooldown.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "chore(deps)"
+    cooldown:
+      default-days: 3
