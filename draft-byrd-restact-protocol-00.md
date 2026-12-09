@@ -315,8 +315,8 @@ In summary, and not exhaustively, the mandatory core of a server is:
 * the addressing grammar ({{addressing}}) and verb **invocation** with the function/action method
   semantics ({{taxonomy}}), including a function's input in the `?input=` query parameter;
 * **capability confinement** (deny-by-default; {{capabilities}}) and enforced per-invocation
-  resource **limits**, at least a wall-clock limit and a memory limit ({{limits}}), for any verb it
-  executes;
+  resource **limits**, at least a wall-clock limit and a memory limit ({{limits}}), for code
+  deployed to it, and the wall-clock limit for its server-provided verbs ({{limits}});
 * the **runs-as-caller** authority rule ({{exec-identity}});
 * **Problem Details** error responses ({{errors}});
 * `OPTIONS` on object, verb and verb-property paths ({{discovery}});
@@ -1401,8 +1401,9 @@ the interface to use it, so it remains visible in the verb's capability manifest
 
 # Resource Limits {#limits}
 
-A server MUST enforce, per invocation, at minimum a wall-clock time limit and a memory limit, and
-MUST terminate a verb that exceeds either. A server SHOULD also enforce a compute limit counted in a
+A server MUST enforce, per invocation of code deployed to it, at minimum a wall-clock time limit
+and a memory limit, and MUST terminate a verb that exceeds either. A verb whose implementation is
+part of the server is bounded as the last paragraph of this section says. A server SHOULD also enforce a compute limit counted in a
 deterministic unit, such as fuel, instructions or interpreter steps, because a wall-clock limit
 alone is non-deterministic: the same verb on the same input can finish on one run and be terminated
 on the next. The wall-clock limit still bounds a verb that stalls without consuming compute. A verb
@@ -1431,14 +1432,15 @@ the per-invocation cap that {{composition}} rule 3 permits, govern code that the
 sandbox and do not apply to it; the memory and compute members of `defaultCapabilities`
 ({{discovery}}) describe the verbs deployed to the server, not these. The wall-clock limit applies,
 and the server ends an invocation that passes it as it ends a verb it cannot stop at the instant a
-limit passes: it answers `504` (`timeout`) at the limit, no host call that the invocation starts
-after the limit takes effect, and the server discards any result the invocation produces later.
-When {{composition}} rule 3 has a server run a tree's invocations one at a time, a server-provided
-verb is not counted: it MAY keep running while a verb it composed runs, provided the server never
-runs two invocations of code deployed to it in one tree at once. A server-provided verb otherwise
+limit passes: the invocation ends with `504` (`timeout`), which the server SHOULD send at the
+limit, no host call that the invocation starts after the limit takes effect, and the server
+discards any result the invocation produces later. A server that uses the per-invocation cap of
+{{composition}} rule 3 does not count a server-provided verb in that option's conditions: such a
+verb MAY keep running while a verb it composed runs, provided the server never runs two invocations
+of code deployed to it in one tree at once. A server-provided verb otherwise
 obeys every rule this document places on a verb, including those of {{resolution}}, {{taxonomy}},
-{{exec-identity}}, {{composition}} and {{discovery}}. Discovery does not mark a verb as
-server-provided, so a client treats it as it treats any verb. A server SHOULD document which of its
+{{exec-identity}}, {{composition}} and {{discovery}}. This document defines no discovery member that
+marks a verb as server-provided. A server SHOULD document which of its
 verbs are server-provided and the limits it enforces on them.
 
 # Composition {#composition}
@@ -2243,7 +2245,8 @@ MUST carry:
   `consistency` string, an `objectBinding` string naming its object-binding mode whenever that mode
   is not `implicit` (a document without it describes `implicit`; {{conformance}}),
   and a `defaultCapabilities` object: the capability and resource envelope
-  applied to verbs that do not override it; and
+  applied to verbs that do not override it (its memory and compute members do not describe a
+  server-provided verb, {{limits}}); and
 * a `verbs` array, each entry naming a verb's `route` and a `verb` object giving its `name` and
   `kind` (`function`/`action`) and, where declared, its `binding`, `callGraph`, and a
   `capabilities` object.
