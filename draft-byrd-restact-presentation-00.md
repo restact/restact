@@ -29,6 +29,9 @@ normative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-protocol-00
     target: https://github.com/restact/restact/blob/main/draft-byrd-restact-protocol-00.md
+  RFC9110:
+informative:
+  RFC8126:
   RESTACT-HTTP-VERBS:
     title: "REST:ACT HTTP Verbs"
     author:
@@ -39,9 +42,6 @@ normative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-http-verbs-00
     target: https://github.com/restact/restact/blob/main/draft-byrd-restact-http-verbs-00.md
-  RFC9110:
-informative:
-  RFC8126:
 
 --- abstract
 
@@ -96,6 +96,13 @@ A **presentation verb** (informally a *view verb*) is an ordinary REST:ACT verb 
 3. Its body returns a **UI document** ({{catalog}}): a JSON tree of catalog nodes. It typically reads the bound
    object's data via the gated `object` capability ([ADR-0023](https://github.com/restact/restactd/blob/main/spec/decisions/0023-object-data-capability.md)),
    exactly like [examples/render-html](https://github.com/restact/restactd/tree/main/examples/render-html).
+
+A verb that may answer with `application/vnd.restact.ui+json`, by its `produces` type or, on a
+server that offers HTTP verbs, by any type it declares it may send (`http_produces`, the
+"Deployment parameters" section of {{RESTACT-HTTP-VERBS}}), MUST be `kind=function`. Each declared
+type is compared by its type and subtype, case-insensitively, ignoring parameters ({{RFC9110}},
+Section 8.3.1). A server MUST refuse the deployment of a verb that breaks this, deploying nothing,
+with `400` (`invalid-input`) and a detail that names the parameter.
 
 Nothing else is special. A view verb links against only the `object` (+ `log`)
 interfaces; `wit/world.wit` is unchanged. It runs under the same sandbox, resource limits and
@@ -197,11 +204,6 @@ registry both speak, they agree.
   presentational only, never an authorization or confidentiality control.
 - A client MUST restrict any URL-valued field to safe schemes.
 - The root node of a UI document MUST be a `page`.
-- A verb that may answer with `application/vnd.restact.ui+json`, by its `produces` type or by any
-  type it declares it may send (`http_produces`, the "Deployment parameters" section of
-  {{RESTACT-HTTP-VERBS}}), MUST be `kind=function`. Each declared type is compared by its type and
-  subtype, case-insensitively, ignoring parameters ({{RFC9110}}, Section 8.3.1). A server MUST refuse
-  the deployment of a verb that breaks this, deploying nothing, with `400` (`invalid-input`).
 
 `link.view` and `action.verb`/`form.submit.verb` are **verb routes** the client resolves against the
 discovery document / data plane; a route is *unresolvable* when it cannot be resolved against that
@@ -247,10 +249,9 @@ A host advertises support additively:
   names are the accessor names `get`, `list`, `create`, `update`, `set` and `delete`, and every
   name that begins with `on` followed by an uppercase letter, which the "Grammar" section of
   {{RESTACT}} keeps for lifecycle hooks. A server tags no other descriptor `view`, so an action
-  that declares the type, deployed before the server refused such a deployment or written to the
-  store by other means, is not a view.
-- A client SHOULD key on `role`. A client that keys on `produces` instead compares it as above
-  and treats a verb whose `kind` is not `function` as no view.
+  that declares the type, however it reached the store, is not a view.
+- A client SHOULD key on `role`. A client that keys on `produces` instead MUST compare it as
+  above, and MUST NOT treat a verb whose `kind` is not `function` as a view.
 
 A client builds its UI **from discovery**: fetch `GET /.well-known/restact` relative to the server's
 base URL, take every `role == "view"`
