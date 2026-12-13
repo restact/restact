@@ -2,9 +2,10 @@
 
 Written 2026-10-31. This is the working plan for the next phases of REST:ACT. It records the
 assessment that produced it, the constraints that shape it, the property value decision, and the
-order of the phases. The work itself is tracked in the [REST:ACT open-source release
-project](https://github.com/orgs/stackumi/projects/2) and its issues, one tracker per phase
-(see "Phases"); this file holds only what an issue list cannot: the argument.
+order of the phases. The work itself is tracked in the issue trackers of
+[restact/restact](https://github.com/restact/restact/issues) and
+[restact/restactd](https://github.com/restact/restactd/issues), one tracker issue per phase (see
+"Phases"); this file holds only what an issue list cannot: the argument.
 
 ## Assessment
 
@@ -15,8 +16,8 @@ HTTP grammar is a thin layer over AIP-136 custom methods. The protocol draft at 
 
 The use case with pull in 2026 is an agent that is asked a question no tool answers, writes a
 small verb, deploys it next to the data, and calls it under the user's own authority. The
-reference server already does this over MCP (restactd `DEMO.md`). stackumi is the product built
-on the whole stack: a multiuser workspace whose every screen is a view verb.
+reference server already does this over MCP (restactd `DEMO.md`), and downstream embedders
+build products on the whole stack.
 
 Gaps a reviewer would raise, in order of weight:
 
@@ -42,28 +43,29 @@ Status on 2026-11-10, after the split (restact#40) and its decisions (restact#45
 
 ## Constraints
 
-stackumi embeds restactd as a Cargo git dependency pinned to an exact revision, deploys 103
-JavaScript verbs, and links to the protocol draft by filename from 17 documents. Every spec
-change needs a maintainer's approval, after the maintainers check the deployed clients it could
-affect ([CONTRIBUTING.md](CONTRIBUTING.md)). So:
+A downstream embedder takes restactd as a Cargo git dependency pinned to an exact revision,
+deploys JavaScript verbs, and links to the protocol draft by filename from its own documents.
+Every spec change needs a maintainer's approval, after the maintainers check the deployed
+clients it could affect ([CONTRIBUTING.md](CONTRIBUTING.md)). So:
 
 - Reorganize text freely. Keep the core under the filename `draft-byrd-restact-protocol-00.md`.
 - Change wire behavior only additively, each addition behind a feature token, so the pinned
-  revision and every deployed verb keep working. stackumi adopts through its rev-bump skill.
+  revision and every deployed verb keep working. An embedder adopts by bumping its pinned
+  revision.
 - Never require a change to an existing verb.
-- Nothing stackumi uses is deleted. Delegation, secrets, mediated egress, the LLM connector and
+- Nothing an embedder uses is deleted. Delegation, secrets, mediated egress, the LLM connector and
   presentation verbs move to extension documents; their tokens keep their names.
 
-Facts that make the plan cheap, checked against `restactd/host/src/discovery.rs` and the stackumi
-client:
+Facts that make the plan cheap, checked against `restactd/host/src/discovery.rs` and the known
+embedder's client:
 
 - restactd advertises `data-plane`, `composition`, `code-management`, `query-input` and
   `verb-reference-deployment` unconditionally. Promoting them to core is spec text only. Only
   `query-input` was promoted (restact#45); the other four stay optional.
-- The stackumi client invokes functions with `?input=`, never a `GET` body.
-- 86 of stackumi's 103 verbs store JSON by stringifying into string properties, and 62 use
-  per-property compare-and-swap. A string is a JSON value, so typed values are backward
-  compatible: a stored string stays a string and no verb has to change.
+- The known embedder's client invokes functions with `?input=`, never a `GET` body.
+- Verbs that store JSON do so by stringifying into string properties, often with per-property
+  compare-and-swap. A string is a JSON value, so typed values are backward compatible: a stored
+  string stays a string and no verb has to change.
 - The `rest-act:plugin@0.1.0` WIT package freezes at the first public release that is not a
   release candidate. Until then the `object` interface's signatures may change outright; after it,
   every existing method is a permanent baseline.
@@ -82,13 +84,13 @@ client:
 
 Today every user-data member value is a UTF-8 string, on the data plane and in the `object`
 interface, and a server MAY refuse a non-string member with `422`. The costs of that, as they
-show up in stackumi:
+show up in an embedder's verbs:
 
-- Any structured value is a JSON blob in one string property. 86 of 103 verbs parse JSON out of
-  properties and 62 use compare-and-swap on them.
+- Any structured value is a JSON blob in one string property. Most verbs parse JSON out of
+  properties, and many use compare-and-swap on them.
 - Concurrency granularity is the blob. Two writers changing different fields of one blob conflict
-  on CAS and must retry or merge in verb code. The block-editing verbs carry a
-  revision-and-operations layer in JavaScript to cope.
+  on CAS and must retry or merge in verb code, so a verb that edits a shared structured value
+  carries its own revision-and-operations layer in JavaScript to cope.
 - Authorization granularity is the blob. Property ACLs, `final` and `inherit` apply per property,
   so nothing inside a blob can have its own rule. The workaround is more objects, one per row.
 - The data plane is opaque to a generic client. `GET /obj` returns strings of JSON, an MCP
@@ -105,7 +107,7 @@ The fix is three parts, decided separately:
 |---|---|---|
 | Typed values: a property holds any JSON value | Do it, before the WIT freeze and before publish | Phase 1: restactd#807, restact#37 |
 | Sub-path writes: write or CAS at a JSON Pointer inside a value | Do it, additive, one token. A new method is allowed after the freeze, and the core profile does not include object data access, so it can follow publish | Phase 5: `object-patch-at`, restactd#812 |
-| Nested ACLs: an access rule on a path inside a value | Reject. The property stays the authorization unit; an application that needs a finer boundary uses more objects, as stackumi does with one object per row. Record the rule in the core. | Phase 4: core text, restact#45 |
+| Nested ACLs: an access rule on a path inside a value | Reject. The property stays the authorization unit; an application that needs a finer boundary uses more objects, such as one object per row. Record the rule in the core. | Phase 4: core text, restact#45 |
 
 Typed values fix the wire typing, filtering and fidelity costs. Sub-path writes fix the
 concurrency cost. Rejecting nested ACLs keeps the policy model and its security-sensitive
@@ -125,15 +127,13 @@ of the text, and reuses what already exists:
 - The spelling is settled: REST:ACT in prose, `restact` as the machine name (visual identity,
   2026-10-15). `restact.org` and `restact.dev` are owned and `restact` is the searchable form, so
   the site, titles and package names use it. No rename.
-- Two sites exist with the identity done and Cloudflare Workers deployment working:
-  `../restact-site` (restact.org and .dev) and `../website` (stackumi.com). restact-site's
-  `feat/site` branch is an Astro and Starlight site with a landing page, an interactive demo, an
-  architecture diagram, a comparisons page and a tier-migration walkthrough; stackumi.com is one
-  page. Both still carry `noindex` and a `robots.txt` disallow. What they need is finishing, not
-  infrastructure.
-- restactd already publishes a Starlight documentation site to GitHub Pages, and stackumi
-  publishes its own. The landing page links to them; moving them under restact.org is optional
-  and later.
+- The site exists with the identity done and Cloudflare Workers deployment working:
+  `../restact-site` (restact.org and .dev). Its `feat/site` branch is an Astro and Starlight site
+  with a landing page, an interactive demo, an architecture diagram, a comparisons page and a
+  tier-migration walkthrough. It still carries `noindex` and a `robots.txt` disallow. What it
+  needs is finishing, not infrastructure.
+- restactd already publishes a Starlight documentation site to GitHub Pages. The landing page
+  links to it; moving it under restact.org is optional and later.
 - The second implementation is the distribution channel, not a proof. As an npm package that adds
   `:verb` endpoints to an existing Hono or Express app, running the shipped JavaScript runner
   component through jco, it is the install path for the ecosystem where adoption happens.
@@ -149,7 +149,8 @@ Five phases, ordered for adoption: the first-hour experience ahead of the text. 
 pre-publish window, where anything that touches the WIT package or the repository history is
 cheap; everything else follows the flip. Phase 3 starts during Phase 1 and is not a gate on it:
 its first package is real content for the `@restact` npm scope on flip day if it is ready.
-Phases 2 and 4 run in parallel after the flip; Phase 5 trails at stackumi's pace. Each phase is one tracker issue with sub-issues on the project board.
+Phases 2 and 4 run in parallel after the flip; Phase 5 trails at the pace of downstream
+adoption. Each phase is one tracker issue with sub-issues.
 
 | Phase | Tracker | What it is |
 |---|---|---|
@@ -169,9 +170,9 @@ documents.
 ## Left alone on purpose
 
 - Renaming "verb" or "REST:ACT". The spelling was settled on 2026-10-15, the domains and
-  identity exist, and a rename touches thousands of occurrences and 103 verb files for a
-  reviewer-confusion benefit. Mitigation: a terminology note in the core and consistent use of
+  identity exist, and a rename touches thousands of occurrences and every deployed verb file for
+  a reviewer-confusion benefit. Mitigation: a terminology note in the core and consistent use of
   "method" for the HTTP method.
-- Deleting delegation or the LLM connector. stackumi uses them. They move, they do not go.
+- Deleting delegation or the LLM connector. Embedders use them. They move, they do not go.
 - Access rules on a path inside a value (nested ACLs). The property stays the authorization unit;
   see "The property value model" above.
