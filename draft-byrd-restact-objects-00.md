@@ -664,8 +664,13 @@ object data but not write it can offer its read tier alone (token `object-data-r
   before `true`, arrays and objects unordered, with the path breaking ties (`order-by` absent = path
   order). A row whose order-by property the caller may not read is ordered as a row where it is
   absent, with an order-value of `text("")`. `descending` reverses the whole order, the path
-  tie-break included. `prefix` is empty or ends in `/`, as the object-listing prefix ({{object-listing}}); any other prefix
-  returns a `query-page` with no rows and no cursor. `predicate` is a single `key == literal` equality, the
+  tie-break included. `prefix` is empty or ends in `/`, as the object-listing prefix
+  ({{object-listing}}). A server MUST fail the invocation with `invalid-input`, before it reads any
+  object, on a prefix that the listing rejects with `400`: a non-empty prefix that does not end in
+  `/`, or one that no object path can begin with. It MAY fail the invocation in the same way on a
+  prefix holding a character it cannot store. A call by a verb the server has not granted the
+  `object` capability returns a `query-page` with no rows and no cursor, whatever its arguments.
+  `predicate` is a single `key == literal` equality, the
   literal being a string that matches a stored string byte-for-byte and any other stored value whose
   canonical form equals the literal parsed as JSON, applied to the **readable** value, so a property the caller may not read never matches and the filter is no
   information-leak oracle; `cursor` is an opaque keyset continuation the caller threads back
@@ -1250,13 +1255,13 @@ what was written is a server error (`500`).
 # Security Considerations {#objects-security}
 
 * **Listing by prefix.** A listing narrowed by a client-chosen prefix ({{object-listing}}) still
-  reads, and then drops, each object in range that the caller cannot read, so its response time
-  grows with the number of such objects. Were any string accepted as a prefix, a caller could extend
-  it one character at a time toward whichever request ran slow and recover the names of paths it
-  cannot read. Requiring the prefix to end in `/` limits each probe to one whole guessed path
-  segment; timing still reveals whether unreadable objects sit below a guessed name, and roughly how
-  many. A server exposing the listing to untrusted callers SHOULD require authentication and SHOULD
-  rate-limit it.
+  reads, and then drops, each object in range that the caller cannot read, as does a verb's `query`
+  ({{object-data}}), so the response time of either grows with the number of such objects. Were any
+  string accepted as a prefix, a caller could extend it one character at a time toward whichever
+  request ran slow and recover the names of paths it cannot read. Requiring the prefix to end in `/`
+  limits each probe to one whole guessed path segment; timing still reveals whether unreadable
+  objects sit below a guessed name, and roughly how many. A server exposing the listing to untrusted
+  callers SHOULD require authentication and SHOULD rate-limit it.
 * **A bounded shape.** A server that bounds the children a `shape` or `shape-at` call examines
   ({{object-data}}) counts the children the caller may not read, so that the bound limits its work.
   A caller who finds through `query` a readable child that `shape` did not list therefore learns
