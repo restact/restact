@@ -999,8 +999,8 @@ of date as soon as it is sent.
 A caller who may not read the object, an object that does not exist, and a caller who may write the object
 but not read it all get the answer that a `GET` of that object gives, with the same status and problem type,
 so the read discloses no more than a `GET` does ({{non-reader}}). A server that does not advertise
-`object-access-read` does not offer the facet, and a client MUST check discovery before it sends the
-request. The response carries no entity tag and carries `Cache-Control: no-store`, because it depends on
+`object-access-read` does not offer the facet, and a client checks discovery for `object-access-read`
+before relying on the facet. The response carries no entity tag and carries `Cache-Control: no-store`, because it depends on
 the credential and on policies other than the object's own. It names no owner and no other subject, and not
 the path of any policy that governs the object. A client MUST ignore a member it does not know. The name
 `create` is reserved for a later revision.
