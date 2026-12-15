@@ -975,6 +975,36 @@ write detects a concurrent change to either. The read-back carries no entity tag
 replaces `$policy` conditionally reads the object, and its `ETag`, before the read-back, and sends
 that tag in `If-Match`. A tag read after the read-back could already describe a later policy than
 the one being edited.
+
+**The caller's own access (OPTIONAL, feature `object-access-read`).** A server MAY additionally let a
+caller read what it may do to an object: `GET /v1/<obj>?meta=access` returns `200` with the media type
+`application/json` and an object of four boolean members, `{ "read", "write", "delete", "manage" }`. Like the
+other metadata facets it is a `GET` only. Each member is the decision that the server's object-level
+gate makes now, on the policy that governs the object ({{extensions}}, E6), for this request's own principal
+and credential. `read` is the object read decision, and is always `true` in a `200`. `write` is the
+object-level write decision, `delete` is the delete decision, and `manage` is whether the caller may set
+the object's `$policy` (above), and so read `?meta=policy`. A server MUST derive each member from the same
+decision that its enforcement applies, so that the answer agrees with what trying the act would show.
+
+`write`, `delete` and `manage` are `false` where a bound on the request refuses the act whatever the
+policy says: for the anonymous principal on a server with any authentication configured ({{authz}}); under
+a read-only delegated grant ({{RESTACT-DELEGATION}}); and, on a server that advertises
+`invocation-write-scope`, under a `Restact-Write-Scope` ({{write-scope}}) that does not hold the object's
+path, because a write of `$policy` is a write of the object. A response to a request that carries
+`Restact-Write-Scope` carries it too, as {{write-scope}} requires. The answer covers the object-level
+policy only. A later request can still be refused by the access rule of a declared member, by a
+precondition, a quota or a budget, or by another rule of an advertised extension, and the answer can be out
+of date as soon as it is sent.
+
+A caller who may not read the object, an object that does not exist, and a caller who may write the object
+but not read it all get the answer that a `GET` of that object gives, with the same status and problem type,
+so the read discloses no more than a `GET` does ({{non-reader}}). A server that does not advertise
+`object-access-read` does not offer the facet, and a client checks discovery for `object-access-read`
+before relying on the facet. The response carries no entity tag and carries `Cache-Control: no-store`, because it depends on
+the credential and on policies other than the object's own. It names no owner and no other subject, and not
+the path of any policy that governs the object. A client MUST ignore a member it does not know. The name
+`create` is reserved for a later revision.
+
 Servers MAY additionally convey links via the HTTP `Link` header field {{RFC8288}}. Concurrency metadata (e.g.
 `ETag`) is carried in HTTP headers rather than the body (see {{consistency-txn}}).
 
