@@ -1189,8 +1189,11 @@ keywords**.
 The keyword rules below apply to the members of an object in a schema position. They never look
 inside the value of a data keyword, and they look inside the value of any other keyword (another
 draft 2020-12 keyword, or one that draft 2020-12 does not define, such as `x-foo`) only for the
-identifiers that the identifier rule below names. A member name inside `properties` or another
-schema map is a name, not a keyword, so a property may be named `$id`.
+identifiers that the identifier rule below names and for the shape of `dependentRequired` that the
+refusals below require. A member name inside `properties` or another
+schema map is a name, not a keyword, so a property may be named `$id`. The member names of
+`dependentRequired` are property names too, so the identifier rule below does not count them; it
+still applies to the values.
 
 A server MUST refuse the deployment (`400`, `invalid-input`), deploying nothing,
 when either parameter appears more than once, names compared after decoding (above);
@@ -1198,8 +1201,9 @@ when a parameter's value is not JSON, or repeats a member name within an object,
 surrogate, or holds a number outside the range of an IEEE 754 binary64, which I-JSON {{RFC7493}}
 forbids or advises against;
 when a value in a schema position, the root included, is neither an object nor a boolean, the
-value of `$defs`, `properties`, `patternProperties` or `dependentSchemas` is not an object, or the
-value of `prefixItems`, `allOf`, `anyOf` or `oneOf` is not a non-empty array;
+value of `$defs`, `properties`, `patternProperties` or `dependentSchemas` is not an object, the
+value of `prefixItems`, `allOf`, `anyOf` or `oneOf` is not a non-empty array, or the value of
+`dependentRequired` is not an object whose member values are arrays of strings;
 or when an object in a schema position
 carries `$schema` anywhere but at the root, or with a value other than
 `https://json-schema.org/draft/2020-12/schema`; carries `$id`, `$anchor`, `$dynamicAnchor`,
