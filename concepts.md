@@ -468,6 +468,11 @@ side channels in keeping object metadata off the representation, but — **unlik
 otherwise discoverable, so a 403 would be an existence oracle (whereas a verb's existence is already
 public via discovery). Denied and absent are therefore indistinguishable.
 
+A caller who only wants to know what it may do reads `GET /v1/<obj>?meta=access` (feature `object-access-read`):
+`{read, write, delete, manage}`, each true or false for the caller's own credential, without trying the
+write. It reports the object-level policy only, so a later request can still be refused for other reasons,
+and a caller who may not read the object gets the same `404` as a `GET`.
+
 **Prefix-inherited object policy [ADR-0062].** A server MAY additionally let a `$policy` marked
 `inherit: true` act as a **governing anchor** for the objects beneath its path (feature
 `object-policy-inheritance`, off by default): a descendant that lacks its own `$policy` inherits the

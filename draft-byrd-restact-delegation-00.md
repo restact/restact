@@ -476,7 +476,9 @@ other method with `403` `delegation-bound`, decided from the request and the gra
 policy or existence is consulted, so the refusal is no existence oracle. At the MCP facet
 ({{RESTACT-MCP}}), where a tool call names no method, it is decided once the route resolves and
 still before policy. Inside a frame, the guest sees the same error a policy denial gives it, with no new error case. Read-only blocks changes
-only: it does not block what a read or a function reaches without changing anything.
+only: it does not block what a read or a function reaches without changing anything. On a server that
+advertises `object-access-read`, the access read of an object ({{RESTACT}}, `?meta=access`) reports `write`,
+`delete` and `manage` as `false` under a `read_only` grant.
 
 **Reach of the bounds.** The bounds apply to every authorization decision the server makes for a
 delegated request and for the work it causes, whichever document defines that decision. They only

@@ -336,13 +336,13 @@ Two rules protect the tree: **creation** — a first write that would create a n
 governing anchor MUST be admitted by the anchor's `write` policy before first-writer-owns assigns
 `$owner` (a denied create behaves as not-found when the creator also cannot read the location, else
 as forbidden); and **descendant-policy management** — writing a descendant's own `$policy` (including
-the `{}` opt-out) under a governing anchor is a **manage** act that MUST require the anchor's owner,
+the `{}` opt-out, and including a descendant that is itself a governing anchor) under a governing anchor is a **manage** act that MUST require the anchor's owner,
 in place of the descendant's own (the "Native representation" section of {{RESTACT}}). Creating an object is also subject to the ancestor-creation rule
 ({{object-binding}}). An object's own declared-member ACLs, and the rule that ownership is fixed
 (the "Ownership is fixed" section of {{RESTACT}}), are unchanged by inheritance. When the feature is enabled, `?meta=policy` gains an additive
 `source` member — `"self"`, `"default"`, or the governing anchor's path — reporting where the
 effective policy came from; the `raw=1` view is unchanged (the object's own stored record, including
-an `inherit` marker if present). An object's entity tag covers only its own stored `$policy` (the
+an `inherit` marker if present). Under this feature the access read of {{RESTACT}} (`?meta=access`, feature `object-access-read`) reflects the governing anchor's policy and does not name the anchor. An object's entity tag covers only its own stored `$policy` (the
 "Consistency" section of {{RESTACT}}): changing a governing anchor's policy changes the anchor's tag
 and not the tags of the descendants it governs, so a client that rewrites a descendant's policy from
 its inherited view cannot make that write conditional on the anchor's.
