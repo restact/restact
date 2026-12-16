@@ -309,7 +309,9 @@ remove anything) unless the caller is authorized to delete *every* verb the casc
 same authority a direct `DELETE /obj:verb/code` requires — so the cascade can never remove a verb the
 caller could not have removed directly. The same `DELETE` also removes every definition whose
 binding path's deepest concrete ancestor is the deleted object, under the same fail-closed precheck.
-Removing a verb (`DELETE /obj:verb/code`) never deletes the object in any mode.
+Removing a verb (`DELETE /obj:verb/code`) never deletes the object in any mode. In every mode, on a
+server that advertises `object-policy-inheritance`, the `DELETE` of a governing anchor is subject
+to the further rule of {{object-policy-inheritance}}.
 
 The mode governs **deployment and deletion** only; it does not change **invocation**. A deployed verb
 is still invoked on any concrete object the resolution rules (the "Verb Resolution and Inheritance" section of {{RESTACT}}) match — including an
@@ -346,6 +348,35 @@ an `inherit` marker if present). Under this feature the access read of {{RESTACT
 "Consistency" section of {{RESTACT}}): changing a governing anchor's policy changes the anchor's tag
 and not the tags of the descendants it governs, so a client that rewrites a descendant's policy from
 its inherited view cannot make that write conditional on the anchor's.
+
+**Deleting a governing anchor.** Deleting a governing anchor removes the policy it supplies, as
+removing its `$policy` does ({{data-properties}}): each descendant that stores no `$policy` of its
+own and has no nearer governing anchor would fall to the next governing anchor above it or to the
+omitted-policy defaults, which are `read: [public]`. Two rules therefore govern a `DELETE` of an
+object whose stored `$policy` is a governing anchor. First, the delete needs, in addition to the
+`delete` policy, exactly the authority that writing that object's `$policy` needs there; a caller
+without it is refused as a caller the `delete` policy refuses is (`403`, or the non-reader answer
+of {{objects-non-reader}}), whether or not the anchor has descendants. Second, a server MUST refuse
+the delete with `409` (`governing-anchor`), removing nothing, while any object exists below the
+anchor whose effective policy the anchor supplies, that is, one that stores no `$policy` of its own
+and has no nearer governing anchor. A descendant that stores its own `$policy`, or that a nearer
+governing anchor governs, does not block the delete. The server evaluates the second rule after
+every other check that would refuse the delete (authentication, both authorities above, and the
+authority over the verbs a cascading delete would remove, {{object-binding}}); a delete refused
+for another reason receives that refusal, so the `409` reaches only a caller who would otherwise
+have been allowed. The refusal MUST NOT identify a descendant, and SHOULD state that resubmitting
+the request unchanged will not succeed. A server MAY bound the work it spends on this check. A
+delete whose check reaches the bound is refused as if such a descendant existed, and the refusal's
+status, code and detail MUST NOT reveal which of the two occurred. A server SHOULD make the check
+and the removal one step, so that an object created below the anchor in between is not left
+ungoverned. An owner who means to remove the anchor first deletes the descendants it governs, gives
+them policies of their own, or removes the anchor's policy or its `inherit` marker with a `$policy`
+write, which the owner's authority already covers; an object whose stored `$policy` is no longer a
+governing anchor is deleted under the `delete` policy alone. The rule applies to every interface
+that can delete an object, including a deletion a verb performs where an advertised feature lets a
+verb delete one, for which the authority is that of the principal the deletion runs as. Where a
+`delete` accessor serves the `DELETE` ({{active-properties}}), the accessor's policy governs the
+method, and any deletion of the object that follows is subject to this rule.
 
 **Governed creation (OPTIONAL, feature `governed-creation`).** The creation rule above governs only
 paths a governing anchor reaches; where none does, first-writer-owns applies and the omitted-policy
@@ -976,7 +1007,11 @@ requests this document defines: the `object` capability's `set`, `set-at`, `set-
 `remove-at` ({{object-data}}); a `PUT` with `null` members ({{data-properties}}); a refusal by a
 declared member's `acl` ({{data-properties}}); and, under the `strict` object-binding mode
 ({{object-binding}}), defining, replacing or removing a verb bound to the object, a `DELETE`'s
-authority over the verbs it would remove, and that mode's authority over the object's verbs.
+authority over the verbs it would remove, and that mode's authority over the object's verbs. It
+also covers, on a server that advertises `object-policy-inheritance`, the authority over `$policy`
+that the `DELETE` of a governing anchor needs ({{object-policy-inheritance}}). That section's `409`
+(`governing-anchor`) is not a refusal for want of authority and is decided after it, so the rule
+does not change it.
 
 The rule governs only how a refusal is answered, so it does not refuse a `set-at-if` by a principal
 who may write a property and may not read it. That call fails with `precondition-failed` without
@@ -1306,6 +1341,18 @@ what was written is a server error (`500`).
   rules admit ({{object-policy-inheritance}}). Under `strict` the discovery document lists the
   definition path of each verb the caller may see, so an object with such a verb bound to it is
   known to that caller to exist.
+* **Deleting a governing anchor.** A governing anchor's `delete` list can name a principal who is
+  not its owner, and deleting the anchor would otherwise do what only a `$policy` write may do:
+  move every object the anchor governs to the next anchor's policy or to the public-read defaults.
+  The deletion rule of {{object-policy-inheritance}} therefore asks for the authority a `$policy`
+  write needs and refuses the delete while the anchor governs any object. The refusal is decided
+  after authority, so only a caller who holds that authority learns from it that a governed
+  descendant exists, or that the server's check reached its bound. A descendant with its own
+  `$policy` does not block the delete and afterwards stands alone under that policy. The rule does
+  not cover an owner who un-marks the anchor or removes its policy: that is a `$policy` write, it
+  changes the effective policy of the same descendants, and the server answers it with an ordinary
+  success. A server that cannot make the check and the removal one step can leave an object created
+  below the anchor in between on the defaults.
 * **Binding under authentication.** Under `implicit`, a principal can bind a verb on an ancestor
   of another principal's objects and act on requests to them. The `strict` object-binding mode ties
   each binding to ownership of the bound object, and the ancestor-creation rule keeps a principal
@@ -1356,4 +1403,5 @@ The error codes this document defines, with the HTTP status of each, are:
 | `object-binding` | 409 | the `strict` object-binding mode ({{object-binding}}) refused the deploy/bind: the object is absent, the caller may not read it, or the verb's path begins with a wildcard ({{objects-non-reader}}) |
 | `invalid-filter` | 400 | a malformed collection/listing `filter` ({{object-listing}}) |
 | `ancestor-claim` | 409 | the object was not created because objects stored below its path might be owned by another principal ({{object-binding}}) |
+| `governing-anchor` | 409 | the object was not deleted because it is a governing anchor and an object below it might take its effective policy from it ({{object-policy-inheritance}}) |
 | `property-final` | 409 | write to a write-once (`final`) data property, or removal of one that is set |
