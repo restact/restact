@@ -531,9 +531,10 @@ or one or more segments, each preceded by `/`, so it never ends with `/`. Each s
 has the empty prefix. A server mounted inside another application, for example as middleware beside
 that application's own routes, has its mount point as its prefix (`/restact`, say).
 
-Every path that this document and its extensions write for a request is relative to the base URL:
-the object, verb and verb-property paths of {{grammar}}, and the fixed paths such as
-`/.well-known/restact`, `/v1/modules`, `/operations/{id}`, `/mcp` and `/admin/reset`. The URL of a
+Every path that this document and its extensions write for a request is relative to the base URL.
+Such a path is either under the API root `/v1` ({{api-root}}), as the object, verb and
+verb-property paths of {{grammar}} and `/v1/modules` are, or one of the fixed paths outside it:
+`/.well-known/restact`, `/operations/{id}`, `/mcp` and `/admin/reset`. The URL of a
 request is the base URL followed by that path, joined as text. A base URL given to a client with a
 `/` at its end, as a URL with the empty prefix is usually written, names the same server without
 it, and the client removes that `/` before it joins. A client MUST NOT form the URL by
@@ -542,8 +543,8 @@ with `/` replaces the prefix when it is resolved that way. With the base URL
 `https://shop.example/restact`:
 
 ~~~
-/.well-known/restact      https://shop.example/restact/.well-known/restact
-/animals/dogs/fido:noise  https://shop.example/restact/animals/dogs/fido:noise
+/.well-known/restact         https://shop.example/restact/.well-known/restact
+/v1/animals/dogs/fido:noise  https://shop.example/restact/v1/animals/dogs/fido:noise
 ~~~
 
 **Finding the base URL.** A client is given a server's base URL as configuration. Nothing in a URL
@@ -553,11 +554,11 @@ server, whether by removing path segments or by asking the root of the origin.
 **Paths in messages.** A path a server or a client writes into a message is one of two kinds:
 
 * An **object path** or a **route** names an object or a verb, not a URL, and never carries the
-  prefix: the `route` of a discovery entry ({{discovery}}), the `$name` of an object
+  prefix or the API root ({{api-root}}): the `route` of a discovery entry ({{discovery}}), the `$name` of an object
   ({{representations}}), the path of a `readers:<path>` matcher ({{authz}}), a path a verb passes
   to a capability interface or composes ({{composition}}), an argument of an MCP tool
   ({{RESTACT-MCP}}), and an event topic. A stored policy or object therefore reads the same wherever
-  the server is mounted, and a client that wants the URL joins the path to the base URL as above.
+  the server is mounted, and a client that wants the URL forms it as {{api-root}} directs.
 * A **URI reference** names a URL, and its reader resolves it as {{RFC3986}} and {{RFC9110}} direct:
   a `Location` header field ({{operations}}), a `Link` header field and the values of `$links` and
   `$verbs` ({{representations}}), and the `service.openapi` member ({{discovery}}). A server MUST
@@ -576,6 +577,51 @@ Two servers MAY share an origin under different prefixes, neither of which is th
 by further segments. Each is a server of its own, with its own
 discovery document, objects and verbs, and nothing in this document relates one to the other.
 {{security}} describes what a server shares with whatever else is served from its origin.
+
+## API root {#api-root}
+
+The **API root** is the fixed path `/v1`, relative to the base URL. A server serves every object,
+verb and verb-property path of {{grammar}} under it: the path of the request is `/v1` followed by
+the `act-path`. The object `/animals/dogs/fido` of {{grammar}} is requested at
+`/v1/animals/dogs/fido`, and the unbound verb `/:bulkImport` at `/v1/:bulkImport`. The API root is
+the same on every server. Discovery does not name it, and a client does not derive it from
+`service.version`.
+
+**How paths are written.** This document and its extensions write a path of {{grammar}} in one of
+two ways. Written with the API root, as in `GET /v1/<obj>?meta=policy`, it is the path a request
+carries, relative to the base URL. Written without it, as in `/animals/dogs/fido:noise` or
+`/obj:verb/<prop>`, it is an `act-path`, which starts at the API root, and a request for it
+carries `/v1` first. The paths outside the API root, below, are always written in full.
+
+**Paths outside the API root.** The following paths are relative to the base URL itself, with no
+`/v1`:
+
+* `/.well-known/restact`, the discovery document ({{discovery}});
+* `/operations` and `/operations/{id}`, the operation resources ({{operations}});
+* `/admin/reset`, the operator reset ({{admin-reset}});
+* `/mcp`, the endpoint of {{RESTACT-MCP}};
+* the OpenAPI document that `service.openapi` names, conventionally `/openapi.json`
+  ({{discovery}}).
+
+None of them is a path of {{grammar}}: an object named `operations` is requested at
+`/v1/operations`. A few fixed paths lie under the API root and are written with it: `/v1/modules`
+of the deployment profile ({{deployment}}), the paths that {{extensions}} reserves, and the
+collections an extension defines there, such as `/v1/schedules` of {{RESTACT-EVENTS}}. A `GET` of
+`/v1` itself is the object listing of {{RESTACT-OBJECTS}}, on a server that advertises
+`object-listing`.
+
+**The form of a route.** A route or an object path written into a message ({{base-url}}) is the
+`act-path` without its leading `/`. It carries no prefix, no `/v1` and no leading `/`: the verb
+`/animals/dogs/fido:noise` has the route `animals/dogs/fido:noise`, and the unbound verb
+`/:bulkImport` has the route `:bulkImport`. A client forms the URL by joining, as text, the base
+URL, then `/v1/`, then the route, percent-encoding any character of the route that a URI path
+does not permit ({{RFC3986}}, Section 3.3). With the base URL
+`https://shop.example/restact`:
+
+~~~
+animals/dogs/fido:noise  https://shop.example/restact/v1/animals/dogs/fido:noise
+:bulkImport              https://shop.example/restact/v1/:bulkImport
+~~~
 
 ## Grammar {#grammar}
 
@@ -602,7 +648,7 @@ and MUST treat the two alike wherever a route is named, in a request, a deployme
 call graph. A `:verb` segment after a segment that already holds a verb, or after a verb property,
 is a second `:verb` segment and is refused as below. A path whose first segment is a `:verb`, such
 as `/:x`, names an unbound verb on the service root ({{resolution}}); the first segment is counted
-after the base URL's prefix is removed ({{base-url}}). `pchar-nc` is the `pchar`
+after the base URL's prefix and the API root are removed ({{base-url}}, {{api-root}}). `pchar-nc` is the `pchar`
 production of {{RFC3986}} §3.3 with the colon (`:`) excluded. The leading **`@`** character is
 **reserved**: a server uses `@`-prefixed names for internal storage (for example a verb's `shared`
 property state) that is NOT a client-addressable object, and MUST reject a client request whose object
@@ -722,6 +768,8 @@ to refresh what they show publishes an ordinary name; the presentation verbs ext
 {{RESTACT-PRESENTATION}} uses `invalidate` for that.
 
 ## The three addressing forms
+
+Each form is an `act-path`, written from the API root ({{api-root}}).
 
 | Form | Identifies | Operated on with |
 |------|------------|------------------|

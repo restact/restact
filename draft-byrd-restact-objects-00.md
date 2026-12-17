@@ -171,7 +171,7 @@ extension sets on the credential. Such bounds only narrow what the credential ma
 
 A server MAY support enumerating the objects that have stored data. When it does, it advertises the
 `object-listing` token (distinct from the `data-plane` token for the object data plane itself) and
-answers `GET` at the API root (`/v1`) with a JSON object whose `objects` member lists each
+answers `GET` at the API root (`/v1`, the "API root" section of {{RESTACT}}) with a JSON object whose `objects` member lists each
 client-addressable object the caller may read, as `{ "path", "properties" }` entries (`properties`
 is the count of caller-readable members). The listing MUST be filtered by the same per-property read
 authorization as `GET` on the object itself, so it never reveals an object — or a property count —
