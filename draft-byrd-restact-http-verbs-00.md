@@ -285,15 +285,17 @@ world plugin-http-handler {
 }
 ~~~
 
-The other four worlds take the same form, each named for the world it extends with the suffix
-`-http-handler`: `plugin-object-http-handler`, `plugin-object-compose-event-http-handler`,
-`plugin-object-compose-event-llm-http-handler` and, on a server that advertises
-`webhook-connector` ({{RESTACT-CONNECTORS}}), `plugin-object-compose-event-llm-webhook-http-handler`,
-the last being the superset. No other world of the package gains a counterpart. An author whose
-verb needs another combination builds it against the smallest of the five that includes it, and the component imports only the interfaces it uses. A
+The other three worlds take the same form, each named for the world it extends with the suffix
+`-http-handler`: `plugin-object-http-handler`, `plugin-object-compose-event-http-handler` and
+`plugin-object-compose-event-llm-http-handler`, the last including every world of the package. A
+fifth, `plugin-object-compose-event-llm-webhook-http-handler`, is reserved with the `webhook`
+interface of {{RESTACT-CONNECTORS}} and joins the package when that interface does (the "Guest
+Contract (WIT package `rest-act:plugin`)" appendix of {{RESTACT}}). No other world of the package
+gains a counterpart. An author whose
+verb needs another combination builds it against the smallest of these that includes it, and the component imports only the interfaces it uses. A
 verb's descriptor (the "Discovery" section of {{RESTACT}}) lists among its `interfaces` each of
 `request` and `response` that it imports, and names as its `world` the `-http-handler` world named
-for the world it would name without them, or that world itself when none of the five is named for
+for the world it would name without them, or that world itself when none of these is named for
 it.
 
 A component's imports do not make it an HTTP verb; its deployment does ({{http-deploy}}). A server

@@ -2263,7 +2263,8 @@ For multi-field validation failures, a response MAY include an `errors` array wh
 interoperability a server MAY include a `restact_grpc_code` member carrying the `google.rpc.Code`
 name as a string (e.g. `RESOURCE_EXHAUSTED`).
 
-An `invocation-error` is a code and a message. Structured detail would come through a new imported method, never a change to the record.
+An `invocation-error` is a code and a message. {{wit-base}} gives the record and the rule that keeps
+it so: structured detail would come through a new imported method, never a change to the record.
 
 # Operator Reset (OPTIONAL, feature `admin-reset`) {#admin-reset}
 
@@ -2830,15 +2831,96 @@ actions.
 
 # Guest Contract (WIT package `rest-act:plugin`) {#appendix-wit}
 
-This appendix is normative. The standard host interfaces a verb may import are defined by the WIT
-package `rest-act:plugin@0.1.0`. The full WIT text is the authoritative artifact (carried in the
-reference distribution as `wit/*.wit`); this appendix summarizes its interfaces and worlds, which a
-component targets to declare its capability manifest. An interface that an extension defines is
-named here so that the package is listed whole; that extension gives its functions and the feature
-token of each. The package comprises:
+This appendix is normative. The standard host interfaces a verb may import, and the function a verb
+exports, are defined by the WIT package `rest-act:plugin@0.1.0`. This appendix gives the package's
+shared types, its `host` interface and its base world as WIT, and lists every interface and world of
+the package, which a component targets to declare its capability manifest. An interface that an
+extension defines is named here so that the package is listed whole; that extension gives its
+functions and the feature token of each.
 
-* `types` — shared types (`payload = list<u8>`, the structured `invocation-error`, `log-level`).
-* `host` — the ambient minimal interface: `log(level, message)`. Always granted.
+## The text of the package {#wit-text}
+
+The package is a set of WIT files, carried in the reference distribution as `wit/*.wit`. The WIT in
+this appendix and in the extensions gives the declarations of those files; a comment may be
+shortened and a line broken to fit the page.
+
+The package can change until it is frozen. A maintainer declares the freeze, at the first release
+that is not a release candidate or earlier. At the freeze, the "REST:ACT Capability Interfaces"
+registry ({{iana}}) records the release tag of the reference distribution that carries the frozen
+files and the SHA-256 digest of each file. From then on the authoritative text of the package is
+those files as the registry identifies them, not a directory on a branch that moves. An addition
+made to the package after the freeze ({{wit-contract}}) adds a tag and its digests to that record
+and removes none. Where a declaration in this appendix or in an extension differs from the recorded
+files, the files govern and the difference is an error in the document.
+
+## The shared types, `host` and the base world {#wit-base}
+
+~~~ wit
+package rest-act:plugin@0.1.0;
+
+/// Types shared across the host/guest boundary.
+interface types {
+    /// Severity of a log record.
+    enum log-level {
+        trace,
+        debug,
+        info,
+        warn,
+        error,
+    }
+
+    /// A structured, machine-readable error.
+    record invocation-error {
+        /// Stable machine code, e.g. "invalid-input".
+        code: string,
+        /// Human-readable detail, safe to show to callers.
+        message: string,
+    }
+
+    /// Opaque request and response payloads.
+    type payload = list<u8>;
+}
+
+/// The ambient capability granted to every verb.
+interface host {
+    use types.{log-level};
+
+    /// Emit a log record to the host.
+    log: func(level: log-level, message: string);
+}
+
+/// The minimal contract every verb implements.
+world plugin {
+    use types.{payload, invocation-error};
+
+    import host;
+
+    /// The guest's entry point.
+    export invoke: func(input: payload)
+        -> result<payload, invocation-error>;
+}
+~~~
+
+**The export.** Every other world of the package includes `plugin`, directly or through another
+world, and none adds an export. So a verb's component exports exactly one function, `invoke`, with
+this signature, whichever world it targets. The server calls it once for an invocation
+({{taxonomy}}): `input` is the invocation's input, a returned `payload` is its output, and a
+returned `invocation-error` is the verb's error return ({{errors}}).
+
+**The types.** The `code` of an `invocation-error` is a `restact_code` ({{errors}}), and its
+`message` is the detail. An `invocation-error` is a code and a message, and stays so: structured
+detail would come through a new imported method, never a change to the record. The same rule holds
+for every type of the package. A component built against the package depends on the fields of each
+record and on the cases of each enum and variant it uses, so from the freeze none is added, removed
+or changed under this package version ({{wit-contract}}). `log-level` keeps its five cases.
+
+## The interfaces {#wit-interfaces}
+
+The package comprises:
+
+* `types` — shared types (`payload = list<u8>`, the structured `invocation-error`, `log-level`),
+  given above. It has no functions and grants no authority.
+* `host` — the ambient minimal interface: `log(level, message)`, given above. Always granted.
 * `identity` — the ambient read-only caller view (feature `caller-identity`):
   `subject`/`is-anonymous`/`roles`/`scopes`/`claim`, plus the separately-advertised `subject-kind`
   (feature `identity-subject-kind`, advertised wherever `caller-identity` is), `groups`
@@ -2856,11 +2938,18 @@ token of each. The package comprises:
   events" section of {{RESTACT-EVENTS}}.
 * `llm` — model completion (feature `llm-connector`, gated), defined in {{RESTACT-CONNECTORS}}.
 * `webhook` — signed webhook delivery (feature `webhook-connector`, gated), defined in
-  {{RESTACT-CONNECTORS}}.
+  {{RESTACT-CONNECTORS}}. The interface is reserved: the package's files do not carry it, or a
+  world that imports it, until a release adds them as an addition ({{wit-contract}}).
+* `request` and `response` — the request that started the frame, and the verb's own HTTP response
+  (feature `verb-http-handler`, gated), defined in the "The guest contract" section of
+  {{RESTACT-HTTP-VERBS}}.
 
-Worlds compose these for a component to target, exactly as in `wit/*.wit`:
+## The worlds {#wit-worlds}
 
-* `plugin` — `host` only (the base world, `world.wit`, which freezes at the first release that is not a release candidate).
+Worlds compose these interfaces for a component to target:
+
+* `plugin` — `host` only (the base world, given above; its file, `world.wit`, is not edited
+  after the freeze, comments included).
 * `plugin-compose` — `plugin` plus `compose`.
 * `plugin-identity` — `plugin` plus `identity`.
 * `plugin-object` / `plugin-object-compose` — the object worlds; each adds `object` AND the ambient
@@ -2868,9 +2957,21 @@ Worlds compose these for a component to target, exactly as in `wit/*.wit`:
 * `plugin-object-event` / `plugin-object-compose-event` — add `event` to the two object worlds.
 * `plugin-llm` / `plugin-object-llm` / `plugin-object-compose-event-llm` — add `llm` to `plugin`,
   `plugin-object` and `plugin-object-compose-event` respectively.
-* `plugin-webhook` / `plugin-object-webhook` / `plugin-object-compose-event-llm-webhook` — add
-  `webhook` to `plugin`, `plugin-object` and `plugin-object-compose-event-llm` respectively; the
-  last is the superset of every world above.
+* `plugin-http-handler` / `plugin-object-http-handler` /
+  `plugin-object-compose-event-http-handler` / `plugin-object-compose-event-llm-http-handler` —
+  add `request` and `response` to `plugin`, `plugin-object`, `plugin-object-compose-event` and
+  `plugin-object-compose-event-llm` respectively (the "The guest contract" section of
+  {{RESTACT-HTTP-VERBS}}). No other world above has an `-http-handler` counterpart.
+
+A world that imports an interface exists only on a server that advertises that interface's feature
+token. `plugin-object-compose-event-llm` includes every world above that imports neither `request`
+nor `response`, and `plugin-object-compose-event-llm-http-handler` includes every world above.
+
+Four worlds are reserved with the `webhook` interface and join the package when it does:
+`plugin-webhook`, `plugin-object-webhook` and `plugin-object-compose-event-llm-webhook`, which add
+`webhook` to `plugin`, `plugin-object` and `plugin-object-compose-event-llm` respectively, and
+`plugin-object-compose-event-llm-webhook-http-handler`, which adds `request` and `response` to the
+last of those. The last two then take the places of the two widest worlds above.
 
 The ambient `identity` interface is thus reachable from the `plugin-identity` and object worlds, not
 from bare `plugin`/`plugin-compose`, and the `event` capability extends only the two object worlds. New
