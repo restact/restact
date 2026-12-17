@@ -454,14 +454,20 @@ fresh exchange.
 * The precedence of authentication mechanisms is unchanged: a delegated token is recognized only
   where a bearer is the credential that authenticated the request.
 * The token's own claims (`act`, `grant`, `aud`) MUST NOT be visible to any matcher or to
-  `identity.claim()`. All bounds come from the stored grant on every request, so a `PATCH` or a
-  `DELETE` takes effect on the next request without a new token.
+  `identity.claim()`. All bounds come from the stored grant, never from the token, so a `PATCH`
+  or a `DELETE` needs no new token to take effect. The last item of this list says when it does.
 * **The actor adds no authority.** Policy is evaluated as the subject; a matcher naming the actor's
   own principal does not admit a delegated request.
 * Liveness is checked once, when the request is authenticated; a request already in flight
   completes. A server MAY cache grant state for at most the advertised
-  `revocationLatencySeconds`. A cached copy that shows no exchange is never trusted: the server
-  re-reads the grant before it refuses for that reason, and before it applies the actor rule.
+  `revocationLatencySeconds`. A `PATCH` or a `DELETE` of a grant therefore MUST take effect on
+  every request authenticated `revocationLatencySeconds` or more after the change commits; until
+  then a request MAY still be served under the grant as it was. A server that advertises `0` does
+  not cache grant state, and the change takes effect on the next request it authenticates. A client
+  that lets a user revoke or narrow a grant SHOULD show the user the advertised latency when it is
+  not zero, so that the user does not take the actor to be stopped at once. A cached copy that
+  shows no exchange is never trusted: the server re-reads the grant before it refuses for that
+  reason, and before it applies the actor rule.
 
 **Delegated requests (OPTIONAL, feature `delegated-tokens`).** A request authenticated by a
 delegated token runs as its **subject**, bounded by the grant: the bounds are
