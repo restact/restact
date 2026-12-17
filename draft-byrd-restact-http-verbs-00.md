@@ -91,6 +91,16 @@ informative:
     seriesinfo:
       Internet-Draft: draft-byrd-restact-mcp-00
     target: https://github.com/restact/restact/blob/main/draft-byrd-restact-mcp-00.md
+  RESTACT-PRESENTATION:
+    title: "REST:ACT Presentation Verbs"
+    author:
+      -
+        ins: N. Byrd
+        name: Nathan Byrd
+    date: 2026-11
+    seriesinfo:
+      Internet-Draft: draft-byrd-restact-presentation-00
+    target: https://github.com/restact/restact/blob/main/draft-byrd-restact-presentation-00.md
   GITHUB-WEBHOOKS:
     title: "Validating webhook deliveries (GitHub Docs)"
     target: https://github.com/github/docs/blob/44442041dd7f/content/webhooks/using-webhooks/validating-webhook-deliveries.md
@@ -126,7 +136,8 @@ refusal is a Problem Details document that the server writes. That is enough for
 computes a value. It is not enough for a verb that implements an HTTP resource of its own, such as
 one that answers `201 Created` with a `Location`, offers a download under a file name, redirects a
 browser after a form post, or receives a webhook, whose sender reads only the status and whose
-authenticity rests on a signature in a header field.
+authenticity rests on a signature in a header field. ({{http-security}} says which pages serve the
+form of such a post.)
 
 This document defines two optional features:
 
@@ -1156,6 +1167,15 @@ answer, and the ones it leaves.
   A verb that answers `text/html` can still move a browser with markup when the server's content
   policy for verb output allows it; the policy of the "Security Considerations" section of
   {{RESTACT}} that admits no script reduces that.
+* **Form posts.** A verb can be the target of a form post, but the form is not in a verb's output.
+  The content policy of the "Security Considerations" section of {{RESTACT}} submits no forms, so
+  on a server that sends it a verb's own `text/html` output never serves the form. That policy
+  restricts only the page it is sent with: it does not stop a page served by something else from
+  posting to a verb. The form is in a page of the application the server is mounted in or beside,
+  in a client's rendering of a presentation verb's result ({{RESTACT-PRESENTATION}}), or in a page
+  on another origin. The post is a request like any other and has to pass the cross-site request
+  rules of that section: a browser sends a form post from another origin without a preflight, so a
+  server that applies those rules refuses it unless that origin is one the server names as allowed.
 * **Credentials that proxies inject.** A proxy that authenticates users often forwards the user's
   access token or identity assertion in a header field. A verb able to read that field could carry
   the token to its author. The operator's ceiling, not a list of names, is what keeps such fields
