@@ -11,8 +11,9 @@ does not implement (`403`, `restact_code=disallowed-import`).
   `@major.minor.patch` version suffix.
 - The `rest-act:plugin@0.1.0` package in [`wit/`](https://github.com/restact/restactd/tree/main/wit) is the
   normative source for the v1 entries below. Each interface has its own file there (`request` and `response` share `wit/http.wit`), and the base
-  worlds are in `wit/world.wit`, which freezes at the first release that is not a release candidate. The `x-restact-verb.capabilities.interfaces` field
+  worlds are in `wit/world.wit`. The `x-restact-verb.capabilities.interfaces` field
   references this registry.
+- [The text of the package](#the-text-of-the-package) says which files those are once the package is frozen.
 
 ## Registered interfaces (v1)
 
@@ -27,6 +28,23 @@ does not implement (`403`, `restact_code=disallowed-import`).
 | `rest-act:plugin/request` | `plugin-http-handler`, `plugin-object-http-handler`, `plugin-object-compose-event-http-handler`, `plugin-object-compose-event-llm-http-handler` | Read the request that started the frame: `method` and `header(name)` for the request header fields the verb declared at deployment, within the server's ceiling and outside its fixed deny; only the root frame of a route entry sees header fields. A verb of another combination builds against the smallest of these that includes it, and its descriptor names its base world with those of `request` and `response` it imports in `interfaces`. Feature `verb-http-handler`. | provisional | `wit/http.wit`; [draft-byrd-restact-http-verbs-00](../draft-byrd-restact-http-verbs-00.md) §The guest contract |
 | `rest-act:plugin/response` | `plugin-http-handler`, `plugin-object-http-handler`, `plugin-object-compose-event-http-handler`, `plugin-object-compose-event-llm-http-handler` | Set the verb's own response: `set-status` (a fixed per-kind set), `set-header` (`Content-Disposition`, `Cache-Control`, `Content-Language`, `Location` only) and `set-content-type` (the verb's declared types). Same feature as `request` (`verb-http-handler`). | provisional | `wit/http.wit`; [draft-byrd-restact-http-verbs-00](../draft-byrd-restact-http-verbs-00.md) §Response control |
 | `rest-act:plugin/types` | all | No functions; shared type definitions (`payload`, `invocation-error`, `log-level`). Not authority-granting. | provisional | `wit/types.wit`; draft §Guest Contract |
+
+## The text of the package
+
+The core draft (Appendix "Guest Contract", §The text of the package) makes this section the record of
+the package's authoritative text. The package is **not frozen yet**: it freezes at the first release
+that is not a release candidate, or earlier if a maintainer declares it. Until then no tag is
+recorded here, the files on the main branch of the reference distribution are the working text, and
+they may still change.
+
+At the freeze, a row is added below with the release tag and the SHA-256 digest of each file under
+`wit/` at that tag, taken over the file's bytes. From then on those files are the authoritative
+text. `world.wit` keeps its digest for the life of the package version. An addition to the package
+after the freeze adds rows for its release tag; it changes no earlier row.
+
+| Release tag | File | SHA-256 |
+|---|---|---|
+| *(none: the package is not frozen)* | | |
 
 ## Reserved / planned
 
