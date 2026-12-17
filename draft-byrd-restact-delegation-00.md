@@ -137,7 +137,7 @@ that implements delegated tokens but does not advertise `delegated-tokens`, beca
 because its operator has switched delegation off, bind that server too. A server
 that implements none of this document is still bound by the core's reservation of the paths
 `tokens/sub`, and of `tokens/grants` and `tokens/exchange` and everything beneath each, under
-`/v1/`, and of the `aud` value `restact-delegated`.
+`/act/`, and of the `aud` value `restact-delegated`.
 
 Path-scoped sub-tokens, delegated tokens and client actors are bearer credentials or are carried
 on them. A server that accepts no bearer credential, for instance one that establishes principals
@@ -229,7 +229,7 @@ right its minting principal does not already hold (the "Authorization and Identi
 temporary, read-only view of a subtree to an untrusted or semi-trusted context: a sandboxed
 {{HTMLIFRAME}}-style opaque-origin frame, a short-lived share link's fetcher, or an embedded widget.
 
-**Minting.** A server supporting this profile MUST expose `POST /v1/tokens/sub`, taking a JSON body
+**Minting.** A server supporting this profile MUST expose `POST /act/tokens/sub`, taking a JSON body
 `{"prefix": "<object-path-prefix>", "ttl_seconds": <optional integer>}` and returning, on success,
 `200` with `{"token": "<bearer>", "expires_at": <unix-seconds>, "prefix": "<prefix>", "read_only":
 true}`. The endpoint MUST refuse an unauthenticated (anonymous) caller with `401`, unconditionally —
@@ -269,7 +269,7 @@ ever turn an `allow` into a `deny`, never the reverse:
 2. Any write, delete, manage, or verb-deployment action MUST be refused `403` `forbidden`,
    unconditionally — independent of what the underlying `$policy` or verb policy would otherwise
    permit. Minting a FURTHER sub-token from a sub-token MUST likewise be refused `403` `forbidden`
-   (a non-read action against `POST /v1/tokens/sub` itself), foreclosing scope-laundering and
+   (a non-read action against `POST /act/tokens/sub` itself), foreclosing scope-laundering and
    unbounded delegation depth. On a server that advertises `delegated-tokens`, a sub-token MUST
    also be refused `403` `delegation-bound` on the grants API and as the exchange's `actor_token`
    ({{delegated-tokens}}); on a server that does not, those routes answer `404` to every caller. A
@@ -353,16 +353,16 @@ workspace list. It is NOT defined here; its absence tells a client that `prefixe
 
 **The grants API.** Its routes, and the exchange's, live under the object paths that the core
 reserves for this section: `tokens/grants` and `tokens/exchange`, and every path beneath each, under
-`/v1/` (the "Extension specifications" section of {{RESTACT}}). The wire uses snake_case, as
-`POST /v1/tokens/sub` does.
+`/act/` (the "Extension specifications" section of {{RESTACT}}). The wire uses snake_case, as
+`POST /act/tokens/sub` does.
 
 | Request | Result |
 |---|---|
-| `POST /v1/tokens/grants` | `201` with the grant. Body: exactly one of `actor`, a JSON string naming the actor's subject (a server MAY bound its length), and `client`, an object ({{client-actors}}); then `read_only?`, `ttl_seconds?` (CLAMPED to `grantTtl.maxSeconds`, never refused) and `label?`. A body that names both `actor` and `client`, or neither, is refused `400`. |
-| `GET /v1/tokens/grants` | `200`, the caller's own live grants, newest first, paginated as the "Collections: Listing, Pagination, Filtering, Field Masks" section of {{RESTACT}} defines (`pageSize`, `pageToken`, `nextPageToken`) in a body `{"grants":[…],"nextPageToken"?:"…"}` |
-| `GET /v1/tokens/grants/{id}` | `200`, or `404` when the grant is absent, expired, revoked, not live, or not the caller's: ONE answer for all, so there is no existence oracle |
-| `PATCH /v1/tokens/grants/{id}` | `200`. Any of `read_only`, `ttl_seconds` (resets `expires_at` from now, clamped) and `label`. MUST re-capture the snapshot from the presenting credential (replacing it, not merging), whether or not any other field changes. Narrowing and widening are both allowed, since only the subject can call it. |
-| `DELETE /v1/tokens/grants/{id}` | `204`; the grant is revoked. Again, or for another's grant: `404`. |
+| `POST /act/tokens/grants` | `201` with the grant. Body: exactly one of `actor`, a JSON string naming the actor's subject (a server MAY bound its length), and `client`, an object ({{client-actors}}); then `read_only?`, `ttl_seconds?` (CLAMPED to `grantTtl.maxSeconds`, never refused) and `label?`. A body that names both `actor` and `client`, or neither, is refused `400`. |
+| `GET /act/tokens/grants` | `200`, the caller's own live grants, newest first, paginated as the "Collections: Listing, Pagination, Filtering, Field Masks" section of {{RESTACT}} defines (`pageSize`, `pageToken`, `nextPageToken`) in a body `{"grants":[…],"nextPageToken"?:"…"}` |
+| `GET /act/tokens/grants/{id}` | `200`, or `404` when the grant is absent, expired, revoked, not live, or not the caller's: ONE answer for all, so there is no existence oracle |
+| `PATCH /act/tokens/grants/{id}` | `200`. Any of `read_only`, `ttl_seconds` (resets `expires_at` from now, clamped) and `label`. MUST re-capture the snapshot from the presenting credential (replacing it, not merging), whether or not any other field changes. Narrowing and widening are both allowed, since only the subject can call it. |
+| `DELETE /act/tokens/grants/{id}` | `204`; the grant is revoked. Again, or for another's grant: `404`. |
 
 * An anonymous caller MUST get `401`.
 * A sub-token or delegated caller MUST get `403` `delegation-bound`.
@@ -378,7 +378,7 @@ reserves for this section: `tokens/grants` and `tokens/exchange`, and every path
 * A server accepting cookie-borne sessions on the grants API MUST apply its cross-site request
   forgery defense there: a forged grant creation hands the forger a credential.
 
-**The exchange (RFC 8693).** `POST /v1/tokens/exchange`, `application/x-www-form-urlencoded`, as
+**The exchange (RFC 8693).** `POST /act/tokens/exchange`, `application/x-www-form-urlencoded`, as
 {{RFC8693}} §2.1 defines it.
 
 | Parameter | Value |
@@ -568,8 +568,8 @@ the `service` object of its discovery document (the "Discovery" section of {{RES
 **Until it advertises the token, every route in this section answers `404` and authentication
 refuses every delegated token with `401`**, so no grant or client secret can be minted before its
 enforcement exists. The paths `tokens/grants` and `tokens/exchange`, and everything beneath each,
-under `/v1/` are reserved on every server, whether or not it advertises delegation, as
-`/v1/tokens/sub` is (the "Extension specifications" section of {{RESTACT}}). A server that switches delegation off MUST fail closed: every grant is not
+under `/act/` are reserved on every server, whether or not it advertises delegation, as
+`/act/tokens/sub` is (the "Extension specifications" section of {{RESTACT}}). A server that switches delegation off MUST fail closed: every grant is not
 live, and a server that boots with delegation off MUST revoke every stored grant before serving a
 request, so that switching it back on revives nothing. If that revocation cannot be committed the
 server MUST refuse to boot. On a multi-node backend the revocation is made in the shared store, and
@@ -613,14 +613,14 @@ client (the "Conformance and Feature Discovery" section of {{RESTACT}}). The flo
 {{RFC8252}} loopback sign-in with {{RFC7636}} PKCE:
 
 1. The program starts a loopback listener and opens the sign-in page with a `code_challenge`.
-2. That page, in the user's own session, calls `POST /v1/tokens/grants` with
+2. That page, in the user's own session, calls `POST /act/tokens/grants` with
    `{"client": {"label", "code_challenge", "code_challenge_method": "S256"}, …}`.
 3. The server assigns the actor id `client:<random>` and returns the grant plus a one-time `code`
    that lives at most 120 seconds.
 4. The page relays the code to the listener. The server never redirects. The relay target MUST be a
    loopback IP literal (`127.0.0.1` or `[::1]`) with a port, and the page MUST refuse any other
    target.
-5. The program calls `POST /v1/tokens/grants/redeem` with `{code, code_verifier}`. This route is
+5. The program calls `POST /act/tokens/grants/redeem` with `{code, code_verifier}`. This route is
    unauthenticated, and is refused if it carries a sub-token or a delegated token.
 6. The server checks the S256 verifier and returns `{grant_id, grant_secret, actor}`, exactly once.
 
@@ -640,7 +640,7 @@ ordinary credential whose subject begins with `client:` authenticates (`401`).
 
 # The provenance facet (OPTIONAL, feature `object-provenance`) {#provenance-facet}
 
-`GET /v1/<obj>?meta=provenance` returns `{"created":{"subject","actor"?,"at"},"updated":{…}}` for
+`GET /act/<obj>?meta=provenance` returns `{"created":{"subject","actor"?,"at"},"updated":{…}}` for
 the object. It covers every committed mutation of the object (data-plane and capability writes,
 blob writes, `$policy` and `$owner` writes), committed atomically with the write it describes. An
 ownership reassignment ({{admin-reown}}) is an `$owner` write: it sets `updated` to the operator's
@@ -697,7 +697,7 @@ creates no registry.
 * In the "REST:ACT Error Codes" registry: `delegation-bound` ({{delegated-tokens}}).
 
 The object paths `tokens/sub`, and `tokens/grants` and `tokens/exchange` with everything beneath
-each, under `/v1/`, and the `aud` value `restact-delegated`, are reserved by {{RESTACT}} (its "Extension
+each, under `/act/`, and the `aud` value `restact-delegated`, are reserved by {{RESTACT}} (its "Extension
 specifications" section) for the meanings this document gives them.
 
 This document also defines two provisional token-type URIs,

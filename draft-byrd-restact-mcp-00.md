@@ -145,7 +145,7 @@ tool's input schema admits only the members listed for it.
 * `list_verbs` takes no arguments and returns `{"verbs": [...]}`: the `verbs` array of the caller's
   discovery document (the "Discovery" section of {{RESTACT}}).
 * `list_objects` takes an optional `prefix`, `pageSize` and `pageToken`. On a server that
-  advertises the `object-listing` feature it returns the object listing `GET /v1` would return the
+  advertises the `object-listing` feature it returns the object listing `GET /act` would return the
   caller, limited to objects whose path begins with `prefix`; a page MAY hold fewer entries than
   `pageSize`, or none, while a `nextPageToken` remains. On a server that does not, it answers with
   a tool error carrying a `501` (`unsupported-feature`) problem. (Informative: the listing is the
@@ -196,7 +196,7 @@ the token on each call as it does on an HTTP request.
 Each tool's outcome is that of the equivalent HTTP request the "Tools" paragraph defines, made with
 the same token, the delegation's bounds included: for `invoke_verb` the `GET` or `POST` that the kind
 of the resolved route selects, for `list_verbs` the caller's discovery document, for `list_objects`
-the `GET /v1` listing, and for `get_object` a `GET` of the path served from storage, which runs no
+the `GET /act` listing, and for `get_object` a `GET` of the path served from storage, which runs no
 verb. A route that resolves to no verb is refused as it is for any caller. Under a read-only grant a
 server MUST refuse an action with a tool error carrying the `403` (`delegation-bound`) problem the
 `POST` would receive, decided once the route resolves and before any policy is consulted, and it

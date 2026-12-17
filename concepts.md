@@ -146,8 +146,8 @@ REST:ACT endpoint.** See §13.
 - **Base URL:** every path here is relative to the server's base URL, which has a path prefix when
   the server is mounted inside another application (`https://shop.example/restact`). Clients are
   given the base URL and join paths to it as text. Object, verb and verb-property paths are served
-  under the API root `/v1`; discovery (`/.well-known/restact`) and operations (`/operations/{id}`)
-  are not. Object paths and routes never carry the prefix, `/v1` or a leading `/`;
+  under the API root `/act`; discovery (`/.well-known/restact`) and operations (`/operations/{id}`)
+  are not. Object paths and routes never carry the prefix, `/act` or a leading `/`;
   URLs the server returns, such as `Location`, do.
 - **Errors:** RFC 9457 *Problem Details* (`application/problem+json`) with `restact_code` /
   `restact_verb` extension members.
@@ -463,14 +463,14 @@ owner-write/delete, first-writer-owns). Declared data properties may opt into **
 declared `default` — applied identically via REST or via a verb's `object` capability, gated by the
 property's read ACL. Both default to today's behavior, so plain REST is unaffected. `$policy` is never
 part of the representation; a manager reads it back through a metadata channel —
-`GET /v1/<obj>?meta=policy` (feature `object-policy-read`) returns the effective `{owner, read, write,
+`GET /act/<obj>?meta=policy` (feature `object-policy-read`) returns the effective `{owner, read, write,
 delete}`, gated on the same authority that sets it: `manage`, which the object's owner holds and the `write` policy does not grant. This is *like* the verb `:policy`/`:meta`
 side channels in keeping object metadata off the representation, but — **unlike** them — it is
 **manage(owner)-gated and answers a denial with not-found (404), not 403**: object existence is not
 otherwise discoverable, so a 403 would be an existence oracle (whereas a verb's existence is already
 public via discovery). Denied and absent are therefore indistinguishable.
 
-A caller who only wants to know what it may do reads `GET /v1/<obj>?meta=access` (feature `object-access-read`):
+A caller who only wants to know what it may do reads `GET /act/<obj>?meta=access` (feature `object-access-read`):
 `{read, write, delete, manage}`, each true or false for the caller's own credential, without trying the
 write. It reports the object-level policy only, so a later request can still be refused for other reasons,
 and a caller who may not read the object gets the same `404` as a `GET`.

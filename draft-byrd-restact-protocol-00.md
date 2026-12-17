@@ -466,9 +466,9 @@ The labels E3 and E8 are not assigned.
 This document reserves the following names, each for the meaning that this document, or the
 extension that defines it, gives it:
 
-* the object path `tokens/sub` under `/v1/` (the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT-DELEGATION}});
+* the object path `tokens/sub` under `/act/` (the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT-DELEGATION}});
 * the object paths `tokens/grants` and `tokens/exchange`, and every path beneath either, each
-  under `/v1/` (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}});
+  under `/act/` (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}});
 * the path `/mcp`, relative to the base URL ({{base-url}}), for the endpoint of {{RESTACT-MCP}};
 * object member names that begin with `$` or `@`, and the `inherit` member of `$policy`
   ({{representations}});
@@ -532,8 +532,8 @@ has the empty prefix. A server mounted inside another application, for example a
 that application's own routes, has its mount point as its prefix (`/restact`, say).
 
 Every path that this document and its extensions write for a request is relative to the base URL.
-Such a path is either under the API root `/v1` ({{api-root}}), as the object, verb and
-verb-property paths of {{grammar}} and `/v1/modules` are, or one of the fixed paths outside it:
+Such a path is either under the API root `/act` ({{api-root}}), as the object, verb and
+verb-property paths of {{grammar}} and `/act/modules` are, or one of the fixed paths outside it:
 `/.well-known/restact`, `/operations/{id}`, `/mcp` and `/admin/reset`. The URL of a
 request is the base URL followed by that path, joined as text. A base URL given to a client with a
 `/` at its end, as a URL with the empty prefix is usually written, names the same server without
@@ -544,7 +544,7 @@ with `/` replaces the prefix when it is resolved that way. With the base URL
 
 ~~~
 /.well-known/restact         https://shop.example/restact/.well-known/restact
-/v1/animals/dogs/fido:noise  https://shop.example/restact/v1/animals/dogs/fido:noise
+/act/animals/dogs/fido:noise  https://shop.example/restact/act/animals/dogs/fido:noise
 ~~~
 
 **Finding the base URL.** A client is given a server's base URL as configuration. Nothing in a URL
@@ -580,21 +580,25 @@ discovery document, objects and verbs, and nothing in this document relates one 
 
 ## API root {#api-root}
 
-The **API root** is the fixed path `/v1`, relative to the base URL. A server serves every object,
-verb and verb-property path of {{grammar}} under it: the path of the request is `/v1` followed by
+The **API root** is the fixed path `/act`, relative to the base URL. A server serves every object,
+verb and verb-property path of {{grammar}} under it: the path of the request is `/act` followed by
 the `act-path`. The object `/animals/dogs/fido` of {{grammar}} is requested at
-`/v1/animals/dogs/fido`, and the unbound verb `/:bulkImport` at `/v1/:bulkImport`. The API root is
-the same on every server. Discovery does not name it, and a client does not derive it from
-`service.version`.
+`/act/animals/dogs/fido`, and the unbound verb `/:bulkImport` at `/act/:bulkImport`.
+
+The API root separates the paths of {{grammar}} from the server's other paths, so that no object
+or verb is named by a path that means something else. Its name is the one the `act-path`
+production and this protocol carry. It is the same on every server, and it is not a version: a
+server states what it supports with the feature tokens of {{conformance}}, and an application that
+versions its own interface does so in its object paths or in its base URL.
 
 **How paths are written.** This document and its extensions write a path of {{grammar}} in one of
-two ways. Written with the API root, as in `GET /v1/<obj>?meta=policy`, it is the path a request
+two ways. Written with the API root, as in `GET /act/<obj>?meta=policy`, it is the path a request
 carries, relative to the base URL. Written without it, as in `/animals/dogs/fido:noise` or
 `/obj:verb/<prop>`, it is an `act-path`, which starts at the API root, and a request for it
-carries `/v1` first. The paths outside the API root, below, are always written in full.
+carries `/act` first. The paths outside the API root, below, are always written in full.
 
 **Paths outside the API root.** The following paths are relative to the base URL itself, with no
-`/v1`:
+`/act`:
 
 * `/.well-known/restact`, the discovery document ({{discovery}});
 * `/operations` and `/operations/{id}`, the operation resources ({{operations}});
@@ -604,23 +608,23 @@ carries `/v1` first. The paths outside the API root, below, are always written i
   ({{discovery}}).
 
 None of them is a path of {{grammar}}: an object named `operations` is requested at
-`/v1/operations`. A few fixed paths lie under the API root and are written with it: `/v1/modules`
+`/act/operations`. A few fixed paths lie under the API root and are written with it: `/act/modules`
 of the deployment profile ({{deployment}}), the paths that {{extensions}} reserves, and the
-collections an extension defines there, such as `/v1/schedules` of {{RESTACT-EVENTS}}. A `GET` of
-`/v1` itself is the object listing of {{RESTACT-OBJECTS}}, on a server that advertises
+collections an extension defines there, such as `/act/schedules` of {{RESTACT-EVENTS}}. A `GET` of
+`/act` itself is the object listing of {{RESTACT-OBJECTS}}, on a server that advertises
 `object-listing`.
 
 **The form of a route.** A route or an object path written into a message ({{base-url}}) is the
-`act-path` without its leading `/`. It carries no prefix, no `/v1` and no leading `/`: the verb
+`act-path` without its leading `/`. It carries no prefix, no `/act` and no leading `/`: the verb
 `/animals/dogs/fido:noise` has the route `animals/dogs/fido:noise`, and the unbound verb
 `/:bulkImport` has the route `:bulkImport`. A client forms the URL by joining, as text, the base
-URL, then `/v1/`, then the route, percent-encoding any character of the route that a URI path
+URL, then `/act/`, then the route, percent-encoding any character of the route that a URI path
 does not permit ({{RFC3986}}, Section 3.3). With the base URL
 `https://shop.example/restact`:
 
 ~~~
-animals/dogs/fido:noise  https://shop.example/restact/v1/animals/dogs/fido:noise
-:bulkImport              https://shop.example/restact/v1/:bulkImport
+animals/dogs/fido:noise  https://shop.example/restact/act/animals/dogs/fido:noise
+:bulkImport              https://shop.example/restact/act/:bulkImport
 ~~~
 
 ## Grammar {#grammar}
@@ -1009,7 +1013,7 @@ that extension names the owner who holds this authority over each of them ({{ext
 
 A server that implements object-level policy advertises the `object-policy` feature. Because `$policy`
 is not part of the representation, a server MAY additionally offer a read-back through a metadata channel
-(feature `object-policy-read`): `GET /v1/<obj>?meta=policy` returns the object's effective policy as
+(feature `object-policy-read`): `GET /act/<obj>?meta=policy` returns the object's effective policy as
 `{ owner, read, write, delete }` (subject tokens, {{authz}}), so a manager can inspect it before
 replacing it; `?meta=policy&raw=1` returns instead only the dimensions explicitly set (unset stay
 empty), distinguishing a default-by-omission from an explicit default. The read is gated on **manage
@@ -1025,7 +1029,7 @@ that tag in `If-Match`. A tag read after the read-back could already describe a 
 the one being edited.
 
 **The caller's own access (OPTIONAL, feature `object-access-read`).** A server MAY additionally let a
-caller read what it may do to an object: `GET /v1/<obj>?meta=access` returns `200` with the media type
+caller read what it may do to an object: `GET /act/<obj>?meta=access` returns `200` with the media type
 `application/json` and an object of four boolean members, `{ "read", "write", "delete", "manage" }`. Like the
 other metadata facets it is a `GET` only. Each member is the decision that the server's object-level
 gate makes now, on the policy that governs the object ({{extensions}}, E6), for this request's own principal
@@ -1162,7 +1166,7 @@ Beyond the code itself, deploying a verb declares: its **kind** (function/action
 invocation response. A server MUST provide an interface to set these at deployment and MUST reflect
 them faithfully in discovery ({{discovery}}); a deployer and a second implementation MUST be able to
 declare them identically. These declarations are part of a verb's authoritative `meta`
-({{verb-properties}}). The reference deployment profile (`POST /v1/modules`) carries them as query
+({{verb-properties}}). The reference deployment profile (`POST /act/modules`) carries them as query
 parameters on the upload — `verb` (the route id), `kind`, `calls`, the limits `fuel` (the compute limit, in the server's unit), `mem_mb` and `wall_ms`,
 the per-capability grant flags (`compose`/`object`/`event`/`llm`/`webhook`, each `allow` or `deny`, where `deny`
 WITHHOLDS an otherwise granted import; a server SHOULD refuse any other value rather than read it as a
@@ -1195,8 +1199,8 @@ Deploying a verb into a running server through its own interface, as this profil
 this protocol is designed around; the profile is optional so that a server that deploys verbs
 another way, such as over the verb-property plane ({{verb-properties}}) or from a build pipeline
 outside the protocol, still conforms. A server that advertises the `verb-reference-deployment` feature token ({{discovery}}) MUST accept
-verb creation and replacement through the reference profile above (`POST /v1/modules` with those
-query parameters and the code as the body). A server that serves `POST /v1/modules` MUST advertise
+verb creation and replacement through the reference profile above (`POST /act/modules` with those
+query parameters and the code as the body). A server that serves `POST /act/modules` MUST advertise
 both `verb-reference-deployment` and `code-management`. The `verb-reference-deployment` token states only that the endpoint exists with
 this profile: it authorizes nobody, and every deployment through it remains subject to
 authentication, authorization ({{authz}}) and any object-binding gate (the "Object Binding" section of {{RESTACT-OBJECTS}}). A
@@ -1240,7 +1244,7 @@ discovery entry and `meta` ({{discovery}}, {{verb-properties}}), MAY bound its l
 refuse a description over that bound rather than truncate it. A replacement of the verb's code alone
 (`PUT …:verb/code`, or a rollback, the "Deployment history and rollback (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}) preserves the description; a deployment through a
 profile that declares the verb's properties re-declares it. The reference profile carries it as the
-`description` query parameter of `POST /v1/modules`. A description is disclosed wherever discovery
+`description` query parameter of `POST /act/modules`. A description is disclosed wherever discovery
 is, to every caller who may see the verb ({{discovery}}), and it is authored by whoever deployed the verb: a client
 that presents it to a model SHOULD attribute it to the verb's deployer and treat it as untrusted
 input, like any other deployer-authored data.
@@ -1254,7 +1258,7 @@ documentation, not a declaration of behavior: a server does not validate invocat
 against it, it has no effect on invocation, authorization, or any other property, and a verb MUST
 still treat its input as untrusted. A server that advertises the `verb-schemas` feature token
 MUST accept both through the reference profile, as the `input_schema` and `output_schema` query
-parameters of `POST /v1/modules`, each carrying the schema's JSON text {{RFC8259}}; an empty value
+parameters of `POST /act/modules`, each carrying the schema's JSON text {{RFC8259}}; an empty value
 declares none.
 
 A **schema position** is the root of the document and, within a JSON object in a schema position,
@@ -1934,7 +1938,7 @@ token ignores the field, so a client MUST NOT rely on a scope unless the token i
 of Structured Fields {{RFC9651}}, in one of two forms:
 
 * one to 16 members, each a String with no parameters that holds an object path as {{grammar}}
-  writes one after `/v1/`: no leading `/`, every segment concrete, and no `:`, `*`, `{` or `}`,
+  writes one after `/act/`: no leading `/`, every segment concrete, and no `:`, `*`, `{` or `}`,
   whether written literally or percent-encoded (`%3A`, `%2A`, `%7B`, `%7D`, with either hex case).
   A server percent-decodes a member once, as it decodes a request path ({{grammar}}), so `%252A`
   names `%2A`. Each member is a **prefix**. A path is **inside** a prefix when the two are equal or
@@ -2868,7 +2872,7 @@ This document requests the following registrations (details to be completed in a
   specification registers the codes it defines ({{extensions}}).
 * The HTTP field name `Restact-Write-Scope`, a Structured Fields List ({{write-scope}}).
 * The reserved object paths `tokens/sub`, and `tokens/grants` and `tokens/exchange` with
-  everything beneath each, under `/v1/`, the reserved path `/mcp`, and the reserved `aud` value
+  everything beneath each, under `/act/`, the reserved path `/mcp`, and the reserved `aud` value
   `restact-delegated` ({{extensions}}).
 
 If no registrations are ultimately required, this section will state that this document has no IANA

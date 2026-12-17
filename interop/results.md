@@ -133,7 +133,7 @@ so the setup stops. The `restact-js` harness therefore differs from the shipped 
 ways:
 
 - It runs with `RESTACT_CONFORMANCE_NO_SETUP=1`, so the suite deploys nothing itself.
-- It deploys JavaScript ports of the fixtures through `POST /v1/modules` beforehand, at the
+- It deploys JavaScript ports of the fixtures through `POST /act/modules` beforehand, at the
   routes the suite expects. A port can drift from the fixture it stands in for.
 - It runs the host with `strict` binding, so it creates each port's anchor object first, and it
   deploys the root-scope ports under an operator token.
@@ -279,7 +279,7 @@ jq -e '[ ((.service // .).verbs // .verbs // [])[] | select((.route=="interop:gr
 ok W4
 
 # W5 meta: OPTIONS first, then GET if Allow names GET. Body recorded, shape not asserted.
-curl -sS -o "$OUT/W5.options.body" -D "$OUT/W5.options.headers" -X OPTIONS -H "@$D/hdr" "$RESTACT_URL/v1/interop:greet/meta" > "$OUT/W5.out" 2> "$OUT/W5.err"
+curl -sS -o "$OUT/W5.options.body" -D "$OUT/W5.options.headers" -X OPTIONS -H "@$D/hdr" "$RESTACT_URL/act/interop:greet/meta" > "$OUT/W5.out" 2> "$OUT/W5.err"
 echo $? > "$OUT/W5.exit"
 ALLOW=$(grep -i '^allow:' "$OUT/W5.options.headers" | tr -d '\r' | head -1)
 echo "$ALLOW" > "$OUT/W5.allow"

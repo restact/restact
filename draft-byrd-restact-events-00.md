@@ -545,7 +545,7 @@ that subscriptions are read-gated.
 
 ### The subscription resource {#subscription-resource}
 
-A subscription is a registration ({{registrations}}) in the collection `/v1/subscriptions`. The
+A subscription is a registration ({{registrations}}) in the collection `/act/subscriptions`. The
 body of a request creating one is a JSON object with these members and no others:
 
 * `target` (string, REQUIRED): the route of the action to invoke ({{registrations}}).
@@ -582,7 +582,7 @@ A **schedule** binds a recurrence to a target action ({{events}}): each time the
 due, the server invokes the target as a server-initiated invocation under the authority of the
 principal that registered it (the **registrant**), attenuated as {{events}} requires and billed to
 that principal. A schedule is a registration ({{registrations}}) in the collection
-`/v1/schedules`. A server that supports schedules advertises the `schedules` feature token (the
+`/act/schedules`. A server that supports schedules advertises the `schedules` feature token (the
 "Discovery" section of {{RESTACT}}).
 
 **The create request.** Its body is a JSON object with these members and no others:
@@ -636,12 +636,12 @@ requests:
 
 | Request | Result |
 |---|---|
-| `POST /v1/schedules` | `201` with the new schedule's representation, and a `Location` header naming its item `/v1/schedules/{id}` (a URI reference that resolves under the server's base URL: the "Base URL" section of {{RESTACT}}) |
-| `GET /v1/schedules` | `200`, the caller's own schedules, in a body `{"schedules":[…]}` |
-| `GET /v1/schedules/{id}` | `200` with the representation, or `404` `not-found` when the schedule is absent or is not the caller's: one answer for both |
-| `DELETE /v1/schedules/{id}` | `204`; the schedule is removed. Absent, or another's: `404` as for `GET`. |
+| `POST /act/schedules` | `201` with the new schedule's representation, and a `Location` header naming its item `/act/schedules/{id}` (a URI reference that resolves under the server's base URL: the "Base URL" section of {{RESTACT}}) |
+| `GET /act/schedules` | `200`, the caller's own schedules, in a body `{"schedules":[…]}` |
+| `GET /act/schedules/{id}` | `200` with the representation, or `404` `not-found` when the schedule is absent or is not the caller's: one answer for both |
+| `DELETE /act/schedules/{id}` | `204`; the schedule is removed. Absent, or another's: `404` as for `GET`. |
 
-A server that advertises `verb-subscriptions` serves the same four requests on `/v1/subscriptions`,
+A server that advertises `verb-subscriptions` serves the same four requests on `/act/subscriptions`,
 with a list body `{"subscriptions":[…]}`. Both collections follow these rules:
 
 * **Owned by the registrant.** The principal that creates a registration is its registrant. Only

@@ -8,10 +8,10 @@ caller's own permissions, under per-call limits on wall-clock time and memory, a
 compute too.
 
 ```http
-PUT  /v1/notes/42                 the object's data
-GET  /v1/notes/42:wordCount       a function: safe and cacheable
-POST /v1/notes/42:archive         an action: may change state
-GET  /v1/notes/42:archive/meta    the verb's own metadata: kind, capabilities, limits
+PUT  /act/notes/42                 the object's data
+GET  /act/notes/42:wordCount       a function: safe and cacheable
+POST /act/notes/42:archive         an action: may change state
+GET  /act/notes/42:archive/meta    the verb's own metadata: kind, capabilities, limits
 ```
 
 This repository is the specification. [`restact/restactd`](https://github.com/restact/restactd)
@@ -97,7 +97,7 @@ verb that requires one it lacks. The tokens are listed in
 ### Source languages
 
 The language is a media type. On `PUT …:verb/code` the `Content-Type` names it; the reference
-deployment profile, `POST /v1/modules`, takes it as the `lang` parameter. `application/wasm` runs as it is.
+deployment profile, `POST /act/modules`, takes it as the `lang` parameter. `application/wasm` runs as it is.
 `text/javascript` and `text/x-python` are interpreted by a runner component inside the same sandbox,
 so there is no per-upload compilation. The accepted languages are listed in
 [`registries/source-languages.md`](registries/source-languages.md) and described in
@@ -140,18 +140,18 @@ curl -s localhost:8080/.well-known/restact | jq .service   # features, languages
 
 curl -X POST \
   --data-binary 'function invoke(input) { return input.toUpperCase(); }' \
-  'localhost:8080/v1/modules?verb=text:shout&kind=function&lang=text/javascript'
-curl 'localhost:8080/v1/text:shout?input=hello'           # HELLO
-curl -X POST 'localhost:8080/v1/text:shout?input=hello'   # 405: a function is called with GET
-curl -s localhost:8080/v1/text:shout/meta | jq            # kind, capabilities, networkAccess
+  'localhost:8080/act/modules?verb=text:shout&kind=function&lang=text/javascript'
+curl 'localhost:8080/act/text:shout?input=hello'           # HELLO
+curl -X POST 'localhost:8080/act/text:shout?input=hello'   # 405: a function is called with GET
+curl -s localhost:8080/act/text:shout/meta | jq            # kind, capabilities, networkAccess
 
-curl -X POST localhost:8080/v1/counters/7:increment       # {"count":1} on a fresh host
-curl localhost:8080/v1/counters/7                         # {"count":"1"}, written by the verb
+curl -X POST localhost:8080/act/counters/7:increment       # {"count":1} on a fresh host
+curl localhost:8080/act/counters/7                         # {"count":"1"}, written by the verb
 
 curl -X POST \
   --data-binary 'function invoke(input) { for (;;) {} }' \
-  'localhost:8080/v1/modules?verb=text:spin&kind=function&lang=text/javascript'
-curl -i localhost:8080/v1/text:spin                       # 429, "restact_code":"cpu-budget"
+  'localhost:8080/act/modules?verb=text:spin&kind=function&lang=text/javascript'
+curl -i localhost:8080/act/text:spin                       # 429, "restact_code":"cpu-budget"
 ```
 
 The first call reads the discovery document (draft section Discovery). The upload follows the

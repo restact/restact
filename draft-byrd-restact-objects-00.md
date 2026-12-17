@@ -171,7 +171,7 @@ extension sets on the credential. Such bounds only narrow what the credential ma
 
 A server MAY support enumerating the objects that have stored data. When it does, it advertises the
 `object-listing` token (distinct from the `data-plane` token for the object data plane itself) and
-answers `GET` at the API root (`/v1`, the "API root" section of {{RESTACT}}) with a JSON object whose `objects` member lists each
+answers `GET` at the API root (`/act`, the "API root" section of {{RESTACT}}) with a JSON object whose `objects` member lists each
 client-addressable object the caller may read, as `{ "path", "properties" }` entries (`properties`
 is the count of caller-readable members). The listing MUST be filtered by the same per-property read
 authorization as `GET` on the object itself, so it never reveals an object — or a property count —
@@ -509,7 +509,7 @@ precondition is compared against the property as a `GET` at the request's own pa
 (the "Verb Resolution and Inheritance" section of {{RESTACT}}).
 
 **Create-only deployment.** A server supporting this profile MUST honour `If-None-Match: *` on its
-deployment profile (`POST /v1/modules` in the reference profile). If the request would otherwise be
+deployment profile (`POST /act/modules` in the reference profile). If the request would otherwise be
 a replacement (the "Verb declaration (deployment profile)" section of {{RESTACT}}), because a definition exists on the same path pattern and verb name,
 the server MUST respond `412` and change nothing, unless the deployer could not have replaced the
 existing verb, in which case that refusal (`401`/`403`) comes first (Evaluation, below). Path
@@ -1258,7 +1258,7 @@ A server that advertises `binary-values` lets an object hold a **binary value**:
 client wrote them, with the media type they were written with, beside the object's properties
 ({{data-properties}}).
 
-A `PUT /v1/<obj>` whose body is not empty and whose `Content-Type` is a single media type other than
+A `PUT /act/<obj>` whose body is not empty and whose `Content-Type` is a single media type other than
 `application/json`, `text/json`, and a type with the structured syntax suffix `+json` {{RFC6839}}
 writes the body as the object's binary value, with that media type. A body with one of those JSON
 media types keeps the meaning that the "Object data (the noun)" section of {{RESTACT}} gives it.
