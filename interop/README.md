@@ -1,67 +1,78 @@
-# Deploying and calling a JavaScript function on any host
+# Calling and publishing a verb across servers
 
-This guide is for someone writing a client or a second server. It separates what a client needs to
-call a function that someone else deployed from what it needs in addition to deploy a JavaScript
-function through the reference deployment profile. Each requirement points at the draft section
-that defines it. [`results.md`](results.md) records one workflow run unchanged on more than one
-host, and how each host did on the core conformance profile.
+A client can call a REST:ACT function without knowing which language it uses
+or which server runs it. Publishing a new function takes a few more checks.
+Does this server accept uploads? Can it run JavaScript? Who can change code
+at this path?
 
-Drafts are cited by section heading, in the form the drafts use for each other: the "Discovery"
-section of the [core draft](../draft-byrd-restact-protocol-00.md). The registries are in
-[`registries/`](../registries/README.md).
+The [recorded test](results.md) used the same script to publish and call a
+greeting on restactd and restact-js. [Follow the eight HTTP steps](#the-workflow-as-http)
+or use the checklist below to build your own client.
+
+## Try the pantry on both servers
+
+The [pantry walkthrough](../README.md#try-it) uses restactd. To try the same
+code on restact-js, [start the Hono example](https://github.com/restact/restact-js#try-it)
+and stop before creating the game shelf. Copy the server’s `TOKEN=...` line
+into a second terminal as directed there. Keep that token private.
+
+Start at [Stock the pantry](../README.md#stock-the-pantry). Make two changes
+to the requests in the README, [recount](../concepts.md#record-a-delivery)
+and [pantry view](../presentation-verbs.md).
+
+1. Set `BASE=http://127.0.0.1:8787/restact` instead of the restactd address.
+   Keep the `/restact` prefix even for discovery.
+2. Add `-H "Authorization: Bearer $TOKEN"` to each curl request to this server.
+   Use the new base URL for the donation link too.
+
+When you replace the function’s code, restact-js returns `200 OK` and
+restactd returns `204 No Content`. On both servers, the next request to
+`/act/pantry:needed` returns `Tomatoes (4), Beans (2)`. The Hono example
+starts empty each time. If you restart it, copy the fresh token and create
+the pantry again.
 
 ## Calling a function someone else deployed
 
-| What the client needs | Where it is defined |
+Try these steps first if you’re writing a client or connecting an agent.
+The section names refer to the [core draft](../draft-byrd-restact-protocol-00.md).
+
+1. **Read discovery.** Append `/.well-known/restact` to the configured base URL.
+   Use the caller’s credential. A verb missing from an anonymous listing may
+   be available after sign-in. See “Base URL” and “Discovery”.
+2. **Find the route.** Look in `verbs[]` for the entry’s `route`, such as
+   `interop:greet`. Fill any `{id}` segment with a concrete object name.
+   Check `verb.kind`. A function takes `GET` and an action takes `POST`.
+   See “Verb Resolution and Inheritance” and “HTTP Method Semantics”.
+3. **Call the function.** A request such as `GET /act/interop:greet?input=Ada`
+   passes `Ada` to the function. Append `/act/` and the route to the base URL.
+   The route itself has no leading slash or API root. Percent-encode the input
+   and keep credentials out of the URL. Every server supports `query-input`.
+   See “API root” and “Verb invocation (the bare verb)”.
+4. **Read the response.** Check the status and `Content-Type`. A function can
+   return plain text, JSON or another declared type. Permission failures
+   such as `401` and `403` use Problem Details. See “Errors”.
+
+## Before uploading JavaScript
+
+The [feature registry](../registries/feature-tokens.md) explains the names
+in `service.features`. For the deployment in this example, check these first.
+
+| Check | What to look for |
 |---|---|
-| Read the discovery document at `<base>/.well-known/restact`. Under a prefix, the path is `<prefix>/.well-known/restact`. | The "Discovery" section of the [core draft](../draft-byrd-restact-protocol-00.md) |
-| `service.features` always lists `query-input`. A function takes its input in the `input` query parameter. | The "Verb invocation (the bare verb)" section of the core draft; [feature tokens](../registries/feature-tokens.md) |
-| Find the verb in `verbs[]` by its `route`, which already ends in `:<name>`. `verb.kind` gives the method: `function` is `GET`, `action` is `POST`. | The "Discovery" and "HTTP Method Semantics" sections of the core draft |
-| Address the verb as `<base>/v1/<route>?input=<percent-encoded input>`, where `route` is the entry's route. | The "Object collection listing" section of the [objects draft](../draft-byrd-restact-objects-00.md) |
-| Send a credential only if the verb's policy asks for one. Discovery is filtered per caller, so a verb missing from an anonymous listing can still exist. Refusals are Problem Details bodies (`401`, `403`). | The "Authorization policy" section (the paragraph on the anonymous principal) and the "Errors" section of the core draft |
-| Do not assume the response media type. The draft does not fix it, so a client reads the response `Content-Type`. | The "Verb declaration (deployment profile)" section of the core draft |
-| Need no optional feature token to call a function. | The "Conformance and Feature Discovery" section of the core draft |
+| Upload endpoint | `verb-reference-deployment` and `code-management` advertise `POST /act/modules`. If this profile is unsupported, report the refusal (`404`, `405` or `501`) instead of retrying. |
+| Language | Look for `source-languages` and `text/javascript` in `service.acceptedSourceLanguages`. An unsupported language gets `415`. |
+| Caller | On a server with authentication, use a credential that can deploy here. Only operators can define, replace or roll back a root verb such as `:greet` or `{id}:greet`. |
+| Object | With `service.objectBinding` set to `strict`, create the object first. You must own it and be allowed to write it. An absent object gets `409`. A caller who can read it but lacks permission gets `403`. An omitted binding mode means `implicit`. |
+| Audience | With `verb-private-default`, only the owner can run a new verb by default. Use `exec=public` only when everyone should be able to run it. |
+| Parameters | Send the source as the body, set both `lang=text/javascript` and `Content-Type: text/javascript`, and use parameters the server supports. An unknown parameter gets `400`. Asking for `fuel` on a host without a per-verb compute limit gets `501`. |
 
-## Deploying a JavaScript function adds these
+See “Verb declaration (deployment profile)”, “Authorization policy” and
+“Verbs at Root Scope” in the core draft, and “Object Binding” in
+[Objects and Data](../draft-byrd-restact-objects-00.md). Both tested runners
+call `function invoke(input)`. Check the host’s documentation for other
+[language runtimes](../registries/source-languages.md).
 
-| What the client needs | Where it is defined | If it is missing |
-|---|---|---|
-| `service.features` lists both `verb-reference-deployment` and `code-management`. A server that serves `POST /v1/modules` advertises both. | The "Verb declaration (deployment profile)" section of the core draft (paragraph "Discovering the reference profile"); [feature tokens](../registries/feature-tokens.md) | A refusal of `404`, `405` or `501` means the server does not accept deployment through this profile. Report it to the user as that; do not retry. |
-| `service.features` lists `source-languages`, and `text/javascript` is in `service.acceptedSourceLanguages`. | The "Verb code: source and executable" section of the core draft; [source languages](../registries/source-languages.md); [feature tokens](../registries/feature-tokens.md) | `415` (`unsupported-language`) |
-| `POST <base>/v1/modules?verb=<route>:<name>&kind=function&lang=text/javascript` with `Content-Type: text/javascript` and the code as the body. Every query parameter must be one the server recognizes. | The "Verb declaration (deployment profile)" section of the core draft | `400` (`invalid-input`) naming the parameter. A server with no per-verb compute limit answers `501` to `fuel`. |
-| The program is `function invoke(input)`, and its return value is the response body. | Explanatory text in [concepts](../concepts.md); the `text/javascript` row of [source languages](../registries/source-languages.md) describes the reference runner, not an entry-point contract | A server-defined error |
-| A non-anonymous credential once the server has authentication configured. The profile authorizes nobody by itself. | The "Authorization policy" section of the core draft (the paragraph on the anonymous principal); the "Discovering the reference profile" paragraph | `401` |
-| Read `service.objectBinding`. A document without it describes `implicit`. Under `strict`, the object the route is bound to must exist before the deploy and the caller must be allowed to write it, so create it first through the data plane (feature `data-plane`). | The "Object Binding" section of the [objects draft](../draft-byrd-restact-objects-00.md); the "Discovery" section of the core draft | `409` (`object-binding`) under `strict` when the object is absent or the caller cannot read it; `403` when the caller can read the object but not write it |
-| Know the server's born policy. With `verb-private-default` a new verb runs only for its owner. Pass `exec=public` to open it. | [Feature tokens](../registries/feature-tokens.md); the "Verb declaration (deployment profile)" section of the core draft | The owner can call the verb; anyone else gets `401` or `403` |
-| Use an object-bound route. On a server with authentication configured, only an operator subject may define, replace or roll back a verb at root scope (`/:verb`, `{id}:verb`). | The "Verbs at Root Scope" section of the core draft | `403` (`forbidden`) |
-
-The core draft's "Discovery" section requires discovery to carry the accepted source languages and
-leaves the schema to the companion OpenAPI extension. The
-[x-restact schema](https://github.com/restact/restactd/blob/f8adf552773d7e8ff44d40391296e6993fdd2cdb/openapi/x-restact-extension.schema.json)
-names that member `acceptedSourceLanguages`, as does [concepts](../concepts.md).
-
-The `meta` property is recommended, not required, so a client asks with `OPTIONS` before it reads
-one. Where a server serves it, the "Verb properties (the program itself)" section of the core draft
-fixes the least a client finds: a JSON object with the `route` and `verb` of the verb's discovery
-entry, unchanged. It names four optional members, `owner`, `sourceMediaType`, `limits` and
-`grants`, and a client ignores any member it does not know. On every verb property, `HEAD` is
-served wherever `GET` is.
-Beyond that, the `Allow` header of an `OPTIONS` request stays server-defined, so a client must not
-depend on it for more than the methods it needs.
-
-## Normative text and the interface description
-
-The WIT package a guest component targets and the schema of the `x-restact` OpenAPI extension are
-maintained with the reference server. These links are pinned to the revision the results were
-produced on:
-
-- [`wit/`](https://github.com/restact/restactd/tree/f8adf552773d7e8ff44d40391296e6993fdd2cdb/wit),
-  package `rest-act:plugin@0.1.0`. The package is not frozen and may still change before the final
-  release.
-- [`openapi/x-restact-extension.schema.json`](https://github.com/restact/restactd/blob/f8adf552773d7e8ff44d40391296e6993fdd2cdb/openapi/x-restact-extension.schema.json),
-  the schema of the `x-restact` extension.
-
-## The workflow, as HTTP
+## The workflow as HTTP
 
 [`results.md`](results.md) runs these steps with a command-line client and records what each
 host answered. Here they are as plain HTTP, for a client of your own. `$BASE` is the base URL,
@@ -72,54 +83,67 @@ table above.
 
     GET $BASE/.well-known/restact
 
-**2. Anchor the route, under `strict` binding only.** Create the object the verb will be bound to.
+**2. Create the object.** Skip this step under `implicit` binding.
 
-    PUT $BASE/v1/interop
+    PUT $BASE/act/interop
     Authorization: Bearer $TOKEN
     Content-Type: application/json
 
     {}
 
-**3. Deploy.** The body is the program. With no `exec` parameter the server's born policy applies.
+**3. Deploy.** The body is the program. With no `exec` parameter the server’s default policy applies.
 
-    POST $BASE/v1/modules?verb=interop:greet&kind=function&lang=text/javascript
+    POST $BASE/act/modules?verb=interop:greet&kind=function&lang=text/javascript
     Authorization: Bearer $TOKEN
     Content-Type: text/javascript
 
     function invoke(input) { return "Hello, " + input + "!"; }
 
-**4. Find it in discovery,** with the same credential. The `verbs[]` entry has route
-`interop:greet`, and `kind` `function`.
+**4. Find the new verb.** Use the same credential. Look for `route` set to
+`interop:greet` and `verb.kind` set to `function`.
 
     GET $BASE/.well-known/restact
     Authorization: Bearer $TOKEN
 
-**5. Ask what the verb's `meta` supports, then read it.** Read it only if `Allow` names `GET`. The
-body is a JSON object whose `route` and `verb` equal those of the verb's entry in step 4. Rely on
-no other member being present.
+**5. Check the metadata.** Ask about `meta` first. Send the second request
+only if `Allow` includes `GET`. The core draft requires `HEAD` wherever a
+verb property supports `GET`.
 
-    OPTIONS $BASE/v1/interop:greet/meta
+    OPTIONS $BASE/act/interop:greet/meta
     Authorization: Bearer $TOKEN
 
-    GET $BASE/v1/interop:greet/meta
+    GET $BASE/act/interop:greet/meta
     Authorization: Bearer $TOKEN
+
+The response is a JSON object. Compare `route` and `verb` with the discovery
+entry from step 4 as seen by a caller who can read the declarations. Fields
+specific to a caller, such as `ownedByCaller`, stay out of `meta`. A server
+that gates capabilities lists the granted ones in `grants`. It may also
+include `owner`, `sourceMediaType` and `limits`. Ignore unknown fields.
+See “Verb properties (the program itself)” in the core draft. The
+[December test](results.md#workflow) predates these requirements.
 
 **6. Invoke.** The body of the answer is `Hello, Ada!`.
 
-    GET $BASE/v1/interop:greet?input=Ada
+    GET $BASE/act/interop:greet?input=Ada
     Authorization: Bearer $TOKEN
 
 **7. Deploy a public verb.** The same program under another name, with `exec=public`.
 
-    POST $BASE/v1/modules?verb=interop:hello&kind=function&lang=text/javascript&exec=public
+    POST $BASE/act/modules?verb=interop:hello&kind=function&lang=text/javascript&exec=public
     Authorization: Bearer $TOKEN
     Content-Type: text/javascript
 
     function invoke(input) { return "Hello, " + input + "!"; }
 
-**8. Invoke it with no credential.** This is the calling-only path: discovery, then one `GET`.
+**8. Call the public function.** A visitor can now get `Hello, Ada!` without a token.
 
-    GET $BASE/v1/interop:hello?input=Ada
+    GET $BASE/act/interop:hello?input=Ada
 
-These requests follow the drafts. [`results.md`](results.md) uses the `restact` client, which
-sends the equivalent requests, and does not capture its wire traffic.
+These requests show the [recorded workflow](results.md#workflow) with today’s
+`/act` paths. The December run used the earlier `/v1` API.
+The test used the `restact` client and captured the results without recording
+the raw HTTP traffic. For the corresponding interfaces, see the
+[WIT package](https://github.com/restact/restactd/tree/f8adf552773d7e8ff44d40391296e6993fdd2cdb/wit)
+and the [OpenAPI extension schema](https://github.com/restact/restactd/blob/f8adf552773d7e8ff44d40391296e6993fdd2cdb/openapi/x-restact-extension.schema.json)
+at the tested revision.

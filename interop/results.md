@@ -1,13 +1,19 @@
 # Interoperability results
 
-Results of 2026-12-09. One JavaScript function, deployed and called by one script, on more than
-one host. The [guide](README.md) says what a client needs; this page records what happened.
-These results will be re-run at the release candidate.
+On December 9, 2026, **restactd and restact-js both passed** the
+[eight-step JavaScript workflow](README.md#the-workflow-as-http) and the
+[core conformance profile](#core-conformance) in the configurations below.
+The same script deployed and called a function on each server. Only the
+base URL and credential changed. The original script below uses `/v1`, the
+API root at the time. The [client guide](README.md#the-workflow-as-http)
+uses `/act`.
 
-Two things are reported separately and must not be read as one. The **workflow** shows that a
-function can be deployed and called the same way on each host. **Core conformance** shows whether
-a host passes the core profile of the conformance suite. A host can succeed at the first and not
-pass the second. Both hosts did both.
+The two tests answer different questions. The [workflow](#workflow) checks
+whether a client can do the same job on both servers. The conformance suite
+checks the protocol requirements, with the [skips](#skips) and
+[harness differences](#how-the-restact-js-run-departs-from-the-suite-as-shipped)
+listed below. The results apply to these revisions. A rerun is planned for
+the release candidate.
 
 ## Revisions
 
@@ -328,7 +334,7 @@ either host.
 ```sh
 # W5 meta: OPTIONS first. If Allow names GET it must name HEAD, and the body must hold the
 # route and verb of the verb's discovery entry (W4), unchanged.
-curl -sS -o "$OUT/W5.options.body" -D "$OUT/W5.options.headers" -X OPTIONS -H "@$D/hdr" "$RESTACT_URL/v1/interop:greet/meta" > "$OUT/W5.out" 2> "$OUT/W5.err"
+curl -sS -o "$OUT/W5.options.body" -D "$OUT/W5.options.headers" -X OPTIONS -H "@$D/hdr" "$RESTACT_URL/act/interop:greet/meta" > "$OUT/W5.out" 2> "$OUT/W5.err"
 echo $? > "$OUT/W5.exit"
 ALLOW=$(grep -i '^allow:' "$OUT/W5.options.headers" | tr -d '\r' | head -1)
 echo "$ALLOW" > "$OUT/W5.allow"
