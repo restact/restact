@@ -1,38 +1,48 @@
 # Contributing to the REST:ACT specification
 
-This file says how a change to the specification is proposed, decided and recorded. It is written
-for someone who implements a REST:ACT host or client and has only public material: this repository,
-[`restact/restactd`](https://github.com/restact/restactd) (the reference host, its conformance
-suite and its decision records), and each project's issues and pull requests.
+A good place to start is a change you’d like to make to a site you use. Who
+should be able to add it? What should happen when someone else tries it?
+An example like that helps us see where the protocol needs work.
 
-Licence terms, the sign-off requirement, and how to report a vulnerability are in the
-[README](README.md#contributing). Report a vulnerability privately, never in an issue.
+- **Have a question about a draft?** [Open an issue](https://github.com/restact/restact/issues)
+  with the document name, section heading and the sentence that gave you trouble.
+  A sample request and the response you expected help too.
+- **Found a typo or a broken example?** Send a pull request with the fix.
+  [Run the documentation checks](#check-your-changes) and [sign off your commits](#license-and-sign-off).
+- **Proposing a change to the protocol?** Start with an issue. See
+  [the three kinds of change](#three-kinds-of-change) and
+  [what to do when implementations disagree](#when-implementations-disagree).
+- **Found a bug in a server?** File it in
+  [restactd](https://github.com/restact/restactd/issues) or
+  [restact-js](https://github.com/restact/restact-js/issues). Include the version
+  and a small example with credentials and private data removed.
+
+Report vulnerabilities privately through [GitHub Security](https://github.com/restact/restact/security/advisories/new)
+or email <security@restact.org>. Keep the details out of public issues.
 
 ## What is where
 
 | Material | Location |
 |---|---|
-| Normative text: the core draft and the extension drafts | `draft-*.md` in this repository |
+| Core protocol and optional extensions | [Specification index](README.md#specification-documents) |
 | Registries, including the feature tokens | [`registries/`](registries/README.md) in this repository |
 | Conformance checks | [`conformance/`](https://github.com/restact/restactd/tree/main/conformance) in `restact/restactd` |
 | Decision records (ADRs) | [`spec/decisions/`](https://github.com/restact/restactd/tree/main/spec/decisions) in `restact/restactd` |
 | The WIT package `rest-act:plugin` | [`wit/`](https://github.com/restact/restactd/tree/main/wit) in `restact/restactd` |
 
-The drafts say what a server must do. The conformance suite is the executable form of that text:
-it reads a server's discovery document, runs the core checks and the checks for the features the
-server advertises, and skips the rest. A check has an id such as `OPT/HTTPV-COMMIT`. The table
-that gives every id its draft and section is `CHECK_DOCS` in
-[`conformance/src/checkdocs.rs`](https://github.com/restact/restactd/blob/main/conformance/src/checkdocs.rs),
-and the [conformance README](https://github.com/restact/restactd/blob/main/conformance/README.md)
-explains how to point the suite at another server. To find the expectation behind a sentence of a
-draft, search that table for the section's heading.
+The conformance suite reads a server’s discovery document and runs the core checks
+plus checks for the features the server advertises. To find the draft section
+behind a check such as `OPT/HTTPV-COMMIT`, look up its ID in `CHECK_DOCS` in
+[`conformance/src/checkdocs.rs`](https://github.com/restact/restactd/blob/main/conformance/src/checkdocs.rs).
+You can also search that table by section heading to find the checks for a draft
+requirement. The [conformance README](https://github.com/restact/restactd/blob/main/conformance/README.md)
+explains how to run the suite against another server.
 
 ## Who decides
 
-A maintainer decides. Every change to normative text or to a registry needs a maintainer's
-approval, and one maintainer's approval is enough. Reviewers and other implementers advise; they do
-not decide. A maintainer's ruling is recorded in writing on the issue or pull request it settles,
-so that anyone can cite it.
+Changes to the protocol requirements or a registry need approval from one
+maintainer. Reviewers and implementers advise on the decision. The maintainer
+records the ruling on the issue or pull request so others can cite it.
 
 ## Three kinds of change
 
@@ -48,14 +58,13 @@ not changing.
 3. A pull request here changes the text and closes the issue. Its description should say what the
    text now guarantees and what it does not. The rationale is the issue and the pull request; no
    ADR is needed unless the answer involved a design decision about the reference host.
-4. Conformance: usually no check changes, because the behavior the checks pin has not changed. The
-   issue says whether a black-box check could pin the answer. A check, if one is wanted, lands in
-   `restact/restactd`.
+4. Existing checks usually stay the same. Note on the issue whether a new test could
+   distinguish the two readings over HTTP. Add any such test in `restact/restactd`.
 
 ### A wire change
 
-Something an HTTP client or a verb can observe changes: a header, a status or error code, a
-discovery member, a verb property, a new method on a WIT interface.
+A wire change affects something an HTTP client or verb can observe, such as a
+header, status code, discovery field, verb property or WIT interface method.
 
 1. Open an issue in this repository first, with the problem, the proposed change and the hosts and
    clients it affects. Do not start with a pull request.
@@ -68,14 +77,14 @@ discovery member, a verb property, a new method on a WIT interface.
    the registry rows and the feature token, and closes the issue.
 4. The rationale for the design lives in an ADR in `restact/restactd`, written when the change is
    made in the reference host. The pull request here links it when it exists.
-5. Conformance: the change comes with at least one check, gated on the token, in
+5. Include at least one conformance check that depends on the token in
    `restact/restactd`. A change is not complete until a second implementation could be tested
    against it.
 
 ### A new optional feature
 
-A capability that a server may offer and a client may use, such as a new extension or a new
-capability interface.
+An optional feature adds something a server can choose to offer, such as a new
+extension or capability interface.
 
 1. Open an issue in this repository describing the use case, what a server that offers it must do,
    what a client or verb sees when it does not, and the token name you propose.
@@ -86,85 +95,156 @@ capability interface.
    feature touches), and states what discovery advertises.
 4. An ADR in `restact/restactd` records the design decision. The registry row's [Reference
    cell](registries/README.md#the-reference-cell) cites the defining draft section, then the ADR.
-5. Conformance: checks gated on the token, in `restact/restactd`. The suite skips them on a server
-   that does not advertise the token.
+5. Add conformance checks in `restact/restactd`. The suite skips them on servers
+   that don’t advertise the token.
 
 ## How maintainers gather input
 
-For every wire change and every new feature, and for a clarification when the readings differ in
-behavior, anyone who implements the protocol can comment on the issue, and a maintainer may ask the
-authors of affected hosts there.
+Anyone implementing REST:ACT can comment on a proposal. For wire changes,
+new features and clarifications that affect behavior, maintainers may also
+invite the authors of affected servers to weigh in on the issue.
 
-Before approving, the maintainers also check the clients and applications already deployed against
-the reference host, including the maintainers' own downstream applications, and look in the
-reference host's tests and examples, for any use of the behavior that would change. The result is
-written on the issue in a sentence or two: what was checked and what was found. A downstream
-application's own approval process does not change what a public issue records; the issue states
-the facts that bear on the decision.
+Before approving a change, maintainers check the reference server’s tests and
+examples and look for clients and applications that depend on the current
+behavior. That includes applications the maintainers run. They summarize
+what they checked and what they found on the public issue.
 
 ## How compatibility is assessed
 
-- **Deployed clients and verbs.** A change that is additive and behind a token is designed so that
-  no deployed client or verb has to change. For anything else the maintainers look for use of the
-  behavior as described above, and the issue says what they found.
-- **The WIT package.** `rest-act:plugin@0.1.0` can still change until its first public release
-  that is not a release candidate, or earlier if a maintainer declares it frozen. A release
-  candidate does not freeze it, and its release notes say that it may still change. Any change
-  under `wit/` needs a maintainer's approval. A breaking change, meaning an edit to an existing
-  declaration, lands before the freeze as one coordinated change set: the reference host, the SDK,
-  the runners, the examples, the conformance suite, the docs, and a pull request here for the draft
-  and registries, merged in step, so that the main branch never holds a half-migrated state. After
-  the freeze, additions stay additive, behind their own feature token, and a breaking change needs a
-  new package version and a new feature token.
+**Deployed clients and verbs.** An addition behind a feature token should leave
+existing clients and verbs working unchanged. For any other change, maintainers
+check for existing uses as described above and record the results on the issue.
+
+**Compiled verbs.** Changes under `wit/` need a maintainer’s approval.
+The `rest-act:plugin@0.1.0` interfaces freeze at the first public release
+that isn’t a release candidate, or earlier if a maintainer declares them
+frozen. Release candidate notes explain that the interfaces may still change.
+
+Before the freeze, an edit to an existing declaration must land together with
+the matching updates to the server, SDK, runners, examples, conformance suite,
+documentation, drafts and registries. Coordinate the pull requests so that
+`main` stays usable throughout. After the freeze, additions get their own
+feature tokens. A breaking change requires both a new package version and a
+new feature token.
 
 ## When implementations disagree
 
-Two hosts can read the same text differently and both pass conformance. This is the process for
-that case.
+Two servers can interpret the same sentence differently and both pass the
+conformance suite. Here’s how to resolve that.
 
-1. Any implementer opens an issue here, labeled `question`, that quotes the text, states each
-   host's behavior, and says which checks pass on each.
-2. The options go in the issue, each with what it would require of each host and of the
-   conformance suite. A maintainer rules on one and records the ruling as a comment with its date.
-3. A pull request here changes the draft to match the ruling and closes the issue. A host whose
-   behavior differs from what the text now permits is non-conformant on that point until it changes.
-4. The issue says whether a black-box check could pin the ruling. A check, if one is wanted, lands
-   in `restact/restactd`. If the ruling permits both behaviors, the check does not pin either.
+1. Open an issue labeled `question`. Quote the passage, describe each server’s
+   behavior and list the checks that pass on each.
+2. Describe the options and what each would require of the servers and the
+   test suite. A maintainer chooses one and posts a dated ruling on the issue.
+3. Update the draft in a pull request that closes the issue. A server that
+   falls outside the clarified requirements needs to change to conform.
+4. Note on the issue whether a new HTTP test could verify the ruling. Add
+   any such check in `restact/restactd`. If both behaviors are allowed, the
+   test must allow both.
 
-The record is the issue, the dated ruling in it, and the pull request. An ADR is written when the
-ruling is also a design decision of the reference host.
+The issue, dated ruling and pull request form the record. Add an architecture
+decision record (ADR) when the decision also affects the reference server’s design.
 
 ## A worked example
 
-The question: what may a caller conclude when an HTTP verb answers below `400` and the server then
-fails part of the commit of the verb's writes? "The commit predicate" in the HTTP Verbs draft
-([`draft-byrd-restact-http-verbs-00.md`](draft-byrd-restact-http-verbs-00.md)) said that a verb can
-never tell its caller that a request failed while the request's writes persist. It did not say
-whether that was a rule about the verb or a guarantee to the caller. The question was raised in an
-issue here, labeled `question`, and settled on 2026-11-24.
+An HTTP verb tries to update two objects. It returns a success status, but
+when the server goes to save the changes, the second write fails. **Can the
+caller assume the first write failed too?**
 
-- **The hosts.** The reference host commits an HTTP verb's frame as one unit, so a refused commit
-  leaves nothing written. A second host, written in JavaScript, advertises the `conditional`
-  consistency level and commits each object with its own conditional write. It stops at the first
-  refusal, answers with that refusal and keeps the writes that already landed. The core draft asks
-  for all-or-nothing only at `atomic-invocation` and above, so the second host's behavior fit the
-  text, but the section's closing sentence read as if it did not.
-- **The issue.** It quoted the sentence, set out the case, described both hosts, and listed two
-  options: keep the consistency levels and say so, or require all-or-nothing for an HTTP verb's
-  frame at every level.
-- **The ruling.** On 2026-11-24 a maintainer chose the first option and recorded it on the issue.
-- **The text.** A pull request changed "The commit predicate" and one bullet of the Security
-  Considerations. The commit of an HTTP verb's frame is as atomic as the advertised consistency
-  level makes it. A refusal the server raises while committing, such as `409`, `503` or `504`,
-  replaces the verb's response and belongs to the server. At `atomic-invocation` and above a refused
-  commit leaves none of the frame's writes, though a `503` or `504` can also come when the commit
-  completed or may have, so neither tells the caller which. At `eventual` and `conditional` some can
-  persist, so a caller cannot conclude from a server refusal that nothing was written. It closed the
-  issue.
-- **The implementations.** The reference host needed no change. The second host kept its behavior,
-  and its documentation now says what it does when a later path is refused.
-- **Conformance.** No check changed. `OPT/HTTPV-COMMIT` checks only that a verb's status of `400` or
-  more discards the frame's writes and that a status below `400` commits them, so it passes on both
-  hosts. The issue noted that a check for the partial-commit case would pin the answer. Under the
-  option chosen, such a check could only assert the guarantee at `atomic-invocation` and above, and
-  would have to leave `eventual` and `conditional` unpinned. No such check has been written.
+In November 2026 two servers handled this differently. The reference server
+saved both writes together or discarded both. A JavaScript server saved each
+object separately. If the second write failed, it returned the error and
+kept the first write.
+
+The [HTTP Verbs draft](draft-byrd-restact-http-verbs-00.md) said a verb
+couldn’t report failure and still save changes. It was unclear whether
+that guarantee covered a later failure on the server. The issue described
+both implementations and asked whether to require all-or-nothing writes
+at every [consistency level](concepts.md#what-if-two-volunteers-count-at-once).
+
+On November 24 a maintainer ruled that the advertised level decides.
+A pull request clarified “The commit predicate” and “Security Considerations”.
+
+- A server error while saving replaces the verb’s response. At `eventual`
+  or `conditional`, some changes may already have been saved.
+- At `atomic-invocation` or above, a refused commit saves nothing. A `503` or
+  `504` alone can also mean the commit succeeded or its outcome is unknown.
+
+Both implementations could keep their behavior. The JavaScript server’s
+documentation now explains what happens if a later write fails. The existing
+`OPT/HTTPV-COMMIT` check covers the status chosen by the verb. A new test
+for a failure while saving could require rollback only at `atomic-invocation`
+or above. The ruling left the suite unchanged.
+
+## Check your changes
+
+Run both checks from the repository root. The second needs PyYAML
+(`pip install pyyaml` in a Python virtual environment).
+
+```sh
+python3 .github/scripts/check-links.py
+python3 .github/scripts/check-xrefs.py
+```
+
+The first checks relative file paths. Check links to headings and other
+repositories yourself. The second checks draft references, section citations
+and the [Reference cells](registries/README.md#the-reference-cell) in registries.
+
+### Cross-references
+
+Within a draft, cite the explicit anchor, such as `{{discovery}}`. Across drafts,
+cite a heading by name, as in `the "Discovery" section of {{RESTACT}}`. A heading
+survives renumbering. Declare the reference in the citing draft’s front matter.
+
+Use `RESTACT` for the core draft and `RESTACT-OBJECTS`, `RESTACT-EVENTS`,
+`RESTACT-DELEGATION`, `RESTACT-CONNECTORS`, `RESTACT-PRESENTATION`,
+`RESTACT-MCP` or `RESTACT-HTTP-VERBS` for an extension. Extensions cite the
+core normatively. The core cites extensions informatively.
+
+Keep explicit anchors unique across the core and the extensions split from it
+so sections can move without changing anchors. Standard sections such as the
+introduction, terminology, security and IANA considerations can repeat.
+The checker treats the presentation draft independently.
+
+### Rendering the drafts
+
+For draft edits, install the `kramdown-rfc` Ruby gem and `xml2rfc` for Python.
+Put both on `PATH`, or set `RESTACT_RFC_VENV` to the virtual environment
+containing `xml2rfc`. See [the render workflow](.github/workflows/render.yml)
+for the versions CI uses.
+
+```sh
+./render-draft.sh draft-byrd-restact-presentation-00.md
+```
+
+To render every draft and stop on the first error, run this loop.
+
+```sh
+(
+  set -e
+  for draft in draft-*.md
+  do
+    ./render-draft.sh "$draft"
+  done
+)
+```
+
+The first render needs network access to fetch references from bib.ietf.org.
+The script writes XML, text and HTML beside each draft. Git ignores these
+files and the `.refcache/` directory. Check the output for `BROKEN REFERENCE`,
+which CI treats as an error even if the render succeeded. Long lines, artwork
+or tables can produce formatting warnings.
+
+## License and sign-off
+
+Contributions use the repository’s [CC BY 4.0 license](LICENSE).
+Every commit needs a `Signed-off-by:` line certifying the
+[Developer Certificate of Origin 1.1](https://developercertificate.org/).
+Use `git commit -s` to add it.
+
+By contributing a change to an Internet-Draft you also agree that it may be
+submitted to the IETF as part of that draft under
+[BCP 78](https://www.rfc-editor.org/info/bcp78),
+[BCP 79](https://www.rfc-editor.org/info/bcp79) and the IETF Trust’s Legal
+Provisions Relating to IETF Documents. The rendered drafts carry the
+corresponding notices (`ipr: trust200902`).
