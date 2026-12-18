@@ -13,6 +13,10 @@ does not implement (`403`, `restact_code=disallowed-import`).
   normative source for the v1 entries below. Each interface has its own file there (`request` and `response` share `wit/http.wit`), and the base
   worlds are in `wit/world.wit`. The `x-restact-verb.capabilities.interfaces` field
   references this registry.
+- Importing a gated interface declares it; the deployment grants it. `compose` and `object` are
+  granted unless the deployment says `deny`. `event`, `llm`, `webhook` and any gated interface
+  registered later are granted only when the deployment says `allow` (draft §Verb declaration
+  (deployment profile), "Capability grants").
 - [The text of the package](#the-text-of-the-package) says which files those are once the package is frozen.
 
 ## Registered interfaces (v1)

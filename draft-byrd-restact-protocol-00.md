@@ -1101,7 +1101,10 @@ grant is NOT statically inspectable from that component as it is for a hand-writ
 verb. The per-verb capability manifest is instead the **server's record** of what THIS script is
 granted, and the server MUST enforce that grant at the host boundary (denying a capability the verb's
 record withholds, exactly as if the runner had not imported it). A deployer therefore relies on the
-server, not on component introspection, for the confinement of an interpreted verb. A server MUST be able to produce and execute the WebAssembly
+server, not on component introspection, for the confinement of an interpreted verb. A script
+declares every gated capability the runtime imports, and its record holds each one only as the
+grant flags of its deployment give it, by the rule that applies to a component ({{deployment}}): a
+script deployed with no flag holds `compose` and `object` and no other gated capability. A server MUST be able to produce and execute the WebAssembly
 representation; support for any non-`application/wasm` source language is OPTIONAL and advertised via
 discovery ({{discovery}}).
 
@@ -1109,16 +1112,16 @@ discovery ({{discovery}}).
 
 Beyond the code itself, deploying a verb declares: its **kind** (function/action, {{taxonomy}}); its
 **call graph** (the verbs it may compose, with each edge's kind, {{composition}}); its per-invocation
-**limits** ({{limits}}); which gated **capabilities** ({{capabilities}}) it is granted (deny-by-default
-— a grant may only WITHHOLD a declared import, never add one); and the **produced media type** of its
+**limits** ({{limits}}); which gated **capabilities** ({{capabilities}}) it is granted (a grant may only
+WITHHOLD a declared import, never add one; "Capability grants", below); and the **produced media type** of its
 invocation response. A server MUST provide an interface to set these at deployment and MUST reflect
 them faithfully in discovery ({{discovery}}); a deployer and a second implementation MUST be able to
 declare them identically. These declarations are part of a verb's authoritative `meta`
 ({{verb-properties}}). The reference deployment profile (`POST /v1/modules`) carries them as query
 parameters on the upload — `verb` (the route id), `kind`, `calls`, the limits `fuel` (the compute limit, in the server's unit), `mem_mb` and `wall_ms`,
-the per-capability grant flags (`compose`/`object`/`event`/`llm`/`webhook`, each `allow` or `deny`, where `deny`
-WITHHOLDS an otherwise granted import; a server SHOULD refuse any other value rather than read it as a
-grant; {{RESTACT-OBJECTS}}, {{RESTACT-EVENTS}} and {{RESTACT-CONNECTORS}} define
+the per-capability grant flags (`compose`/`object`/`event`/`llm`/`webhook`, each `allow` or `deny`;
+"Capability grants", below, says what each value and an omitted flag mean; a server SHOULD refuse any
+other value rather than read it as a grant; {{RESTACT-OBJECTS}}, {{RESTACT-EVENTS}} and {{RESTACT-CONNECTORS}} define
 the `object`, `event`, `llm` and `webhook` capabilities), `exec` (the `execute`-action shorthand, below), `produces`, `requires` (the features the verb requires, below), and the source `lang` —
 alongside the code body; a server MAY offer an
 equivalent manifest form, but MUST document a profile through which every declaration above is
@@ -1130,6 +1133,44 @@ refuses the deployment (`400`, `invalid-input`) when a value's decoded bytes are
 compares parameter names after decoding them, so `input%5Fschema` names the `input_schema`
 parameter. A client therefore sends a literal `+` in a value, such as one in a schema's `pattern`,
 as `%2B`.
+
+**Capability grants.** A verb holds a gated capability when it declares the capability and its
+deployment grants it. A component declares a capability by importing its interface; a verb in a
+source-only language declares every gated capability that its runtime component imports
+({{languages}}). Whether a deployment grants a declared capability depends on the capability, and
+the rule is the same for every verb, whatever its source language:
+
+* `compose` and `object` are granted when the flag is omitted or is `allow`, and withheld when it
+  is `deny`.
+* `event`, `llm` and `webhook` are granted only when the flag is `allow`. An omitted flag
+  withholds them, as `deny` does. So does the omitted flag of any capability for which a later
+  version of this document, or an extension, defines a grant flag.
+
+The first two stay inside the server, bounded by policy and by the declared call graph. The others
+spend money, send data to a third party, or reach subscribers and start other verbs, so a verb
+holds one only when its deployer, who is often not its author, names it. A flag never adds an
+import: `allow` for a capability the verb does not declare is accepted and grants nothing. A
+server stores a verb whose declared capability is withheld, and refuses each call through that
+capability as the section that defines it says (`forbidden`).
+
+A server MUST accept `deny` for each of the five flags, whether or not it implements the
+capability; there is then nothing to withhold. It MUST refuse `allow` for a capability it does not
+implement with `400` (`invalid-input`), naming the parameter, and deploy nothing, so that the
+deployer learns that the verb cannot work on that server. One request that sends `deny` for every
+capability a verb does not need therefore works on every server.
+
+The response to a deployment MUST list the gated capabilities the verb was granted, and MUST name
+each declared capability that was withheld because its flag was omitted. A server whose response is
+a JSON object SHOULD carry the first as an array of capability names in its member `imports`, and
+each of the second in a string of its member `warnings`, an array. The verb's discovery entry and
+`meta` list what was granted ({{discovery}}).
+
+A replacement through a deployment profile that omits a flag keeps what the verb's record holds for
+that capability, granted or withheld; only a stated flag changes it, so a replacement never adds or
+drops a grant silently. The omitted-flag rule above applies where the record holds nothing for the
+capability: at the deployment that creates the verb, and at a replacement whose code declares a
+capability that no earlier deployment of the verb declared. A replacement of the code alone
+(`PUT …:verb/code`, or a rollback) changes no grant.
 
 **The `calls` parameter.** `calls` is a comma-separated list of the concrete routes the verb may
 compose, each written as the `route` of a discovery entry writes it ({{discovery}}), in canonical
@@ -1164,6 +1205,8 @@ has a `parameter` member naming it ({{errors}}). A server recognizes a parameter
 implements the declaration that the parameter carries, as this document, an extension whose feature
 token the server advertises ({{extensions}}), or the server's own documentation defines it. A server
 never ignores a parameter, so a declaration it does not implement is refused rather than dropped.
+The grant flags are the exception: a server accepts `deny` for a capability it does not implement
+("Capability grants", above).
 One declaration is refused differently: a server that enforces no compute limit it can set per verb
 ({{limits}}) MUST refuse a deployment that sets one (`fuel` in the reference profile, or its
 manifest equivalent) with `501` (`unsupported-feature`) rather than `400`, naming the parameter,
@@ -2360,7 +2403,7 @@ from (at least `Authorization`). A verb missing from the document may still be d
 MUST NOT infer from its absence that none is ({{resolution}}).
 
 A `capabilities` object (a verb's, or the service's `defaultCapabilities`) carries the capability
-envelope — `world` (the WIT world the component targets), `interfaces` (the imported capability interface ids), `networkAccess`
+envelope — `world` (the WIT world the component targets), `interfaces` (the ids of the capability interfaces the verb imports, less any its record withholds), `networkAccess`
 (`none`/`outbound`/`full`) and `sideEffects` — and the resource limits ({{limits}}) as optional
 members: `maxDurationSeconds` (wall clock, seconds), `maxComputeUnits` (compute budget,
 in the server's unit, {{limits}}; absent when the server enforces no compute limit, or only the
@@ -2530,7 +2573,9 @@ part of the trusted computing base and adopt defense in depth.
   backstop.
 * **Confused deputy.** Granting a verb authority broader than its task risks misuse. The
   runs-as-caller rule ({{exec-identity}}) and capability attenuation ({{composition}}) bound a
-  verb to the caller's own authority and its declared capabilities.
+  verb to the caller's own authority and its declared capabilities. A verb holds `event`, `llm`
+  or `webhook` only when its deployer granted it by name ({{deployment}}), so a script, which
+  declares no import of its own, does not hold them for want of a `deny`.
 * **Invoking another principal's action.** A verb acts with its caller's authority
   ({{exec-identity}}), so an action that holds a capability to write can change anything its caller
   may change, wherever it is. The "Security Considerations" section of {{RESTACT-OBJECTS}} says what such an action can
@@ -2930,14 +2975,16 @@ The package comprises:
   grants no authority. Unless the server advertises `identity-real`, every subject it returns is
   pairwise ({{caller-identity}}) and `actor` returns a string that identifies no actor.
 * `compose` — `invoke(verb, input) -> result<payload, invocation-error>` (feature `composition`,
-  gated; deny-by-default per the declared call graph and {{composition}}).
+  gated: granted unless the deployment says `compose=deny`, {{deployment}}; deny-by-default per
+  the declared call graph and {{composition}}).
 * `object` — the object-data capability (feature `object-data-access`, or `object-data-read` for
-  its read tier; gated). The "Object Data Access" section of {{RESTACT-OBJECTS}} defines its
+  its read tier; gated: granted unless the deployment says `object=deny`). The "Object Data Access" section of {{RESTACT-OBJECTS}} defines its
   functions and the feature token of each.
-* `event` — event publication (feature `event-subscriptions`, gated), defined in the "Publishing
+* `event` — event publication (feature `event-subscriptions`, gated: granted only with `event=allow`), defined in the "Publishing
   events" section of {{RESTACT-EVENTS}}.
-* `llm` — model completion (feature `llm-connector`, gated), defined in {{RESTACT-CONNECTORS}}.
-* `webhook` — signed webhook delivery (feature `webhook-connector`, gated), defined in
+* `llm` — model completion (feature `llm-connector`, gated: granted only with `llm=allow`), defined in
+  {{RESTACT-CONNECTORS}}.
+* `webhook` — signed webhook delivery (feature `webhook-connector`, gated: granted only with `webhook=allow`), defined in
   {{RESTACT-CONNECTORS}}. The interface is reserved: the package's files do not carry it, or a
   world that imports it, until a release adds them as an addition ({{wit-contract}}).
 * `request` and `response` — the request that started the frame, and the verb's own HTTP response

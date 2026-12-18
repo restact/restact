@@ -879,19 +879,19 @@ owner, unless the deployment states `runs_as`. When the deployment states `runs_
 verb's `execute` policy admits the anonymous principal, the server SHOULD warn the deployer that
 anyone may now run it as its owner.
 
-**Model completion.** A server MUST withhold the `llm` capability (the "Model Completion
-(OPTIONAL, feature `llm-connector`)" section of {{RESTACT-CONNECTORS}}) from a verify-gated verb
-unless the deployment grants it with `llm=allow`, and SHOULD warn the deployer that the spend
-policy is then everyone who can make the provider send a signed delivery. A server MAY refuse, with
-`400` (`invalid-input`) naming `llm`, a deployment that grants `llm=allow` to a verify-gated verb,
-and a deployment that sets `verify` on a verb that holds that grant.
+**Model completion.** A verify-gated verb holds the `llm` capability (the "Model Completion
+(OPTIONAL, feature `llm-connector`)" section of {{RESTACT-CONNECTORS}}) as every verb does: only
+when a deployment granted it with `llm=allow` (the "Verb declaration (deployment profile)" section of {{RESTACT}}). A server SHOULD warn the deployer, when a
+deployment grants `llm=allow` to a verify-gated verb or sets `verify` on a verb that holds that
+grant, that the spend policy is then everyone who can make the provider send a signed delivery. A
+server MAY refuse either deployment with `400` (`invalid-input`) naming `llm`.
 
-**Webhook delivery.** In the same way, a server MUST withhold the `webhook` capability (the "Webhook
-Delivery (OPTIONAL, feature `webhook-connector`)" section of {{RESTACT-CONNECTORS}}) from a
-verify-gated verb unless the deployment grants it with `webhook=allow`, and SHOULD warn the deployer
-that anyone who can make the provider send a signed delivery can then cause the verb's outbound
-deliveries. A server MAY refuse such a grant, and the setting of `verify` on a verb that holds it,
-as for `llm`.
+**Webhook delivery.** In the same way, a verify-gated verb holds the `webhook` capability (the "Webhook
+Delivery (OPTIONAL, feature `webhook-connector`)" section of {{RESTACT-CONNECTORS}}) only when a
+deployment granted it with `webhook=allow`. A server SHOULD warn the deployer, when a deployment
+grants it to a verify-gated verb or sets `verify` on a verb that holds it, that anyone who can make
+the provider send a signed delivery can then cause the verb's outbound deliveries. A server MAY
+refuse either deployment, as for `llm`.
 
 **Shared secrets.** When the reference's `verifiers` member lists more than one route, a server
 MUST warn the deployer in its response to the deployment that a delivery signed with that secret is
