@@ -59,13 +59,24 @@ the credential changed between hosts. Steps W1 to W8 are the steps of the [guide
 | `restact-js`, `examples/hono-node` (Node worker pool), unmodified | pass, W1 to W8 | `strict`, so W2 created the anchor | The example listens on a fixed port, so it and the script ran inside a private network namespace. |
 | Control: `restactd` started without the JavaScript runner | fail at W1, as intended | | Discovery lacks the `source-languages` feature and `acceptedSourceLanguages` is only `application/wasm`. |
 
-Two observations were recorded and not asserted, because the drafts leave them open:
+Two observations were recorded and not asserted, because the drafts left them open at the
+specification commit above:
 
 - The `meta` body differs in shape. `restactd` returns the route and a verb descriptor with its
   capability envelope, limits and source media type. `restact-js` returns the verb's discovery
   entry and its owner.
 - The `Allow` header of `OPTIONS` on the verb's `meta` property is `GET, OPTIONS` on `restactd`
   and `GET, HEAD, OPTIONS` on `restact-js`.
+
+The core draft has since settled both
+([#301](https://github.com/restact/restact/issues/301)): `meta` holds the `route` and `verb` of
+the verb's discovery entry, unchanged, and on every verb property `HEAD` is served wherever `GET`
+is. These runs predate
+that text and did not test it. As recorded, the `Allow` of `restactd` does not name `HEAD`; this
+run did not compare either host's `route` and `verb` with its discovery entry. The hosts follow in
+[restactd#2229](https://github.com/restact/restactd/issues/2229) and
+[restact-js#699](https://github.com/restact/restact-js/issues/699). The re-run at the release
+candidate replaces step W5 with [the step below](#step-w5-for-the-re-run).
 
 The response `Content-Type` of the invocation was not captured, so no result is reported for it.
 
@@ -306,4 +317,32 @@ run W8 env -u RESTACT_TOKEN "$CLI" call interop:hello --query input=Ada || fail 
 [ "$(cat "$OUT/W8.out")" = "Hello, Ada!" ] || fail W8 "anonymous body is not exactly 'Hello, Ada!'"
 ok W8
 echo "WORKFLOW PASS"
+```
+
+### Step W5 for the re-run
+
+The listing above is the script as it ran and is not changed. The next run replaces its W5 with
+this step, which asserts what the core draft now requires of `meta`. It has not been run against
+either host.
+
+```sh
+# W5 meta: OPTIONS first. If Allow names GET it must name HEAD, and the body must hold the
+# route and verb of the verb's discovery entry (W4), unchanged.
+curl -sS -o "$OUT/W5.options.body" -D "$OUT/W5.options.headers" -X OPTIONS -H "@$D/hdr" "$RESTACT_URL/v1/interop:greet/meta" > "$OUT/W5.out" 2> "$OUT/W5.err"
+echo $? > "$OUT/W5.exit"
+ALLOW=$(grep -i '^allow:' "$OUT/W5.options.headers" | tr -d '\r' | head -1)
+echo "$ALLOW" > "$OUT/W5.allow"
+case "$ALLOW" in
+  *GET*) case "$ALLOW" in *HEAD*) ;; *) fail W5 "Allow names GET and not HEAD: '$ALLOW'" ;; esac
+         run W5get "$CLI" get 'interop:greet/meta' || fail W5 "get meta exit $(cat "$OUT/W5get.exit")"
+         jq -e 'type=="object"' "$OUT/W5get.out" > /dev/null || fail W5 "meta body is not a JSON object"
+         jq -e '[ ((.service // .).verbs // .verbs // [])[] | select(.route=="interop:greet") ] | length == 1' "$OUT/W4.out" > /dev/null \
+           || fail W5 "discovery does not hold exactly one entry with route interop:greet"
+         jq -e -n --slurpfile d "$OUT/W4.out" --slurpfile m "$OUT/W5get.out" \
+           '([ $d[0] | ((.service // .).verbs // .verbs // [])[] | select(.route=="interop:greet") ][0]) as $e
+            | $m[0].route == $e.route and $m[0].verb == $e.verb' > /dev/null \
+           || fail W5 "meta route and verb do not equal the discovery entry"
+         ok W5 "OPTIONS $ALLOW; meta holds the discovery entry's route and verb" ;;
+  *)     ok W5 "OPTIONS answered '$ALLOW'; no GET, meta not read" ;;
+esac
 ```

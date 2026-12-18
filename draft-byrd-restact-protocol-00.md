@@ -727,7 +727,7 @@ to refresh what they show publishes an ordinary name; the presentation verbs ext
 |------|------------|------------------|
 | `/obj` | an object's data | GET, PUT, POST, PATCH, DELETE |
 | `/obj:verb` | a verb (bare form) | invocation: POST (action) or GET (function) |
-| `/obj:verb/<prop>` | a property of a verb | GET, PUT, DELETE, OPTIONS (per convention) |
+| `/obj:verb/<prop>` | a property of a verb | GET, HEAD, PUT, DELETE, OPTIONS (per convention) |
 
 # HTTP Method Semantics
 
@@ -846,6 +846,46 @@ different purpose. A client MUST discover which verb properties the server suppo
 each accepts, with `OPTIONS` on the property's own path ({{discovery}}) rather than assuming them.
 Access to each property is governed by the verb's policy ({{authz}}) using property-specific actions
 (e.g. `read-code`, `write-code`).
+
+**The `meta` body.** A server that serves `GET` on a verb's `meta` MUST answer it with a JSON
+object. The object MUST hold these two members:
+
+* `route`, the verb's route; and
+* `verb`, the verb's descriptor.
+
+Each MUST equal the member of the same name in the verb's entry in the `verbs` array of the
+discovery document ({{discovery}}), as the server gives that entry to a caller who may read the
+verb's declarations. `meta` is therefore a superset of the discovery entry: a client that can read
+an entry can read `meta` the same way, and what this document or an extension requires of a verb's
+descriptor it requires of both. The one exception is a member that its own section keeps out of
+`meta`, as {{ownership-marker}} does.
+
+The object MAY hold further members. This document names four; a server that sends one of these
+names MUST give it the meaning below:
+
+* `owner`: a string, the subject of the verb's owner ({{ownership}}).
+* `sourceMediaType`: a string, the media type of the source the verb's code was deployed as
+  ({{languages}}). It is absent for a verb deployed as an executable, which has no source.
+* `limits`: an object, the per-invocation limits the server enforces on the verb ({{limits}}). Its
+  members are the limit members of a `capabilities` object ({{discovery}}), with the same names,
+  units and meanings, and a limit given in both places MUST have the same value in each.
+* `grants`: an array of strings, the gated capabilities ({{capabilities}}) the verb is granted,
+  each named as the deployment profile names its grant flag ({{deployment}}), such as `object` or
+  `compose`. A verb granted none has an empty array. A server that gates any capability MUST send
+  this member; a server that gates none MAY omit it.
+
+An extension MAY define further members, and a server MAY add its own. A client MUST ignore a
+member it does not know.
+
+**Who sees it.** A server MUST return the whole body to every caller it lets read `meta`, which is
+every caller who may read the verb's declarations ({{authz}}). No member of `meta` is shown to one
+such caller and withheld from, or changed for, another. A member whose value would depend on the
+caller therefore does not belong in `meta`.
+
+**`HEAD`.** A server that serves `GET` on a verb property, `meta` or any other, registered or its
+own, MUST serve `HEAD` there too, under the same authorization, and the `Allow` header field of
+its answer to `OPTIONS` on that path ({{discovery}}) MUST name `HEAD` beside `GET`. A property on
+which the server does not serve `GET` is not bound by this.
 
 **Deployment history and rollback.** `history` and `rollback` are further registered property
 names. A server that does not support the profile that defines them MUST NOT define either name for
@@ -2400,7 +2440,8 @@ These channels have defined roles: **`OPTIONS`** is authoritative for the capabi
 specific path (mandatory, evaluated live); the **`/.well-known/restact`** document is the
 service-level manifest and the caller's verb listing (and MAY be cached, as above); the **`$verbs`** representation field
 ({{representations}}) is a convenience link map into each verb's **`meta`** ({{verb-properties}}),
-which is the per-verb authoritative record.
+which is the per-verb authoritative record. The two agree: a verb's `meta` holds the `route` and
+`verb` of its entry in this document, unchanged, and may hold more ({{verb-properties}}).
 
 ## Ownership marker (OPTIONAL, feature `verb-owned-by-caller`) {#ownership-marker}
 
