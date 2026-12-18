@@ -118,8 +118,11 @@ serve.
 the HTTP interface. A server MUST NOT carry an authentication or authorization decision from one
 request to another, and SHOULD keep no session state between requests. Because the tool list does
 not depend on the caller, a server MAY answer `initialize` and `tools/list` without authenticating
-them. A server MUST refuse a call whose credential fails verification, with a tool error carrying a
-`401` problem or with an HTTP `401` response. It MUST refuse, for every tool, a credential that
+them. A server MUST refuse a call whose credential fails verification with an HTTP `401` response
+(the "Parity" paragraph), never with a tool error: an MCP client renews its credential on an HTTP
+`401`, and a tool error reaches the model instead. A `401` that the equivalent HTTP request would
+receive from policy, such as that of an anonymous caller on a verb that needs a principal, is a
+tool error like any other refusal of that request. A server MUST refuse, for every tool, a credential that
 carries less than its principal's full authority, such as the path-scoped and delegated tokens of
 {{RESTACT-DELEGATION}}, with a tool error carrying a `403` problem, unless it advertises a feature
 token whose defining text admits that kind of credential at `/mcp` and states how each tool is
@@ -168,7 +171,11 @@ resource whose `uri` is the URI of the equivalent HTTP request. Its `mimeType` i
 type, or `application/octet-stream` when the response has none. A server MAY return content of a media
 type that is not textual the same way when its bytes are valid UTF-8. A refusal is a tool error (`isError` true) whose
 structured content is the Problem Details object (the "Errors" section of {{RESTACT}}) that the HTTP request would have
-received. A refusal of the `/mcp` request itself, made before the server has read its JSON-RPC
+received. A result that carries structured content MUST also carry one text content item, so that a
+client that reads only the result's content items sees it. On a successful result the item holds
+the bytes of the response's content. On a refusal it holds a JSON serialization of the Problem
+Details object, equal as a JSON value to the structured content; its bytes are the server's choice.
+A refusal of the `/mcp` request itself, made before the server has read its JSON-RPC
 message, such as one for the request's size (`413`, `payload-too-large`), for a credential that fails
 verification (`401`), or because the server cannot take the request now (`429` `quota`, `503`
 `unavailable`), is an HTTP response with the status and Problem Details object that {{RESTACT}} sets for
