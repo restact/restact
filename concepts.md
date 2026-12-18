@@ -147,8 +147,9 @@ REST:ACT endpoint.** See §13.
   the server is mounted inside another application (`https://shop.example/restact`). Clients are
   given the base URL and join paths to it as text. Object, verb and verb-property paths are served
   under the API root `/act`; discovery (`/.well-known/restact`) and operations (`/operations/{id}`)
-  are not. Object paths and routes never carry the prefix, `/act` or a leading `/`;
-  URLs the server returns, such as `Location`, do.
+  are not. Object paths and routes are names, not URLs: they never carry the prefix, `/act`
+  or a leading `/`, and a server given one with a single leading `/` reads it without.
+  URLs the server returns, such as `Location`, carry all three.
 - **Errors:** RFC 9457 *Problem Details* (`application/problem+json`) with `restact_code` /
   `restact_verb` extension members.
 - **Idempotency:** the `Idempotency-Key` header for retry-safe `POST` actions.

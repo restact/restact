@@ -154,6 +154,11 @@ tool's input schema admits only the members listed for it.
   as a `GET` of its path served from storage would. It runs no verb. (Informative: an accessor verb
   of {{RESTACT-OBJECTS}} is reached through `invoke_verb`.)
 
+The `route`, `path` and `prefix` arguments are names and not URLs. Each is written as the
+"API root" section of {{RESTACT}} writes a route: no base URL prefix, no `/act` and no leading `/`.
+A server reads one that begins with `/` as that section directs, so `/animals/dogs/fido` is the
+path `animals/dogs/fido`.
+
 A server MUST NOT list a tool per verb or per route. Further tools, such as tools that write object
 data or deploy verbs, and other MCP features such as resources and prompts, come only with a
 feature token of their own.

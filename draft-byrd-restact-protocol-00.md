@@ -627,6 +627,22 @@ animals/dogs/fido:noise  https://shop.example/restact/act/animals/dogs/fido:nois
 :bulkImport              https://shop.example/restact/act/:bulkImport
 ~~~
 
+**A leading `/` in a name.** A route or an object path is a name and not a URL, and a sender
+SHOULD write it with no leading `/`. A server that is given one that begins with `/` MUST read it
+as the same name without that `/`. No `act-path` gives a name that begins with `/`, so the value
+can name nothing else, and no two names become one. The server removes the `/` before it makes an
+authorization decision about the name, compares it or stores it. It removes one only: a value that
+still begins with `/`, as `//animals` does, is not a route or an object path. A server MUST
+NOT write the `/`: every route and object path it stores or sends has none, so a policy sent with
+`readers:/reports/q3` reads back as `readers:reports/q3`.
+
+This applies wherever a server is given such a name: a path a verb passes to a capability interface
+or composes ({{composition}}), an argument of an MCP tool ({{RESTACT-MCP}}), an event topic
+({{RESTACT-EVENTS}}), the path of a `readers:<path>` matcher ({{authz}}), a member of
+`Restact-Write-Scope` ({{write-scope}}) and the `prefix` of the object listing
+({{RESTACT-OBJECTS}}). It does not turn the path of a request into a name: `/act/animals/dogs/fido`
+given as an object path names an object `act/animals/dogs/fido`, not `animals/dogs/fido`.
+
 ## Grammar {#grammar}
 
 REST:ACT paths follow the generic URI path syntax of {{RFC3986}} with one added element: a path
@@ -1761,8 +1777,9 @@ MUST reject it in verb policy with `400`. The comparison is an exact, single-val
 feature) and lets a verb's audience follow an object's: it admits exactly the principals that may
 `read` the object at `<path>`, so sharing that object shares the verb, and unsharing it unshares the
 verb. `<path>` is a concrete object path in the data-plane grammar ({{addressing}}), with no leading
-`/`, no wildcard segment, no `.` or `..` segment, and no verb; a server MUST reject any other path
-with `400` (`invalid-input`) and MUST NOT normalize it. A server supporting it:
+`/`, no wildcard segment, no `.` or `..` segment, and no verb. A server removes one leading `/`
+as {{api-root}} directs. It MUST reject any other path, and a path that is then empty, with `400`
+(`invalid-input`), and MUST NOT normalize a path in any other way. A server supporting it:
 
 * MUST evaluate it per request, against current state, as the object-level `read` decision a
   data-plane `GET` of `<path>` by the same principal and the same credential would reach
@@ -1946,8 +1963,12 @@ of Structured Fields {{RFC9651}}, in one of two forms:
   not hold `ws/10`. A path is inside the scope when it is inside any member;
 * the single Token `none`, with no parameters: no path is inside the scope.
 
+A server reads a member that begins with `/` as the member without that `/` ({{api-root}}), and a
+member it writes has none.
+
 A server MUST refuse with `400` (`invalid-input`) a request whose field value is anything else,
-including an empty value, a member that is not a path a client can address ({{addressing}}), a
+including an empty value, a member that is empty or is `/` alone, a member that is not a path a
+client can address ({{addressing}}), a
 member that holds `:`, `*`, `{` or `}` as above, and a list of more than 16 members. Nothing runs
 and nothing is written: a server never applies part of a scope. (An empty List cannot be told from
 an absent field {{RFC9651}}, which is why the form that admits no write is a token.)

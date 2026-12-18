@@ -211,7 +211,9 @@ same way as composition and object-data access (deny-by-default; a deployment MA
 verb that declares it). It exposes one operation,
 `publish(topic, name, data) -> result<_, invocation-error>`, which appends an
 event (a name and a payload) to the named topic's event log. The topic MUST be a
-client-addressable object path. Because publishing is an observable side effect, a **function MUST
+client-addressable object path. It is a name and not a URL: it carries no prefix and no `/act`,
+and a server reads a topic it is given with one leading `/`, in `publish` or in a subscription, as
+the topic without it (the "API root" section of {{RESTACT}}). Because publishing is an observable side effect, a **function MUST
 NOT publish** (the "Verb invocation (the bare verb)" section of {{RESTACT}}); a server MUST refuse a publish attempt by a function with `403`
 `forbidden-side-effect`. A server MAY additionally **auto-publish** a system event to an object's
 topic when that object is mutated through the data plane, so subscribers observe mutations without a
