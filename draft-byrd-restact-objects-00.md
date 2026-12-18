@@ -206,9 +206,11 @@ literal `+`), is either empty, which is the same as no `prefix`, or ends in `/`.
 list only objects whose path begins with that value, compared code point by code point,
 case-sensitive and with no normalization: `ws/1/` lists every object below `ws/1` and not `ws/1`
 itself. The prefix only narrows the listing; authorization, `filter`, `read_mask`, pagination and
-any page-size limit apply exactly as without it. A server MUST reject with a `400` problem
+any page-size limit apply exactly as without it. A server first removes one leading `/` from the
+value (the "API root" section of {{RESTACT}}), so `/ws/1/` is the prefix `ws/1/` and `/` alone is
+the empty prefix. A server MUST reject with a `400` problem
 (`invalid-input`) a non-empty prefix that does not end in `/`, and a prefix that no object path can
-begin with: one that begins with `/`, contains `//`, or has a segment beginning with `@`. It MAY
+begin with: one that still begins with `/`, contains `//`, or has a segment beginning with `@`. It MAY
 reject a prefix holding a character it cannot store in the same way. The trailing `/` keeps a timed
 probe to whole path segments ({{objects-security}}). A `pageToken` is bound to the prefix it was issued
 under, and the server MUST reject it with a `400` problem (`invalid-input`) when it arrives with a
