@@ -40,9 +40,14 @@ leaves the schema to the companion OpenAPI extension. The
 [x-restact schema](https://github.com/restact/restactd/blob/f8adf552773d7e8ff44d40391296e6993fdd2cdb/openapi/x-restact-extension.schema.json)
 names that member `acceptedSourceLanguages`, as does [concepts](../concepts.md).
 
-Two things stay server-defined, so a client must not depend on them: the body of the `meta`
-property (the draft recommends it and gives it no schema), and the `Allow` header of an `OPTIONS`
-request beyond the methods a client needs.
+The `meta` property is recommended, not required, so a client asks with `OPTIONS` before it reads
+one. Where a server serves it, the "Verb properties (the program itself)" section of the core draft
+fixes the least a client finds: a JSON object with the `route` and `verb` of the verb's discovery
+entry, unchanged. It names four optional members, `owner`, `sourceMediaType`, `limits` and
+`grants`, and a client ignores any member it does not know. On every verb property, `HEAD` is
+served wherever `GET` is.
+Beyond that, the `Allow` header of an `OPTIONS` request stays server-defined, so a client must not
+depend on it for more than the methods it needs.
 
 ## Normative text and the interface description
 
@@ -89,8 +94,9 @@ table above.
     GET $BASE/.well-known/restact
     Authorization: Bearer $TOKEN
 
-**5. Ask what the verb's `meta` supports, then read it.** Read it only if `Allow` names `GET`. Do
-not rely on the shape of the body.
+**5. Ask what the verb's `meta` supports, then read it.** Read it only if `Allow` names `GET`. The
+body is a JSON object whose `route` and `verb` equal those of the verb's entry in step 4. Rely on
+no other member being present.
 
     OPTIONS $BASE/v1/interop:greet/meta
     Authorization: Bearer $TOKEN
