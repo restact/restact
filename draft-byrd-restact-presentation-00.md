@@ -91,8 +91,8 @@ The key words in this document are used as in {{RESTACT}}:
 
 A **presentation verb** (informally a *view verb*) is an ordinary REST:ACT verb with three properties:
 
-1. **`kind=function`** — GET-safe, cacheable, side-effect-free (it is invoked with `GET /v1/<obj>:<verb>`).
-2. **`produces=application/vnd.restact.ui+json`** — declared at deploy (`POST /v1/modules?…&produces=…`).
+1. **`kind=function`** — GET-safe, cacheable, side-effect-free (it is invoked with `GET /act/<obj>:<verb>`).
+2. **`produces=application/vnd.restact.ui+json`** — declared at deploy (`POST /act/modules?…&produces=…`).
 3. Its body returns a **UI document** ({{catalog}}): a JSON tree of catalog nodes. It typically reads the bound
    object's data via the gated `object` capability ([ADR-0023](https://github.com/restact/restactd/blob/main/spec/decisions/0023-object-data-capability.md)),
    exactly like [examples/render-html](https://github.com/restact/restactd/tree/main/examples/render-html).
@@ -115,7 +115,7 @@ Naming convention (non-normative, but used by the reference implementations):
 - A **per-object view** is templated: `library/book/{id}:detailView`. It renders one object and is
   reached by drill-down. Via inheritance it resolves for every child (`library/book/9780…:detailView`).
 - A view named after a reserved accessor (`:get`/`:list`) additionally participates in bare-object
-  dispatch ([ADR-0031](https://github.com/restact/restactd/blob/main/spec/decisions/0031-object-policy-inheritance-accessors.md)): `GET /v1/<obj>` returns
+  dispatch ([ADR-0031](https://github.com/restact/restactd/blob/main/spec/decisions/0031-object-policy-inheritance-accessors.md)): `GET /act/<obj>` returns
   the UI document. This is optional; a distinctly named view is the simpler default.
 
 # The media type {#media-type}
@@ -160,7 +160,7 @@ registry both speak, they agree.
   `target`) against the
   registry's path grammar **before** issuing any fetch — for `page.subscribe`, before any event
   stream is opened — and MUST resolve a valid object path only against the **same-origin data
-  plane** (the server's base URL + `/v1/` + path; the "Base URL" section of {{RESTACT}}). This is
+  plane** (the server's base URL + `/act/` + path; the "Base URL" section of {{RESTACT}}). This is
   the sharpened form of the safe-schemes
   requirement for path-valued fields: a valid object path is scheme-free by construction, so
   external URLs and `data:` URIs are unrepresentable. A facet `target` is never fetched by the

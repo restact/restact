@@ -345,7 +345,7 @@ discards what it set, and the server answers as {{RESTACT}} sets for that outcom
 
 A server that advertises `verb-http-handler` and serves the reference deployment profile (the "Verb
 declaration (deployment profile)" section of {{RESTACT}}) MUST accept the following query
-parameters of `POST /v1/modules`, and MUST provide an equivalent in every deployment interface it
+parameters of `POST /act/modules`, and MUST provide an equivalent in every deployment interface it
 offers:
 
 * `http`: `true` declares the verb an HTTP verb; `false`, or the parameter's absence, declares
