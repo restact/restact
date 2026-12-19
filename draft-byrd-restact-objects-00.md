@@ -188,24 +188,31 @@ read, on an anonymous, public-read deployment it is anonymously enumerable (as t
 is); a server exposing it to untrusted callers SHOULD require authentication and apply rate limiting.
 
 A server that advertises the `object-query` token MAY further accept a `filter` parameter
-({{AIP160}}) and a `read_mask` parameter ({{AIP161}}) on the listing. The `filter` restricts the
+({{AIP160}}) and a `readMask` parameter ({{AIP161}}) on the listing. The `filter` restricts the
 result to objects matching the expression — at minimum a single `key=value` property equality — and
 a `key=value` literal matches a stored string byte-for-byte, and any other stored value whose canonical
 form {{RFC8785}} equals the literal parsed as JSON (so `n=3` matches `"3"` and `3`).
-`read_mask` is a comma-separated set of property names whose values are projected into a `values`
+`readMask` is a comma-separated set of property names whose values are projected into a `values`
 member on each entry. Both MUST operate over only the caller-readable members: a property the caller
-cannot read MUST NOT match a `filter` and MUST NOT be projected by `read_mask`, so neither parameter
+cannot read MUST NOT match a `filter` and MUST NOT be projected by `readMask`, so neither parameter
 reveals a value the caller could not already read with `GET` on the object. A malformed `filter`
 SHOULD be rejected with a `400` problem (`invalid-filter`) rather than answered with an empty
-result. The field mask is spelled `read_mask` on this listing, not the `readMask` of the
-"Collections: Listing, Pagination, Filtering, Field Masks" section of {{RESTACT}}.
+result.
+
+The field mask has two spellings on this listing. `readMask` is the preferred one, the spelling of
+the "Collections: Listing, Pagination, Filtering, Field Masks" section of {{RESTACT}}, and a client
+SHOULD send it. `read_mask` is an alias with the same meaning, kept for clients written before
+`readMask` was accepted here. A server that accepts either MUST accept both. A request MAY carry
+both when their decoded values are identical, and is then treated as carrying one; a server MUST
+reject with a `400` problem (`invalid-input`) a request that carries both with values that differ,
+and MUST NOT let either one win.
 
 A server that advertises the `object-listing-prefix` token accepts a `prefix` parameter on the
 listing. Its value, decoded as `application/x-www-form-urlencoded` (so `+` is a space and `%2B` a
 literal `+`), is either empty, which is the same as no `prefix`, or ends in `/`. The server MUST then
 list only objects whose path begins with that value, compared code point by code point,
 case-sensitive and with no normalization: `ws/1/` lists every object below `ws/1` and not `ws/1`
-itself. The prefix only narrows the listing; authorization, `filter`, `read_mask`, pagination and
+itself. The prefix only narrows the listing; authorization, `filter`, `readMask`, pagination and
 any page-size limit apply exactly as without it. A server first removes one leading `/` from the
 value (the "API root" section of {{RESTACT}}), so `/ws/1/` is the prefix `ws/1/` and `/` alone is
 the empty prefix. A server MUST reject with a `400` problem
