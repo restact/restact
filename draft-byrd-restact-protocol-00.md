@@ -2258,8 +2258,9 @@ is opaque to the client (a server-defined cursor); a client MUST treat it as suc
 construct or mutate one, and a server MAY expire a token (a stale token yields `400 invalid-input`).
 For partial reads and writes, servers SHOULD support field masks {{AIP161}}: a `readMask` query
 parameter selecting fields on `GET`, and an `updateMask` on `PATCH` (with `*` meaning full
-replacement). The object listing (the "Object collection listing" section of {{RESTACT-OBJECTS}}) is the
-exception: it spells its field mask `read_mask`.
+replacement). The object listing (the "Object collection listing" section of {{RESTACT-OBJECTS}})
+takes `readMask` like every other collection, and also accepts `read_mask` as an alias; it refuses
+with `400` (`invalid-input`) a request that carries both with different values.
 
 # Asynchronous Operations {#operations}
 
