@@ -337,8 +337,9 @@ A server MUST pass a finite `temperature` to the provider as given and never dro
 Every refusal is an `invocation-error` carrying a stable code ({{llm-discovery}}), never a trap, so
 a verb can degrade.
 
-The capability is gated the same way as composition and object-data access: a server links it only
-for a component that imports it, a deployment MAY withhold it from a verb that declares it
+The capability is gated: a server links it only for a component that imports it, a verb holds it
+only when its deployment grants it with the flag `llm=allow`, an omitted flag withholding it as
+`llm=deny` does
 (the "Verb declaration (deployment profile)" section of {{RESTACT}}), and it is attenuated down a composition tree, so a called verb never holds it when
 its caller's frame does not (the "Composition" section of {{RESTACT}}). A call from a verb that does not hold it is refused
 with `forbidden`.
@@ -644,7 +645,7 @@ and by the connector's owner. Every refusal is an `invocation-error` carrying a 
 ({{webhook-discovery}}), never a trap.
 
 The capability is gated as `llm` is ({{llm}}): a server links it only for a component that imports
-it, a deployment MAY withhold it from a verb that declares it with the grant flag `webhook=deny`
+it, a verb holds it only when its deployment grants it with the flag `webhook=allow`
 (the "Verb declaration (deployment profile)" section of {{RESTACT}}), and it is attenuated down a
 composition tree. A call from a verb that does not hold it is refused with `forbidden`.
 

@@ -1,20 +1,18 @@
 # REST:ACT registries
 
-The IANA-style registries requested in the IANA Considerations of the protocol draft
-([`../draft-byrd-restact-protocol-00.md`](../draft-byrd-restact-protocol-00.md) §IANA Considerations) and of REST:ACT
-Presentation Verbs ([`../draft-byrd-restact-presentation-00.md`](../draft-byrd-restact-presentation-00.md)
-§IANA Considerations), which requests the UI Catalog Node Types registry, and of REST:ACT Connectors
-([`../draft-byrd-restact-connectors-00.md`](../draft-byrd-restact-connectors-00.md) §IANA
-Considerations), which requests the LLM Providers registry, and of REST:ACT HTTP Verbs
-([`../draft-byrd-restact-http-verbs-00.md`](../draft-byrd-restact-http-verbs-00.md) §IANA
-Considerations), which requests the Webhook Schemes registry. REST:ACT Objects and Data
-([`../draft-byrd-restact-objects-00.md`](../draft-byrd-restact-objects-00.md) §IANA Considerations)
-requests no registry of its own and registers its values in these, as do REST:ACT Events
-([`../draft-byrd-restact-events-00.md`](../draft-byrd-restact-events-00.md) §IANA Considerations) and the
-REST:ACT Model Context Protocol Facet
-([`../draft-byrd-restact-mcp-00.md`](../draft-byrd-restact-mcp-00.md) §IANA Considerations). They are maintained here
-in the repository ahead of any formal IANA action; on publication these tables become the initial
-contents of the corresponding IANA registries.
+When a server advertises `presentation-verbs`, how does a client know what
+that means? The [feature token registry](feature-tokens.md) identifies the
+draft that defines the feature. The [UI catalog](ui-catalog-nodes.md) tells
+the client how to draw the page it receives.
+
+These tables give clients and servers a common vocabulary. Start with
+`service.features` in [discovery](../concepts.md#what-does-this-server-support)
+to find out what a particular server offers. Each registry collects names
+from the [core protocol and its extensions](../README.md#specification-documents).
+
+The REST:ACT project maintains these proposed registries here pending any
+formal IANA action. The drafts’ IANA Considerations describe the requested
+registries and their initial contents.
 
 | Registry | File | Referenced by |
 |---|---|---|

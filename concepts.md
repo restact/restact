@@ -1,505 +1,382 @@
-# REST:ACT — Conceptual Model
+# How REST:ACT works
 
-This document is the canonical, implementation-facing description of the REST:ACT protocol's
-ideas. The normative text is in the Internet-Drafts: the core protocol
-([`draft-byrd-restact-protocol-00.md`](draft-byrd-restact-protocol-00.md)) and the drafts that
-extend it, listed in the [README](README.md#specification-documents). This file explains *why* the protocol is shaped the way it is. Decisions marked **[ADR-NNNN]** have a
-record in the ADRs in [`restact/restactd`](https://github.com/restact/restactd/tree/main/spec/decisions).
+In early online worlds like LambdaMOO, you could build a room and give its door a
+`knock` verb. The next person to visit could knock. You could even change what
+happened when they did.
 
-> **Design north star.** A *small normative grammar* + *layered conventions*. The core protocol
-> is tiny and stable; everything rich (a world API, an authorization vocabulary, extra languages,
-> cloud executors) is a layered convention an implementation MAY adopt. A boring business API
-> uses a thin slice; a LambdaMOO/Second-Life-grade user-built world uses the whole thing — and
-> they are the *same protocol*. Designing for the grand case is what makes the simple cases fall
-> out for free.
+REST:ACT brings that idea to websites. On a site that allows it, you can add a
+little program to something you use and give other people a way to run it. The
+program lives with the site, so it’s still there when you close your laptop or
+end a chat with the agent that helped you write it.
 
----
+This guide follows the [food pantry example](README.md#try-it). You can read it
+without running a server. If you have the example open, keep the terminal where
+you set `BASE` and [record a delivery](#record-a-delivery).
 
-## 1. The core idea: objects, with data and verbs
+[Permissions](#whose-permissions-count) · [Discovery](#what-does-this-server-support) · [Writing verbs](#what-runs-on-the-server) · [Specification index](README.md#specification-documents)
 
-REST models a system as **resources** (nouns) manipulated through a uniform interface. REST:ACT
-treats each resource as an **object** that has both **data** (its representation) and **verbs**
-(units of functionality that run on the server), and lets clients upload and invoke those verbs
-over ordinary HTTP. A verb is to a noun what a method is to an object.
+## One inventory, two kinds of change
 
-This is deliberately the LambdaMOO object model expressed in REST terms **[ADR-0005]**:
+The pantry keeps its stock at `/act/pantry`. That’s an **object**, a resource with a
+path. Its `stock` property holds an array of items. The volunteer who created the
+donation list attached a **verb** called `needed` to that object.
 
-| LambdaMOO | REST:ACT |
+| Request | What happens |
 |---|---|
-| object | a resource at a path — `/animals/dogs/fido` |
-| properties (data) | the resource's representation (`GET /animals/dogs/fido`) |
-| verbs (code) | verbs addressed off the object — `/animals/dogs/fido:noise` |
-| parent / inheritance | the path hierarchy: `fido`'s parents are `dogs`, `animals`, `/` |
-| `obj:verb` call searching up the parent chain | invocation resolves up the path |
-| owner + r/w/x flags | owner + an authorization policy per object/verb |
+| `GET /act/pantry` | Read the inventory. |
+| `GET /act/pantry:needed` | Run the program that makes the donation list. |
+| `GET /act/pantry:needed/code` | Read the program itself, if the site allows it. |
+| `PUT /act/pantry:needed/code` | Replace the program. |
+| `POST /act/pantry:recount` | Run an action to save a new count, once we add it below. |
 
-REST:ACT operates at **Richardson Maturity Level 2** and *extends* the uniform interface with
-action and inheritance semantics — an intentional, principled departure from "pure" REST,
-modeled on OData Actions/Functions and Google AIP-136.
+The colon separates the object from the verb. The part after the next slash
+names a property of the verb. That’s why the volunteer can change how the
+pantry calculates shortages without touching anyone’s inventory data.
 
-## 2. Everything is an object — including verbs
+The distinction works the other way too. A delivery changes the inventory.
+The program that makes the list can stay exactly as it is.
 
-The system has one organizing structure — a tree of objects — addressed by path:
+## Record a delivery
 
-- An **object** (`/animals/dogs/fido`) has **data** (its representation) and **verbs**.
-- The **path hierarchy is the inheritance chain.** `fido` inherits verbs (and, by convention,
-  properties) from `dogs`, then `animals`, then the root.
-- **A verb is itself an object** with its own properties. `/fido:noise` is the verb; its
-  properties live at `/fido:noise/<property>`. This is the same relationship data has to a
-  noun, applied to verbs **[ADR-0006]**.
-- **An object's data and its verbs are independent planes by default**, so a verb can exist
-  without stored data (FaaS-style). A server MAY instead *couple* them — making the object the
-  entity that owns its verbs, so defining a verb on a missing object is refused and deleting the
-  object removes its verbs. This is the server's **object-binding** mode (`implicit` or
-  `strict`), advertised in discovery **[ADR-0030]**.
+Two cans of beans just came in. There are now ten on the shelf. We’ll give the
+volunteer who counts stock an **action** called `recount`. It accepts the item
+name and the new total, checks both and saves the revised stock.
 
-So there are exactly three addressing forms, and the grammar the spec defines normatively is
-tiny:
+Run this on the local [README server](README.md#try-it) after adding `needed`
+and updating it to show quantities. As before, keep this unauthenticated server
+on your machine.
 
-```
-/obj                  the object's data (the noun)
-/obj:verb             the verb (bare form = invoke)
-/obj:verb/<property>  a property of the verb
-```
-
-## 3. Verb taxonomy (from OData)
-
-| | Pure (no side effects) | Side-effecting |
-|---|---|---|
-| **Name** | **Function** | **Action** |
-| **Invoked with** | `GET /obj:verb` (safe, cacheable) | `POST /obj:verb` |
-| **Composable / chainable** | freely | only when explicitly declared + authorized |
-
-- **Bound** verbs attach to an object/collection: `POST /docs/123:summarize`.
-- **Unbound** verbs are service-level: `POST /:bulkImport`.
-
-## 4. Addressing **[ADR-0001, ADR-0006]**
-
-### Object data (the noun)
-```
-GET|PUT|POST|PATCH|DELETE /animals/dogs/fido     → CRUD the object's data
+```sh
+curl -sS "$BASE/act/modules?verb=pantry:recount&kind=action&lang=text/javascript&produces=application/json" \
+  -H 'Content-Type: text/javascript' \
+  --data 'function invoke(input) {
+    const { name, count } = JSON.parse(input)
+    const stock = obj.get("stock")
+    const item = stock.find(row => row.name === name)
+    if (!item || !Number.isSafeInteger(count) || count < 0) {
+      throw new Error("Choose a stocked item and a nonnegative whole number")
+    }
+    item.have = count
+    obj.set("stock", stock)
+    return item
+  }'
 ```
 
-### Invocation (the bare verb)
-`:verb` keeps the AIP-136 colon convention; the HTTP method follows the taxonomy:
-```
-POST /animals/dogs/fido:noise     → run an action (side effects)
-GET  /animals/dogs/fido:noise     → run a pure function (cacheable)
-```
-Invocation **resolves up the inheritance chain**: `:noise` on `fido` searches `fido`, then
-`dogs`, then `animals`, then `/`, and runs the first match — **bound to `fido`** (`this` = fido).
-When one level holds both a literal definition (`counters/2`) and a wildcard one (`counters/{id}`),
-the **most specific** wins, independent of deploy order: compared from the left, the first segment
-where one pattern has a literal and the other `{id}` decides it, so `ws/1/{id}/{id}` beats
-`ws/{id}/pages/{id}`.
+Send the new total in the body of a `POST`.
 
-### Verb properties (the program itself, and more)
-A verb is an object, so its facets are addressed as properties and operated on with ordinary
-HTTP methods:
-```
-GET    /animals/dogs/fido:noise/code     → read the code (Accept negotiates representation)
-PUT    /animals/dogs/fido:noise/code     → upload/replace the code (Content-Type = language)
-DELETE /animals/dogs/fido:noise/code     → remove it
-GET|PUT /animals/dogs/fido:noise/policy  → the authorization policy
-GET    /animals/dogs/fido:noise/meta     → owner, limits, declared caps + call-graph
+```sh
+curl -sS "$BASE/act/pantry:recount" -H 'Content-Type: application/json' \
+  --data '{"name":"Beans","count":10}'
 ```
 
-**`code` / `policy` / `meta` are RECOMMENDED conventional property names, not requirements.** An
-implementation MAY expose none, some, all, or additional verb properties, and MAY restrict the
-methods per property (e.g. accept `PUT …/code` but never serve `GET …/code`). Reserved
-well-known names are registered (a *Specification Required* registry); user-defined verb
-properties are allowed but MUST NOT shadow reserved names. Clients learn what a host supports
-via `OPTIONS /obj:verb` (and `OPTIONS /obj:verb/<prop>`) and the discovery manifest — they never
-guess. Each property is governed by the verb's policy (`read-code`, `write-code`, … actions).
-
-Writing follows the prototype/inheritance model: `PUT /fido:noise/code` defines `noise` *on
-fido* (an override); `GET /fido:noise/code` returns the *effective* code (resolving up) with a
-header naming where it is defined.
-
-### The grammar is recursive
-`:verb` and `/<property>` **compose** with no new syntax — a verb is an object, its properties
-are objects, and so on. One parse rule (`segment = name [":" verb] / ":" verb`, never empty,
-applied left-to-right) can spell paths of any depth, but the core gives meaning only down to
-`/obj:verb/<property>`. An extension could define deeper forms such as these (none does today):
-
-```
-/fido:bark/code:compile     invoke `compile` on bark's code
-/fido:bark/code:validate    validate the code before activating it
-/fido:bark/policy:build     author the policy via a `build` verb
-/fido:bark/meta:seal        mark the verb final / non-overridable
+```json
+{"name":"Beans","have":10,"target":10}
 ```
 
-These deeper forms are an **extension point**: the core addresses paths down to
-`/obj:verb/<property>`, and a host MAY serve a deeper form only where an extension it advertises
-defines one. Simple cases never go past `/obj:verb`.
+Open the link from Friday’s message again.
 
-### Relationship to Google AIP-136
-The `:verb` convention is adopted **verbatim from Google AIP-136** (custom methods): the colon,
-camelCase verb names, the ban on standard-CRUD verb names and prepositions, and GET-for-pure /
-POST-for-side-effecting. REST:ACT **extends** it: AIP-136 only ever places a colon-verb at the
-*end* of a path and is silent on what follows, whereas REST:ACT treats the verb as a traversable
-object. This is a non-conflicting superset — **any AIP-136-compliant endpoint is already a valid
-REST:ACT endpoint.** See §13.
-
-## 5. Cross-cutting protocol semantics
-
-- **Base URL:** every path here is relative to the server's base URL, which has a path prefix when
-  the server is mounted inside another application (`https://shop.example/restact`). Clients are
-  given the base URL and join paths to it as text. Object, verb and verb-property paths are served
-  under the API root `/act`; discovery (`/.well-known/restact`) and operations (`/operations/{id}`)
-  are not. Object paths and routes are names, not URLs: they never carry the prefix, `/act`
-  or a leading `/`, and a server given one with a single leading `/` reads it without.
-  URLs the server returns, such as `Location`, carry all three.
-- **Errors:** RFC 9457 *Problem Details* (`application/problem+json`) with `restact_code` /
-  `restact_verb` extension members.
-- **Idempotency:** the `Idempotency-Key` header for retry-safe `POST` actions.
-- **Async:** long-running invocations return `202 Accepted` + `Location: /operations/{id}`;
-  clients poll; `DELETE` cancels.
-- **Discovery:** `OPTIONS` for the methods a path allows (asked of a verb property's own path, it
-  also says whether the verb has that property), plus a `/.well-known/restact` manifest of verbs,
-  kinds, limits, declared capabilities, accepted source languages, and the declared call graph.
-- **Status codes:** reuse standard HTTP — `200/202` success · `400` bad input · `401/403`
-  authn/authz · `429` quota / rate / budget · `404` no such verb/property · `504` verb timeout ·
-  `409` idempotency conflict · `412` precondition (etag) failed · `413` oversized module/input ·
-  `415` unsupported source language · `508` composition cycle / depth / fan-out.
-
-## 6. Execution & capability model **[ADR-0002]**
-
-Every verb executes as a **WASI 0.2 Component Model** component (`wasm32-wasip2`). Its **WIT
-world** declares exactly which host interfaces it imports — *deny-by-default, no ambient
-authority*. Capabilities are **layered interfaces** an implementation grants per policy
-**[ADR-0009]**:
-
-- **minimal** — `log` only (most business verbs).
-- **caller identity** — a read-only view of the runs-as-caller principal (`subject`,
-  `is-anonymous`, `roles`, `scopes`, `claim`, and, with the `caller-groups` feature, `groups`),
-  **specified and implemented** as the `identity` interface **[ADR-0027]**. *Ambient* like `log`, not gated: it grants no authority the verb does
-  not already hold (it executes *as* this caller) and cannot leave the egress-free sandbox, so it is
-  linked with no grant or attenuation. Lets a verb audit, key per-user data, or personalize.
-  Granting no authority is not disclosing nothing: by default the draft gives a verb a **pairwise
-  subject** (opaque, stable, different for each verb owner) and no claims, and the real identity
-  only where the operator has configured the server to disclose it (`identity-real`);
-  `subject-kind` tells a verb which it has. The reference host does not yet do this
-  ([#150](https://github.com/restact/restact/issues/150)).
-- **world** — the object-graph API for environment-grade use: read/write `this`'s data, read up
-  the parent chain, list children, and `invoke` sibling/child/parent verbs. The first slice of this
-  tier is **specified and implemented** as the gated `object` interface **[ADR-0023]** — a verb
-  reads (`get`) and writes (`set`) the bound object's declared data properties, and reads another
-  object's by path (`get-at`, up the parent chain or any ACL-permitted path), ACL- and scope-aware
-  (`instance`/`shared`, `final`; ADR-0020), evaluated against the runs-as-caller principal. It also
-  **writes** another object by path (`set-at`, gated as the caller — the cross-object write-policy
-  intersection) and **introspects** an object's shape (`shape`/`shape-at`: readable properties +
-  readable children + invokable verbs) **[ADR-0033]**. It can **remove** a property of the bound
-  object (`remove`) or of another object by path (`remove-at`), with exactly the authority a `set`
-  or `set-at` of that property needs; a set `final` property cannot be removed, and a removal never
-  creates an object (feature `object-remove`) **[ADR-0127]**. A verb given a pairwise subject
-  names its caller for a `prop:` matcher with `set-subject`/`set-subject-at`, which have the host
-  write the caller's real subject (feature `object-set-subject`; specified, not yet implemented;
-  [#155](https://github.com/restact/restact/issues/155)). A server may seal that value, so that
-  verbs read it back only in pairwise form (feature `sealed-subjects`; proposed,
-  [#166](https://github.com/restact/restact/issues/166)). It reads and writes an object's
-  binary value (`get-bytes`/`get-bytes-at`, feature `object-binary`, and `set-bytes`/`set-bytes-at`,
-  feature `object-binary-write`), with the authority a `GET` or a binary `PUT` of that object needs
-  **[ADR-0053]**. A server that can read its object store but not write it may grant only a read
-  tier: `get` and `get-at` (feature `object-data-read`, which every server that grants the writes
-  also advertises), with `path`, `get-bytes`/`get-bytes-at` and `query` under their own tokens.
-  There a component that imports a function outside the tier is refused at upload, and a script's
-  write fails with `forbidden`. `invoke` is the separate `compose` interface (§8).
-- **domain-specific** — additional host interfaces (key-value storage, typed calls the host makes
-  through a governed connector object such as the `llm` model completion, …). None of them is raw
-  network access.
-
-This is what makes a verb more than a pure input→output function: a verb **acts on server-side
-data** — its own object, and (as the tier grows) its ancestors and other ACL-permitted paths —
-which is the foundation for environment-grade, LambdaMOO-style worlds. Data access is *gated* and
-*attenuated* exactly like composition: only a verb whose WIT world imports `object` can reach it,
-and never beyond what the caller and the property's ACL allow.
-
-A verb that doesn't import an interface provably cannot reach it. Reference runtime: **Wasmtime**
-(Cranelift). Resource control: **epoch interruption** (wall-clock) + optional **fuel**
-(deterministic CPU) + **`ResourceLimiter`** (memory); AOT-compile at upload, content-addressed,
-reused per invocation.
-
-### Consistency **[ADR-0013]**
-REST:ACT does **not** mandate one consistency model — it must span stateless FaaS (eventually-
-consistent external storage) to a monolithic transactional store. A server **advertises** its
-**consistency level** (and MUST NOT over-claim), from a defined vocabulary: **eventual** →
-**conditional** (single-resource immediate + `ETag`/`If-Match`) → **atomic-invocation** (a verb's
-mutations are all-or-nothing) → **transactional** (a same-server composition tree is one
-serializable transaction, mirroring the shared budget; conflict → `409`). A verb MAY declare a
-minimum level it needs. These are *observable guarantees only* — storage, durability, and
-replication are implementation-defined. Verbs are **stateless** (all persistence is object data);
-cross-server calls are independent; cross-object references are links with application-defined
-integrity (not core).
-
-### Events, triggers, and scheduling **[ADR-0014]** (optional)
-Beyond client-initiated calls, a host MAY invoke verbs **server-initiated** — in response to events
-or schedules. An event is a named payload on a *topic* (an object path); *publishing* is the only
-new primitive (a host capability), and everything that *handles* an event is an ordinary verb.
-Three handlers, all reusing existing constructs: **lifecycle hooks** = reserved `on…` verbs invoked
-on the affected object and resolved up the inheritance chain (exactly like accessor verbs);
-**subscriptions** and **schedules** = ordinary registered resources binding a topic/time to a target
-verb. A server-initiated invocation runs with the **attenuated authority of the principal who
-registered** it (cost charged to them), each firing a distinct atomic invocation under the usual
-limits and composition rules. Client push is a transport concern (SHOULD: Server-Sent Events on the
-topic path). This makes "your code runs when others interact with you," NPC heartbeats, lifecycle
-triggers, and webhooks expressible with no new core machinery.
-
-The **lifecycle-hook CRUD subset is implemented [ADR-0035], [ADR-0039]** (feature `lifecycle-hooks`):
-a data-plane `PUT` fires the bound object's `onCreate` (new) / `onChange` (existing) verb and a
-`DELETE` fires `onDelete`, after the mutation commits. These hooks are reserved **actions** and run
-under **registrant authority [ADR-0039]** — as the principal who deployed the hook (its owner), billed
-to the owner's tenant, with the owner's identity and `object` capabilities, *not* the writer's. That
-is what makes "your code runs when I touch your object" safe: the triggering visitor's authority never
-leaks into the hook, so a hook can never read the writer's data/claims and exfiltrate them (the
-confined-deputy/owner-acts-as-owner rule, §8). They fire **best-effort** — a hook error never rolls
-back the mutation — through the ordinary invocation path (limits / the owner's quota / `execute`-policy
-enforced), and a hook→write→hook chain is bounded by a hook-depth cap. The rest of eventing (the
-`publish` capability, subscriptions, schedules, SSE) ships behind separate event tokens [ADR-0039].
-A verb subscription is **read-gated** exactly as an SSE stream is **[ADR-0110]**: the registrant must
-be able to read the topic both when it registers and at every delivery, so revoking a read stops the
-deliveries, and a refused delivery is skipped and logged, never retried. A lifecycle hook is gated the
-same way **[ADR-0120]**: it is skipped when its owner could not read the object. Verbs may not publish
-the lifecycle names, and every event carries a server-set `$publisher` that says whether the server or
-which verb published it.
-
-## 7. Authorization & identity **[ADR-0007, ADR-0008]**
-
-**Authentication** establishes a principal: a subject plus (optionally) roles, groups, scopes and
-claims. Usually it comes from a standard OAuth 2.0 / OIDC bearer token (RFC 6749/6750). A server
-mounted inside another application can take it from that application's own sign-in instead, and
-each identity keeps one subject that no other identity shares.
-
-**Authorization** is a single canonical **policy model**, expressive enough for any case, that
-binds directly to the JWT:
-
-```yaml
-# canonical: an ordered rule list
-policy:
-  - { effect: allow, subjects: [owner],                      actions: [read, write, execute, manage] }
-  - { effect: allow, subjects: [public],                     actions: [read, execute] }
-  - { effect: allow, subjects: ["scope:act.write"],          actions: [write] }
-  - { effect: allow, subjects: ["claim:org=acme", "role:editor"], actions: [write] }
-  - { effect: deny,  subjects: ["sub:mallory"],              actions: [execute] }
+```sh
+curl -sS "$BASE/act/pantry:needed"
 ```
-Subject matchers: `owner`, `public`, `sub:<id>`, `role:<r>`, `group:<g>`, `scope:<oauth-scope>`,
-`claim:<k>=<v>`. Actions map from operations: `read`(-data/-code), `write`, `execute`, `manage`.
 
-A compact **MOO-style profile** is a *bidirectional projection* of the canonical model:
-```yaml
-owner: alice
-read: public
-execute: public
-write: owner          # expands to canonical rules with a defined, exact mapping
+```text
+Tomatoes (4)
 ```
-- *simple → canonical*: always (pure expansion). A host MAY accept the profile on the wire and
-  store canonical.
-- *canonical → simple*: offered only when the policy matches the recognized simple shape;
-  otherwise the host shows "advanced policy."
 
-So the spec is full-ACL underneath, but a host that wants LambdaMOO simplicity can present (and
-even restrict itself to) the simple knobs and translate. The v1 reference implementation MAY
-support only the simple subset; the spec still defines the full model.
+Try changing the count to `-1`. The action rejects it before saving anything.
+Or count ten cans of tomatoes and check the list again. It should say
+`All stocked up`.
 
-**Execution identity: runs-as-caller (default).** A verb runs with the **caller's principal**. The
-invariant:
+If you can edit the pantry page, you can add the link with one line of HTML.
+This example assumes REST:ACT runs at the root of the same site.
 
-> A verb's effective authority = **caller's permissions ∩ the verb's declared capabilities ∩ the
-> target's policy.** A verb can never do anything the caller couldn't do directly, nor anything
-> it didn't declare.
+```html
+<a href="/act/pantry:needed">What should I bring?</a>
+```
 
-Cost is charged to the caller. **Runs-as-owner** (set-uid, LambdaMOO-style) is an optional,
-explicitly gated feature (`runs-as-owner`): the owner opts a verb in at deploy time, and the verb
-then runs with the owner's attenuated authority (the owning subject only, with no roles, groups,
-scopes or claims). Its execute policy is still evaluated against the real caller, and compute cost
-stays with the real caller. It is the confused-deputy footgun, so the opted-in verb must treat its
-input as untrusted; see the draft's *Execution identity* section.
+Installing a verb gives it a URL. The site chooses how to show it. A page can
+fetch the answer, a form can submit a recount, and a client that supports
+[presentation verbs](presentation-verbs.md) can display a view the volunteer designs.
 
-**The social-media case** ("your code runs when others interact with you") is a server-initiated
-**trigger** (see Events, §6): the profile owner *registered* the verb, so it runs with the
-**owner's attenuated authority** (never the visitor's), is charged to the owner, and observes only
-what the policy exposes about the visitor through the event payload. The visitor is protected
-precisely because the code runs as the *owner* and therefore cannot act as the visitor; capability
-attenuation and the owner's quota bound it further. (Client-initiated calls remain runs-as-caller;
-server-initiated triggers run as their registrant — there is no third, undefined "interaction
-principal.")
+### Why use two verbs?
 
-## 8. Composition — one verb calling another
+People open links by accident. Browsers and preview tools can fetch them before
+anyone clicks. That’s why **functions** use `GET` and the server blocks observable
+changes all the way through the call. A function can’t save a count, publish an
+event or call an action. It can take input in the URL, as in
+`GET /act/shelf:fits?input=5` in the [game club example](https://github.com/restact/restact-js#try-it).
 
-A verb may call another via the `world` interface's `invoke` (by path, resolving up the tree).
-Host-mediated, deny-by-default:
+**Actions** use `POST` and take input in the request body. Calling one can change
+things. Check what an action does before running it, especially when an agent
+found it through a description written by someone else.
 
-1. **Declared call graph** — a verb declares every verb it may call; undeclared edges are refused
-   before execution; the graph is statically auditable.
-2. **Authority attenuates, never escalates** — the callee runs with a subset of the caller's
-   authority (consistent with runs-as-caller), except for the gated `runs-as-owner` switch (§7),
-   under which an opted-in callee runs with its owner's attenuated authority.
-3. **One shared budget for the whole call tree** — sub-invocations share one deadline and, where
-   the server meters compute, debit a single pool (the primary denial-of-wallet defense for chains).
-4. **Limits** — max depth, max fan-out, host-side cycle detection.
-5. **Side-effect rule (OData)** — functions chain freely; actions chain only when declared.
-6. **Cross-server composition = REST:ACT calling REST:ACT over HTTP** (the protocol is recursive)
-   — the "verb calls a verb on a remote MCP service" / federation case.
+### What if two volunteers count at once?
 
-### Active properties (accessor verbs) **[ADR-0012, ADR-0031]**
-Resource *data* MAY also be backed by code — computed/virtual properties, read-time redaction,
-write-time validation/triggers — without any new mechanism. The standard data-method names
-(`get`/`list`/`create`/`update`/`set`/`delete`, which AIP-136 already bars as custom-verb names)
-are reserved as **representation accessors**: a `get` accessor produces an object's representation
-and MAY *compose* its children's accessors (`/pet/dog:get` → `/pet/dog/tail:get` → …), inheriting
-all of composition's safety (shared budget, cycle detection, attenuation). Getters are functions
-(pure → cacheable); setters are actions; accessors resolve up the inheritance chain (so a base type
-can define defaults a subtype overrides, including a "super" call). This is GraphQL-resolver-like
-but REST-native and recursive. It is **entirely optional and pay-for-what-you-use**: plain data
-stays plain. **Implemented [ADR-0031], [ADR-0037]:** a bare `GET`/`PUT`/`PATCH`/`POST`/`DELETE /obj`
-dispatches to a defined accessor when one resolves (else serves stored data), trying candidates in
-preference order — `GET`→`:get` then `:list` (collection enumeration), `PUT`→`:update`, `PATCH`→`:set`
-(partial/property write) then `:update`, `POST`→`:create`, `DELETE`→`:delete`; the reference host has
-this **on by default** (server-selected, `RESTACT_ACCESSOR_DISPATCH` is the kill-switch, advertised as
-`accessorDispatch` + `set-list-accessors`). Because dispatch goes through the ordinary
-invoke path, the accessor's own `execute` policy *is* the object-level authorization for that
-operation — layered above the baseline object policy (`$policy`, §7/§13) that applies when no accessor
-is defined. "Wrapping vs. virtual" and computed-`ETag` are decided by the accessor's granted
-capabilities, not by new core rules.
+The example reads and rewrites the whole `stock` array. Two volunteers working
+from the same old list could overwrite each other’s changes. A busy pantry
+could give each item its own object and check the server’s **consistency** level
+before relying on a read followed by a write.
 
-## 9. Language-agnostic verbs **[ADR-0010]**
+| `service.consistency` | What a client can count on |
+|---|---|
+| `eventual` | A read may still see an older value after a write. |
+| `conditional` | Single-object writes are visible immediately. Clients can send an `ETag` back in `If-Match` to detect stale edits. |
+| `atomic-invocation` | A single invocation’s changes commit together or all roll back. |
+| `transactional` | A call and the verbs it calls on the same server form one serializable transaction. |
 
-WASM is the execution substrate, but authors aren't limited to it. The upload **`Content-Type`
-declares the source language**; the host decides how to store and run it — either by compiling the
-source to a component at upload, or by storing the source and **interpreting** it through a
-host-provided runtime that is itself a component:
+All-or-nothing writes alone don’t prevent two writers from using the same old
+count. For a direct write to one object, look for `atomic-conditional` or the
+`transactional` level to make the check and the write one atomic step.
+An action such as `recount` can’t take an `If-Match` header. Its code can use
+a compare-and-swap operation if the host offers `object-cas`. See “Consistency” in the
+[core draft](draft-byrd-restact-protocol-00.md).
 
-- `application/wasm` → run directly.
-- `text/javascript` → stored as source and **interpreted** at invoke time by an embedded QuickJS
-  runner — one trusted `wasm32-wasip2` component the host ships, which `eval`s the uploaded
-  `function invoke(input){…}` inside the same sandbox/limits as any verb and bridges the host
-  capabilities (`log`, `compose`, `obj.get`/`set`/`getAt`) to JS globals. There is **no per-upload
-  compilation** (so no compiler attack surface), and a JS verb has the same behaviors as a wasm verb
-  **[ADR-0024]**.
-- `text/x-python` → stored as source and **interpreted** at invoke time by an embedded monty
-  runner — one trusted `wasm32-wasip2` component the host ships, which evaluates the uploaded
-  `def invoke(input)` inside the same sandbox/limits as any verb and exposes the same host
-  capabilities (`log`, `compose`, `obj.get`/`set`/`get_at`). There is likewise **no per-upload
-  compilation**, and a Python verb has the same behaviors as a wasm verb **[ADR-0025]**.
-- `text/x-rust`, `text/x-moocode`, … → compiled/transpiled to a component, *if* the host has a
-  (sandboxed) toolchain — still aspirational; server-side Rust compilation is deferred.
+## Whose permissions count?
 
-The host stores the original source (and, for the compile path, the compiled WASM —
-content-addressed); `GET …:verb/code` honors `Accept` to return the source. The executable is always
-a component, so it passes the import allow-list + limits regardless of source language. Discovery
-advertises which source languages a host accepts via a `source-languages` feature and an
-`acceptedSourceLanguages` list (`415` otherwise). This is what makes JavaScript upload — and an
-eventual **LambdaMOO-core transpiler** — possible without touching the core protocol.
+The local demo treats everyone as the same anonymous visitor. On a shared site
+with sign-in, the server knows who made each request. That identity is called a
+**principal**. It can come from the site’s existing sign-in or a bearer token.
 
-## 10. Executor abstraction & cloud portability
+Suppose Luis owns the inventory and Priya helps count cans. A neighbor wants
+to see the list. The pantry might arrange access like this.
 
-The host does not hard-wire in-process Wasmtime. An **`Executor`** seam lets the *same* component
-run in-process or be delegated to a cloud sandbox (Cloudflare Workers for Platforms, AWS Lambda
-tenant-isolation, GCP Cloud Run, Azure Hyperlight-Wasm). The spec stays executor-agnostic: a
-verb's declared limits are normative regardless of backend, mapped onto each backend's knobs at
-deploy time. Pure functions (`GET`) are cacheable/edge-deployable. **Write a verb once; run it on
-any compliant REST:ACT server, on any cloud.**
+| Person | Read stock and run `needed` | Run `recount` and write stock | Change the code |
+|---|---|---|---|
+| Neighbor | Yes | No | No |
+| Priya | Yes | Yes | No |
+| Luis | Yes | Yes | Yes |
 
-## 11. The layered spec (how it stays simple)
+These are choices for this example. The server checks three things when a verb
+uses data.
 
-| Layer | Normative strength | Examples |
-|---|---|---|
-| **Core grammar** | MUST | `/obj`, `/obj:verb`, `/obj:verb/<prop>`; invocation + inheritance resolution; runs-as-caller; capability deny-by-default; limits exist; Problem Details errors |
-| **Conventions** | SHOULD / registry | well-known verb properties (`code`/`policy`/`meta`); the MOO permission profile; the verb taxonomy |
-| **Capability interfaces** | MAY (layered WIT) | `log` → `world` (object graph) → domain-specific |
-| **Auth profile** | MAY / SHOULD | canonical policy + OAuth/OIDC binding; runs-as-owner (optional feature) |
-| **Languages & executors** | MAY | JS/other source via MIME; cloud executor backends |
+1. **Who called it?** By default the verb acts as that person. If Priya calls
+   Luis’s action, the server checks Priya’s access to the stock.
+2. **What can the code use?** The host grants the verb specific operations,
+   called capabilities. A verb without object access can’t read stock, even
+   when Luis runs it.
+3. **What does the target allow?** The pantry’s policy controls who can read
+   and write its data. A verb also has its own policy for execution, code
+   changes and other operations.
 
-## 12. Conformance & discovery **[ADR-0015]**
+Giving the neighbor permission to run `needed` doesn’t let the function read
+private stock on their behalf. In this example the stock is readable. Keep
+private information, such as donor addresses, in a separately protected object
+or property. Hiding a field in a view or a custom getter leaves other ways to
+read the underlying data.
 
-Conformance is a small mandatory core (addressing +
-invocation + capability-confinement + limits + runs-as-caller + Problem Details + a discovery
-document) plus **optional features a server advertises** — the data plane, code upload, composition,
-accessors, events/triggers/scheduling, async operations, conditional requests + consistency level,
-collection conventions, and the JSON:API representation are all optional and independently
-advertised. A client never assumes an unadvertised feature; a verb MAY declare what it requires
-(features + minimum consistency level) and a server refuses verbs it cannot satisfy (`501`). This is
-what lets one implementation be a thin stateless FaaS gateway and another a full transactional
-real-time world server — both conformant, running the same verbs where requirements match.
+For a live example, try [one verb, two callers in restactd](https://github.com/restact/restactd/blob/main/docs/guides/caller-walkthrough.md)
+or [two callers in restact-js](https://github.com/restact/restact-js/tree/main/examples/two-principal-node).
 
-## 13. Alignment with Google AIP & JSON:API **[ADR-0011]**
+### Sharing a verb and sharing authority
 
-REST:ACT is positioned as a **compatible extension of the Google API Design Guide (AIP)** — it
-inherits a large, battle-tested body of convention rather than reinventing it.
+A site can check `owner`, `public`, a user such as `sub:priya`, or a role, group,
+scope or claim in a policy. On a host advertising `verb-private-default`, a new
+verb starts out private to its owner unless the deployment opens it up.
+Check the execution policy before sending a link to someone else.
 
-**Inherited from AIP (the object-data plane):**
-- Resource naming + collection/resource alternation (AIP-122); standard methods Get/List/Create/
-  Update/Delete → HTTP GET/POST/PATCH/DELETE (AIP-131–135).
-- Custom-method colon syntax + verb naming + GET/POST rules (AIP-136) — see §4.
-- **Partial update/read** via field masks: `update_mask` on PATCH (`*` = full replace), `read_mask`
-  on GET (AIP-161).
-- **Pagination**: `page_size` / `page_token` / `next_page_token` (AIP-158).
-- **Filtering / ordering**: `filter` (AIP-160 grammar) and `order_by` (AIP-132).
-- **Operations**: the async `202 → /operations/{id}` resource carries AIP-151 fields (`done`,
-  `result`, `error`, `metadata`).
+For ordinary calls the server checks the real caller’s permissions even when
+the code came from someone else. This matters in both directions. An action you
+run could use **your** write access. Check its source and capabilities. On a host
+advertising `invocation-write-scope`, you can restrict the paths one call can
+write or send `Restact-Write-Scope: none` to forbid writes.
 
-**Adapted to be HTTP-native** (AIP puts these in the body because gRPC lacks headers; REST:ACT
-uses real HTTP):
-- **Concurrency**: `ETag` + `If-Match` / `If-None-Match` (RFC 7232), `412` on mismatch — not an
-  in-body etag field.
-- **HATEOAS**: `Link` headers (RFC 8288) and/or a `$links` object; full relationships in the
-  optional JSON:API representation.
+Some hosts let an owner explicitly lend their authority to a verb. Look for
+`runsAs: "owner"` in its descriptor. The server still checks who may run the
+verb and charges the caller for the work. The code uses the owner’s subject
+without the owner’s roles, groups, scopes or claims. Review who may call such
+a verb, what input it accepts and what it can reveal or change.
 
-**Errors**: RFC 9457 Problem Details remains the format; for multi-field validation we add an
-`errors` array extension whose entries carry JSON:API-style `source.pointer` / `source.parameter`.
-AIP-193's gRPC `Status` is *not* adopted (a `restact_grpc_code` extension documents the mapping).
+A scheduled job or event handler has no person making the request. It runs with
+the limited authority of whoever registered it. For example, a low-stock alert
+can run as the coordinator who set it up, even when Priya’s count triggered it.
+See [Events](draft-byrd-restact-events-00.md) for hooks, subscriptions and schedules.
 
-**Representations**: native = plain JSON keyed by the path (identity is the URL). **JSON:API**
-(`application/vnd.api+json`) is an *optional, content-negotiated* representation for clients
-wanting `relationships` + `included` HATEOAS. HAL is not adopted. When serving JSON:API, avoid
-its `:`-prefixed extension-member mechanism — `:` is REST:ACT's verb separator.
+### What an agent needs
 
-**Object-level policy + inheritance [ADR-0031].** An object carries a baseline authorization policy
-`$policy` (`{read, write, delete}`, canonical matchers) layered under any accessor verb's `execute`
-policy — gating CRUD at the object level (`read` denials read as not-found, and a caller who may not
-read an object gets the answer an absent object would get when its write or delete is refused;
-default = public-read,
-owner-write/delete, first-writer-owns). Declared data properties may opt into **value inheritance**
-(`inherit`): a concrete object that lacks a value falls back to the nearest ancestor's value, then the
-declared `default` — applied identically via REST or via a verb's `object` capability, gated by the
-property's read ACL. Both default to today's behavior, so plain REST is unaffected. `$policy` is never
-part of the representation; a manager reads it back through a metadata channel —
-`GET /act/<obj>?meta=policy` (feature `object-policy-read`) returns the effective `{owner, read, write,
-delete}`, gated on the same authority that sets it: `manage`, which the object's owner holds and the `write` policy does not grant. This is *like* the verb `:policy`/`:meta`
-side channels in keeping object metadata off the representation, but — **unlike** them — it is
-**manage(owner)-gated and answers a denial with not-found (404), not 403**: object existence is not
-otherwise discoverable, so a 403 would be an existence oracle (whereas a verb's existence is already
-public via discovery). Denied and absent are therefore indistinguishable.
+An agent can help without signing in at all. Give it sample rows and ask it to
+draft a function. You can inspect and upload the code yourself. If you want it
+to work on the site directly, start by letting it look for an existing verb.
+Give it permission to publish code only where you want it to make changes.
 
-A caller who only wants to know what it may do reads `GET /act/<obj>?meta=access` (feature `object-access-read`):
-`{read, write, delete, manage}`, each true or false for the caller's own credential, without trying the
-write. It reports the object-level policy only, so a later request can still be refused for other reasons,
-and a caller who may not read the object gets the same `404` as a `GET`.
+- A client using HTTP can read discovery, call a verb and, where supported,
+  deploy one. The [interoperability guide](interop/README.md) shows the requests.
+- The optional [MCP endpoint](draft-byrd-restact-mcp-00.md) lets an agent list
+  and call verbs and read objects. Calling an action can still change data.
+  The separate [`restact mcp` bridge](https://github.com/restact/restactd/blob/main/cli/docs/mcp/README.md)
+  also offers deployment tools.
+- [Delegation](draft-byrd-restact-delegation-00.md) lets a site issue limited
+  credentials. See [how to give an agent a revocable grant](https://github.com/restact/restactd/blob/main/docs/guides/ai-agents.md#limit-what-an-agent-can-change).
 
-**Prefix-inherited object policy [ADR-0062].** A server MAY additionally let a `$policy` marked
-`inherit: true` act as a **governing anchor** for the objects beneath its path (feature
-`object-policy-inheritance`, off by default): a descendant that lacks its own `$policy` inherits the
-nearest marked ancestor's whole policy, with `owner` resolving against the *anchor's* owner (so a
-workspace owner keeps authority over editor-created descendants — governance is absolute, and revoke
-means revoke). A first write under a governed tree is admission-gated by the anchor's `write` policy
-before first-writer-owns, and rewriting a governed descendant's own `$policy` requires the anchor's
-owner (a manage act). When enabled, `?meta=policy` gains a `source` field (`"self"`/`"default"`/the
-anchor path). Disabled, governance stays strictly per-object and behavior/discovery are unchanged.
+## What does this server support?
 
-**Reserved/system fields** in the native representation are prefixed **`$`** (`$name`, `$uid`,
-`$create_time`, `$update_time`, `$links`, `$verbs`, `$owner`, `$policy`), clearly distinct from user
-data. `$` is
-chosen over a leading `_` because JSON:API forbids leading underscore (so `$` preserves JSON:API
-compatibility; HAL's `_links` is the outlier). **User data MUST NOT use `$`-prefixed keys.**
+A REST:ACT client starts with the site’s **base URL**. Keep any path prefix.
+For `https://shop.example/restact`, discovery lives at
+`https://shop.example/restact/.well-known/restact`. On the local server, try
+these requests.
 
-Net effect: this covers optimistic concurrency, pagination, partial responses, and HATEOAS
-links, all in scope for the Internet-Draft.
+```sh
+curl -sS "$BASE/.well-known/restact"
+curl -sS -i -X OPTIONS "$BASE/act/pantry:needed/code"
+```
 
-**In short.** REST:ACT is a compatible extension of the Google API Design Guide: its
-object/collection model follows AIP-122; its data-method semantics follow the standard methods; its
-verb invocation adopts AIP-136 custom methods, extending them by treating the colon-verb as a
-traversable object rather than a terminal token (AIP-136 is silent on what follows a custom method,
-so this is a non-conflicting superset). Pagination (AIP-158), filtering (AIP-160), field masks
-(AIP-161), and operations (AIP-151) are adopted as the drafts describe them. From JSON:API, REST:ACT
-borrows the optional relationship/HATEOAS representation and the `source.pointer` error convention.
-REST:ACT does not adopt JSON:API as its native representation, nor gRPC-style status objects.
+The API root `/act` goes between the base URL and an object, verb or verb
+property. For example, the route `pantry:needed` on the shop would be
+`https://shop.example/restact/act/pantry:needed`. Discovery, `/mcp` and
+`/operations` sit directly under the base URL.
+
+Discovery is a JSON document. Its `verbs` array lists the verbs visible to this
+caller. Look for `route: "pantry:needed"` and `verb.kind: "function"`. A client
+can also look for descriptions and input and output schemas on servers with
+`verb-schemas`. The verb still needs to check its input.
+
+Under `service`, look for the following fields.
+
+| Field | What to check |
+|---|---|
+| `features` | Which [feature tokens](registries/feature-tokens.md) does the server advertise? |
+| `acceptedSourceLanguages` | Can I upload `text/javascript` here? |
+| `objectBinding` | Do I have to create the object first? |
+| `consistency` | Which guarantees apply to writes? |
+| `defaultCapabilities` | What operations and limits apply by default? |
+
+Every server supports calling verbs, discovery, `OPTIONS`, permission checks,
+limits and a common error format. Uploads and data storage are optional. The
+pantry uses `data-plane` and `typed-values` to store the stock array. The list
+needs `object-data-read` and the recount needs `object-data-access`. Check
+[JavaScript upload support](interop/README.md#before-uploading-javascript)
+before publishing either verb. The server checks your permissions separately.
+
+The second request asks about the verb’s `code` property. Read the `Allow` header
+to see which methods the server supports there. Ask separately about `policy`,
+`meta` or another [verb property](registries/verb-property-names.md). A server
+can offer some of these and return `404` for the rest. For a property that
+supports `GET`, the [core draft](draft-byrd-restact-protocol-00.md) also
+requires `HEAD`.
+
+## How does a verb find its object?
+
+Suppose the pantry opens a second branch. Each branch has its own stock.
+You can give both branches the same rule by defining `needed` on `pantry`.
+
+```http
+GET /act/pantry/north:needed
+GET /act/pantry/south:needed
+```
+
+For the first request, the server looks for `needed` on `pantry/north`, then
+`pantry`, then the root. It runs the closest definition it finds. Even if the
+code lives on `pantry`, `obj.get("stock")` reads the **north branch’s** stock.
+The south branch can override the rule without changing the north branch.
+
+A route pattern like `pantry/{id}:needed` matches any single branch name. At
+the same depth a literal beats a wildcard at the first differing segment from
+the left. Deployment order doesn’t matter. Reading `/code` follows the same
+lookup. Writing `/code` targets the exact path or pattern in the request.
+
+### Does the object have to exist?
+
+With **strict binding**, create the object first. To define a verb there you
+need to own the object and have write permission. For a route pattern, the
+server checks the concrete path before the first wildcard. Deleting the object
+also removes the verbs tied to it. A shared site can give each user an object
+they own, such as their own collection, to customize.
+
+With **implicit binding**, the verb can exist independently of stored data.
+This is the mode when discovery omits `objectBinding`. On an authenticated
+server, defining a site-wide verb such as `:ping` requires an operator in either
+mode. See “Object Binding” in [Objects and Data](draft-byrd-restact-objects-00.md).
+
+### Can a site change an existing page?
+
+A page that already reads an object can use an **accessor**. On a server with
+accessor dispatch enabled, a plain `GET /act/pantry` can run a reserved `:get`
+function to compute a response. An `:update` action can validate a `PUT`.
+Check the object’s policy separately to protect the stored values.
+
+For a different layout, a [presentation verb](presentation-verbs.md) can return
+a page, list or form that a compatible client knows how to draw. Someone who
+wants a compact list on their phone can add a view alongside the original one.
+
+## What runs on the server?
+
+Uploaded code runs as a WebAssembly component. You can supply a component
+directly (`application/wasm`) or use a [source language](registries/source-languages.md)
+the server accepts. A server can compile source to a component or run an
+interpreter inside one. The JavaScript runners in both examples call
+`function invoke(input)` with text and expose methods such as `obj.get` and
+`obj.set`. The [JavaScript guide](https://github.com/restact/restact-js/blob/main/docs/authoring-verbs.md)
+explains return values. See also [Python](https://github.com/restact/restactd/blob/main/docs/guides/python.md)
+and the [Rust SDK](https://github.com/restact/restactd/tree/main/sdk/rust).
+
+A component declares its host interfaces in WebAssembly Interface Types (WIT).
+The server checks the imports and refuses a disallowed one. For scripts using a
+shared interpreter, the host records and enforces the grants for each script.
+The [capability registry](registries/capability-interfaces.md) lists the interfaces.
+
+For a new verb, the draft grants the declared `object` and `compose` capabilities
+unless the deployment denies them. That’s why the pantry can use `obj.get`
+without an extra flag. Publishing events, calling a model or sending a webhook
+requires an explicit grant such as `event=allow`. Replacing just the code keeps
+the existing grants.
+
+- **Object access** lets code read and, where allowed, write properties on the
+  current object or another path. A single property can hold an array or nested
+  JSON object. Access rules apply to the property as a whole.
+- **Identity** lets code learn about the caller. By default a signed-in caller
+  has an opaque identifier specific to the verb’s owner. Two owners see different
+  identifiers for the same person. The operator controls disclosure of a real
+  subject or additional claims.
+- **Connectors** let a verb ask the host to perform a specific outside operation,
+  such as calling a model. Uploaded code has no direct network or filesystem access.
+  See [Connectors](draft-byrd-restact-connectors-00.md).
+
+### When one verb calls another
+
+With `composition`, a weekly report could call `pantry:needed`. The report has to
+declare that call in advance. A function can call only functions. An action can
+also call actions it declared. Each call has its own grants and normally can’t
+gain permissions along the way.
+
+Calls on one server share a deadline and, when the server advertises a compute
+budget, draw from that budget. A server can instead bound sequential calls with
+individual step limits under the shared deadline. It limits depth and the number
+of calls each verb can make and detects cycles. A call to a different server
+starts a fresh budget, so these checks can’t catch a loop across servers.
+
+Hosts limit elapsed time and memory for uploaded code. Trusted verbs built into
+the server also have a deadline but can run outside the sandbox. Isolation still
+depends on the host and runtime. See the [reference server’s security model](https://github.com/restact/restactd/blob/main/docs/architecture/security-model.md)
+before accepting uploads.
+
+## When a request fails
+
+Add `-i` to curl to see the status and headers. REST:ACT errors use HTTP Problem
+Details (`application/problem+json`). Look for `restact_code` and `detail`.
+For the pantry example, start here.
+
+| What you see | What to check |
+|---|---|
+| Connection refused | Wait for the server to start and check `BASE` in the terminal running curl. |
+| `401` or `403` | Check the credential, the verb’s policy and access to the object. A write from a function also gets `403`. |
+| `404` | Check the path and whether this caller can read the object. Restarting an in-memory server clears it. |
+| `405` | Use `GET` for `needed` and `POST` for `recount`. |
+| `409 object-binding` | Create the pantry before adding the verb on a strict server. |
+| `415` on upload | Check for `text/javascript` in discovery and send the right content type. |
+| `422` on recount | Check the item name, capitalization and count. |
+| `429`, `504` or `507` | Check for a quota or compute limit, an expired deadline or a memory limit, respectively. |
+| `508` | Check for a call cycle, too many nested calls or too many calls from one verb. |
+
+After an interrupted action, check what changed before retrying. Servers with
+`idempotency-key` can recognize retries by the same authenticated caller with
+the same key and route during their retention window. For a long-running
+operation a server with `async-operations` can return `202 Accepted` and a
+`Location` to poll.
+
+## Further reading
+
+The [core draft and extensions](README.md#specification-documents) define the
+requirements. The [registries](registries/README.md) connect the names you see
+on a server to those requirements. For design history, see the
+[decision records](https://github.com/restact/restactd/tree/main/spec/decisions),
+including [the LambdaMOO influence](https://github.com/restact/restactd/blob/main/spec/decisions/0005-objects-verbs-inheritance.md).
+To see which requests work on both servers, read the [interoperability results](interop/results.md).

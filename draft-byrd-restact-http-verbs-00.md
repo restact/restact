@@ -296,15 +296,17 @@ world plugin-http-handler {
 }
 ~~~
 
-The other four worlds take the same form, each named for the world it extends with the suffix
-`-http-handler`: `plugin-object-http-handler`, `plugin-object-compose-event-http-handler`,
-`plugin-object-compose-event-llm-http-handler` and, on a server that advertises
-`webhook-connector` ({{RESTACT-CONNECTORS}}), `plugin-object-compose-event-llm-webhook-http-handler`,
-the last being the superset. No other world of the package gains a counterpart. An author whose
-verb needs another combination builds it against the smallest of the five that includes it, and the component imports only the interfaces it uses. A
+The other three worlds take the same form, each named for the world it extends with the suffix
+`-http-handler`: `plugin-object-http-handler`, `plugin-object-compose-event-http-handler` and
+`plugin-object-compose-event-llm-http-handler`, the last including every world of the package. A
+fifth, `plugin-object-compose-event-llm-webhook-http-handler`, is reserved with the `webhook`
+interface of {{RESTACT-CONNECTORS}} and joins the package when that interface does (the "Guest
+Contract (WIT package `rest-act:plugin`)" appendix of {{RESTACT}}). No other world of the package
+gains a counterpart. An author whose
+verb needs another combination builds it against the smallest of these that includes it, and the component imports only the interfaces it uses. A
 verb's descriptor (the "Discovery" section of {{RESTACT}}) lists among its `interfaces` each of
 `request` and `response` that it imports, and names as its `world` the `-http-handler` world named
-for the world it would name without them, or that world itself when none of the five is named for
+for the world it would name without them, or that world itself when none of these is named for
 it.
 
 A component's imports do not make it an HTTP verb; its deployment does ({{http-deploy}}). A server
@@ -877,19 +879,19 @@ owner, unless the deployment states `runs_as`. When the deployment states `runs_
 verb's `execute` policy admits the anonymous principal, the server SHOULD warn the deployer that
 anyone may now run it as its owner.
 
-**Model completion.** A server MUST withhold the `llm` capability (the "Model Completion
-(OPTIONAL, feature `llm-connector`)" section of {{RESTACT-CONNECTORS}}) from a verify-gated verb
-unless the deployment grants it with `llm=allow`, and SHOULD warn the deployer that the spend
-policy is then everyone who can make the provider send a signed delivery. A server MAY refuse, with
-`400` (`invalid-input`) naming `llm`, a deployment that grants `llm=allow` to a verify-gated verb,
-and a deployment that sets `verify` on a verb that holds that grant.
+**Model completion.** A verify-gated verb holds the `llm` capability (the "Model Completion
+(OPTIONAL, feature `llm-connector`)" section of {{RESTACT-CONNECTORS}}) as every verb does: only
+when a deployment granted it with `llm=allow` (the "Verb declaration (deployment profile)" section of {{RESTACT}}). A server SHOULD warn the deployer, when a
+deployment grants `llm=allow` to a verify-gated verb or sets `verify` on a verb that holds that
+grant, that the spend policy is then everyone who can make the provider send a signed delivery. A
+server MAY refuse either deployment with `400` (`invalid-input`) naming `llm`.
 
-**Webhook delivery.** In the same way, a server MUST withhold the `webhook` capability (the "Webhook
-Delivery (OPTIONAL, feature `webhook-connector`)" section of {{RESTACT-CONNECTORS}}) from a
-verify-gated verb unless the deployment grants it with `webhook=allow`, and SHOULD warn the deployer
-that anyone who can make the provider send a signed delivery can then cause the verb's outbound
-deliveries. A server MAY refuse such a grant, and the setting of `verify` on a verb that holds it,
-as for `llm`.
+**Webhook delivery.** In the same way, a verify-gated verb holds the `webhook` capability (the "Webhook
+Delivery (OPTIONAL, feature `webhook-connector`)" section of {{RESTACT-CONNECTORS}}) only when a
+deployment granted it with `webhook=allow`. A server SHOULD warn the deployer, when a deployment
+grants it to a verify-gated verb or sets `verify` on a verb that holds it, that anyone who can make
+the provider send a signed delivery can then cause the verb's outbound deliveries. A server MAY
+refuse either deployment, as for `llm`.
 
 **Shared secrets.** When the reference's `verifiers` member lists more than one route, a server
 MUST warn the deployer in its response to the deployment that a delivery signed with that secret is

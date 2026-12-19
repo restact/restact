@@ -1,13 +1,19 @@
 # Interoperability results
 
-Results of 2026-12-09. One JavaScript function, deployed and called by one script, on more than
-one host. The [guide](README.md) says what a client needs; this page records what happened.
-These results will be re-run at the release candidate.
+On December 9, 2026, **restactd and restact-js both passed** the
+[eight-step JavaScript workflow](README.md#the-workflow-as-http) and the
+[core conformance profile](#core-conformance) in the configurations below.
+The same script deployed and called a function on each server. Only the
+base URL and credential changed. The original script below uses `/v1`, the
+API root at the time. The [client guide](README.md#the-workflow-as-http)
+uses `/act`.
 
-Two things are reported separately and must not be read as one. The **workflow** shows that a
-function can be deployed and called the same way on each host. **Core conformance** shows whether
-a host passes the core profile of the conformance suite. A host can succeed at the first and not
-pass the second. Both hosts did both.
+The two tests answer different questions. The [workflow](#workflow) checks
+whether a client can do the same job on both servers. The conformance suite
+checks the protocol requirements, with the [skips](#skips) and
+[harness differences](#how-the-restact-js-run-departs-from-the-suite-as-shipped)
+listed below. The results apply to these revisions. A rerun is planned for
+the release candidate.
 
 ## Revisions
 
@@ -59,13 +65,24 @@ the credential changed between hosts. Steps W1 to W8 are the steps of the [guide
 | `restact-js`, `examples/hono-node` (Node worker pool), unmodified | pass, W1 to W8 | `strict`, so W2 created the anchor | The example listens on a fixed port, so it and the script ran inside a private network namespace. |
 | Control: `restactd` started without the JavaScript runner | fail at W1, as intended | | Discovery lacks the `source-languages` feature and `acceptedSourceLanguages` is only `application/wasm`. |
 
-Two observations were recorded and not asserted, because the drafts leave them open:
+Two observations were recorded and not asserted, because the drafts left them open at the
+specification commit above:
 
 - The `meta` body differs in shape. `restactd` returns the route and a verb descriptor with its
   capability envelope, limits and source media type. `restact-js` returns the verb's discovery
   entry and its owner.
 - The `Allow` header of `OPTIONS` on the verb's `meta` property is `GET, OPTIONS` on `restactd`
   and `GET, HEAD, OPTIONS` on `restact-js`.
+
+The core draft has since settled both
+([#301](https://github.com/restact/restact/issues/301)): `meta` holds the `route` and `verb` of
+the verb's discovery entry, unchanged, and on every verb property `HEAD` is served wherever `GET`
+is. These runs predate
+that text and did not test it. As recorded, the `Allow` of `restactd` does not name `HEAD`; this
+run did not compare either host's `route` and `verb` with its discovery entry. The hosts follow in
+[restactd#2229](https://github.com/restact/restactd/issues/2229) and
+[restact-js#699](https://github.com/restact/restact-js/issues/699). The re-run at the release
+candidate replaces step W5 with [the step below](#step-w5-for-the-re-run).
 
 The response `Content-Type` of the invocation was not captured, so no result is reported for it.
 
@@ -133,7 +150,7 @@ so the setup stops. The `restact-js` harness therefore differs from the shipped 
 ways:
 
 - It runs with `RESTACT_CONFORMANCE_NO_SETUP=1`, so the suite deploys nothing itself.
-- It deploys JavaScript ports of the fixtures through `POST /act/modules` beforehand, at the
+- It deploys JavaScript ports of the fixtures through `POST /v1/modules` beforehand, at the
   routes the suite expects. A port can drift from the fixture it stands in for.
 - It runs the host with `strict` binding, so it creates each port's anchor object first, and it
   deploys the root-scope ports under an operator token.
@@ -279,7 +296,7 @@ jq -e '[ ((.service // .).verbs // .verbs // [])[] | select((.route=="interop:gr
 ok W4
 
 # W5 meta: OPTIONS first, then GET if Allow names GET. Body recorded, shape not asserted.
-curl -sS -o "$OUT/W5.options.body" -D "$OUT/W5.options.headers" -X OPTIONS -H "@$D/hdr" "$RESTACT_URL/act/interop:greet/meta" > "$OUT/W5.out" 2> "$OUT/W5.err"
+curl -sS -o "$OUT/W5.options.body" -D "$OUT/W5.options.headers" -X OPTIONS -H "@$D/hdr" "$RESTACT_URL/v1/interop:greet/meta" > "$OUT/W5.out" 2> "$OUT/W5.err"
 echo $? > "$OUT/W5.exit"
 ALLOW=$(grep -i '^allow:' "$OUT/W5.options.headers" | tr -d '\r' | head -1)
 echo "$ALLOW" > "$OUT/W5.allow"
@@ -306,4 +323,32 @@ run W8 env -u RESTACT_TOKEN "$CLI" call interop:hello --query input=Ada || fail 
 [ "$(cat "$OUT/W8.out")" = "Hello, Ada!" ] || fail W8 "anonymous body is not exactly 'Hello, Ada!'"
 ok W8
 echo "WORKFLOW PASS"
+```
+
+### Step W5 for the re-run
+
+The listing above is the script as it ran and is not changed. The next run replaces its W5 with
+this step, which asserts what the core draft now requires of `meta`. It has not been run against
+either host.
+
+```sh
+# W5 meta: OPTIONS first. If Allow names GET it must name HEAD, and the body must hold the
+# route and verb of the verb's discovery entry (W4), unchanged.
+curl -sS -o "$OUT/W5.options.body" -D "$OUT/W5.options.headers" -X OPTIONS -H "@$D/hdr" "$RESTACT_URL/act/interop:greet/meta" > "$OUT/W5.out" 2> "$OUT/W5.err"
+echo $? > "$OUT/W5.exit"
+ALLOW=$(grep -i '^allow:' "$OUT/W5.options.headers" | tr -d '\r' | head -1)
+echo "$ALLOW" > "$OUT/W5.allow"
+case "$ALLOW" in
+  *GET*) case "$ALLOW" in *HEAD*) ;; *) fail W5 "Allow names GET and not HEAD: '$ALLOW'" ;; esac
+         run W5get "$CLI" get 'interop:greet/meta' || fail W5 "get meta exit $(cat "$OUT/W5get.exit")"
+         jq -e 'type=="object"' "$OUT/W5get.out" > /dev/null || fail W5 "meta body is not a JSON object"
+         jq -e '[ ((.service // .).verbs // .verbs // [])[] | select(.route=="interop:greet") ] | length == 1' "$OUT/W4.out" > /dev/null \
+           || fail W5 "discovery does not hold exactly one entry with route interop:greet"
+         jq -e -n --slurpfile d "$OUT/W4.out" --slurpfile m "$OUT/W5get.out" \
+           '([ $d[0] | ((.service // .).verbs // .verbs // [])[] | select(.route=="interop:greet") ][0]) as $e
+            | $m[0].route == $e.route and $m[0].verb == $e.verb' > /dev/null \
+           || fail W5 "meta route and verb do not equal the discovery entry"
+         ok W5 "OPTIONS $ALLOW; meta holds the discovery entry's route and verb" ;;
+  *)     ok W5 "OPTIONS answered '$ALLOW'; no GET, meta not read" ;;
+esac
 ```

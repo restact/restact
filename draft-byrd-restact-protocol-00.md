@@ -795,7 +795,7 @@ Each form is an `act-path`, written from the API root ({{api-root}}).
 |------|------------|------------------|
 | `/obj` | an object's data | GET, PUT, POST, PATCH, DELETE |
 | `/obj:verb` | a verb (bare form) | invocation: POST (action) or GET (function) |
-| `/obj:verb/<prop>` | a property of a verb | GET, PUT, DELETE, OPTIONS (per convention) |
+| `/obj:verb/<prop>` | a property of a verb | GET, HEAD, PUT, DELETE, OPTIONS (per convention) |
 
 # HTTP Method Semantics
 
@@ -914,6 +914,46 @@ different purpose. A client MUST discover which verb properties the server suppo
 each accepts, with `OPTIONS` on the property's own path ({{discovery}}) rather than assuming them.
 Access to each property is governed by the verb's policy ({{authz}}) using property-specific actions
 (e.g. `read-code`, `write-code`).
+
+**The `meta` body.** A server that serves `GET` on a verb's `meta` MUST answer it with a JSON
+object. The object MUST hold these two members:
+
+* `route`, the verb's route; and
+* `verb`, the verb's descriptor.
+
+Each MUST equal the member of the same name in the verb's entry in the `verbs` array of the
+discovery document ({{discovery}}), as the server gives that entry to a caller who may read the
+verb's declarations. `meta` is therefore a superset of the discovery entry: a client that can read
+an entry can read `meta` the same way, and what this document or an extension requires of a verb's
+descriptor it requires of both. The one exception is a member that its own section keeps out of
+`meta`, as {{ownership-marker}} does.
+
+The object MAY hold further members. This document names four; a server that sends one of these
+names MUST give it the meaning below:
+
+* `owner`: a string, the subject of the verb's owner ({{ownership}}).
+* `sourceMediaType`: a string, the media type of the source the verb's code was deployed as
+  ({{languages}}). It is absent for a verb deployed as an executable, which has no source.
+* `limits`: an object, the per-invocation limits the server enforces on the verb ({{limits}}). Its
+  members are the limit members of a `capabilities` object ({{discovery}}), with the same names,
+  units and meanings, and a limit given in both places MUST have the same value in each.
+* `grants`: an array of strings, the gated capabilities ({{capabilities}}) the verb is granted,
+  each named as the deployment profile names its grant flag ({{deployment}}), such as `object` or
+  `compose`. A verb granted none has an empty array. A server that gates any capability MUST send
+  this member; a server that gates none MAY omit it.
+
+An extension MAY define further members, and a server MAY add its own. A client MUST ignore a
+member it does not know.
+
+**Who sees it.** A server MUST return the whole body to every caller it lets read `meta`, which is
+every caller who may read the verb's declarations ({{authz}}). No member of `meta` is shown to one
+such caller and withheld from, or changed for, another. A member whose value would depend on the
+caller therefore does not belong in `meta`.
+
+**`HEAD`.** A server that serves `GET` on a verb property, `meta` or any other, registered or its
+own, MUST serve `HEAD` there too, under the same authorization, and the `Allow` header field of
+its answer to `OPTIONS` on that path ({{discovery}}) MUST name `HEAD` beside `GET`. A property on
+which the server does not serve `GET` is not bound by this.
 
 **Deployment history and rollback.** `history` and `rollback` are further registered property
 names. A server that does not support the profile that defines them MUST NOT define either name for
@@ -1169,7 +1209,10 @@ grant is NOT statically inspectable from that component as it is for a hand-writ
 verb. The per-verb capability manifest is instead the **server's record** of what THIS script is
 granted, and the server MUST enforce that grant at the host boundary (denying a capability the verb's
 record withholds, exactly as if the runner had not imported it). A deployer therefore relies on the
-server, not on component introspection, for the confinement of an interpreted verb. A server MUST be able to produce and execute the WebAssembly
+server, not on component introspection, for the confinement of an interpreted verb. A script
+declares every gated capability the runtime imports, and its record holds each one only as the
+grant flags of its deployment give it, by the rule that applies to a component ({{deployment}}): a
+script deployed with no flag holds `compose` and `object` and no other gated capability. A server MUST be able to produce and execute the WebAssembly
 representation; support for any non-`application/wasm` source language is OPTIONAL and advertised via
 discovery ({{discovery}}).
 
@@ -1177,16 +1220,16 @@ discovery ({{discovery}}).
 
 Beyond the code itself, deploying a verb declares: its **kind** (function/action, {{taxonomy}}); its
 **call graph** (the verbs it may compose, with each edge's kind, {{composition}}); its per-invocation
-**limits** ({{limits}}); which gated **capabilities** ({{capabilities}}) it is granted (deny-by-default
-— a grant may only WITHHOLD a declared import, never add one); and the **produced media type** of its
+**limits** ({{limits}}); which gated **capabilities** ({{capabilities}}) it is granted (a grant may only
+WITHHOLD a declared import, never add one; "Capability grants", below); and the **produced media type** of its
 invocation response. A server MUST provide an interface to set these at deployment and MUST reflect
 them faithfully in discovery ({{discovery}}); a deployer and a second implementation MUST be able to
 declare them identically. These declarations are part of a verb's authoritative `meta`
 ({{verb-properties}}). The reference deployment profile (`POST /act/modules`) carries them as query
 parameters on the upload — `verb` (the route id), `kind`, `calls`, the limits `fuel` (the compute limit, in the server's unit), `mem_mb` and `wall_ms`,
-the per-capability grant flags (`compose`/`object`/`event`/`llm`/`webhook`, each `allow` or `deny`, where `deny`
-WITHHOLDS an otherwise granted import; a server SHOULD refuse any other value rather than read it as a
-grant; {{RESTACT-OBJECTS}}, {{RESTACT-EVENTS}} and {{RESTACT-CONNECTORS}} define
+the per-capability grant flags (`compose`/`object`/`event`/`llm`/`webhook`, each `allow` or `deny`;
+"Capability grants", below, says what each value and an omitted flag mean; a server SHOULD refuse any
+other value rather than read it as a grant; {{RESTACT-OBJECTS}}, {{RESTACT-EVENTS}} and {{RESTACT-CONNECTORS}} define
 the `object`, `event`, `llm` and `webhook` capabilities), `exec` (the `execute`-action shorthand, below), `produces`, `requires` (the features the verb requires, below), and the source `lang` —
 alongside the code body; a server MAY offer an
 equivalent manifest form, but MUST document a profile through which every declaration above is
@@ -1198,6 +1241,44 @@ refuses the deployment (`400`, `invalid-input`) when a value's decoded bytes are
 compares parameter names after decoding them, so `input%5Fschema` names the `input_schema`
 parameter. A client therefore sends a literal `+` in a value, such as one in a schema's `pattern`,
 as `%2B`.
+
+**Capability grants.** A verb holds a gated capability when it declares the capability and its
+deployment grants it. A component declares a capability by importing its interface; a verb in a
+source-only language declares every gated capability that its runtime component imports
+({{languages}}). Whether a deployment grants a declared capability depends on the capability, and
+the rule is the same for every verb, whatever its source language:
+
+* `compose` and `object` are granted when the flag is omitted or is `allow`, and withheld when it
+  is `deny`.
+* `event`, `llm` and `webhook` are granted only when the flag is `allow`. An omitted flag
+  withholds them, as `deny` does. So does the omitted flag of any capability for which a later
+  version of this document, or an extension, defines a grant flag.
+
+The first two stay inside the server, bounded by policy and by the declared call graph. The others
+spend money, send data to a third party, or reach subscribers and start other verbs, so a verb
+holds one only when its deployer, who is often not its author, names it. A flag never adds an
+import: `allow` for a capability the verb does not declare is accepted and grants nothing. A
+server stores a verb whose declared capability is withheld, and refuses each call through that
+capability as the section that defines it says (`forbidden`).
+
+A server MUST accept `deny` for each of the five flags, whether or not it implements the
+capability; there is then nothing to withhold. It MUST refuse `allow` for a capability it does not
+implement with `400` (`invalid-input`), naming the parameter, and deploy nothing, so that the
+deployer learns that the verb cannot work on that server. One request that sends `deny` for every
+capability a verb does not need therefore works on every server.
+
+The response to a deployment MUST list the gated capabilities the verb was granted, and MUST name
+each declared capability that was withheld because its flag was omitted. A server whose response is
+a JSON object SHOULD carry the first as an array of capability names in its member `imports`, and
+each of the second in a string of its member `warnings`, an array. The verb's discovery entry and
+`meta` list what was granted ({{discovery}}).
+
+A replacement through a deployment profile that omits a flag keeps what the verb's record holds for
+that capability, granted or withheld; only a stated flag changes it, so a replacement never adds or
+drops a grant silently. The omitted-flag rule above applies where the record holds nothing for the
+capability: at the deployment that creates the verb, and at a replacement whose code declares a
+capability that no earlier deployment of the verb declared. A replacement of the code alone
+(`PUT …:verb/code`, or a rollback) changes no grant.
 
 **The `calls` parameter.** `calls` is a comma-separated list of the concrete routes the verb may
 compose, each written as the `route` of a discovery entry writes it ({{discovery}}), in canonical
@@ -1232,6 +1313,8 @@ has a `parameter` member naming it ({{errors}}). A server recognizes a parameter
 implements the declaration that the parameter carries, as this document, an extension whose feature
 token the server advertises ({{extensions}}), or the server's own documentation defines it. A server
 never ignores a parameter, so a declaration it does not implement is refused rather than dropped.
+The grant flags are the exception: a server accepts `deny` for a capability it does not implement
+("Capability grants", above).
 One declaration is refused differently: a server that enforces no compute limit it can set per verb
 ({{limits}}) MUST refuse a deployment that sets one (`fuel` in the reference profile, or its
 manifest equivalent) with `501` (`unsupported-feature`) rather than `400`, naming the parameter,
@@ -2336,7 +2419,8 @@ For multi-field validation failures, a response MAY include an `errors` array wh
 interoperability a server MAY include a `restact_grpc_code` member carrying the `google.rpc.Code`
 name as a string (e.g. `RESOURCE_EXHAUSTED`).
 
-An `invocation-error` is a code and a message. Structured detail would come through a new imported method, never a change to the record.
+An `invocation-error` is a code and a message. {{wit-base}} gives the record and the rule that keeps
+it so: structured detail would come through a new imported method, never a change to the record.
 
 # Operator Reset (OPTIONAL, feature `admin-reset`) {#admin-reset}
 
@@ -2432,7 +2516,7 @@ from (at least `Authorization`). A verb missing from the document may still be d
 MUST NOT infer from its absence that none is ({{resolution}}).
 
 A `capabilities` object (a verb's, or the service's `defaultCapabilities`) carries the capability
-envelope — `world` (the WIT world the component targets), `interfaces` (the imported capability interface ids), `networkAccess`
+envelope — `world` (the WIT world the component targets), `interfaces` (the ids of the capability interfaces the verb imports, less any its record withholds), `networkAccess`
 (`none`/`outbound`/`full`) and `sideEffects` — and the resource limits ({{limits}}) as optional
 members: `maxDurationSeconds` (wall clock, seconds), `maxComputeUnits` (compute budget,
 in the server's unit, {{limits}}; absent when the server enforces no compute limit, or only the
@@ -2472,7 +2556,8 @@ These channels have defined roles: **`OPTIONS`** is authoritative for the capabi
 specific path (mandatory, evaluated live); the **`/.well-known/restact`** document is the
 service-level manifest and the caller's verb listing (and MAY be cached, as above); the **`$verbs`** representation field
 ({{representations}}) is a convenience link map into each verb's **`meta`** ({{verb-properties}}),
-which is the per-verb authoritative record.
+which is the per-verb authoritative record. The two agree: a verb's `meta` holds the `route` and
+`verb` of its entry in this document, unchanged, and may hold more ({{verb-properties}}).
 
 ## Ownership marker (OPTIONAL, feature `verb-owned-by-caller`) {#ownership-marker}
 
@@ -2602,7 +2687,9 @@ part of the trusted computing base and adopt defense in depth.
   backstop.
 * **Confused deputy.** Granting a verb authority broader than its task risks misuse. The
   runs-as-caller rule ({{exec-identity}}) and capability attenuation ({{composition}}) bound a
-  verb to the caller's own authority and its declared capabilities.
+  verb to the caller's own authority and its declared capabilities. A verb holds `event`, `llm`
+  or `webhook` only when its deployer granted it by name ({{deployment}}), so a script, which
+  declares no import of its own, does not hold them for want of a `deny`.
 * **Invoking another principal's action.** A verb acts with its caller's authority
   ({{exec-identity}}), so an action that holds a capability to write can change anything its caller
   may change, wherever it is. The "Security Considerations" section of {{RESTACT-OBJECTS}} says what such an action can
@@ -2903,15 +2990,96 @@ actions.
 
 # Guest Contract (WIT package `rest-act:plugin`) {#appendix-wit}
 
-This appendix is normative. The standard host interfaces a verb may import are defined by the WIT
-package `rest-act:plugin@0.1.0`. The full WIT text is the authoritative artifact (carried in the
-reference distribution as `wit/*.wit`); this appendix summarizes its interfaces and worlds, which a
-component targets to declare its capability manifest. An interface that an extension defines is
-named here so that the package is listed whole; that extension gives its functions and the feature
-token of each. The package comprises:
+This appendix is normative. The standard host interfaces a verb may import, and the function a verb
+exports, are defined by the WIT package `rest-act:plugin@0.1.0`. This appendix gives the package's
+shared types, its `host` interface and its base world as WIT, and lists every interface and world of
+the package, which a component targets to declare its capability manifest. An interface that an
+extension defines is named here so that the package is listed whole; that extension gives its
+functions and the feature token of each.
 
-* `types` — shared types (`payload = list<u8>`, the structured `invocation-error`, `log-level`).
-* `host` — the ambient minimal interface: `log(level, message)`. Always granted.
+## The text of the package {#wit-text}
+
+The package is a set of WIT files, carried in the reference distribution as `wit/*.wit`. The WIT in
+this appendix and in the extensions gives the declarations of those files; a comment may be
+shortened and a line broken to fit the page.
+
+The package can change until it is frozen. A maintainer declares the freeze, at the first release
+that is not a release candidate or earlier. At the freeze, the "REST:ACT Capability Interfaces"
+registry ({{iana}}) records the release tag of the reference distribution that carries the frozen
+files and the SHA-256 digest of each file. From then on the authoritative text of the package is
+those files as the registry identifies them, not a directory on a branch that moves. An addition
+made to the package after the freeze ({{wit-contract}}) adds a tag and its digests to that record
+and removes none. Where a declaration in this appendix or in an extension differs from the recorded
+files, the files govern and the difference is an error in the document.
+
+## The shared types, `host` and the base world {#wit-base}
+
+~~~ wit
+package rest-act:plugin@0.1.0;
+
+/// Types shared across the host/guest boundary.
+interface types {
+    /// Severity of a log record.
+    enum log-level {
+        trace,
+        debug,
+        info,
+        warn,
+        error,
+    }
+
+    /// A structured, machine-readable error.
+    record invocation-error {
+        /// Stable machine code, e.g. "invalid-input".
+        code: string,
+        /// Human-readable detail, safe to show to callers.
+        message: string,
+    }
+
+    /// Opaque request and response payloads.
+    type payload = list<u8>;
+}
+
+/// The ambient capability granted to every verb.
+interface host {
+    use types.{log-level};
+
+    /// Emit a log record to the host.
+    log: func(level: log-level, message: string);
+}
+
+/// The minimal contract every verb implements.
+world plugin {
+    use types.{payload, invocation-error};
+
+    import host;
+
+    /// The guest's entry point.
+    export invoke: func(input: payload)
+        -> result<payload, invocation-error>;
+}
+~~~
+
+**The export.** Every other world of the package includes `plugin`, directly or through another
+world, and none adds an export. So a verb's component exports exactly one function, `invoke`, with
+this signature, whichever world it targets. The server calls it once for an invocation
+({{taxonomy}}): `input` is the invocation's input, a returned `payload` is its output, and a
+returned `invocation-error` is the verb's error return ({{errors}}).
+
+**The types.** The `code` of an `invocation-error` is a `restact_code` ({{errors}}), and its
+`message` is the detail. An `invocation-error` is a code and a message, and stays so: structured
+detail would come through a new imported method, never a change to the record. The same rule holds
+for every type of the package. A component built against the package depends on the fields of each
+record and on the cases of each enum and variant it uses, so from the freeze none is added, removed
+or changed under this package version ({{wit-contract}}). `log-level` keeps its five cases.
+
+## The interfaces {#wit-interfaces}
+
+The package comprises:
+
+* `types` — shared types (`payload = list<u8>`, the structured `invocation-error`, `log-level`),
+  given above. It has no functions and grants no authority.
+* `host` — the ambient minimal interface: `log(level, message)`, given above. Always granted.
 * `identity` — the ambient read-only caller view (feature `caller-identity`):
   `subject`/`is-anonymous`/`roles`/`scopes`/`claim`, plus the separately-advertised `subject-kind`
   (feature `identity-subject-kind`, advertised wherever `caller-identity` is), `groups`
@@ -2921,19 +3089,28 @@ token of each. The package comprises:
   grants no authority. Unless the server advertises `identity-real`, every subject it returns is
   pairwise ({{caller-identity}}) and `actor` returns a string that identifies no actor.
 * `compose` — `invoke(verb, input) -> result<payload, invocation-error>` (feature `composition`,
-  gated; deny-by-default per the declared call graph and {{composition}}).
+  gated: granted unless the deployment says `compose=deny`, {{deployment}}; deny-by-default per
+  the declared call graph and {{composition}}).
 * `object` — the object-data capability (feature `object-data-access`, or `object-data-read` for
-  its read tier; gated). The "Object Data Access" section of {{RESTACT-OBJECTS}} defines its
+  its read tier; gated: granted unless the deployment says `object=deny`). The "Object Data Access" section of {{RESTACT-OBJECTS}} defines its
   functions and the feature token of each.
-* `event` — event publication (feature `event-subscriptions`, gated), defined in the "Publishing
+* `event` — event publication (feature `event-subscriptions`, gated: granted only with `event=allow`), defined in the "Publishing
   events" section of {{RESTACT-EVENTS}}.
-* `llm` — model completion (feature `llm-connector`, gated), defined in {{RESTACT-CONNECTORS}}.
-* `webhook` — signed webhook delivery (feature `webhook-connector`, gated), defined in
+* `llm` — model completion (feature `llm-connector`, gated: granted only with `llm=allow`), defined in
   {{RESTACT-CONNECTORS}}.
+* `webhook` — signed webhook delivery (feature `webhook-connector`, gated: granted only with `webhook=allow`), defined in
+  {{RESTACT-CONNECTORS}}. The interface is reserved: the package's files do not carry it, or a
+  world that imports it, until a release adds them as an addition ({{wit-contract}}).
+* `request` and `response` — the request that started the frame, and the verb's own HTTP response
+  (feature `verb-http-handler`, gated), defined in the "The guest contract" section of
+  {{RESTACT-HTTP-VERBS}}.
 
-Worlds compose these for a component to target, exactly as in `wit/*.wit`:
+## The worlds {#wit-worlds}
 
-* `plugin` — `host` only (the base world, `world.wit`, which freezes at the first release that is not a release candidate).
+Worlds compose these interfaces for a component to target:
+
+* `plugin` — `host` only (the base world, given above; its file, `world.wit`, is not edited
+  after the freeze, comments included).
 * `plugin-compose` — `plugin` plus `compose`.
 * `plugin-identity` — `plugin` plus `identity`.
 * `plugin-object` / `plugin-object-compose` — the object worlds; each adds `object` AND the ambient
@@ -2941,9 +3118,21 @@ Worlds compose these for a component to target, exactly as in `wit/*.wit`:
 * `plugin-object-event` / `plugin-object-compose-event` — add `event` to the two object worlds.
 * `plugin-llm` / `plugin-object-llm` / `plugin-object-compose-event-llm` — add `llm` to `plugin`,
   `plugin-object` and `plugin-object-compose-event` respectively.
-* `plugin-webhook` / `plugin-object-webhook` / `plugin-object-compose-event-llm-webhook` — add
-  `webhook` to `plugin`, `plugin-object` and `plugin-object-compose-event-llm` respectively; the
-  last is the superset of every world above.
+* `plugin-http-handler` / `plugin-object-http-handler` /
+  `plugin-object-compose-event-http-handler` / `plugin-object-compose-event-llm-http-handler` —
+  add `request` and `response` to `plugin`, `plugin-object`, `plugin-object-compose-event` and
+  `plugin-object-compose-event-llm` respectively (the "The guest contract" section of
+  {{RESTACT-HTTP-VERBS}}). No other world above has an `-http-handler` counterpart.
+
+A world that imports an interface exists only on a server that advertises that interface's feature
+token. `plugin-object-compose-event-llm` includes every world above that imports neither `request`
+nor `response`, and `plugin-object-compose-event-llm-http-handler` includes every world above.
+
+Four worlds are reserved with the `webhook` interface and join the package when it does:
+`plugin-webhook`, `plugin-object-webhook` and `plugin-object-compose-event-llm-webhook`, which add
+`webhook` to `plugin`, `plugin-object` and `plugin-object-compose-event-llm` respectively, and
+`plugin-object-compose-event-llm-webhook-http-handler`, which adds `request` and `response` to the
+last of those. The last two then take the places of the two widest worlds above.
 
 The ambient `identity` interface is thus reachable from the `plugin-identity` and object worlds, not
 from bare `plugin`/`plugin-compose`, and the `event` capability extends only the two object worlds. New
