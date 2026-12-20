@@ -328,11 +328,15 @@ request or response on the wire, and never the credential. The interface has one
   text-only completion. The request carries `connector` (the connector's object path), an optional
   `system` prompt, `messages` (each a `role`, `user` or `assistant`, and a string `content`), and
   an optional `model`, `max-output-tokens` and `temperature`. The completion carries the model's
-  `text`; a `stop-reason` normalized to `end`, `max-tokens`, `stop-sequence` or `other`; the `model`
+  `text`; a boolean `dropped-content`;
+  a `stop-reason` normalized to `end`, `max-tokens`, `stop-sequence` or `other`; the `model`
   the provider reports having used; and `usage`: input, output and cache-read token counts, an
   optional `estimated-usd-micros`, and the `meter-tier` that produced them ({{llm-budget}}).
 
 A server MUST pass a finite `temperature` to the provider as given and never drop it silently.
+
+A server MUST set `dropped-content` to true when it left a non-text block of the provider's response
+out of `text`, and to false otherwise.
 
 Every refusal is an `invocation-error` carrying a stable code ({{llm-discovery}}), never a trap, so
 a verb can degrade.
