@@ -410,8 +410,8 @@ declared name), no query, and a `method()` that is the HTTP method of the reques
 is an accessor that a data-plane request dispatched to, and otherwise the method the verb's kind
 requires: `GET` for a function and `POST` for an action. The other frames include every composed
 call, every lifecycle hook (including one that a write inside an HTTP request fires), every
-subscription delivery and scheduled firing, the Model Context Protocol facet's `invoke_verb`
-(which invokes a function as `GET` and an action as `POST` would), and every invocation that a
+subscription delivery and scheduled firing, the Model Context Protocol facet's `call_function` and `call_action`
+(which invoke a function as `GET` and an action as `POST` would), and every invocation that a
 server's own extension mechanisms start. A server MUST derive what a frame sees from the frame
 itself, never from state shared by the frames of one request.
 
@@ -721,7 +721,7 @@ synthetic request. A status of `400` or more is a failure of the firing, with th
 composition table gives.
 
 **The Model Context Protocol facet.** On a server that also advertises `mcp-facet`
-({{RESTACT-MCP}}), `invoke_verb` of an HTTP verb returns the verb's own response, as E12 of the
+({{RESTACT-MCP}}), `call_function` or `call_action` of an HTTP verb returns the verb's own response, as E12 of the
 "Extension specifications" section of {{RESTACT}} permits. Whatever the status, the result's
 structured content is an object that the server writes, never the verb's body in its place:
 
@@ -1064,7 +1064,7 @@ A server MUST run a verify-gated verb only as the root frame of a verified deliv
 entry is refused before the verb runs: a composed call, a lifecycle hook, a subscription delivery,
 a scheduled firing, accessor dispatch, and every invocation that a server's own extension
 mechanisms start, each with `403` (`forbidden`) and the detail "this verb accepts only signed
-deliveries at its own route". The Model Context Protocol facet's `invoke_verb` answers as the HTTP
+deliveries at its own route". A call of the Model Context Protocol facet's `call_function` or `call_action` answers as the HTTP
 request it stands for would, which carries no signature, so it is refused at step 4 at the latest:
 `403` (`signature-invalid`), reason `missing-header`, unless an earlier step refuses it first. A server MAY refuse at deployment a declared call, and at registration a
 subscription or schedule, that names a verify-gated verb; that refusal is an aid to the deployer,
