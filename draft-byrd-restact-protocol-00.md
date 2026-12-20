@@ -328,7 +328,9 @@ In summary, and not exhaustively, the mandatory core of a server is:
 * on a server with authentication configured, refusing to let any caller but an operator subject
   define, replace or roll back a verb at root scope ({{root-scope}});
 * the refusal of a cross-origin request ({{security}}) on a server that accepts a credential a
-  browser attaches on its own or lets an anonymous caller change state; and
+  browser attaches on its own or lets an anonymous caller change state;
+* the preflight answer and the allowed and exposed header fields of {{cors}}, on a server that lets
+  a cross-origin script call it; and
 * TLS on its transport, except over a loopback interface ({{security}}).
 
 Optional features, each implemented and advertised independently, include: the object **data** plane
@@ -969,6 +971,52 @@ ignore `If-Match` and `If-None-Match` on the verb-property plane and its deploym
 client therefore cannot rely on them there. (Informative: per-property entity tags, `If-Match` on
 every write and create-only deployment are specified in the "Conditional verb management (OPTIONAL,
 feature `verb-conditional-requests`)" section of {{RESTACT-OBJECTS}}.)
+
+## Cross-origin scripts {#cors}
+
+A server **lets a cross-origin script call it** when it sends `Access-Control-Allow-Origin`
+({{FETCH}}) for any origin other than its own, whether it names the origins it allows or allows
+every origin. This section binds such a server and no other. A server that sends the field for no
+origin is not affected, and nothing here requires a server to allow an origin. The section does not
+change which requests a server accepts ({{authz}}, {{security}}). It keeps a browser from
+withholding, from a page the server chose to allow, what this protocol sends: a browser refuses a
+request that carries a field the preflight did not allow, and it gives a script a response field
+the server did not expose as absent, with no error, so a conditional write or a timed retry fails
+without a sign.
+
+The REST:ACT CORS Header Fields registry ({{iana}}) holds two lists, the request header fields a
+script sends and the response header fields a script reads, with one row for each field. A row
+names the servers it binds: every server, or a server that advertises a named feature token. An
+extension adds a row for each field it defines ({{extensions}}), so the lists grow without a change
+to this document. For every origin it allows, a server:
+
+* MUST answer a preflight request, which is an `OPTIONS` that carries `Origin` and
+  `Access-Control-Request-Method` ({{FETCH}}), on every path under its base URL ({{base-url}})
+  with a `2xx` status and `Access-Control-Allow-Origin`. A browser sends a preflight without
+  credentials, so the server answers it without authenticating it, and the answer is not the
+  `OPTIONS` of {{discovery}}: it comes whether or not a resource exists at the path, and on a path
+  where that `OPTIONS` answers `404`;
+* MUST name, in the `Access-Control-Allow-Methods` of that answer, the requested method when the
+  server supports that method on any path;
+* MUST name, in the `Access-Control-Allow-Headers` of that answer, every request field of the
+  registry whose row binds it. It names each field: the wildcard `*` does not stand for
+  `Authorization` ({{FETCH}});
+* MUST name, in `Access-Control-Expose-Headers`, every response field of the registry whose row
+  binds it, on every response to a request from that origin, a refusal included, and MUST send
+  `Access-Control-Allow-Origin` on each. The list is the same whether or not the response carries
+  a given field and whatever the path, so it tells a page nothing about the resource.
+
+A server still refuses a preflight whose `Host` it does not recognize ({{security}}), and MAY
+refuse one to bound the rate of requests from a source, as it may any request.
+
+A server MAY allow and expose further fields. A field that the browser lets every script send or
+read ({{FETCH}}), such as `Accept` on a request and `Content-Type` or `Cache-Control` on a
+response, needs no row.
+
+Where an application that embeds the server answers the preflight or sets these response fields
+itself, the requirements above fall on that application. A server implementation that is built to
+be mounted in such an application MUST give the application both lists, as they bind the features
+the mounted server advertises, so that the application has them to send.
 
 # Verb Resolution and Inheritance {#resolution}
 
@@ -2872,7 +2920,8 @@ part of the trusted computing base and adopt defense in depth.
   MUST authorize every request it accepts as {{authz}} describes, whatever its CORS policy. A
   REST:ACT client presents a bearer credential that the page attaches itself, so a server SHOULD NOT
   send `Access-Control-Allow-Credentials`, and a server that allows cross-origin reads SHOULD name
-  the origins it allows.
+  the origins it allows. The header fields that such a server allows and exposes are those of
+  {{cors}}.
 * **Input in the request target.** A function's `?input=` is part of the request target, so it can
   reach server and intermediary logs, browser history and the `Referer` header field ({{RFC9110}},
   Section 17.9).
@@ -2979,6 +3028,12 @@ This document requests the following registrations (details to be completed in a
   for `invalid-input`, `forbidden`, `not-found` and `conflict`, and `no` for every other code this
   document registers, which is also the value of an entry that does not state one. An extension
   specification registers the codes it defines ({{extensions}}).
+* A **"REST:ACT CORS Header Fields"** registry of the request header fields that a server which
+  lets a cross-origin script call it allows, and the response header fields it exposes ({{cors}}),
+  registration policy Specification Required. Each entry gives the field name, whether it is a
+  request or a response field, the servers it binds (every server, or one that advertises a named
+  feature token), a status and a reference. Initial entries in `registries/cors-header-fields.md`.
+  An extension specification registers the fields it defines ({{extensions}}).
 * The HTTP field name `Restact-Write-Scope`, a Structured Fields List ({{write-scope}}).
 * The reserved object paths `tokens/sub`, and `tokens/grants` and `tokens/exchange` with
   everything beneath each, under `/act/`, the reserved path `/mcp`, and the reserved `aud` value
