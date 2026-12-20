@@ -85,6 +85,9 @@ informative:
   WASI:
     title: "WASI 0.2 and the WebAssembly Component Model"
     target: https://component-model.bytecodealliance.org/
+  DAP:
+    title: "Debug Adapter Protocol Specification"
+    target: https://microsoft.github.io/debug-adapter-protocol/specification
   IDEMPOTENCY:
     title: "The Idempotency-Key HTTP Header Field (draft-ietf-httpapi-idempotency-key-header)"
     target: https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header
@@ -1802,6 +1805,10 @@ code describes only the route the calling verb named: when a verb that ran retur
 `not-found` instead. A calling verb can therefore treat `verb-not-deployed`, and only that code, as
 "no verb is deployed there".
 
+**Failure detail.** {{errors}} sets what a server tells a caller about a failure in a called verb,
+the runtime's message and the source position, and that the `invocation-error` the composed call
+returns to the calling verb carries neither.
+
 Composition MAY cross servers: invoking a verb on a remote REST:ACT server is itself a REST:ACT
 request, and the same rules apply at each server boundary. A cross-server hop starts a fresh budget
 and call stack on the remote server, so the intra-server cycle and depth bounds (rules 4–5) do NOT
@@ -2393,7 +2400,8 @@ Error responses MUST use Problem Details {{RFC9457}} with media type `applicatio
 except a verb's own response that an advertised extension admits at E12 ({{extensions}}).
 REST:ACT defines two extension members: `restact_code`, a stable lower-kebab-case token naming the
 error condition, and `restact_verb`, the verb route in question (the path from the colon onward,
-e.g. `:summarize`). The defined `restact_code` values and their HTTP status codes are:
+e.g. `:summarize`). It defines a third, `restact_failure`, in the "Failure detail" paragraph
+below. The defined `restact_code` values and their HTTP status codes are:
 
 | `restact_code` | Status | Meaning |
 |---|---|---|
@@ -2475,6 +2483,50 @@ name as a string (e.g. `RESOURCE_EXHAUSTED`).
 
 An `invocation-error` is a code and a message. {{wit-base}} gives the record and the rule that keeps
 it so: structured detail would come through a new imported method, never a change to the record.
+
+**Failure detail.** When a verb's invocation fails, the runtime that ran the verb's code can hold
+text about the failure that the verb did not return: the message of a trap, or of an error that the
+code did not handle, and the place in the code where the failure arose. These are the **runtime's
+message** and the **source position**. A runtime message can hold data that a caller may not read,
+so a server gives both only to a caller who may replace the code that failed. The `message` of an
+`invocation-error` that a verb returns is the verb's own text ({{wit-base}}), not the runtime's
+message, and this paragraph does not govern it.
+
+A Problem Details object that reports such a failure carries the runtime's message and the source
+position in one extension member, `restact_failure`, and only for a caller who may replace the
+code of the verb that failed, which is that verb's `write` action ({{deployment}}, {{authz}}). For
+such a caller, a server MUST send the member when the runtime gave a message. For any other caller
+a server MUST NOT send the member, and MUST NOT put the runtime's message, the source position or a
+part of either in `detail`, in any other member of the object or anywhere else in its answer. The
+rule covers every Problem Details object that reports the failure: that of a response, and an
+operation's `error` ({{operations}}). The server writes the member. Nothing a verb returns sets
+it.
+
+The member's value is a JSON object. The names of its members that give a position are those of
+the Debug Adapter Protocol {{DAP}}:
+
+* `message` (string): the runtime's message.
+* `source` (object), `line` (integer) and `column` (integer): the source position, sent when the
+  runtime reports one. `source` holds a string member `name` that names the code the position
+  lies in, in a form the server chooses. `line` and `column` count from 1. A server omits `column` when the runtime reports a
+  line alone, and omits all three when it reports no position.
+* `stackFrames` (array): OPTIONAL. The frames of the call stack at the failure, innermost first.
+  Each is an object with `source`, `line` and `column` as above and, when the runtime names the
+  frame, a string member `name`. A server MUST leave out a frame that lies in the code of a verb
+  that the caller may not replace.
+
+~~~json
+"restact_failure": {
+  "message": "TypeError: cannot read property 'have' of undefined",
+  "source": { "name": "pantry:recount" }, "line": 8, "column": 10 }
+~~~
+
+A failure can arise in a verb that a composed call reached ({{composition}}). When a Problem
+Details object reports that failure, the test is made on that verb, the callee: the object carries
+the member when the caller may replace the callee's code, and does not otherwise, whatever the
+caller may do to the verb that the request named. The `invocation-error` that the composed call
+returns to the calling verb carries neither the runtime's message nor the source position, since a
+calling verb is not a caller that this test admits.
 
 # Operator Reset (OPTIONAL, feature `admin-reset`) {#admin-reset}
 
