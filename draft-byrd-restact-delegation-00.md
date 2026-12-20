@@ -584,7 +584,7 @@ for this refusal only.
   of {{RESTACT-EVENTS}} requires for a mutation made under delegation; event names are unchanged.
 
 **Secret values stay the user's to type.** On a server that also advertises `secrets-management`
-({{RESTACT-CONNECTORS}}), a delegated `PUT` carrying a `value` member on a mount path MUST be refused `403` `delegation-bound`.
+({{RESTACT-CONNECTORS}}), a delegated call of the `seal` verb of a mount path MUST be refused `403` `delegation-bound`.
 Creating the reference (metadata, no value) is allowed.
 
 **Discovery and configuration.** A server MUST advertise `delegated-tokens` only when it can sign
