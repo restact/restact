@@ -660,7 +660,8 @@ object data but not write it can offer its read tier alone (token `object-data-r
 * `shape() -> object-shape` and `shape-at(path) -> object-shape` enumerate an object's shape — the
   `properties` it exposes (readable property names), its direct `children` (readable child object
   paths), and the `verbs` invokable on it — each ACL-filtered against the runs-as-caller principal
-  (verb names follow the runs-as-caller principal's discovery listing (the "Discovery" section of {{RESTACT}})). `shape` reflects committed state.
+  (verb names follow the runs-as-caller principal's discovery listing (the "Discovery" section of {{RESTACT}})). Both read committed state only: they do not see the
+  invocation's own buffered writes ("What a read sees", below).
   A server MAY bound the number of direct children that one call examines, at a limit of its
   choosing that is not less than 1,000, and then lists the readable children among those it
   examined. The limit counts every child the call examines, whether or not the principal may read
@@ -676,7 +677,7 @@ object data but not write it can offer its read tier alone (token `object-data-r
   read and a path that does not address an object all return none, so the call is no existence
   oracle. An unbound verb's `get-bytes`, and either call by a verb the server has not granted the
   `object` capability, also return none. Both see the invocation's own earlier `set-bytes` and
-  `set-bytes-at`. A server that fails to read a stored value MUST fail the invocation rather than
+  `set-bytes-at`, buffered or not ("What a read sees", below). A server that fails to read a stored value MUST fail the invocation rather than
   return none. A server MAY fail the invocation with `memory-limit` when the value is larger than a
   bound it sets for the frame's memory. Both are pure reads, so a `function` verb MAY call them.
 * `set-bytes(content-type, data) -> result<_, invocation-error>` and `set-bytes-at(path, content-type, data) ->
@@ -725,6 +726,9 @@ object data but not write it can offer its read tier alone (token `object-data-r
   objects it has not examined remain. Every row is filtered by exactly
   the gate `get-at` applies — the query is an access *accelerator*, never a widening of authority —
   and it is a pure read, so a `function` verb MAY call it.
+  `query` reads committed state only. It does not see the invocation's own buffered writes: which
+  objects are under the prefix, which rows the predicate matches, where a row orders and the
+  properties a row carries are all those of committed state ("What a read sees", below).
 
 Access is evaluated against the **runs-as-caller** principal (the "Authorization and Identity" section of {{RESTACT}}): a verb can read or write a
 property only where the caller could on the data plane — where the object's own policy allows it **and** the property's ACL allows it. The capability is gated
@@ -823,6 +827,18 @@ atomic with the invocation. A precondition on an action request is therefore ref
 "Consistency" section of {{RESTACT}}). A verb that needs a lost-update-free write makes it through
 its object capability instead (`object-cas`). A server providing a transactional consistency level
 MAY make the whole tree atomic.
+
+**What a read sees.** A read of a named object sees the invocation's own buffered writes. `get`,
+`get-at`, `get-bytes` and `get-bytes-at` answer from the object as the invocation's own earlier
+writes and removals leave it, whether or not they have committed. `query`, `shape` and `shape-at`
+read committed state only, and do not see the invocation's own buffered writes. A verb that
+writes a property and then calls `query` in the same invocation, while that write is buffered,
+therefore gets the page that committed state gives: a row for the object it wrote carries the
+committed value and is matched and ordered on it, and an object that the write would create has
+no row. The verb reads its own write back with `get` or `get-at`. The reason is the page: its
+rows are ordered and its cursor continues that order on a later call, and a page built partly
+from writes that have not committed would have no coherent order and no cursor that means the
+same on the next call.
 
 A server that advertises both `atomic-conditional` (the "Consistency" section of {{RESTACT}}) and
 `object-cas` exposes the atomic compare-and-swap of `atomic-conditional` to verb code as a
@@ -1251,12 +1267,13 @@ write set exactly as a write of the same property would: a `remove` commits with
 other writes to its bound object, a `remove-at` commits at the call as a `set-at` does, and at
 `atomic-invocation` both join the invocation's write set, which commits on return or is discarded
 as a whole. Unlike the compare-and-swap, `remove` and `remove-at` are admitted at every level. The
-invocation's own later reads see a removal and answer as for a property that was never set, and
+invocation's own later reads of that object see a removal and answer as for a property that was never set
+(a `query` or a `shape` reads committed state, {{object-data}}), and
 of a `set` and a `remove` of the same property, the later call wins. Where a `set` and a later
 `remove` of the same property are buffered in one write set at a path that holds no object, nothing
 is written there for that property. Unless another buffered write leaves a property or a binary
-value set at that path, the invocation's later calls see no object there, as if neither call had
-been made, and its commit creates none. A removal is decided against
+value set at that path, the invocation's later calls that see its buffered writes ({{object-data}})
+see no object there, as if neither call had been made, and its commit creates none. A removal is decided against
 the state it commits to: a property that is not set there is left alone, a server that re-checks a
 buffered write at commit re-checks a removal the same way, and an object deleted while the
 invocation ran is not a refusal, since there is nothing left to remove.
