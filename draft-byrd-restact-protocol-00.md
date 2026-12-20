@@ -883,8 +883,9 @@ principal, is a distinct request and re-executes — so one caller's key can nev
 result, nor a result from an unrelated verb. The cached result is retained for a bounded,
 server-defined window and MAY be evicted; a key whose entry has been evicted re-executes. While a
 first request bearing a key is still in flight, a concurrent retry with the same key MUST NOT execute
-a second time (single-flight) — it waits for, or is rejected in favor of, the first. A server MAY
-treat a repeat whose request payload differs from the original under the same key as a client error
+a second time (single-flight) — it waits for, or is rejected in favor of, the first. A server that
+rejects it answers `409` (`request-in-flight`) with a `Retry-After` header field ({{errors}}). A
+server MAY treat a repeat whose request payload differs from the original under the same key as a client error
 (`422 invalid-input`) rather than replaying a result that does not correspond to the new payload. A
 key is meaningful only for a caller with a stable identity: a server MAY decline to honor an
 `Idempotency-Key` from an unauthenticated (anonymous) caller, since every such caller shares one
@@ -2411,7 +2412,8 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `unauthorized` | 401 | authentication required (or invalid credential) |
 | `unsupported-feature` | 501 | optional feature/level not supported |
 | `unsupported-consistency` | 501 | operation not admitted at the server's consistency level (e.g. `object-cas` under `atomic-invocation`), or a conditional write that the server cannot include in the commit of an HTTP verb's frame ({{RESTACT-HTTP-VERBS}}) |
-| `conflict` | 409 | unresolved write conflict (transactional level), another operator act in progress ({{admin-reset}}), or a duplicate of a request still in flight that the server runs at most once (single-flight), such as a retry under the same `Idempotency-Key` ({{taxonomy}}) |
+| `conflict` | 409 | unresolved write conflict (transactional level), or another operator act in progress ({{admin-reset}}). It does not name a duplicate of a request still in flight, which is `request-in-flight` |
+| `request-in-flight` | 409 | a duplicate of a request that the server is still running and runs at most once (single-flight), such as a retry under the same `Idempotency-Key` ({{taxonomy}}). The response carries `Retry-After` |
 | `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed, or the expected value of a compare-and-swap did not match (the `object-cas` feature of {{RESTACT-OBJECTS}}) |
 | `object-too-large` | 413 | object data exceeds a per-object size/key cap, or the objects one invocation writes exceed a per-invocation cap |
 | `payload-too-large` | 413 | the request content, or the stored state the request would produce (such as a verb's policy after a partial update merges into it), exceeds a server size cap |
@@ -2439,11 +2441,14 @@ alone.
 **Codes only the server attests.** A registered code is **guest-raisable** when its registry entry
 says so ({{iana}}). Of the codes in the table above, `invalid-input`, `forbidden`, `not-found` and
 `conflict` are guest-raisable, and a code that another document registers is not unless that
-document says so. Because a verb may return `conflict`, a `409` with that code does not show that the
-server holds a duplicate of the request in flight: a client that retries on it, as a retry under
-the same `Idempotency-Key` may, MUST bound its retries, since a verb's own `conflict` can recur on
-every attempt. Every other registered code, and every unregistered code that a server uses for a
-condition of its own, names a condition that only the server attests. A server SHOULD document the
+document says so. `request-in-flight` is not guest-raisable, so a `409` with that code shows that
+the server itself holds a duplicate of the request and is still running the first. A server that
+answers with it MUST send a `Retry-After` header field ({{RFC9110}}, Section 10.2.3). A client MAY
+repeat a request that was answered with `request-in-flight`, and one that does MUST NOT repeat it
+before the time that `Retry-After` gives. A `409` with `conflict` shows no such thing: a verb may
+return `conflict`, and a server's own `conflict` names another condition, so a client MUST NOT
+retry on `conflict` on the ground that an earlier attempt may still be running. Every other
+registered code, and every unregistered code that a server uses for a condition of its own, names a condition that only the server attests. A server SHOULD document the
 unregistered codes it uses for conditions of its own. When a verb returns such a code in its
 `invocation-error`, a server MUST NOT answer with that code unless the server itself raised a
 refusal with that code in the same invocation tree ({{composition}}). A composed call or a call to a

@@ -811,8 +811,8 @@ This document defines these codes. Neither is guest-raisable (the "Errors" secti
 | `invalid-verb-response` | 500 | `verb-http-handler` | the verb set a status, header field, content type or body that the rules of {{http-response}} refuse; the server discarded what it set and its writes |
 | `signature-invalid` | 403 | `webhook-verification` | a request to a verify-gated verb's route did not carry a signature that the server verified ({{http-verify-failures}}) |
 
-A webhook delivery also meets `conflict` (`409`) for a duplicate in flight ({{http-replay}}),
-`quota` (`429`) for an exhausted webhook account ({{http-webhook-cost}}), `unavailable` (`503`) for
+A webhook delivery also meets `request-in-flight` (`409`) for a duplicate in flight
+({{http-replay}}), `quota` (`429`) for an exhausted webhook account ({{http-webhook-cost}}), `unavailable` (`503`) for
 a failure on the receiving side ({{http-verify-failures}}), and, at deployment, the `secret-*`
 codes of the "Codes of the mediated call" section of {{RESTACT-CONNECTORS}}.
 
@@ -1030,9 +1030,10 @@ and across an operator reset (the "Operator Reset (OPTIONAL, feature `admin-rese
 them.
 
 **Claims.** A server claims a delivery's identity before the verb runs. While the first delivery is
-in flight, a server MUST answer a second with the same identity at once with `409` (`conflict`),
-without waiting for the first. When the first delivery's invocation commits, the claim becomes an
-accepted delivery, and a server answers a later delivery with that identity with `200`, an empty
+in flight, a server MUST answer a second with the same identity at once with `409`
+(`request-in-flight`) and a `Retry-After` header field, as the "Errors" section of {{RESTACT}}
+sets for a duplicate of a request the server is still running, without waiting for the first. When
+the first delivery's invocation commits, the claim becomes an accepted delivery, and a server answers a later delivery with that identity with `200`, an empty
 body and the header field `Restact-Webhook-Replay: 1`, without running the verb. When the first
 delivery's outcome is an error return, a status of `400` or more included ({{http-commit}}), a
 refusal of the server, or a request that ended before the verb began to run, the server releases
