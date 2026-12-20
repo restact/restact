@@ -205,7 +205,11 @@ resource whose `uri` is the URI of the equivalent HTTP request. Its `mimeType` i
 type, or `application/octet-stream` when the response has none. A server MAY return content of a media
 type that is not textual the same way when its bytes are valid UTF-8. A refusal is a tool error (`isError` true) whose
 structured content is the Problem Details object (the "Errors" section of {{RESTACT}}) that the HTTP request would have
-received. A result that carries structured content MUST also carry one text content item, so that a
+received. For a failed call of a verb, that object carries the `restact_failure` member, with the
+runtime's message and the source position, under the test that section sets, made on the principal
+of the call: only when that principal may replace the code of the verb that failed, a composed
+callee included. For any other caller no part of the tool error carries either.
+A result that carries structured content MUST also carry one text content item, so that a
 client that reads only the result's content items sees it. On a successful result the item holds
 the bytes of the response's content. On a refusal it holds a JSON serialization of the Problem
 Details object, equal as a JSON value to the structured content; its bytes are the server's choice.
