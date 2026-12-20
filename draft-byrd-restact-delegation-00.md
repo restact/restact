@@ -273,7 +273,9 @@ ever turn an `allow` into a `deny`, never the reverse:
    unbounded delegation depth. On a server that advertises `delegated-tokens`, a sub-token MUST
    also be refused `403` `delegation-bound` on the grants API and as the exchange's `actor_token`
    ({{delegated-tokens}}); on a server that does not, those routes answer `404` to every caller. A
-   principal that is the actor of a live grant it has exchanged MUST NOT mint a sub-token.
+   principal that is the actor of a live grant it has exchanged MUST NOT mint a sub-token. The
+   refusal is `403` `delegation-bound`, and it names the grants that bind the caller
+   ({{delegated-tokens}}).
 3. A read within `prefix` is authorized exactly as the minting principal's own read would be
    (subject to the narrowing in "Recognizing a sub-token" above) — no NEW grant is created.
 
@@ -368,7 +370,9 @@ reserves for this section: `tokens/grants` and `tokens/exchange`, and every path
 * A sub-token or delegated caller MUST get `403` `delegation-bound`.
 * `POST` and `PATCH` by a principal that is the actor of ANY live grant it has exchanged MUST get `403`
   `delegation-bound`, even with its own ordinary bearer. Its `GET` and `DELETE` are unaffected:
-  revoking is always allowed. This refusal precedes any ownership answer.
+  revoking is always allowed. This refusal precedes any ownership answer. Its `GET` lists the
+  grants it made, not the grants that bind it; the refusal names those in its `restact_bound_by`
+  member ("What the actor's refusal names", below).
 * Excess requests, or a per-subject cap on live grants, give `429` `quota`.
 * A `prefixes` member gives `400` `invalid-input`. A refused `PATCH` MUST change nothing.
 * Timestamps are unix seconds. A grant's wire actor is `{"kind":"principal","sub":"<subject>"}` or
@@ -544,6 +548,30 @@ routes, the administrative routes, and the MCP facet ({{RESTACT-MCP}}) unless th
 a feature token whose defining text admits delegated tokens there. Native (embedder) verbs are not
 refused; they are invoked through the ordinary verb path and a server MUST NOT hand them the raw delegated bearer.
 
+**What the actor's refusal names.** A principal bound as an actor cannot list the grants that bind
+it, since the grants API shows a caller only the grants it made. The refusal therefore names them.
+When a server refuses a request `403` `delegation-bound` because the caller is the actor of a live
+grant it has exchanged (a `POST` or `PATCH` on the grants API, or a sub-token mint), the problem
+MUST carry the extension member `restact_bound_by`. Its value is a JSON array with one entry for
+each live grant that the caller has exchanged as its actor. Each entry is an object with exactly
+two members: `id`, the grant's `id`, and `expires_at`, the grant's `expires_at` in unix seconds.
+An entry carries no other field of the grant.
+
+~~~json
+{ "status": 403, "restact_code": "delegation-bound",
+  "restact_bound_by": [
+    { "id": "…", "expires_at": 1797552000 } ] }
+~~~
+
+A server MAY limit the number of entries to a bound that it documents. The bound MUST be at least
+one. When more grants bind the caller than the bound admits, the array holds as many entries as
+the bound, so an array of that length may be incomplete. The member tells the caller nothing new:
+the caller exchanged each of those grants, presenting its `id` as the exchange's `subject_token`.
+`expires_at` is the grant's expiry when the server refused. The subject can still revoke the grant
+sooner or renew it (a `PATCH` resets `expires_at`), so the time is not a promise that the caller
+is free then. The refusal gives the actor no way to end a grant. This document defines the member
+for this refusal only.
+
 **Traces.**
 
 * An object created under delegation is owned by the subject.
@@ -599,11 +627,13 @@ an actor's identifier, for a client actor or a principal actor ({{delegation-sec
 
 **Error code.** This document defines one `restact_code` value, in the form of the error table of
 the "Errors" section of {{RESTACT}}, and registers it ({{delegation-iana}}). A server uses it only
-at the places that {{delegated-tokens}} and {{path-scoped-tokens}} name.
+at the places that {{delegated-tokens}} and {{path-scoped-tokens}} name. It also defines one
+problem extension member, `restact_bound_by`, which {{delegated-tokens}} requires on one of those
+refusals. No registry that {{RESTACT}} creates holds problem extension members.
 
 | `restact_code` | Status | Meaning |
 |---|---|---|
-| `delegation-bound` | 403 | the credential or the code is bound by delegation ({{delegated-tokens}}): a delegated token or a sub-token on the grants API, as the exchange's `actor_token` or at redemption; a delegated request on a refused surface, outside its grant's bounds, minting a sub-token or writing a secret value; the actor of a live grant it has exchanged creating or renewing a grant or minting a sub-token; or an authority switch into a verb whose stamp's grant no longer allows it. A sub-token's own confinement ({{path-scoped-tokens}}) is `forbidden`. |
+| `delegation-bound` | 403 | the credential or the code is bound by delegation ({{delegated-tokens}}): a delegated token or a sub-token on the grants API, as the exchange's `actor_token` or at redemption; a delegated request on a refused surface, outside its grant's bounds, minting a sub-token or writing a secret value; the actor of a live grant it has exchanged creating or renewing a grant or minting a sub-token, in which case the problem names the binding grants in `restact_bound_by`; or an authority switch into a verb whose stamp's grant no longer allows it. A sub-token's own confinement ({{path-scoped-tokens}}) is `forbidden`. |
 
 # Client actors (OPTIONAL, feature `delegated-client-actors`) {#client-actors}
 
