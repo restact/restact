@@ -382,7 +382,7 @@ object's representation MUST NOT receive its events. A server MUST evaluate that
 stream opens and again for each event it delivers afterwards; the retained events it sends as the
 stream opens, all published before that evaluation, MAY rely on it. Each of the topic's OWN events carries a
 monotonic id; a client MAY request **replay** of the topic's own retained events it missed by sending
-`Last-Event-ID` (or an equivalent query parameter), and the server resumes after that id. A
+`Last-Event-ID` (or, on a server that accepts it, the query parameter `after`, which stands in for that field), and the server resumes after that id. A
 subscriber that sends no cursor is making no claim about what it has already seen: a server MAY
 begin the stream with the topic's retained events, and MAY instead begin at the live tail. A client
 that requires only new events MUST therefore be prepared to receive retained ones it has already

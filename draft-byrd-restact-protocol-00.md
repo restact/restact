@@ -519,9 +519,9 @@ sub-tokens, delegated tokens, client actors and object provenance; its feature t
 `identity-actor` and `object-provenance`. REST:ACT Model Context Protocol Facet {{RESTACT-MCP}}
 defines a fixed set of Model Context Protocol tools over a server's verbs and objects, advertised
 by the `mcp-facet` feature token. REST:ACT HTTP Verbs {{RESTACT-HTTP-VERBS}} defines verbs that
-read declared request header fields and set their own response status, header fields and content
-type, and webhook verification, advertised by the `verb-http-handler` and `webhook-verification`
-feature tokens.
+read declared request header fields and query parameters and set their own response status, header
+fields and content type, and webhook verification, advertised by the `verb-http-handler`,
+`verb-http-query` and `webhook-verification` feature tokens.
 
 # Addressing {#addressing}
 
@@ -822,6 +822,36 @@ the object; one who may not gets the answer an absent object would get ({{non-re
 A server MAY instead serve any of these methods through a verb, where an advertised extension
 defines how ({{extensions}}, E7); the policy that extension names then governs the method.
 
+**Query parameters.** A request on an object path is answered by an accessor: the server's
+built-in one, which serves the request as this section describes, or a verb that a deployer
+defined, where an advertised extension lets a verb serve the method (above). A server MUST refuse
+a request on an object path that carries a query parameter under a name that is neither one the
+server answers before it chooses an accessor nor one the accessor admits, with `400`
+(`invalid-input`) and a detail that names the parameter; the refusal SHOULD carry an `errors`
+entry whose `source` has a `parameter` member naming it ({{errors}}). A server decodes the query
+and compares names as {{taxonomy}} sets for a request to a verb's route.
+
+* **Names answered before an accessor is chosen.** `meta`, which asks for a metadata facet of the
+  object in place of its representation ({{representations}}; an extension can define a facet, as
+  the "The provenance facet (OPTIONAL, feature `object-provenance`)" section of
+  {{RESTACT-DELEGATION}} does); `raw`, only together with `meta=policy` ({{representations}});
+  and, on a `GET` that opens an event stream, `scope` and `after` (the "Delivering events to
+  clients (SSE)" section of {{RESTACT-EVENTS}}). Each belongs to an optional feature. A server
+  that does not implement the feature does not answer the name, and refuses it as any other.
+* **The built-in accessors.** The built-in `get`, which serves the `GET` of an object from
+  storage, declares no name. The built-in `list`, which serves the object listing, declares the
+  names of that listing: `prefix`, `pageSize`, `pageToken`, `filter`, `readMask` and its alias
+  `read_mask` (the "Object collection listing" section of {{RESTACT-OBJECTS}}).
+* **A deployed accessor.** The names are those that {{taxonomy}} admits for a request to that
+  verb's route, `input` included (the "Active Properties (Accessor Verbs)" section of
+  {{RESTACT-OBJECTS}}).
+
+A refusal that depends on what is at the path, such as which accessor serves the request and the
+names it declared, comes only after the authorization checks, as {{taxonomy}} requires for a name
+that depends on the verb. A caller who may not make the request gets the answer it would get
+without the parameter ({{non-reader}}). The fixed paths under the API root ({{api-root}}) are not
+requests for object data; the section that defines each says which parameters it takes.
+
 `DELETE` removes only the object's stored data and leaves the verbs bound to its path in place,
 unless the server couples the verb and data planes ({{conformance}}).
 
@@ -875,6 +905,41 @@ Invoking a verb uses the bare `:verb` form. The method MUST follow the function/
   this input form, so that a client that checks for the token finds it.
 * A verb declared as an **action** (possible side effects) is invoked with `POST`. The request
   body is the verb's input. Actions are not cacheable.
+
+**Query parameters.** A request to a verb's route carries a query parameter only under a name that
+this section admits. A server MUST refuse a request that carries any other, with `400`
+(`invalid-input`) and a detail that names the parameter, and the verb does not run; the refusal
+SHOULD carry an `errors` entry whose `source` has a `parameter` member naming it ({{errors}}). A
+server MUST NOT drop a parameter and run the verb without it, except as the last item below
+provides. A server splits and decodes the query as {{deployment}} describes for the reference
+profile, and compares names after decoding them, case-sensitively. The names are:
+
+* `input`, on a function: the verb's input, as above. On an action a server MUST refuse it in the
+  same way, whatever its value, because an action's input is its request content.
+* A name that starts with `_`. These names are the protocol's: this document defines none, and a
+  later version of it or an extension may. A server MUST refuse a `_` name that it does not
+  define, as it refuses any other name it does not recognize. (Informative: `$` remains the mark
+  of a protocol member in a JSON body. In a query a shell expands it inside double quotes, and
+  most encoders write it `%24`.)
+* A name that the verb declared, where an extension whose feature token the server advertises
+  lets a verb declare the query parameters it reads ({{extensions}}; informative: the "Declared
+  query parameters (OPTIONAL, feature `verb-http-query`)" section of {{RESTACT-HTTP-VERBS}}).
+  Every name that is not `input` or `access_token` and does not start with `_` is the verb's to
+  declare. A verb that declared none takes no name but those above, and so does every verb on a
+  server that advertises no such extension.
+* Any other name, where such an extension lets a verb declare that it accepts the parameters it
+  did not declare, and the verb did: the server accepts the request and drops them.
+
+A server MUST refuse, in the same way, a request that carries `access_token`, whatever the verb
+declared: it is a name under which a client may send a bearer credential, and a request target
+reaches logs ({{security}}).
+
+The refusal of `access_token`, and of a `_` name that the server does not define, depends on the
+request alone, and a server MAY give it before it resolves the verb. A refusal that depends on the
+verb, as that of a name the verb did not declare does, comes only after the server has authorized
+the request ({{authz}}), checked the verb's kind against the method and applied the caller's
+quota ({{limits}}). A caller that the verb's `execute` policy does not admit therefore gets the
+answer it would get without the parameter, and learns nothing of what the verb declared.
 
 For retry-safe actions, clients SHOULD send an `Idempotency-Key` header {{IDEMPOTENCY}}; a server
 that honors it MUST return the original result for a repeated key within its retention window. The
@@ -2309,7 +2374,8 @@ For partial reads and writes, servers SHOULD support field masks {{AIP161}}: a `
 parameter selecting fields on `GET`, and an `updateMask` on `PATCH` (with `*` meaning full
 replacement). The object listing (the "Object collection listing" section of {{RESTACT-OBJECTS}})
 takes `readMask` like every other collection, and also accepts `read_mask` as an alias; it refuses
-with `400` (`invalid-input`) a request that carries both with different values.
+with `400` (`invalid-input`) a request that carries both with different values. {{object-noun}}
+sets which query parameters a request on an object path may carry.
 
 # Asynchronous Operations {#operations}
 
@@ -2927,7 +2993,8 @@ part of the trusted computing base and adopt defense in depth.
   send `Access-Control-Allow-Credentials`, and a server that allows cross-origin reads SHOULD name
   the origins it allows. The header fields that such a server allows and exposes are those of
   {{cors}}.
-* **Input in the request target.** A function's `?input=` is part of the request target, so it can
+* **Input in the request target.** A function's `?input=` is part of the request target, as is
+  every query parameter that a verb declared ({{taxonomy}}), so it can
   reach server and intermediary logs, browser history and the `Referer` header field ({{RFC9110}},
   Section 17.9).
 * **Paths a platform normalizes.** A server exempt from the dot-segment rule of {{grammar}}
@@ -3164,7 +3231,8 @@ The package comprises:
   world that imports it, until a release adds them as an addition ({{wit-contract}}).
 * `request` and `response` — the request that started the frame, and the verb's own HTTP response
   (feature `verb-http-handler`, gated), defined in the "The guest contract" section of
-  {{RESTACT-HTTP-VERBS}}.
+  {{RESTACT-HTTP-VERBS}}. The functions `query` and `query-all` of `request` are bound to a token
+  of their own, `verb-http-query` ({{wit-contract}}).
 
 ## The worlds {#wit-worlds}
 
