@@ -1184,6 +1184,18 @@ A request that a server dispatches to an accessor verb passes its body to the ve
 `null` members included; the rules for `null` members ({{data-properties}}) govern only the
 server's own handling of `PUT`.
 
+**Query parameters.** The "Object data (the noun)" section of {{RESTACT}} sets which query
+parameters a request on an object path may carry. When a server dispatches such a request to a
+deployed accessor, they are `input`, the names that accessor declared, and the names the server
+answers before it chooses an accessor, which never reach the accessor. A `get` or `list` accessor
+is a function, and the request's `input` parameter is its input, as in a request to its route (the
+"Verb invocation (the bare verb)" section of {{RESTACT}}); an accessor that is an action takes the
+request body, and `input` is refused as that section requires for an action. An accessor MAY
+declare a name of the object listing ({{object-listing}}), such as `pageSize` and `pageToken`, so
+that a `list` accessor can page. It cannot declare a name that the server answers before it
+chooses an accessor: a server refuses that deployment. A request that carries any other name is
+refused as that section of {{RESTACT}} requires, after the authorization checks.
+
 # Declared Data Properties {#data-properties}
 
 This OPTIONAL feature (token `data-properties`) lets an object **declare** named data properties with
