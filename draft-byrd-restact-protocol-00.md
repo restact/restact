@@ -1265,6 +1265,14 @@ script deployed with no flag holds `compose` and `object` and no other gated cap
 representation; support for any non-`application/wasm` source language is OPTIONAL and advertised via
 discovery ({{discovery}}).
 
+The Source Languages registry ({{iana}}) gives each source-only language a **guest contract**: the
+entry points the server calls, the input it passes, how a returned value becomes the output, the
+names through which a script reaches each capability interface and the grant each needs
+({{deployment}}), and how a script returns an error. A server that advertises such a language MUST
+follow its contract. No contract revision is advertised: feature tokens gate the bindings, and a
+contract only grows. A registry entry MAY name a subset of a language, and the registry then says
+what a server that advertises it owes a script.
+
 ## Verb declaration (deployment profile) {#deployment}
 
 Beyond the code itself, deploying a verb declares: its **kind** (function/action, {{taxonomy}}); its
@@ -2425,6 +2433,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `internal` | 500 | the server failed in a way the request did not cause |
 | `unavailable` | 503 | the server cannot serve the request now, because a store or backend failed or a server-wide capacity is full; a later retry may succeed |
 | `invalid-source` | 422 | source rejected by the runtime (parse/validation) |
+| `script-error` | 422 | a verb in a source-only language ended on an error of its script that named no code: an uncaught exception, or an entry point's promise that never settled, as the language's guest contract says ({{languages}}) |
 | `unsupported-language` | 415 | the server does not support the source language of uploaded verb code ({{languages}}) |
 | `invalid-input` | 400/415/422 | malformed or rejected input; `415` for a request body whose media type the server does not accept |
 | `cancelled` | none | the operation ended because a client cancelled it ({{operations}}). It appears only as the code of an operation's `error`, never as the code of a response |

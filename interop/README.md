@@ -68,9 +68,11 @@ in `service.features`. For the deployment in this example, check these first.
 
 See “Verb declaration (deployment profile)”, “Authorization policy” and
 “Verbs at Root Scope” in the core draft, and “Object Binding” in
-[Objects and Data](../draft-byrd-restact-objects-00.md). Both tested runners
-call `function invoke(input)`. Check the host’s documentation for other
-[language runtimes](../registries/source-languages.md).
+[Objects and Data](../draft-byrd-restact-objects-00.md). A server that accepts
+`text/javascript` calls `function invoke(input)` as the
+[guest contract for JavaScript](../registries/source-language-javascript.md)
+says. The [Source Languages registry](../registries/source-languages.md) lists
+the other languages and their contracts.
 
 ## The workflow as HTTP
 

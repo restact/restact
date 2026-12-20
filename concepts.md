@@ -302,11 +302,12 @@ wants a compact list on their phone can add a view alongside the original one.
 Uploaded code runs as a WebAssembly component. You can supply a component
 directly (`application/wasm`) or use a [source language](registries/source-languages.md)
 the server accepts. A server can compile source to a component or run an
-interpreter inside one. The JavaScript runners in both examples call
-`function invoke(input)` with text and expose methods such as `obj.get` and
-`obj.set`. The [JavaScript guide](https://github.com/restact/restact-js/blob/main/docs/authoring-verbs.md)
-explains return values. See also [Python](https://github.com/restact/restactd/blob/main/docs/guides/python.md)
-and the [Rust SDK](https://github.com/restact/restactd/tree/main/sdk/rust).
+interpreter inside one. A server that accepts JavaScript calls
+`function invoke(input)` with text and provides methods such as `obj.get` and
+`obj.set`. The [guest contract for JavaScript](registries/source-language-javascript.md)
+gives the entry points, the return values and every method. [Python](registries/source-language-python.md)
+has a contract too, for a subset of the language that each server defines. See also
+the [Rust SDK](https://github.com/restact/restactd/tree/main/sdk/rust).
 
 A component declares its host interfaces in WebAssembly Interface Types (WIT).
 The server checks the imports and refuses a disallowed one. For scripts using a
