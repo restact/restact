@@ -1,41 +1,44 @@
 # REST:ACT
 
-**REST:ACT is an open HTTP protocol that lets people and their agents add features to the sites they use.**
+**What if you could edit what a website does as naturally as you edit what it says?**
 
-Every Friday you check the food pantry’s inventory. You make a list of what’s
-running low and pin it in the neighborhood chat. By Saturday morning someone’s
-dropped off the beans you needed, and six more people are on their way with beans.
+You volunteer at a food pantry. At the grocery store, you open the pantry’s
+**“What should I bring?”** link. It says “Tomatoes, Beans”.
 
-What if you could pin a link that always showed what the pantry still needed?
+*How many cans?* Everyone who opens that link has the same question.
 
-With REST:ACT, the pantry’s website can let volunteers add features to the
-inventory. You write a rule that lists anything below its target, or ask your
-AI assistant to draft it. Once you save the rule on the server, you have a
-**“What should I bring?”** link you can put on the site and share in the chat.
+The pantry lets volunteers edit the rule behind the list. You change it
+to show how many cans are missing and save it on the site. The next person
+opens **the same link** and sees “Tomatoes (4), Beans (2)”.
 
-```http
-GET /act/pantry          # the inventory
-GET /act/pantry:needed   # what to bring today
-```
+When the beans arrive, another volunteer updates the inventory. Now the
+link shows “Tomatoes (4)”.
 
-REST:ACT calls that little program a **verb**. It checks the latest counts each
-time someone opens the link. As soon as a volunteer records the delivery, beans
-disappear from the list. Nobody needs an AI assistant to use it.
+**REST:ACT is an open HTTP protocol for a mutable web.** It lets people
+add and improve features on the sites they use, with the site’s permission.
 
 [Try it](#try-it) · [How it works](concepts.md) · [Work with an agent](#work-with-an-agent) · [Read the specification](#specification-documents) · [Contribute](#contributing)
 
 ## A mutable web
 
-The people who use a site often know exactly what’s missing. The night shift
-wants a handoff page that shows only unanswered tickets. A book club wants a
-vote button beside each title. You might just want a better view of your own
-reading list on your phone.
+In a spreadsheet, you can edit a number or the formula that uses it.
+At the pantry, you can edit the inventory or the program that turns it
+into a shopping list. REST:ACT calls that program a **verb**.
 
-That’s the idea behind a **mutable web**. You can build a feature right where
-you need it, keep it for yourself or share it with the next person who comes
-along. The site owner chooses where people can add code and who can run it.
-You can try out a change without waiting for the site’s developers to ship
-a new version.
+```http
+GET /act/pantry               # read the inventory
+GET /act/pantry:needed        # run the program to get today’s list
+GET /act/pantry:needed/code   # read the program itself
+```
+
+To edit the inventory or the code, read it with `GET`, make your changes
+and send it back to the same address with `PUT`. The site decides who can
+edit the inventory, run the verb, read its code or change it.
+
+Where did the list come from in the first place? A volunteer wrote a
+small function and uploaded it to the pantry. You can do that yourself
+or [ask an agent to help](#work-with-an-agent). Once you save it, anyone
+with access can use the link.
 
 This repository holds the **experimental specification**. There are two ways to
 try it today.
@@ -84,8 +87,10 @@ curl -sS -i -X PUT "$BASE/act/pantry" -H 'Content-Type: application/json' \
 
 ### Give the list a URL
 
-After `201 Created`, add a function called `needed`. The request body is the entire
-program. Each time someone opens the link, `obj.get("stock")` reads the inventory.
+After `201 Created`, upload the program. On this first save, tell the site
+that `pantry:needed` is a **function** so people can open it with `GET`
+without changing anything. Each time they do, `obj.get("stock")` reads the
+latest inventory.
 
 ```sh
 curl -sS "$BASE/act/modules?verb=pantry:needed&kind=function&lang=text/javascript&produces=text/plain" \
@@ -109,9 +114,16 @@ Tomatoes, Beans
 
 ### Change the rule, keep the link
 
-A neighbor asks, “How many cans?” Update the function to show how many more
-we need of each item. The `/code` at the end of the URL lets us replace just
-the program.
+A neighbor asks, “How many cans?” Start with the link they opened. Add
+`/code` to read the JavaScript behind the list.
+
+```sh
+curl -sS "$BASE/act/pantry:needed/code" -H 'Accept: text/javascript'
+```
+
+Change the `return` statement to show how many more cans we need. Save
+the whole program back to the address you read it from, then open the
+original link again.
 
 ```sh
 curl -sS -i -X PUT "$BASE/act/pantry:needed/code" -H 'Content-Type: text/javascript' \
@@ -127,8 +139,10 @@ curl -sS "$BASE/act/pantry:needed"
 Tomatoes (4), Beans (2)
 ```
 
-After `204 No Content`, the second command reads the updated list. Refresh the
-link you opened earlier. It now shows the quantities too.
+Refresh the original link after `204 No Content`. The same people can
+open it with `GET` and see the quantities. To change who can open it,
+[edit the policy](concepts.md#sharing-a-verb-and-sharing-authority).
+
 Keep the server running to [record the delivery of beans](concepts.md#record-a-delivery)
 or [make a view for the pantry page](presentation-verbs.md). Ctrl-C stops the server.
 If a request failed, [check the response code](concepts.md#when-a-request-fails).

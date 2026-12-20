@@ -168,52 +168,47 @@ informative:
 
 --- abstract
 
-REST:ACT extends the Representational State Transfer (REST) style so that clients can invoke
-sandboxed *functionality* ("verbs") on a server, not only operate on data ("nouns"). A verb is an
-uploaded, capability-confined program (canonically a WebAssembly component) that the server runs
-under enforced resource limits. REST:ACT models a server as a tree of objects: each object has a
-data representation and a set of verbs; the path hierarchy provides single inheritance; and a verb
-is itself an addressable object with properties. The protocol reuses HTTP methods, status codes,
-and headers, and is defined as a compatible extension of the custom-method conventions of the
-Google API Design Guide. This document specifies the addressing grammar, method semantics, verb
-resolution, the capability and authorization models, composition of verbs, error reporting, and
-the security considerations of executing untrusted code on behalf of clients.
+REST:ACT extends Representational State Transfer (REST) to let clients add behavior to a
+resource and edit that behavior over HTTP. A client can invoke a server-side program (a
+"verb") at one URL and, where permitted, read and replace its code at another. The server
+confines uploaded programs (canonically WebAssembly components) to granted capabilities
+and enforces resource limits.
+
+This document specifies how clients address data, invoke verbs and manage their properties.
+It defines how servers resolve inherited verbs, authorize requests, compose calls, report
+errors and execute untrusted code. The protocol extends the custom-method conventions of
+the Google API Design Guide.
 
 --- middle
 
 # Introduction
 
-Most "REST" APIs let a client manipulate the *state* of resources. A growing class of
-applications also needs clients to supply *behavior* that runs on the server: a user uploading a
-function to transform rows in a database; a bot contributing a tool to a remote service; a social
-platform running a profile owner's code when others interact with it; or a user-built interactive
-environment in which participants author both content and programming. The widespread availability
-of code-generating AI assistants makes authoring such behavior accessible to non-experts, which
-sharply increases both the demand for, and the untrustworthiness of, uploaded code.
+A food pantry publishes its inventory. A volunteer wants a link that tells donors what to
+bring today. On a site that accepts uploads, the volunteer can add a small program to the
+inventory that lists items below their targets. REST:ACT calls this program a **verb**.
 
-REST:ACT addresses this by adding **verbs** — units of server-side functionality — to the REST
-**nouns**. A verb is an uploaded program, sandboxed and resource-limited, invoked over ordinary
-HTTP. REST:ACT keeps the HTTP uniform interface (methods, status codes, headers, content
-negotiation, caching) and adds a small grammar and a set of conventions for addressing,
-inheriting, invoking, authorizing, and composing verbs.
+Two different edits can change what donors see at the same URL. When a delivery arrives,
+a volunteer updates the inventory. When donors ask how many cans to bring, the author
+changes the program. Both edits use ordinary HTTP methods. The site controls who may
+edit the inventory, change the code or run it ({{authz}}).
 
-A REST:ACT server is meant to grow from the inside: a client deploys a verb through the same HTTP
-interface it uses to invoke one, because a verb is an object and its code is one of its properties
-({{deployment}}). Deployment is an optional feature, and a server whose verbs arrive by other means
-still conforms, but a client with the authority to deploy can extend a server without leaving the
-protocol.
+A client can upload a verb through HTTP ({{deployment}}) or use one the server already
+provides. In either case the client invokes it the same way. A server can support invocation
+without accepting uploads ({{conformance}}).
 
 ## Design goals
 
-1. **A small normative core, with layered conventions.** The mandatory grammar is tiny; richer
-   behavior (a world API, an authorization vocabulary, additional source languages) is layered and
-   OPTIONAL. A trivial API uses a thin slice; a complex environment uses the whole stack; both are
-   the same protocol.
-2. **Untrusted by default.** Uploaded code is assumed hostile. Execution is capability-confined
-   (deny-by-default), resource-limited, and bounded by the invoking principal's own authority.
-3. **Compatible extension of existing practice.** REST:ACT extends the custom-method conventions
-   of the Google API Design Guide {{AIP136}} and reuses HTTP semantics {{RFC9110}}; any
-   AIP-136-compliant custom method is a valid REST:ACT verb invocation.
+1. **Editable behavior.** Give people a way to improve a feature while others keep using
+   the same link. Where a site exposes both code and policy, each has its own address.
+   An authorized client can edit either independently ({{verb-properties}}).
+2. **A small core.** Servers share a grammar for invoking verbs. They advertise OPTIONAL
+   features such as code management and additional source languages ({{conformance}}).
+3. **Untrusted by default.** Treat uploaded code as hostile. Confine it to granted
+   capabilities, enforce resource limits and run it with the caller's authority by
+   default ({{exec-identity}}).
+4. **Compatibility.** REST:ACT reuses HTTP semantics {{RFC9110}} and extends the custom-method
+   conventions of the Google API Design Guide {{AIP136}}. Any AIP-136-compliant custom
+   method is a valid REST:ACT verb invocation.
 
 ## Relationship to REST
 
@@ -261,13 +256,13 @@ Property (of a verb):
   RECOMMENDED conventional property names (see {{verb-properties}}).
 
 Principal:
-: An authenticated identity: a subject and the claims that policy reads, which the server
-  establishes for a request through an authentication mechanism such as an OAuth 2.0 / OIDC bearer
-  token or the authentication of an application the server is mounted in (see {{authentication}}).
+: The identity the server uses to check policy. An authenticated principal has a subject and
+  claims ({{authentication}}). Unauthenticated requests share the anonymous principal
+  ({{anonymous-requests}}).
 
 Caller:
-: The principal that invoked a verb. In this version a verb executes with the caller's authority
-  (see {{exec-identity}}).
+: The principal that invoked a verb. By default the verb runs with the caller's authority
+  ({{exec-identity}}).
 
 Capability:
 : A host interface a verb is permitted to import. Verbs have no ambient authority; a capability
@@ -283,15 +278,35 @@ Base URL:
 
 # Protocol Overview
 
-A REST:ACT server is a tree of objects addressed by path. Each object has:
+A path names an object. A colon selects a verb on that object. A slash after the verb
+selects one of its properties ({{addressing}}). At the pantry, a volunteer with permission
+can edit the inventory, the program or its policy.
 
-* **Data** — its representation, accessed with the standard HTTP methods on the object's path.
-* **Verbs** — uploaded programs, addressed with the colon separator and invoked over HTTP.
+~~~
+/act/pantry                 the inventory
+/act/pantry:needed          the donation list
+/act/pantry:needed/code     the program that produces the list
+/act/pantry:needed/policy   who may run, read or edit the program
+~~~
 
-The path hierarchy is a **single-inheritance** chain: invoking a verb on `/a/b/c` resolves the
-verb by searching `c`, then `b`, then `a`, then the root, and runs the first definition found,
-bound to `c` ({{resolution}}). A verb is itself an object and therefore has its own properties,
-addressed as `/obj:verb/<property>` ({{addressing}}).
+**Use the behavior.** A donor opens the list with `GET /act/pantry:needed`. The server
+runs a function, which cannot make observable changes. A verb that can make changes,
+such as one that records a delivery, is an action invoked with `POST` ({{taxonomy}}).
+
+**Edit the data or the behavior.** With permission, a client reads the inventory
+({{object-noun}}) or the program ({{verb-properties}}) with `GET` and saves changes with
+`PUT` at the same address it read. To add the function in the first place, the volunteer
+uses the deployment interface to upload the code and declare its kind ({{deployment}}).
+
+**Share the list.** The owner can change the verb's `execute` policy without changing the
+program or granting anyone permission to edit it ({{simple-profile}}). By default the
+program still reads the inventory with the donor's own permissions ({{exec-identity}}).
+
+**Reuse the behavior.** Objects form a tree with single inheritance. For
+`GET /act/pantry/north:needed`, the server looks for `needed` on the north branch, then
+the pantry, then the root. The first definition it finds runs on the north branch's
+inventory. Reading code follows that search. Writing code targets the path in the
+request, so a branch can have its own rule ({{resolution}}).
 
 # Conformance and Feature Discovery {#conformance}
 
@@ -890,13 +905,13 @@ identity and replaying across them would leak or skip side effects.
 
 ## Verb properties (the program itself) {#verb-properties}
 
-Because a verb is an object, its facets are addressed as properties and operated on with ordinary
-HTTP methods. This is how a client reads, uploads, or removes a verb's program and metadata:
+A verb is an object. Each property has its own address. To edit an existing definition,
+choose the property to change ({{verb-edit}}). A write to an inherited verb targets the
+requested path ({{resolution}}). For a new verb, see {{verb-create}}.
 
 ~~~
 GET    /obj:verb/code       read code (Accept picks the form)
-PUT    /obj:verb/code       replace code (Content-Type=language;
-                            see below for create)
+PUT    /obj:verb/code       replace code (Content-Type=language)
 DELETE /obj:verb/code       remove the verb on this object
 GET    /obj:verb/policy     read the authorization policy
 PUT    /obj:verb/policy     set the authorization policy (omitted
@@ -1218,35 +1233,149 @@ discovery ({{discovery}}).
 
 ## Verb declaration (deployment profile) {#deployment}
 
-Beyond the code itself, deploying a verb declares: its **kind** (function/action, {{taxonomy}}); its
-**call graph** (the verbs it may compose, with each edge's kind, {{composition}}); its per-invocation
-**limits** ({{limits}}); which gated **capabilities** ({{capabilities}}) it is granted (a grant may only
-WITHHOLD a declared import, never add one; "Capability grants", below); and the **produced media type** of its
-invocation response. A server MUST provide an interface to set these at deployment and MUST reflect
-them faithfully in discovery ({{discovery}}); a deployer and a second implementation MUST be able to
-declare them identically. These declarations are part of a verb's authoritative `meta`
-({{verb-properties}}). The reference deployment profile (`POST /act/modules`) carries them as query
-parameters on the upload — `verb` (the route id), `kind`, `calls`, the limits `fuel` (the compute limit, in the server's unit), `mem_mb` and `wall_ms`,
-the per-capability grant flags (`compose`/`object`/`event`/`llm`/`webhook`, each `allow` or `deny`;
-"Capability grants", below, says what each value and an omitted flag mean; a server SHOULD refuse any
-other value rather than read it as a grant; {{RESTACT-OBJECTS}}, {{RESTACT-EVENTS}} and {{RESTACT-CONNECTORS}} define
-the `object`, `event`, `llm` and `webhook` capabilities), `exec` (the `execute`-action shorthand, below), `produces`, `requires` (the features the verb requires, below), and the source `lang` —
-alongside the code body; a server MAY offer an
-equivalent manifest form, but MUST document a profile through which every declaration above is
-expressible, so a verb's deployment is portable rather than reference-only.
-A server decodes the reference profile's query as follows. It splits the query at each `&` and each
-pair at its first `=`, reads each `+` in a name or value as a space, and then percent-decodes the
+To add a verb, supply its code and declare how it runs. To edit the program, see
+{{verb-edit}}. To change who can use it, see {{simple-profile}}.
+
+A deployment declares the verb's kind ({{taxonomy}}), call graph including each call's kind
+({{composition}}), per-invocation limits ({{limits}}), capability grants ({{capabilities}}) and
+the media type of its response. A grant can withhold a declared import but cannot add one.
+A server MUST provide an interface to set these at deployment and MUST reflect them faithfully
+in discovery ({{discovery}}). A deployer and a second implementation MUST be able to declare
+them identically. They form part of the verb's authoritative `meta` ({{verb-properties}}).
+
+### Creating a verb {#verb-create}
+
+Registration creates a verb if no definition exists for that name on that exact path
+pattern. The deployer becomes its owner ({{authz}}). To prevent an upload from replacing
+an existing definition, a deployer can use create-only registration where supported
+(the "Conditional verb management (OPTIONAL, feature `verb-conditional-requests`)" section
+of {{RESTACT-OBJECTS}}).
+
+**Initial access.** A verb created through a deployment profile starts with a policy
+(its *born policy*) governing invocation, access to properties and visibility in discovery.
+The `verb-private-default` token in discovery ({{discovery}}) distinguishes the two sets
+of defaults ({{simple-profile}}).
+
+| verb-private-default | read | execute | write |
+|------------------------|--------|-----------|---------|
+| Advertised | owner | owner | owner |
+| Absent | public | public | owner |
+
+The owner can widen access through `PUT …:verb/policy` ({{authz}}). The reference profile
+({{reference-upload}}) also provides `exec` as a shorthand for `execute` alone. On a server
+advertising `verb-private-default`, `exec` MUST accept exactly `public` or `owner`, MUST refuse
+any other value, including an empty one, with `400` (`invalid-input`), and sets `execute` to
+that single matcher without touching any other action.
+
+### Editing an existing verb {#verb-edit}
+
+**Code alone.** Replacing code with `PUT …:verb/code` or a rollback changes no grant.
+It preserves the required features ({{deployment-calls}}), description, input schema
+and output schema ({{deployment-documentation}}).
+For rollback, see the "Deployment history and rollback (OPTIONAL, feature `verb-history`)"
+section of {{RESTACT-OBJECTS}}.
+
+**Code and declarations.** A deployment through a profile that declares the verb's
+properties re-declares the required features, description and schemas.
+An omitted capability flag keeps the recorded decision, granted or withheld. Only an
+explicit flag changes it. If there is no record for that capability, the initial defaults
+apply to an omitted flag ({{deployment-grants}}).
+This includes a replacement whose code declares a capability for the first time.
+
+Both kinds of replacement record the kind of each call again ({{deployment-calls}}).
+For declarations derived from code on a server advertising `verb-owned-by-caller`,
+see {{ownership-marker}}.
+
+**Authorization.** Registering a verb at the same name and path pattern through any
+deployment interface replaces the existing verb. A server MUST authorize the replacement
+against the existing verb's `write` action exactly as for `PUT …:verb/code` ({{verb-properties}}).
+A replacement MUST NOT change the verb's owner ({{ownership}}). It MUST NOT change the
+policy unless the deployer is separately authorized for `manage`. An interface that cannot
+distinguish those permissions MUST leave the existing policy intact when the deployer
+lacks `manage`.
+
+On a server advertising `verb-private-default`, a replacement through the reference profile
+preserves the existing policy even for a deployer with `manage`, except that an explicit
+`exec` replaces only `execute`. The other declarations are re-declared as usual.
+If the deployer lacks `manage`, the server MUST refuse `exec` on replacement with `400`
+(`invalid-input`). The verb never runs under a temporary default policy during replacement.
+
+Two operations count as opting in to execution with the owner's authority ({{exec-identity}}).
+Both MUST be performed by the owner.
+
+* Replacing the code of a verb that already runs as its owner.
+* Setting `runs_as=owner` on a replacement.
+
+### The reference upload {#reference-upload}
+
+The reference profile sends the code in the body of `POST /act/modules` and the
+declarations in the query.
+
+| Parameter | Meaning |
+|-----------|---------|
+| `verb` | Route identifying the verb |
+| `kind` | Function or action |
+| `lang` | Source language |
+| `produces` | Media type of the invocation response |
+| `calls` | Routes the verb may call ({{deployment-calls}}) |
+| `requires` | Required feature tokens ({{deployment-calls}}) |
+| `fuel` | Compute limit in the server's unit |
+| `mem_mb`, `wall_ms` | Memory and elapsed time limits |
+| `compose`, `object`, `event`, `llm`, `webhook` | Capability grants ({{deployment-grants}}) |
+| `exec` | Who may invoke the verb ({{verb-create}}, {{verb-edit}}) |
+
+A server MAY offer an equivalent manifest form, but MUST document a profile through
+which every declaration above is expressible. For the optional `description`,
+`input_schema` and `output_schema` parameters, see {{deployment-documentation}}.
+
+**Discovery (OPTIONAL).** A server MAY serve the reference profile. Servers can also
+accept code through verb properties ({{verb-properties}}) or install it out of band.
+A server that advertises the `verb-reference-deployment` feature token ({{discovery}}) MUST accept
+verb creation and replacement through the reference profile above (`POST /act/modules` with those
+query parameters and the code as the body). A server that serves `POST /act/modules` MUST advertise
+both `verb-reference-deployment` and `code-management`. These tokens grant no authority. Every deployment
+remains subject to authentication, authorization ({{authz}}) and any object-binding gate
+(the "Object Binding" section of {{RESTACT-OBJECTS}}).
+
+A client that does not see `verb-reference-deployment` MAY still attempt the reference
+profile. If the server refuses it as unsupported (for example `404`, `405` or `501`), the
+client MUST tell the user plainly that the server does not accept deployment through
+this profile and MUST NOT treat the refusal as a transient failure to retry.
+
+**Query decoding.** The server splits the query at each `&` and each pair at its first `=`,
+reads each `+` in a name or value as a space, and then percent-decodes the
 name or value as UTF-8, where a `%` not followed by two hexadecimal digits stands for itself. It
 refuses the deployment (`400`, `invalid-input`) when a value's decoded bytes are not UTF-8, and it
 compares parameter names after decoding them, so `input%5Fschema` names the `input_schema`
 parameter. A client therefore sends a literal `+` in a value, such as one in a schema's `pattern`,
 as `%2B`.
 
-**Capability grants.** A verb holds a gated capability when it declares the capability and its
+**Unrecognized parameters.** A server MUST refuse a deployment through the reference profile that
+carries a query parameter it does not recognize, with `400` (`invalid-input`) and a detail that
+names the parameter, and deploys nothing; the refusal SHOULD carry an `errors` entry whose `source`
+has a `parameter` member naming it ({{errors}}). A server recognizes a parameter only when it
+implements the declaration that the parameter carries, as this document, an extension whose feature
+token the server advertises ({{extensions}}), or the server's own documentation defines it. A server
+never ignores a parameter, so a declaration it does not implement is refused rather than dropped.
+The grant flags are the exception: a server accepts `deny` for a capability it does not implement
+({{deployment-grants}}).
+One declaration is refused differently: a server that enforces no compute limit it can set per verb
+({{limits}}) MUST refuse a deployment that sets one (`fuel` in the reference profile, or its
+manifest equivalent) with `501` (`unsupported-feature`) rather than `400`, naming the parameter,
+because the compute limit is an optional part of this document rather than an unknown declaration.
+It deploys nothing, so no deployer is left believing that a limit applies when it does not.
+
+### Capability grants {#deployment-grants}
+
+Each grant flag takes `allow` or `deny`. A server SHOULD refuse any other value rather
+than read it as a grant. {{RESTACT-OBJECTS}}, {{RESTACT-EVENTS}} and {{RESTACT-CONNECTORS}}
+define the `object`, `event`, `llm` and `webhook` capabilities.
+
+A verb holds a gated capability when it declares the capability and its
 deployment grants it. A component declares a capability by importing its interface; a verb in a
 source-only language declares every gated capability that its runtime component imports
-({{languages}}). Whether a deployment grants a declared capability depends on the capability, and
-the rule is the same for every verb, whatever its source language:
+({{languages}}). The following rules apply in every language when the server first records
+a capability. For an existing grant or refusal, see {{verb-edit}}.
 
 * `compose` and `object` are granted when the flag is omitted or is `allow`, and withheld when it
   is `deny`.
@@ -1273,12 +1402,7 @@ a JSON object SHOULD carry the first as an array of capability names in its memb
 each of the second in a string of its member `warnings`, an array. The verb's discovery entry and
 `meta` list what was granted ({{discovery}}).
 
-A replacement through a deployment profile that omits a flag keeps what the verb's record holds for
-that capability, granted or withheld; only a stated flag changes it, so a replacement never adds or
-drops a grant silently. The omitted-flag rule above applies where the record holds nothing for the
-capability: at the deployment that creates the verb, and at a replacement whose code declares a
-capability that no earlier deployment of the verb declared. A replacement of the code alone
-(`PUT …:verb/code`, or a rollback) changes no grant.
+### Calls and required features {#deployment-calls}
 
 **The `calls` parameter.** `calls` is a comma-separated list of the concrete routes the verb may
 compose, each written as the `route` of a discovery entry writes it ({{discovery}}), in canonical
@@ -1291,36 +1415,6 @@ function call, and an edge of an action is an action call unless its route resol
 ({{resolution}}) to a function at that time. A pattern edge of an action is an action call. The
 recorded kinds are part of the verb's call graph and change only at such a write.
 
-**Discovering the reference profile (OPTIONAL).** A server MAY serve the reference profile.
-Deploying a verb into a running server through its own interface, as this profile does, is the use
-this protocol is designed around; the profile is optional so that a server that deploys verbs
-another way, such as over the verb-property plane ({{verb-properties}}) or from a build pipeline
-outside the protocol, still conforms. A server that advertises the `verb-reference-deployment` feature token ({{discovery}}) MUST accept
-verb creation and replacement through the reference profile above (`POST /act/modules` with those
-query parameters and the code as the body). A server that serves `POST /act/modules` MUST advertise
-both `verb-reference-deployment` and `code-management`. The `verb-reference-deployment` token states only that the endpoint exists with
-this profile: it authorizes nobody, and every deployment through it remains subject to
-authentication, authorization ({{authz}}) and any object-binding gate (the "Object Binding" section of {{RESTACT-OBJECTS}}). A
-client that does not see `verb-reference-deployment` MAY still attempt the reference profile; if the server
-refuses it as unsupported (for example `404`, `405` or `501`), the client MUST surface that
-refusal to its user plainly, as this server not accepting deployment through the reference profile,
-and MUST NOT treat it as a transient failure to retry.
-
-**Unrecognized parameters.** A server MUST refuse a deployment through the reference profile that
-carries a query parameter it does not recognize, with `400` (`invalid-input`) and a detail that
-names the parameter, and deploys nothing; the refusal SHOULD carry an `errors` entry whose `source`
-has a `parameter` member naming it ({{errors}}). A server recognizes a parameter only when it
-implements the declaration that the parameter carries, as this document, an extension whose feature
-token the server advertises ({{extensions}}), or the server's own documentation defines it. A server
-never ignores a parameter, so a declaration it does not implement is refused rather than dropped.
-The grant flags are the exception: a server accepts `deny` for a capability it does not implement
-("Capability grants", above).
-One declaration is refused differently: a server that enforces no compute limit it can set per verb
-({{limits}}) MUST refuse a deployment that sets one (`fuel` in the reference profile, or its
-manifest equivalent) with `501` (`unsupported-feature`) rather than `400`, naming the parameter,
-because the compute limit is an optional part of this document rather than an unknown declaration.
-It deploys nothing, so no deployer is left believing that a limit applies when it does not.
-
 **Required features.** The reference profile's `requires` parameter declares the feature tokens a
 verb requires ({{conformance}}), as a comma-separated list; an empty value declares none. A server
 that serves the reference profile MUST accept it. It MUST refuse the deployment, deploying nothing,
@@ -1329,20 +1423,19 @@ and with `501` (`unsupported-feature`), naming the token, when it does not adver
 It MUST reflect the list in the verb's discovery entry and `meta` ({{discovery}},
 {{verb-properties}}) as the member `requiresFeatures`, and omits the member when none was declared.
 A token listed more than once is required once and appears once in `requiresFeatures`, whose order
-carries no meaning.
-A replacement of the verb's code alone (`PUT …:verb/code`, or a rollback) preserves the list, and a
-deployment through a profile that declares the verb's properties re-declares it. While the server
-does not advertise a token that a deployed verb requires, it refuses to invoke the verb
-({{conformance}}).
+carries no meaning. While the server does not advertise a token that a deployed verb requires,
+it refuses to invoke the verb ({{conformance}}).
+
+### Descriptions and schemas {#deployment-documentation}
+
+For the effect of editing the program on its description and schemas, see {{verb-edit}}.
 
 **Description (OPTIONAL).** A deployment MAY also declare a **description**: prose, for people and
 for models, stating what the verb does and what input it expects. It is documentation, not a
 declaration of behavior: it has no effect on invocation, authorization, or any other property, and a
 server does not interpret it. A server that accepts one MUST reflect it verbatim in the verb's
 discovery entry and `meta` ({{discovery}}, {{verb-properties}}), MAY bound its length, and MUST
-refuse a description over that bound rather than truncate it. A replacement of the verb's code alone
-(`PUT …:verb/code`, or a rollback, the "Deployment history and rollback (OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}) preserves the description; a deployment through a
-profile that declares the verb's properties re-declares it. The reference profile carries it as the
+refuse a description over that bound rather than truncate it. The reference profile carries it as the
 `description` query parameter of `POST /act/modules`. A description is disclosed wherever discovery
 is, to every caller who may see the verb ({{discovery}}), and it is authored by whoever deployed the verb: a client
 that presents it to a model SHOULD attribute it to the verb's deployer and treat it as untrusted
@@ -1377,7 +1470,7 @@ schema map is a name, not a keyword, so a property may be named `$id`. The membe
 still applies to the values.
 
 A server MUST refuse the deployment (`400`, `invalid-input`), deploying nothing,
-when either parameter appears more than once, names compared after decoding (above);
+when either parameter appears more than once, names compared after decoding ({{reference-upload}});
 when a parameter's value is not JSON, or repeats a member name within an object, holds an unpaired
 surrogate, or holds a number outside the range of an IEEE 754 binary64, which I-JSON {{RFC7493}}
 forbids or advises against;
@@ -1425,50 +1518,12 @@ A server reflects each declared schema in the verb's discovery entry and `meta` 
 {{verb-properties}}) as the member `inputSchema` or `outputSchema`, with the same JSON value it
 accepted as I-JSON {{RFC7493}} reads it (member order and number spelling aside, so a server
 that holds numbers as binary64 can write `9007199254740993` back as `9007199254740992`), and omits
-a member that was not declared. The description's lifecycle applies to both: a replacement of the
-verb's code alone (`PUT …:verb/code`, or a rollback, the "Deployment history and rollback
-(OPTIONAL, feature `verb-history`)" section of {{RESTACT-OBJECTS}}) preserves them, and a deployment
-through a profile that declares the verb's properties re-declares them. A server that does not
-implement these parameters refuses them as unrecognized parameters (above), so a client MUST NOT
-send them to a server that does not advertise the token expecting them to be honored. Schemas are
+a member that was not declared. A server that does not implement these parameters refuses
+them as unrecognized parameters ({{reference-upload}}), so a client MUST NOT send them to
+a server that does not advertise the token expecting them to be honored. Schemas are
 disclosed wherever discovery is, to every caller who may see the verb ({{discovery}}), and are
 authored by the verb's deployer: a client that presents one to a model SHOULD attribute it to that
 deployer and treat it, including every `title` and `description` inside it, as untrusted input.
-
-**Born policy.** A verb created through a deployment profile is born with a policy ({{authz}})
-whose owner is the deployer. On a server that does not advertise the `verb-private-default`
-feature token ({{discovery}}), the born policy is the fixed default the simple profile states
-(`read: public`, `execute: public`, `write: owner`, {{simple-profile}}). On a server that
-advertises it, the born policy admits only the `owner` matcher for every action (`read`,
-`execute`, `write`), and the owner widens it through `PUT …:verb/policy`. A client can tell the two
-apart only through the token. The reference profile's `exec` parameter is a shorthand for the `execute`
-action alone. On a server that advertises `verb-private-default`, `exec` MUST accept exactly `public` or `owner`, MUST refuse any other
-value, including an empty one, with `400` (`invalid-input`), and sets `execute` to that single
-matcher without touching any other action. The born policy governs who may invoke the verb,
-read its properties ({{verb-properties}}) and see it in discovery ({{discovery}}).
-
-**Replacement.** A route on which a verb is already defined (on the same path pattern)
-identifies an existing resource: registering a verb at it through any deployment interface
-**replaces** that verb, and a server MUST authorize the replacement against the existing
-verb's `write` action exactly as for `PUT …:verb/code` ({{verb-properties}}) — they are one
-operation through two interfaces. A replacement MUST NOT change the verb's owner, and MUST NOT
-change its policy unless the deployer is separately authorized for the `manage` action; a
-deployment interface that cannot express that distinction MUST leave the existing policy
-intact when the deployer is not so authorized. On a server advertising `verb-private-default`,
-a replacement through the reference profile by a deployer who IS so authorized also leaves the
-existing policy intact, except that an `exec` parameter, when present, replaces the policy's
-`execute` action and nothing else; the replacement's other declarations are re-declared as
-usual, and a replacement by a deployer not authorized for `manage` MUST refuse `exec` (`400`,
-`invalid-input`). The code-replacement paths (`PUT …:verb/code`, rollback, and re-registration)
-then agree, and re-declaring a verb's options never opens a window in which the verb runs under
-a default policy. Replacing the code of a verb deployed
-runs-as-owner — or setting `runs_as=owner` on a replacement — is making the owner's opt-in
-({{exec-identity}}) and MUST be performed by the owner.
-
-Registering at a route with no existing definition on that exact path pattern creates the verb; the
-deployer becomes its owner ({{authz}}). A deployer that must not replace an existing verb can make
-the registration create-only
-(the "Conditional verb management (OPTIONAL, feature `verb-conditional-requests`)" section of {{RESTACT-OBJECTS}}).
 
 # Capability Model {#capabilities}
 
@@ -1763,69 +1818,127 @@ the backstops against distributed amplification.
 
 # Authorization and Identity {#authz}
 
-## Authentication {#authentication}
+A person can use a feature without being able to change it. Suppose Bob opens the
+pantry's donation list. The server makes separate decisions for the verb and the
+inventory it uses.
 
-A server establishes a **principal** for each authenticated request: a subject (`sub`) and the
-roles, groups, scopes and other claims that the subject matchers of {{authz}} read. It does so
-through one or more authentication mechanisms its operator configures, and this document defines
-none of its own. Two are common:
+| Request or operation | Permission checked |
+|----------------------|--------------------|
+| `GET /act/pantry:needed` | `execute` on the verb |
+| The function reads stock | `read` on the inventory, by default as Bob |
+| `GET /act/pantry:needed/code` | `read` on the verb's code (`read-code`) |
+| `PUT /act/pantry:needed/code` | `write` on the code (`write-code`, {{verb-edit}}) |
+| `PUT /act/pantry:needed/policy` | `manage` on the verb |
 
-* An OAuth 2.0 {{RFC6749}} bearer token {{RFC6750}}, typically an OIDC {{OIDC}} ID token or access
-  token carrying a subject and OPTIONAL scopes and claims (a JWT {{RFC7519}}).
-* The authentication of an application the server is mounted in ({{base-url}}): the application's
-  own sessions, cookies or API keys, which the application resolves into a subject and claims, so
-  a user signed in to the application is not asked to sign in again.
+The function also needs the capability to read object data ({{capabilities}}). If Bob
+loses access to the inventory, the function can no longer read it on his behalf, even
+while he can still invoke it. For exceptions to execution as the caller, see {{exec-identity}}.
 
-Policy is evaluated on the subject and claims, never on the mechanism that established them, so a
-policy reads the same under every mechanism. A principal comes only from the mechanisms the
-operator configures, and never from content of a request that no mechanism authenticates, such as
-a header field naming a user that a client can set. A header field that a proxy the operator trusts
-sets, on a server that is reachable only through that proxy, is a mechanism. An application that
-starts an invocation itself, outside any client request (a scheduled job, say), names the principal
-it runs as and answers for that choice. A mechanism that turns a request away answers `401`, not a
-redirect to a sign-in page. A mechanism that accepts a credential a browser attaches on its own,
-such as an application's session cookie, brings the server under the refusal of cross-origin
-requests ({{security}}).
+Each object or verb has a **policy** that determines who can perform each action.
+Access is denied by default. A policy grants an action only if at least one `allow`
+rule matches the principal and no `deny` rule matches.
 
-**Actor claims.** An `act` claim {{RFC8693}} names a party that acts for the credential's subject.
-On a credential that the server did not itself issue under an extension it advertises that gives
-the claim a meaning (informative: the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)"
-section of {{RESTACT-DELEGATION}}), the claim confers no identity and no authority: the server
-authenticates the credential as its subject, exactly as it would without the claim, and MUST NOT
-expose the claim to a verb or match a policy on it.
+## The simple (MOO-style) profile {#simple-profile}
 
-**Subjects are unique.** The `owner`, `sub:<id>` and `prop:<name>` matchers compare the subject
-alone, so two identities given one subject own and reach each other's resources. A deployment MUST
-give each identity one subject, the same on every request and through every mechanism that reaches
-it, and MUST NOT give two identities the same subject: two identities, whether from two issuers or
-from two kinds of account in one application (an administrator and a customer, say), never share
-a `sub`. Where the identities' own identifiers can coincide, the deployment keeps the mechanisms'
-subjects apart: it qualifies them, for instance by issuer or by kind of account (`admin:123`,
-`customer:123`), or it reserves a subject prefix for one mechanism and refuses a subject with that
-prefix from every other. A server that supports more than one mechanism SHOULD provide a means to
-do so. A deployment does not give a local identity a subject that begins with `https://` or `did:`,
-unless the mechanism that established the principal verified that the identity controls that
-identifier.
+In this example Luis owns the pantry verb. The policy lets Luis and Bob run it.
+Only Luis can read or replace its code.
 
-**Subject text.** A subject holds no U+0000 and is well-formed Unicode text.
+~~~ yaml
+owner: luis
+read: owner
+execute: [owner, "sub:bob"]
+write: owner
+~~~
 
-**Anonymous.** A client request that no mechanism authenticates carries the anonymous principal
-({{authz}}), including one the application the server is mounted in leaves unauthenticated. A
-server that establishes principals for client requests through any mechanism, an application's
-authentication included, has authentication configured in the sense this document uses. An
-application that names the principal of invocations it starts itself does not, by that alone.
+Each action field (`read`, `write`, `execute` or `delete`) maps to one canonical `allow`
+rule for that action. Its value is a single matcher or an array of matchers. The rule
+matches if any one matcher admits the caller. This profile emits no `deny` rules.
+Only a deny-free canonical policy with this one-allow-rule-per-action shape can be
+rendered back into the simple profile.
 
-Requests without acceptable credentials for a protected operation MUST receive `401`;
-authenticated requests lacking permission MUST receive `403`, except where this document answers a
-refusal as it would answer for an absent resource, so that it does not reveal whether the resource
-exists (among them a denied read of an object, {{representations}}, and a refused write, delete or
-verb definition by a caller who may not read the object, {{non-reader}}).
+**Editing a verb's policy.** For a partial update of an existing verb
+(`PUT …:verb/policy`, {{verb-properties}}), an action the body omits MUST keep its current
+value. Luis can withdraw Bob's access with `{"execute":"owner"}`. The update replaces
+the entire `execute` list and leaves `read` and `write` alone.
+
+The `owner` field names the resource's fixed owner ({{ownership}}). In a verb policy
+update, omitting the field or restating the current owner leaves ownership unchanged.
+A different owner string MUST be refused with `403` (`forbidden`), and a non-string
+`owner` with `400` (`invalid-input`). Either refusal leaves the entire update unapplied.
+
+**Complete policies.** In a complete policy, such as one supplied at creation or
+rendered from canonical rules, an omitted action takes its default. A verb takes
+the defaults in {{verb-create}}. For an object the defaults are public read and
+owner-only write and delete. The object's `$policy` member uses a list for each
+action ({{representations}}), even for a single matcher.
+
+~~~ json
+{"$policy":{"read":["public"],"write":["owner"],"delete":["owner"]}}
+~~~
+
+**Deny rules (OPTIONAL, feature `policy-deny-rules`).** A server that accepts and enforces `deny`
+rules advertises `policy-deny-rules` ({{discovery}}). A client MUST NOT send a canonical policy that
+carries a `deny` rule to a server that does not advertise it. Such a server MUST reject the policy
+with `400` `invalid-input`, and MUST NOT store it in any form, with or without the `deny` rule, so a
+deny-bearing policy is never silently weakened to its `allow` rules. A server that implements only
+the deny-free simple subset does not advertise the token. An implementation MAY accept and present
+only the simple profile and store canonical rules internally.
+
+## Execution identity {#exec-identity}
+
+**By default, a verb runs as its caller.** Its authority is the intersection of the
+caller's permissions, the verb's declared and granted capabilities ({{capabilities}}),
+and the policies of the targets it touches. The verb can do only what the caller
+could do directly and only through capabilities it declared. The caller bears the
+compute cost unless an advertised extension attributes it otherwise ({{extensions}}, E13).
+
+**Server-initiated calls.** When the server starts an invocation without a request
+caller, it runs with the attenuated authority ({{attenuation}}) of the principal who
+registered it, its **registrant**. This includes triggers and schedules
+(the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}). For example,
+if Luis registers a hook on the pantry, a delivery Priya records can trigger it.
+The hook runs with Luis's attenuated authority at his expense. It sees only what
+policy exposes about Priya through the event payload.
+
+**Runs-as-owner (OPTIONAL, feature `runs-as-owner`).** A server MAY let a verb's owner
+opt in at deployment to lending the verb the owner's attenuated authority
+(`runs_as=owner`). The switch belongs to the verb being called ({{composition}}).
+
+* The owner MUST make the opt-in at deployment. Ownership is fixed ({{ownership}}).
+  An operator act defined at E1 can withdraw the opt-in ({{extensions}}, E4).
+* The server MUST still evaluate the verb's `execute` policy against the real caller.
+* The owner principal MUST be attenuated to the owning subject alone ({{attenuation}}).
+* Compute cost MUST remain attributed to the real caller, except as an advertised
+  extension provides at E13 under the bound it requires ({{extensions}}). Otherwise a
+  caller could drain the owner's quota.
+* The descriptor MUST advertise the switch with `runsAs: "owner"`.
+* The verb MUST treat caller-controlled input as untrusted. The server MUST NOT
+  convey the real caller's identity to the verb through a forgeable channel such as
+  the input payload.
+
+### Authority limited to a subject {#attenuation}
+
+An **attenuated principal** retains only the subject. The server drops roles, groups,
+scopes and claims before running code or evaluating access. This applies to verbs that
+run as their owner and to server-initiated calls under a registrant, including hooks,
+schedules and subscriptions ({{RESTACT-EVENTS}}). Extensions identify any other cases.
+For example, {{RESTACT-DELEGATION}} attenuates a path-scoped sub-token. Its delegated
+tokens instead add denials and are not attenuated in this sense.
+
+**Attenuation never escapes a `deny` rule.** Dropping a role could prevent a denial
+based on that role from matching. A server that accepts `deny` rules MUST treat every
+`deny` rule whose matcher depends on a role, group, scope or claim as matching every
+attenuated principal wherever it evaluates that principal, including on reads. Servers
+that do not accept `deny` rules ({{simple-profile}}) are unaffected.
 
 ## Authorization policy
 
-Authorization is governed by a **policy** attached to an object or verb: a set of allow/deny rules.
-Each rule has an effect (`allow` or `deny`; `deny` rules are OPTIONAL, {{simple-profile}}), a set
-of subject matchers, and a set of actions.
+Each rule names a set of actions, a set of subject matchers and an effect (`allow` or
+`deny`). Support for `deny` rules is OPTIONAL ({{simple-profile}}). A matching denial
+overrides every allowance ({{authz}}). Actions include `read` (with `read-data` and
+`read-code` refinements), `write`, `execute` and `manage` (changing policy). Ownership
+is fixed ({{ownership}}).
+
 Subject matchers bind to the subject, roles, groups, scopes and claims that the authentication
 mechanism establishes for the principal ({{authentication}}). The table names them as a bearer
 token carries them, and any other mechanism gives them the same names and forms:
@@ -1883,80 +1996,80 @@ As with every matcher other than `public`, admission depends on the caller, so a
 it is never caller-independent in the sense of the caching rule in {{taxonomy}}; unlike the others,
 a `readers:` admission can change with no change to the verb.
 
-**The anonymous principal.** A request without an authenticated identity carries the **anonymous**
-principal, which has no `sub` and is a single shared identity — every unauthenticated caller is the
-*same* anonymous principal. This has consequences a deployment MUST account for: (1) on an open
-server (no authentication configured), the anonymous principal is the de-facto owner of resources it
-creates, and the `owner` matcher admits it for those resources; (2) because the identity is shared, a
-server that has ANY authentication configured MUST NOT allow the anonymous principal to perform an
-owner-gated MUTATION (deploy, verb-property write, or data-plane write), since one unauthenticated
-caller could otherwise seize a resource owned by "anonymous" that another created — reads and
-execute-policy-gated invocation of public verbs remain available; and (3) an `Idempotency-Key` and an
-asynchronous-operation handle are meaningful only with a stable identity, so a server MAY decline to
-honor an `Idempotency-Key` for the anonymous principal ({{taxonomy}}), and a server that has any
-authentication configured gives it no asynchronous operations ({{operations}}).
+## Authentication {#authentication}
 
-Actions include `read` (with `read-data` / `read-code` refinements), `write`, `execute`, and
-`manage` (changing policy; ownership itself is fixed, {{ownership}}). Evaluation is **deny-overrides with default-deny**: access is
-granted only if at least one `allow` rule matches and no `deny` rule matches; with no matching rule,
-access is denied.
+A server establishes a **principal** for each authenticated request: a subject (`sub`) and the
+roles, groups, scopes and other claims that the subject matchers of {{authz}} read. It does so
+through one or more authentication mechanisms its operator configures, and this document defines
+none of its own. Two are common:
 
-**Attenuation never escapes a `deny` rule.** An **attenuated principal** is a principal from which
-the server has kept only the subject, dropping its roles, groups, scopes, and claims, before running
-code or evaluating access under it. In this document a server-initiated invocation under its
-registrant ({{exec-identity}}), such as the lifecycle hooks, schedules, and verb subscriptions of
-{{RESTACT-EVENTS}}, and a verb that runs as its owner ({{exec-identity}}) run under attenuated
-principals. An extension that defines another says so, as {{RESTACT-DELEGATION}} does for a
-path-scoped sub-token. On a server that
-accepts `deny` rules, dropping those attributes could widen access, because a `deny` rule keyed on a
-matcher the attenuated principal no longer carries would stop matching. Such a server MUST treat
-every `deny` rule whose matcher depends on a role, group, scope, or claim as matching every
-attenuated principal, wherever that principal is evaluated, including the read gates evaluated
-against it, so that attenuation only narrows. A server that does not accept `deny` rules
-({{simple-profile}}) is unaffected. The delegated tokens of {{RESTACT-DELEGATION}} are not
-attenuated in this sense; their bounds are additional denials.
+* An OAuth 2.0 {{RFC6749}} bearer token {{RFC6750}}, typically an OIDC {{OIDC}} ID token or access
+  token carrying a subject and OPTIONAL scopes and claims (a JWT {{RFC7519}}).
+* The authentication of an application the server is mounted in ({{base-url}}): the application's
+  own sessions, cookies or API keys, which the application resolves into a subject and claims, so
+  a user signed in to the application is not asked to sign in again.
 
-## The simple (MOO-style) profile {#simple-profile}
+Policy is evaluated on the subject and claims, never on the mechanism that established them, so a
+policy reads the same under every mechanism. A principal comes only from the mechanisms the
+operator configures, and never from content of a request that no mechanism authenticates, such as
+a header field naming a user that a client can set. A header field that a proxy the operator trusts
+sets, on a server that is reachable only through that proxy, is a mechanism. An application that
+starts an invocation itself, outside any client request (a scheduled job, say), names the principal
+it runs as and answers for that choice. A mechanism that turns a request away answers `401`, not a
+redirect to a sign-in page. A mechanism that accepts a credential a browser attaches on its own,
+such as an application's session cookie, brings the server under the refusal of cross-origin
+requests ({{security}}).
 
-A compact profile expresses the common case — an owner plus per-action public flags:
+**Actor claims.** An `act` claim {{RFC8693}} names a party that acts for the credential's subject.
+On a credential that the server did not itself issue under an extension it advertises that gives
+the claim a meaning (informative: the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)"
+section of {{RESTACT-DELEGATION}}), the claim confers no identity and no authority: the server
+authenticates the credential as its subject, exactly as it would without the claim, and MUST NOT
+expose the claim to a verb or match a policy on it.
 
-~~~ yaml
-owner: alice
-read: public
-execute: public
-write: owner
-~~~
+**Subjects are unique.** The `owner`, `sub:<id>` and `prop:<name>` matchers compare the subject
+alone, so two identities given one subject own and reach each other's resources. A deployment MUST
+give each identity one subject, the same on every request and through every mechanism that reaches
+it, and MUST NOT give two identities the same subject: two identities, whether from two issuers or
+from two kinds of account in one application (an administrator and a customer, say), never share
+a `sub`. Where the identities' own identifiers can coincide, the deployment keeps the mechanisms'
+subjects apart: it qualifies them, for instance by issuer or by kind of account (`admin:123`,
+`customer:123`), or it reserves a subject prefix for one mechanism and refuses a subject with that
+prefix from every other. A server that supports more than one mechanism SHOULD provide a means to
+do so. A deployment does not give a local identity a subject that begins with `https://` or `did:`,
+unless the mechanism that established the principal verified that the identity controls that
+identifier.
 
-This profile is a **bidirectional projection** of the canonical policy. The expansion is: each
-profile field whose name is an action (`read`, `write`, `execute`, `delete`) maps to a single
-canonical **`allow`** rule for that action whose subject-matcher set is the field's value — a single
-matcher token or an array of them (an OR-list: the action is permitted if any matcher admits the
-caller). The `owner` field names the resource's `$owner`, which is set when the resource is
-created and never changed by a policy write ({{ownership}}). In a **complete** policy document (one that
-states the policy as a whole, such as the policy a resource is created with or one rendered back
-from a canonical policy), an omitted action field takes that action's default. A **partial** update
-of an existing verb's policy (`PUT …:verb/policy`, {{verb-properties}}) is different: an action the
-body omits MUST keep its current value, and an omitted `owner` keeps the current owner, so a
-narrowing update such as `{"execute": "owner"}` never re-opens another action to its default. An
-`owner` equal to the current owner is accepted and changes nothing, so a client may write back the
-policy it read. An `owner` naming anyone else MUST be refused `403` (`forbidden`), and a present
-`owner` that is not a string `400` (`invalid-input`); either way nothing in the body is applied. For
-an object, the defaults are `read: public`, `write: owner`, `delete: owner`. For a verb, they are
-the values of the server's born policy ({{deployment}}): `read: public`, `execute: public`,
-`write: owner` on a server that does not advertise `verb-private-default`, and `owner` for every
-action on one that does. The profile emits **no
-`deny` rules**, so its expansion is a deny-free policy on which deny-overrides reduces to "allow if
-any matcher matches, else deny" — exactly the OR-list evaluation a simple-profile server performs.
-Rendering back to the profile is the inverse and is defined only for a canonical policy of this
-deny-free, one-allow-rule-per-action shape; any other canonical policy has no profile form.
+**Subject text.** A subject holds no U+0000 and is well-formed Unicode text.
 
-**Deny rules (OPTIONAL, feature `policy-deny-rules`).** A server that accepts and enforces `deny`
-rules advertises `policy-deny-rules` ({{discovery}}). A client MUST NOT send a canonical policy that
-carries a `deny` rule to a server that does not advertise it. Such a server MUST reject the policy
-with `400` `invalid-input`, and MUST NOT store it in any form, with or without the `deny` rule, so a
-deny-bearing policy is never silently weakened to its `allow` rules. A server that implements only
-the deny-free simple subset does not advertise the token. An implementation MAY accept and present
-only the simple profile and store canonical rules internally.
+Requests without acceptable credentials for a protected operation MUST receive `401`;
+authenticated requests lacking permission MUST receive `403`, except where this document answers a
+refusal as it would answer for an absent resource, so that it does not reveal whether the resource
+exists (among them a denied read of an object, {{representations}}, and a refused write, delete or
+verb definition by a caller who may not read the object, {{non-reader}}).
+
+### Anonymous requests {#anonymous-requests}
+
+A request that no mechanism authenticates carries the **anonymous principal**. This
+includes requests a host application leaves unauthenticated. The principal has no `sub`.
+All anonymous callers share that identity.
+
+A server has authentication configured if any mechanism, including its host application,
+establishes principals for client requests. An application that names a principal only
+for invocations it starts itself has not thereby configured client authentication.
+
+A deployment MUST account for the shared identity.
+
+* With no authentication configured, the anonymous principal owns the resources it
+  creates. Every anonymous caller matches `owner` on those resources.
+* With any authentication configured, a server MUST NOT allow the anonymous principal
+  to perform an owner-gated mutation (deployment, verb-property write or data-plane
+  write). Otherwise one anonymous caller could take over another's resources. Reads
+  and invocation of public verbs subject to their `execute` policy remain available.
+* An `Idempotency-Key` and an asynchronous-operation handle depend on stable identity.
+  A server MAY decline to honor an anonymous caller's `Idempotency-Key` ({{taxonomy}}).
+  With any authentication configured, it gives that caller no asynchronous operations
+  ({{operations}}).
 
 ## Ownership is fixed {#ownership}
 
@@ -1993,44 +2106,11 @@ managed by anyone else. A server MAY offer an operator act that an advertised ex
 E1 ({{extensions}}), such as the ownership recovery of {{RESTACT-DELEGATION}}; such an act is the
 only way an owner changes.
 
-## Execution identity {#exec-identity}
-
-In this version, a verb executes with the **caller's** principal. A verb's effective authority is
-the intersection of the caller's permissions on the targets it touches, the capabilities the verb
-declared ({{capabilities}}), and the target objects' policies. Consequently a verb can do nothing
-the caller could not do directly, and nothing it did not declare. The compute cost of an
-invocation is attributed to the caller, unless an advertised extension attributes it otherwise
-({{extensions}}, E13).
-
-A **server-initiated** invocation (a trigger or schedule; the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) has no request caller and
-instead runs with the attenuated authority of the principal who registered it, its **registrant**. The social-media
-case — a profile owner's verb running when a visitor interacts — is exactly this: it is a trigger
-registered by the owner, so it runs with the *owner's* attenuated authority (never the visitor's),
-observes only what the policy exposes about the visitor through the event payload, and is charged to
-the owner.
-
-**Runs-as-owner (OPTIONAL, feature `runs-as-owner`).** A server MAY support a deploy-time,
-callee-side opt-in (`runs_as=owner`) under which a verb executes with its **owner's** attenuated
-authority instead of the caller's — the explicitly gated "set-uid" mechanism. Constraints: the
-opt-in MUST be made by the owner at deploy (it is the owner's authority being lent to the code;
-because ownership is fixed, {{ownership}}, the owner who opted in is the owner the verb runs as,
-unless an operator act defined at E1 withdrew the opt-in, {{extensions}}, E4);
-the verb's execute policy MUST still be evaluated against the **real caller** (the flag never
-widens who may trigger the verb); the synthesized owner principal MUST be an attenuated principal ({{authz}}), as a
-server-initiated registrant is (the owning subject only);
-compute cost MUST remain attributed to the real caller (attributing it to the owner would let any
-caller drain the owner's quota), except as an advertised extension attributes it at E13, under the
-bound that point requires ({{extensions}}); and the descriptor MUST advertise the switch (`runsAs: "owner"`)
-so callers know the verb does not act as them. The confused-deputy burden falls on the opted-in
-verb: its input is caller-controlled and MUST be treated as untrusted, and a server MUST NOT
-surface the real caller's identity to the verb through a forgeable channel (such as the input
-payload).
-
 ## Invocation write scope (OPTIONAL, feature `invocation-write-scope`) {#write-scope}
 
-A verb can write whatever its caller may write ({{exec-identity}}), so a caller who invokes a verb
-that another principal deployed lends that code its whole write authority. A server MAY let the
-caller bound it for one request. A server that does so advertises the `invocation-write-scope`
+A caller who can update several pantries may want an action to update only one.
+A server MAY let the caller narrow the action's write authority for one request
+({{exec-identity}}). A server that does so advertises the `invocation-write-scope`
 feature token and meets every requirement of this section. A server that does not advertise the
 token ignores the field, so a client MUST NOT rely on a scope unless the token is advertised.
 

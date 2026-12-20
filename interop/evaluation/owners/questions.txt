@@ -1,0 +1,2 @@
+Jo invokes a scoped action written by Kit. The action runs as Jo and calls Jo’s runs_as=owner verb to update an object inside scope. Does the write-scope rule allow entry to that verb? Explain whose identity is compared and which write boundary applies.
+Jo instead invokes her own ordinary action with the same scope. It calls Kit’s runs_as=owner verb, which would write only inside the allowed path. Does the rule allow entry to Kit’s verb? Explain why the target path matters or does not matter.

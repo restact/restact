@@ -1,13 +1,28 @@
 # Calling and publishing a verb across servers
 
-A client can call a REST:ACT function without knowing which language it uses
-or which server runs it. Publishing a new function takes a few more checks.
-Does this server accept uploads? Can it run JavaScript? Who can change code
-at this path?
+Start with what the person using your client wants to do. For the pantry’s
+donation list, each choice has a different HTTP request.
 
-The [recorded test](results.md) used the same script to publish and call a
-greeting on restactd and restact-js. [Follow the eight HTTP steps](#the-workflow-as-http)
-or use the checklist below to build your own client.
+| Goal | Request | What to check |
+|---|---|---|
+| Open the list | `GET /act/pantry:needed` | [Find the function](#calling-a-function-someone-else-deployed) as the person opening it. |
+| Add the list | `POST /act/modules` | [Check support and initial access](#before-uploading-javascript), then [declare the function](../README.md#give-the-list-a-url). |
+| Edit the rule | `PUT /act/pantry:needed/code` | [Replace just the source](../README.md#change-the-rule-keep-the-link) of an existing local definition. |
+| Share the list | `PUT /act/pantry:needed/policy` | [Set the full audience](../concepts.md#sharing-a-verb-and-sharing-authority) for `execute`. Omitted actions keep their settings. |
+
+For code and policy, check `OPTIONS` on the property’s own URL. A method
+in `Allow` tells you the site supports it. The caller still needs permission.
+If the rule is [inherited](../concepts.md#which-branches-will-see-my-edit),
+decide which branches should see the change before saving.
+
+**[Edit code or redeploy?](../draft-byrd-restact-protocol-00.md#editing-an-existing-verb-verb-edit)**
+Repeating the upload can replace an existing verb and reset options you
+omit. A code edit keeps the existing grants. The new code can still use them differently.
+For a first upload that must leave an existing definition alone, require
+`verb-conditional-requests` and send `If-None-Match: *` on the upload.
+
+[Try the pantry](#try-the-pantry-on-both-servers) or [follow the eight
+requests](#the-workflow-as-http) from the [recorded test](results.md).
 
 ## Try the pantry on both servers
 
@@ -33,24 +48,23 @@ the pantry again.
 
 ## Calling a function someone else deployed
 
-Try these steps first if you’re writing a client or connecting an agent.
-The section names refer to the [core draft](../draft-byrd-restact-protocol-00.md).
-
-1. **Read discovery.** Append `/.well-known/restact` to the configured base URL.
-   Use the caller’s credential. A verb missing from an anonymous listing may
-   be available after sign-in. See “Base URL” and “Discovery”.
-2. **Find the route.** Look in `verbs[]` for the entry’s `route`, such as
-   `interop:greet`. Fill any `{id}` segment with a concrete object name.
-   Check `verb.kind`. A function takes `GET` and an action takes `POST`.
-   See “Verb Resolution and Inheritance” and “HTTP Method Semantics”.
-3. **Call the function.** A request such as `GET /act/interop:greet?input=Ada`
-   passes `Ada` to the function. Append `/act/` and the route to the base URL.
-   The route itself has no leading slash or API root. Percent-encode the input
-   and keep credentials out of the URL. Every server supports `query-input`.
-   See “API root” and “Verb invocation (the bare verb)”.
-4. **Read the response.** Check the status and `Content-Type`. A function can
-   return plain text, JSON or another declared type. Permission failures
-   such as `401` and `403` use Problem Details. See “Errors”.
+1. **[Read discovery](../draft-byrd-restact-protocol-00.md#discovery-discovery).**
+   Request `GET $BASE/.well-known/restact` with the caller’s credential.
+   Sign-in can reveal verbs missing from the anonymous listing.
+2. **[Find the route](../draft-byrd-restact-protocol-00.md#verb-resolution-and-inheritance-resolution).**
+   Look up `route` in `verbs[]`. Replace each `{id}` with an object name.
+   Check `verb.kind`. An `action` takes `POST` and can use your write access.
+   If you need a [write limit](write-scope.md), **stop** unless `service.features`
+   includes `invocation-write-scope`. A server without it ignores `Restact-Write-Scope`.
+3. **[Call the function](../draft-byrd-restact-protocol-00.md#verb-invocation-the-bare-verb-taxonomy).**
+   For a `function`, send `GET` to the base URL plus `/act/` and the route,
+   as in `GET $BASE/act/interop:greet?input=Ada`.
+   Every server supports `query-input`. Percent-encode the input and keep
+   credentials out of the URL.
+4. **Read the response.** Check the status and `Content-Type`. A function
+   can return text, JSON or another declared type.
+   [Errors](../draft-byrd-restact-protocol-00.md#errors-errors) such as
+   `401` and `403` use Problem Details.
 
 ## Before uploading JavaScript
 
@@ -63,12 +77,14 @@ in `service.features`. For the deployment in this example, check these first.
 | Language | Look for `source-languages` and `text/javascript` in `service.acceptedSourceLanguages`. An unsupported language gets `415`. |
 | Caller | On a server with authentication, use a credential that can deploy here. Only operators can define, replace or roll back a root verb such as `:greet` or `{id}:greet`. |
 | Object | With `service.objectBinding` set to `strict`, create the object first. You must own it and be allowed to write it. An absent object gets `409`. A caller who can read it but lacks permission gets `403`. An omitted binding mode means `implicit`. |
-| Audience | With `verb-private-default`, only the owner can run a new verb by default. Use `exec=public` only when everyone should be able to run it. |
+| [Audience](../draft-byrd-restact-protocol-00.md#creating-a-verb-verb-create) | With `verb-private-default`, only the owner can read or run a new verb by default. Without it, both are public by default. `exec` controls execution alone. A later policy change can’t undo an earlier disclosure. |
 | Parameters | Send the source as the body, set both `lang=text/javascript` and `Content-Type: text/javascript`, and use parameters the server supports. An unknown parameter gets `400`. Asking for `fuel` on a host without a per-verb compute limit gets `501`. |
 
-See “Verb declaration (deployment profile)”, “Authorization policy” and
-“Verbs at Root Scope” in the core draft, and “Object Binding” in
-[Objects and Data](../draft-byrd-restact-objects-00.md). Both tested runners
+See the [upload parameters](../draft-byrd-restact-protocol-00.md#the-reference-upload-reference-upload),
+[authorization policy](../draft-byrd-restact-protocol-00.md#authorization-policy),
+[root verbs](../draft-byrd-restact-protocol-00.md#verbs-at-root-scope-root-scope)
+and [object binding](../draft-byrd-restact-objects-00.md#object-binding-object-binding).
+Both tested runners
 call `function invoke(input)`. Check the host’s documentation for other
 [language runtimes](../registries/source-languages.md).
 

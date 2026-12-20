@@ -1,50 +1,42 @@
 # How REST:ACT works
 
-In early online worlds like LambdaMOO, you could build a room and give its door a
-`knock` verb. The next person to visit could knock. You could even change what
-happened when they did.
-
-REST:ACT brings that idea to websites. On a site that allows it, you can add a
-little program to something you use and give other people a way to run it. The
-program lives with the site, so it’s still there when you close your laptop or
-end a chat with the agent that helped you write it.
-
-This guide follows the [food pantry example](README.md#try-it). You can read it
-without running a server. If you have the example open, keep the terminal where
-you set `BASE` and [record a delivery](#record-a-delivery).
-
-[Permissions](#whose-permissions-count) · [Discovery](#what-does-this-server-support) · [Writing verbs](#what-runs-on-the-server) · [Specification index](README.md#specification-documents)
+The [pantry’s shopping list](README.md#try-it) has one link,
+`/act/pantry:needed`. Open it and the site runs `needed`, a **verb**,
+on `pantry`, the **object** that holds the inventory.
 
 ## One inventory, two kinds of change
 
-The pantry keeps its stock at `/act/pantry`. That’s an **object**, a resource with a
-path. Its `stock` property holds an array of items. The volunteer who created the
-donation list attached a **verb** called `needed` to that object.
+A delivery changes the count on the shelf. A request to show how many
+cans are missing calls for a change to the rule. Each has its own address.
 
-| Request | What happens |
-|---|---|
-| `GET /act/pantry` | Read the inventory. |
-| `GET /act/pantry:needed` | Run the program that makes the donation list. |
-| `GET /act/pantry:needed/code` | Read the program itself, if the site allows it. |
-| `PUT /act/pantry:needed/code` | Replace the program. |
-| `POST /act/pantry:recount` | Run an action to save a new count, once we add it below. |
+| What to change | Where to read and save it | What stays the same |
+|---|---|---|
+| The count | `/act/pantry` | The rule that makes the list. |
+| [The rule](README.md#change-the-rule-keep-the-link) | `/act/pantry:needed/code` | The stock, the link and who can use it. |
 
-The colon separates the object from the verb. The part after the next slash
-names a property of the verb. That’s why the volunteer can change how the
-pantry calculates shortages without touching anyone’s inventory data.
+With permission, read either one with `GET`, edit it and send it back with
+`PUT`. Then open `/act/pantry:needed` again to see the result.
 
-The distinction works the other way too. A delivery changes the inventory.
-The program that makes the list can stay exactly as it is.
+**Want someone else to use it?** [Edit the verb’s policy](#sharing-a-verb-and-sharing-authority).
+You can leave the stock and the program alone.
+
+**Want to add a new feature?** [Upload a verb](README.md#give-the-list-a-url)
+and choose whether it runs on `GET` or `POST`. Giving [one branch its own
+rule](#which-branches-will-see-my-edit) creates a new definition there.
+
+If you’re running the local example, [record a delivery](#record-a-delivery).
+On a shared site, check [permissions](#whose-permissions-count),
+[server support](#what-does-this-server-support) and [concurrent edits](#what-if-two-volunteers-count-at-once).
 
 ## Record a delivery
 
-Two cans of beans just came in. There are now ten on the shelf. We’ll give the
-volunteer who counts stock an **action** called `recount`. It accepts the item
-name and the new total, checks both and saves the revised stock.
+Two cans of beans just came in. There are now ten on the shelf. To save
+volunteers from editing the whole inventory each time, give the pantry
+another verb. This one is an **action** called `recount`. It accepts the
+item name and the new total, checks both and saves the revised stock.
 
-Run this on the local [README server](README.md#try-it) after adding `needed`
-and updating it to show quantities. As before, keep this unauthenticated server
-on your machine.
+After [adding quantities](README.md#change-the-rule-keep-the-link), continue in
+the terminal where you set `BASE`. Keep this unauthenticated demo on your machine.
 
 ```sh
 curl -sS "$BASE/act/modules?verb=pantry:recount&kind=action&lang=text/javascript&produces=application/json" \
@@ -73,7 +65,7 @@ curl -sS "$BASE/act/pantry:recount" -H 'Content-Type: application/json' \
 {"name":"Beans","have":10,"target":10}
 ```
 
-Open the link from Friday’s message again.
+Open the original shopping list again.
 
 ```sh
 curl -sS "$BASE/act/pantry:needed"
@@ -110,86 +102,81 @@ event or call an action. It can take input in the URL, as in
 things. Check what an action does before running it, especially when an agent
 found it through a description written by someone else.
 
-### What if two volunteers count at once?
-
-The example reads and rewrites the whole `stock` array. Two volunteers working
-from the same old list could overwrite each other’s changes. A busy pantry
-could give each item its own object and check the server’s **consistency** level
-before relying on a read followed by a write.
-
-| `service.consistency` | What a client can count on |
-|---|---|
-| `eventual` | A read may still see an older value after a write. |
-| `conditional` | Single-object writes are visible immediately. Clients can send an `ETag` back in `If-Match` to detect stale edits. |
-| `atomic-invocation` | A single invocation’s changes commit together or all roll back. |
-| `transactional` | A call and the verbs it calls on the same server form one serializable transaction. |
-
-All-or-nothing writes alone don’t prevent two writers from using the same old
-count. For a direct write to one object, look for `atomic-conditional` or the
-`transactional` level to make the check and the write one atomic step.
-An action such as `recount` can’t take an `If-Match` header. Its code can use
-a compare-and-swap operation if the host offers `object-cas`. See “Consistency” in the
-[core draft](draft-byrd-restact-protocol-00.md).
-
 ## Whose permissions count?
 
 The local demo treats everyone as the same anonymous visitor. On a shared site
 with sign-in, the server knows who made each request. That identity is called a
 **principal**. It can come from the site’s existing sign-in or a bearer token.
 
-Suppose Luis owns the inventory and Priya helps count cans. A neighbor wants
-to see the list. The pantry might arrange access like this.
+Suppose Luis owns the inventory and Priya helps count cans. Their neighbor
+Bob wants to use the list. Here’s who can work with the inventory.
 
-| Person | Read stock and run `needed` | Run `recount` and write stock | Change the code |
+| Person | Read stock | Run `recount` and write stock | Change the code |
 |---|---|---|---|
-| Neighbor | Yes | No | No |
+| Bob | Yes | No | No |
 | Priya | Yes | Yes | No |
 | Luis | Yes | Yes | Yes |
 
-These are choices for this example. The server checks three things when a verb
-uses data.
+When Bob opens the link, the server checks [three permissions](draft-byrd-restact-protocol-00.md#authorization-and-identity-authz).
 
-1. **Who called it?** By default the verb acts as that person. If Priya calls
-   Luis’s action, the server checks Priya’s access to the stock.
-2. **What can the code use?** The host grants the verb specific operations,
-   called capabilities. A verb without object access can’t read stock, even
-   when Luis runs it.
-3. **What does the target allow?** The pantry’s policy controls who can read
-   and write its data. A verb also has its own policy for execution, code
-   changes and other operations.
+1. **Can Bob run the list?** The verb’s policy decides who can run `needed`.
+2. **Can the program read data?** The server has to grant the verb that
+   capability, even when Luis runs it.
+3. **Can Bob read this inventory?** By default the program acts as Bob.
+   If the pantry makes its stock private, the same link can still run
+   without being able to show him the stock.
 
-Giving the neighbor permission to run `needed` doesn’t let the function read
-private stock on their behalf. In this example the stock is readable. Keep
-private information, such as donor addresses, in a separately protected object
-or property. Hiding a field in a view or a custom getter leaves other ways to
-read the underlying data.
+Protect donor addresses separately. Leaving them off the list still lets
+anyone with access to the underlying inventory read them there.
 
 For a live example, try [one verb, two callers in restactd](https://github.com/restact/restactd/blob/main/docs/guides/caller-walkthrough.md)
 or [two callers in restact-js](https://github.com/restact/restact-js/tree/main/examples/two-principal-node).
 
 ### Sharing a verb and sharing authority
 
-A site can check `owner`, `public`, a user such as `sub:priya`, or a role, group,
-scope or claim in a policy. On a host advertising `verb-private-default`, a new
-verb starts out private to its owner unless the deployment opens it up.
-Check the execution policy before sending a link to someone else.
+Luis checks `GET /act/pantry:needed/policy` and finds that only he can
+run the list, read its code or edit it. Bob can already read the inventory.
 
-For ordinary calls the server checks the real caller’s permissions even when
-the code came from someone else. This matters in both directions. An action you
-run could use **your** write access. Check its source and capabilities. On a host
-advertising `invocation-write-scope`, you can restrict the paths one call can
-write or send `Restact-Write-Scope: none` to forbid writes.
+To let Bob run the list too, Luis sends this [policy update](draft-byrd-restact-protocol-00.md#the-simple-moo-style-profile-simple-profile)
+with his credential.
 
-Some hosts let an owner explicitly lend their authority to a verb. Look for
-`runsAs: "owner"` in its descriptor. The server still checks who may run the
-verb and charges the caller for the work. The code uses the owner’s subject
-without the owner’s roles, groups, scopes or claims. Review who may call such
-a verb, what input it accepts and what it can reveal or change.
+```http
+PUT /act/pantry:needed/policy
+Content-Type: application/json
 
-A scheduled job or event handler has no person making the request. It runs with
-the limited authority of whoever registered it. For example, a low-stock alert
-can run as the coordinator who set it up, even when Priya’s count triggered it.
-See [Events](draft-byrd-restact-events-00.md) for hooks, subscriptions and schedules.
+{"execute":["owner","sub:bob"]}
+```
+
+This replaces the entire `execute` list. It leaves `read` and `write` alone.
+Bob can open the link and see each improvement Luis makes. He still can’t
+read or edit the code. To go back to owner-only use, Luis saves
+`{"execute":"owner"}`.
+
+[Check the audience before uploading](interop/README.md#before-uploading-javascript).
+Some sites let everyone run a new verb and read its code from the start.
+Policies can also name roles, groups, scopes or claims.
+
+### Whose access does an action use?
+
+Priya checks Luis’s `recount` code and capabilities because the action
+normally uses **her** write access. If the host advertises
+`invocation-write-scope`, she can [limit writes](interop/write-scope.md)
+with `Restact-Write-Scope: "pantry"` or use `none` to block all writes on
+her behalf. Reads stay unchanged.
+
+Suppose Priya chooses `"pantry"`.
+
+| What happens next? | Whose permissions apply? |
+|---|---|
+| The action calls another verb as the caller or starts asynchronous work. | Priya’s. The pantry limit follows the call. |
+| A verb runs as its owner (`runsAs: "owner"` in the descriptor). | If Priya owns it, the limit still applies. If Luis owns it, the server refuses to run it, even for a write inside the pantry. |
+| A stock change triggers a [low-stock hook](draft-byrd-restact-events-00.md#events-triggers-and-scheduling-events). | Like a scheduled job, the hook runs separately under its registrant’s limited authority. Priya’s scope ends at that boundary. |
+
+If Priya sends no scope and Luis has opted into
+[owner execution](draft-byrd-restact-protocol-00.md#execution-identity-exec-identity),
+the verb uses Luis’s subject without his roles, groups, scopes or claims.
+The server still checks Priya’s permission to run it and charges her by
+default. Luis should check what callers can make his verb reveal or change.
 
 ### What an agent needs
 
@@ -200,8 +187,10 @@ Give it permission to publish code only where you want it to make changes.
 
 - A client using HTTP can read discovery, call a verb and, where supported,
   deploy one. The [interoperability guide](interop/README.md) shows the requests.
-- The optional [MCP endpoint](draft-byrd-restact-mcp-00.md) lets an agent list
-  and call verbs and read objects. Calling an action can still change data.
+- The optional [MCP endpoint](draft-byrd-restact-mcp-00.md#model-context-protocol-facet-optional-feature-mcp-facet-mcp-facet)
+  lets an agent list and call verbs and read objects. When write scope is
+  supported, the client sets `Restact-Write-Scope` on the `POST` carrying
+  `invoke_verb`. The model can’t set it in tool arguments.
   The separate [`restact mcp` bridge](https://github.com/restact/restactd/blob/main/cli/docs/mcp/README.md)
   also offers deployment tools.
 - [Delegation](draft-byrd-restact-delegation-00.md) lets a site issue limited
@@ -253,6 +242,39 @@ can offer some of these and return `404` for the rest. For a property that
 supports `GET`, the [core draft](draft-byrd-restact-protocol-00.md) also
 requires `HEAD`.
 
+### What if two volunteers count at once?
+
+Suppose you count beans while I count tomatoes. If we each save the whole
+`stock` array, my save could undo your count. A busy pantry could give each
+item its own object.
+
+Before editing a shared resource, check [discovery](#what-does-this-server-support)
+for the kind of edit you want to make.
+
+- **Inventory.** Look for `conditional-requests` and check the server’s
+  consistency level below.
+- **Program.** Look for `verb-conditional-requests`. Use the tag from
+  `/act/pantry:needed/code`. A tag on the shopping list describes the
+  result, which can change even when the program stays the same.
+
+When supported, keep the `ETag` from the `GET` and send it back in
+`If-Match` on the `PUT`. A `412` means the version you edited is stale.
+Read the latest version and reconcile the changes before saving again.
+
+| `service.consistency` | What a client can count on |
+|---|---|
+| `eventual` | A read may still see an older value after a write. |
+| `conditional` | Single-object writes are visible immediately. Clients can send an `ETag` back in `If-Match` to detect stale edits. |
+| `atomic-invocation` | A single invocation’s changes commit together or all roll back. |
+| `transactional` | A call and the verbs it calls on the same server form one serializable transaction. |
+
+All-or-nothing writes alone don’t prevent two writers from using the same old
+count. For a direct write to one object, look for `atomic-conditional` or the
+`transactional` level to make the check and the write one atomic step.
+An action such as `recount` can’t take an `If-Match` header. Its code can use
+a compare-and-swap operation if the host offers `object-cas`. See “Consistency” in the
+[core draft](draft-byrd-restact-protocol-00.md).
+
 ## How does a verb find its object?
 
 Suppose the pantry opens a second branch. Each branch has its own stock.
@@ -266,12 +288,28 @@ GET /act/pantry/south:needed
 For the first request, the server looks for `needed` on `pantry/north`, then
 `pantry`, then the root. It runs the closest definition it finds. Even if the
 code lives on `pantry`, `obj.get("stock")` reads the **north branch’s** stock.
-The south branch can override the rule without changing the north branch.
 
 A route pattern like `pantry/{id}:needed` matches any single branch name. At
 the same depth a literal beats a wildcard at the first differing segment from
-the left. Deployment order doesn’t matter. Reading `/code` follows the same
-lookup. Writing `/code` targets the exact path or pattern in the request.
+the left. Deployment order doesn’t matter.
+
+### Which branches will see my edit?
+
+Reading `/code` finds the program the branch uses. Writing `/code` targets
+the exact path or pattern you name. That distinction matters when the north
+branch inherits its rule.
+
+| What you want | Where to save |
+|---|---|
+| Change the rule for every branch that inherits it | Edit `/act/pantry:needed/code`. |
+| Give the north branch its own rule | [Upload a function](README.md#give-the-list-a-url) with `verb=pantry/north:needed` and `kind=function`. |
+| Revise that local rule later | Edit `/act/pantry/north:needed/code`. |
+
+The first local save creates a definition. A bare `PUT` of inherited code
+can create an action, breaking the branch’s `GET` link. Declare the
+function explicitly. If someone else might have added a local rule, use
+`If-None-Match: *` on the upload to avoid replacing it. Only rely on this
+protection when the server advertises `verb-conditional-requests`.
 
 ### Does the object have to exist?
 
@@ -359,7 +397,7 @@ For the pantry example, start here.
 | Connection refused | Wait for the server to start and check `BASE` in the terminal running curl. |
 | `401` or `403` | Check the credential, the verb’s policy and access to the object. A write from a function also gets `403`. |
 | `404` | Check the path and whether this caller can read the object. Restarting an in-memory server clears it. |
-| `405` | Use `GET` for `needed` and `POST` for `recount`. |
+| `405` | Check the verb’s current kind. `needed` is a function (`GET`) and `recount` an action (`POST`). |
 | `409 object-binding` | Create the pantry before adding the verb on a strict server. |
 | `415` on upload | Check for `text/javascript` in discovery and send the right content type. |
 | `422` on recount | Check the item name, capitalization and count. |
@@ -376,7 +414,10 @@ operation a server with `async-operations` can return `202 Accepted` and a
 
 The [core draft and extensions](README.md#specification-documents) define the
 requirements. The [registries](registries/README.md) connect the names you see
-on a server to those requirements. For design history, see the
-[decision records](https://github.com/restact/restactd/tree/main/spec/decisions),
-including [the LambdaMOO influence](https://github.com/restact/restactd/blob/main/spec/decisions/0005-objects-verbs-inheritance.md).
-To see which requests work on both servers, read the [interoperability results](interop/results.md).
+on a server to those requirements. The [interoperability results](interop/results.md)
+show which requests worked on both servers.
+
+In early online worlds like LambdaMOO, you could give a door a `knock` verb
+and change what happened when the next visitor knocked. Read [how that idea
+shaped REST:ACT](https://github.com/restact/restactd/blob/main/spec/decisions/0005-objects-verbs-inheritance.md)
+in the [decision records](https://github.com/restact/restactd/tree/main/spec/decisions).

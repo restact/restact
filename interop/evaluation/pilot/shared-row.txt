@@ -1,0 +1,1 @@
+| [Write a shared property](../draft-byrd-restact-objects-00.md#object-data-access-object-data) | The path where the property was declared must be in scope. |

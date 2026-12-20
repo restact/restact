@@ -1,0 +1,2 @@
+Y | Jo is the original caller and owns the child verb. The same write scope still applies to it. The outer author's identity does not change that.
+N | Kit owns the child and is not Jo, the original caller. Refuse entry even though the target is inside the allowed path.
