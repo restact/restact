@@ -144,7 +144,7 @@ registered and reserved for a later amendment ({{object-data}}); no server adver
 | `jsonapi` | {{optional-json-api-representation}} |
 | `verb-history` | {{verb-history}} |
 | `verb-conditional-requests` | {{verb-conditional}} |
-| `object-data-access`, `object-data-read`, `object-cas`, `verb-object-query`, `object-self-path`, `object-remove`, `object-set-subject`, `object-binary`, `object-binary-write` | {{object-data}} |
+| `object-data-access`, `object-data-read`, `object-cas`, `verb-object-query`, `object-self-path`, `object-remove`, `object-delete`, `object-set-subject`, `object-binary`, `object-binary-write` | {{object-data}} |
 | `sealed-subjects` | {{sealed-subjects}} |
 | `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch` | {{active-properties}} |
 | `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
@@ -383,7 +383,7 @@ them policies of their own, or removes the anchor's policy or its `inherit` mark
 write, which the owner's authority already covers; an object whose stored `$policy` is no longer a
 governing anchor is deleted under the `delete` policy alone. The rule applies to every interface
 that can delete an object, including a deletion a verb performs where an advertised feature lets a
-verb delete one, for which the authority is that of the principal the deletion runs as. Where a
+verb delete one (`object-delete`, {{object-data}}), for which the authority is that of the principal the deletion runs as. Where a
 `delete` accessor serves the `DELETE` ({{active-properties}}), the accessor's policy governs the
 method, and any deletion of the object that follows is subject to this rule.
 
@@ -657,10 +657,46 @@ object data but not write it can offer its read tier alone (token `object-data-r
   since a removal never creates an object, and it refuses the reserved (`@`/`$`) namespaces and
   `shared`-scoped properties as `set-at` does. A `remove-at` of the verb's own bound object is
   equivalent to `remove`.
+* `delete() -> result<_, invocation-error>` and `delete-at(path) -> result<_, invocation-error>` delete
+  the bound object, or the object at `path` (OPTIONAL feature, token `object-delete`). Each is
+  authorized exactly as a data-plane `DELETE` of that object by the **runs-as-caller** principal
+  would be: by the object's `delete` policy (the "Object data (the noun)" section of {{RESTACT}}),
+  by the credential's own bounds ({{objects-relationship}}), and, where the object is a governing
+  anchor, by both rules of {{object-policy-inheritance}}, whose refusal the call returns as
+  `governing-anchor`. A verb is therefore never a confused deputy. The answers are those of the
+  `DELETE`: a refused caller who may read the object gets `forbidden`, and one who may not gets
+  `not-found`, which is also the answer where no object is stored at the target, as the invocation
+  sees it with its own buffered writes applied ({{objects-non-reader}}). A `delete-at` whose path
+  does not address an object, such as an empty path or one in the reserved `@` namespace, fails
+  with `forbidden`, as does either call by a verb the server has not granted the `object`
+  capability. A `function` verb that calls either gets `forbidden-side-effect`.
+  A `delete` or `delete-at` never removes a verb, and a server MUST NOT remove a verb definition
+  as an effect of one. Under the `strict` object-binding mode, where a data-plane `DELETE` of the
+  object would remove a verb definition ({{object-binding}}: a verb bound exactly to the object,
+  or a definition whose binding path's deepest concrete ancestor is the object), the server MUST
+  refuse the call with `object-binding` and delete nothing, whether or not the principal could
+  have removed that verb. Under `strict`, then, a verb cannot delete the object it is bound to,
+  and no verb changes the set of deployed verbs through this interface. An object to which no
+  definition is bound in either way is deleted as under `implicit`: the record `notes/42`, reached
+  by a verb defined at `notes/{id}:archive`, has no verb a `DELETE` would remove. The server
+  decides this refusal after the authority above, so that it reaches only a principal who may
+  delete the object, and before the `governing-anchor` refusal, which {{object-policy-inheritance}}
+  places after every other check.
+  The delete is recorded with the invocation's writes (the "Consistency" section of {{RESTACT}}): a
+  `delete` with the bound object's buffered writes, and a `delete-at` at the call, as a `set-at`
+  commits. A `delete-at` of the bound object is equivalent to `delete`. A later read of the object
+  in the same invocation sees it absent ("What a read sees", below). A committed delete is a
+  `DELETE` of the object to everything that observes one: the server fires the lifecycle hook and
+  publishes the lifecycle event that a data-plane `DELETE` of the object would (`onDelete`, the
+  "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}), under the same gates. A server
+  that advertises `object-data-access` but not `object-delete` MUST refuse at upload a component
+  that imports either function, with `403` (`disallowed-import`), as it refuses any import it does
+  not support.
 * `shape() -> object-shape` and `shape-at(path) -> object-shape` enumerate an object's shape — the
   `properties` it exposes (readable property names), its direct `children` (readable child object
   paths), and the `verbs` invokable on it — each ACL-filtered against the runs-as-caller principal
-  (verb names follow the runs-as-caller principal's discovery listing (the "Discovery" section of {{RESTACT}})). `shape` reflects committed state.
+  (verb names follow the runs-as-caller principal's discovery listing (the "Discovery" section of {{RESTACT}})). Both read committed state only: they do not see the
+  invocation's own buffered writes ("What a read sees", below).
   A server MAY bound the number of direct children that one call examines, at a limit of its
   choosing that is not less than 1,000, and then lists the readable children among those it
   examined. The limit counts every child the call examines, whether or not the principal may read
@@ -676,7 +712,7 @@ object data but not write it can offer its read tier alone (token `object-data-r
   read and a path that does not address an object all return none, so the call is no existence
   oracle. An unbound verb's `get-bytes`, and either call by a verb the server has not granted the
   `object` capability, also return none. Both see the invocation's own earlier `set-bytes` and
-  `set-bytes-at`. A server that fails to read a stored value MUST fail the invocation rather than
+  `set-bytes-at`, buffered or not ("What a read sees", below). A server that fails to read a stored value MUST fail the invocation rather than
   return none. A server MAY fail the invocation with `memory-limit` when the value is larger than a
   bound it sets for the frame's memory. Both are pure reads, so a `function` verb MAY call them.
 * `set-bytes(content-type, data) -> result<_, invocation-error>` and `set-bytes-at(path, content-type, data) ->
@@ -695,6 +731,17 @@ object data but not write it can offer its read tier alone (token `object-data-r
   `set-bytes-at` of the bound object is equivalent to `set-bytes`. A `function` verb that calls either
   gets `forbidden-side-effect`. A server that advertises `object-binary` or `object-binary-write` MUST
   also advertise `binary-values`.
+* `remove-bytes() -> result<_, invocation-error>` and `remove-bytes-at(path) -> result<_, invocation-error>`
+  remove the binary value of the bound object or of the object at `path` (token
+  `object-binary-write`). Each is authorized, and refused, exactly as a `set-bytes` or a
+  `set-bytes-at` of that object is, except that it fails with `not-found` where no object is
+  stored at the target, since a removal never creates an object; that is then also the answer to a
+  caller who may not read an existing object ({{objects-non-reader}}). Afterwards the object reads
+  as one that never held a binary value. Its properties and its `$owner` are left as they are, and
+  the call never deletes the object. Removing the binary value of an object that holds none
+  succeeds and changes nothing. `remove-bytes` commits as `set-bytes` does and `remove-bytes-at`
+  as `set-bytes-at` does, and a `remove-bytes-at` of the bound object is equivalent to
+  `remove-bytes`. A `function` verb that calls either gets `forbidden-side-effect`.
 * `query(prefix, order-by, descending, predicate, limit, cursor) -> query-page` reads a PAGE of the
   objects under a path prefix — each row carrying the object's path and its caller-**readable**
   property map — in ONE call, rather than one `get-at` per property per object (OPTIONAL feature,
@@ -725,6 +772,9 @@ object data but not write it can offer its read tier alone (token `object-data-r
   objects it has not examined remain. Every row is filtered by exactly
   the gate `get-at` applies — the query is an access *accelerator*, never a widening of authority —
   and it is a pure read, so a `function` verb MAY call it.
+  `query` reads committed state only. It does not see the invocation's own buffered writes: which
+  objects are under the prefix, which rows the predicate matches, where a row orders and the
+  properties a row carries are all those of committed state ("What a read sees", below).
 
 Access is evaluated against the **runs-as-caller** principal (the "Authorization and Identity" section of {{RESTACT}}): a verb can read or write a
 property only where the caller could on the data plane — where the object's own policy allows it **and** the property's ACL allows it. The capability is gated
@@ -787,6 +837,9 @@ interface object {
     remove: func(name: string) -> result<_, invocation-error>;
     remove-at: func(path: string, name: string)
         -> result<_, invocation-error>;
+    delete: func() -> result<_, invocation-error>;
+    delete-at: func(path: string)
+        -> result<_, invocation-error>;
     shape: func() -> object-shape;
     shape-at: func(path: string) -> object-shape;
     get-bytes: func() -> option<tuple<string, list<u8>>>;
@@ -796,6 +849,9 @@ interface object {
         -> result<_, invocation-error>;
     set-bytes-at: func(path: string, content-type: string,
                        data: list<u8>)
+        -> result<_, invocation-error>;
+    remove-bytes: func() -> result<_, invocation-error>;
+    remove-bytes-at: func(path: string)
         -> result<_, invocation-error>;
     query: func(prefix: string, order-by: option<string>,
                 descending: bool,
@@ -823,6 +879,19 @@ atomic with the invocation. A precondition on an action request is therefore ref
 "Consistency" section of {{RESTACT}}). A verb that needs a lost-update-free write makes it through
 its object capability instead (`object-cas`). A server providing a transactional consistency level
 MAY make the whole tree atomic.
+
+**What a read sees.** A read of a named object sees the invocation's own buffered writes. `get`,
+`get-at`, `get-bytes` and `get-bytes-at` answer from the object as the invocation's own earlier
+writes and removals leave it, whether or not they have committed, and after its own `delete` or
+`delete-at` of the object they answer as for a path that holds no object. `query`, `shape` and `shape-at`
+read committed state only, and do not see the invocation's own buffered writes. A verb that
+writes a property and then calls `query` in the same invocation, while that write is buffered,
+therefore gets the page that committed state gives: a row for the object it wrote carries the
+committed value and is matched and ordered on it, and an object that the write would create has
+no row. The verb reads its own write back with `get` or `get-at`. The reason is the page: its
+rows are ordered and its cursor continues that order on a later call, and a page built partly
+from writes that have not committed would have no coherent order and no cursor that means the
+same on the next call.
 
 A server that advertises both `atomic-conditional` (the "Consistency" section of {{RESTACT}}) and
 `object-cas` exposes the atomic compare-and-swap of `atomic-conditional` to verb code as a
@@ -870,10 +939,11 @@ refuses any import it does not support.
 
 **Write scope.** On a server that advertises `invocation-write-scope` (the "Invocation write scope
 (OPTIONAL, feature `invocation-write-scope`)" section of {{RESTACT}}), every function of the
-`object` interface that writes or removes is a write that the scope bounds: `set`, `set-at`,
-`set-at-if`, `remove`, `remove-at`, `set-bytes`, `set-bytes-at`, `set-subject` and
+`object` interface that writes, removes or deletes is a write that the scope bounds: `set`, `set-at`,
+`set-at-if`, `remove`, `remove-at`, `delete`, `delete-at`, `set-bytes`, `set-bytes-at`,
+`remove-bytes`, `remove-bytes-at`, `set-subject` and
 `set-subject-at`, and the creation of an object by any of them. The target is the path of the
-object written; for a `shared`-scoped name it is the path of the object the property is declared on
+object written or deleted; for a `shared`-scoped name it is the path of the object the property is declared on
 ({{data-properties}}). When that path is a definition pattern with a wildcard segment, such as
 `counters/{id}`, no member names it, since a member holds no brace. Such a target is inside only a
 member that stops before its first wildcard segment, such as `counters`. A call the scope refuses
@@ -894,8 +964,8 @@ function that reads under a token of its own that the server advertises: `path`
 does not cover: a server offers `path`, for example, exactly when it advertises `object-self-path`,
 with or without `object-data-access`. A server that advertises `object-self-path`,
 `object-binary` or `verb-object-query` MUST also advertise `object-data-read`. A server that
-advertises a token whose functions write, `object-cas`, `object-set-subject`, `object-remove` or
-`object-binary-write`, MUST also advertise `object-data-access`. `shape` and `shape-at` are outside
+advertises a token whose functions write, `object-cas`, `object-set-subject`, `object-remove`,
+`object-delete` or `object-binary-write`, MUST also advertise `object-data-access`. `shape` and `shape-at` are outside
 the read tier: only `object-data-access` covers them. A function of the read tier is authorized,
 and answers, exactly as on a server that advertises `object-data-access`.
 
@@ -1012,8 +1082,8 @@ section of {{RESTACT-EVENTS}}).
 # Refusing a caller who may not read {#objects-non-reader}
 
 The non-reader rule (the "Refusing a caller who may not read" section of {{RESTACT}}) covers the
-requests this document defines: the `object` capability's `set`, `set-at`, `set-at-if`, `set-subject`, `set-subject-at`, `remove` and
-`remove-at` ({{object-data}}); a `PUT` with `null` members ({{data-properties}}); a refusal by a
+requests this document defines: the `object` capability's `set`, `set-at`, `set-at-if`, `set-subject`, `set-subject-at`, `remove`,
+`remove-at`, `delete`, `delete-at`, `remove-bytes` and `remove-bytes-at` ({{object-data}}); a `PUT` with `null` members ({{data-properties}}); a refusal by a
 declared member's `acl` ({{data-properties}}); and, under the `strict` object-binding mode
 ({{object-binding}}), defining, replacing or removing a verb bound to the object, a `DELETE`'s
 authority over the verbs it would remove, and that mode's authority over the object's verbs. It
@@ -1030,7 +1100,8 @@ object's entity tag (the "Refusing a caller who may not read" section of {{RESTA
 For a path that holds no object, the answers to these requests are:
 
 * a `remove` or `remove-at` of an `instance`-scoped or undeclared property gets an
-  `invocation-error` with code `not-found`, since a removal never creates an object. A data-plane
+  `invocation-error` with code `not-found`, since a removal never creates an object, as do a
+  `remove-bytes` or `remove-bytes-at` and a `delete` or `delete-at`. A data-plane
   `PUT` with `null` members is a write and gets the answer of the next item;
 * a write that would create the object gets the answer of the creation rules
   ({{object-policy-inheritance}}). Those rules refuse it as not-found where a governing anchor's
@@ -1112,6 +1183,18 @@ policy governs.
 A request that a server dispatches to an accessor verb passes its body to the verb as it arrived,
 `null` members included; the rules for `null` members ({{data-properties}}) govern only the
 server's own handling of `PUT`.
+
+**Query parameters.** The "Object data (the noun)" section of {{RESTACT}} sets which query
+parameters a request on an object path may carry. When a server dispatches such a request to a
+deployed accessor, they are `input`, the names that accessor declared, and the names the server
+answers before it chooses an accessor, which never reach the accessor. A `get` or `list` accessor
+is a function, and the request's `input` parameter is its input, as in a request to its route (the
+"Verb invocation (the bare verb)" section of {{RESTACT}}); an accessor that is an action takes the
+request body, and `input` is refused as that section requires for an action. An accessor MAY
+declare a name of the object listing ({{object-listing}}), such as `pageSize` and `pageToken`, so
+that a `list` accessor can page. It cannot declare a name that the server answers before it
+chooses an accessor: a server refuses that deployment. A request that carries any other name is
+refused as that section of {{RESTACT}} requires, after the authorization checks.
 
 # Declared Data Properties {#data-properties}
 
@@ -1216,7 +1299,8 @@ changes no value does, and once admitted it is handled as such a `PUT` is. A `PU
 are all `null`, sent to a path that holds no object, creates an empty object as `PUT {}` would,
 under the same creation rules ({{object-policy-inheritance}}, {{object-binding}}) and with the same
 answers to a caller who may not create it ({{objects-non-reader}}). A removal never deletes the object, even
-when it removes the last data member: the object keeps its `$owner`, and only `DELETE` deletes it.
+when it removes the last data member: the object keeps its `$owner`, and only `DELETE`, or a verb's `delete` or `delete-at`
+({{object-data}}), deletes it.
 The rules for a `null` system field follow. A server that does not advertise `put-null-removes`
 refuses every `null` member, as the "Native representation" section of {{RESTACT}} requires.
 
@@ -1251,12 +1335,13 @@ write set exactly as a write of the same property would: a `remove` commits with
 other writes to its bound object, a `remove-at` commits at the call as a `set-at` does, and at
 `atomic-invocation` both join the invocation's write set, which commits on return or is discarded
 as a whole. Unlike the compare-and-swap, `remove` and `remove-at` are admitted at every level. The
-invocation's own later reads see a removal and answer as for a property that was never set, and
+invocation's own later reads of that object see a removal and answer as for a property that was never set
+(a `query` or a `shape` reads committed state, {{object-data}}), and
 of a `set` and a `remove` of the same property, the later call wins. Where a `set` and a later
 `remove` of the same property are buffered in one write set at a path that holds no object, nothing
 is written there for that property. Unless another buffered write leaves a property or a binary
-value set at that path, the invocation's later calls see no object there, as if neither call had
-been made, and its commit creates none. A removal is decided against
+value set at that path, the invocation's later calls that see its buffered writes ({{object-data}})
+see no object there, as if neither call had been made, and its commit creates none. A removal is decided against
 the state it commits to: a property that is not set there is left alone, a server that re-checks a
 buffered write at commit re-checks a removal the same way, and an object deleted while the
 invocation ran is not a refusal, since there is nothing left to remove.
@@ -1409,7 +1494,7 @@ The error codes this document defines, with the HTTP status of each, are:
 
 | `restact_code` | Status | Meaning |
 |---|---|---|
-| `object-binding` | 409 | the `strict` object-binding mode ({{object-binding}}) refused the deploy/bind: the object is absent, the caller may not read it, or the verb's path begins with a wildcard ({{objects-non-reader}}) |
+| `object-binding` | 409 | the `strict` object-binding mode ({{object-binding}}) refused the deploy/bind: the object is absent, the caller may not read it, or the verb's path begins with a wildcard ({{objects-non-reader}}); or it refused a verb's `delete` or `delete-at` of an object because a `DELETE` of that object would remove a verb ({{object-data}}) |
 | `invalid-filter` | 400 | a malformed collection/listing `filter` ({{object-listing}}) |
 | `ancestor-claim` | 409 | the object was not created because objects stored below its path might be owned by another principal ({{object-binding}}) |
 | `governing-anchor` | 409 | the object was not deleted because it is a governing anchor and an object below it might take its effective policy from it ({{object-policy-inheritance}}) |

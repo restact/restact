@@ -190,7 +190,7 @@ Give it permission to publish code only where you want it to make changes.
 - The optional [MCP endpoint](draft-byrd-restact-mcp-00.md#model-context-protocol-facet-optional-feature-mcp-facet-mcp-facet)
   lets an agent list and call verbs and read objects. When write scope is
   supported, the client sets `Restact-Write-Scope` on the `POST` carrying
-  `invoke_verb`. The model can’t set it in tool arguments.
+  `call_function` or `call_action`. The model can’t set it in tool arguments.
   The separate [`restact mcp` bridge](https://github.com/restact/restactd/blob/main/cli/docs/mcp/README.md)
   also offers deployment tools.
 - [Delegation](draft-byrd-restact-delegation-00.md) lets a site issue limited
@@ -340,11 +340,12 @@ wants a compact list on their phone can add a view alongside the original one.
 Uploaded code runs as a WebAssembly component. You can supply a component
 directly (`application/wasm`) or use a [source language](registries/source-languages.md)
 the server accepts. A server can compile source to a component or run an
-interpreter inside one. The JavaScript runners in both examples call
-`function invoke(input)` with text and expose methods such as `obj.get` and
-`obj.set`. The [JavaScript guide](https://github.com/restact/restact-js/blob/main/docs/authoring-verbs.md)
-explains return values. See also [Python](https://github.com/restact/restactd/blob/main/docs/guides/python.md)
-and the [Rust SDK](https://github.com/restact/restactd/tree/main/sdk/rust).
+interpreter inside one. A server that accepts JavaScript calls
+`function invoke(input)` with text and provides methods such as `obj.get` and
+`obj.set`. The [guest contract for JavaScript](registries/source-language-javascript.md)
+gives the entry points, the return values and every method. [Python](registries/source-language-python.md)
+has a contract too, for a subset of the language that each server defines. See also
+the [Rust SDK](https://github.com/restact/restactd/tree/main/sdk/rust).
 
 A component declares its host interfaces in WebAssembly Interface Types (WIT).
 The server checks the imports and refuses a disallowed one. For scripts using a

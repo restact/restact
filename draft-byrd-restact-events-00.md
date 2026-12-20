@@ -284,8 +284,7 @@ form and the topics it publishes.
 
 A server that advertises the **`targeted-invalidation`** feature (the "Discovery" section of {{RESTACT}}) MUST auto-publish
 the lifecycle event on every committed object mutation — a data-plane `PUT`/`DELETE` AND a verb's
-object capability (`set`/`set-at`, `set-subject`/`set-subject-at`, `remove`/`remove-at`, and delete where a deployment profile
-exposes one) alike, closing the base rule's data-plane-only scope for such a server. Its auto-published payload MUST be a JSON
+object capability (`set`/`set-at`, `set-subject`/`set-subject-at`, `remove`/`remove-at`, and `delete`/`delete-at`) alike, closing the base rule's data-plane-only scope for such a server. Its auto-published payload MUST be a JSON
 object carrying at least an `object` member (the mutated object's path — the target this feature
 turns on); a `subject` member (the triggering principal) MAY also be present. Where it is, its
 value MUST be the real subject of the principal the write ran as, the same for every recipient, a
@@ -365,9 +364,9 @@ whatever unscoped refresh it would have performed without this feature; a server
 narrower value than it can justify, since an under-stated read set is silently stale rendering,
 which is the failure this feature exists to prevent.
 
-Both header names are outside the CORS-safelist, so a server that supports browser clients
-(the "Security Considerations" section of {{RESTACT}}) MUST expose them via `Access-Control-Expose-Headers` alongside the other REST:ACT
-response headers it exposes. A server that does not advertise `targeted-invalidation` emits neither
+Both header names are outside the CORS-safelist. This document registers them in the REST:ACT CORS
+Header Fields registry ({{events-iana}}), so a server that lets a cross-origin script call it
+exposes them as the "Cross-origin scripts" section of {{RESTACT}} requires. A server that does not advertise `targeted-invalidation` emits neither
 header (the "Extension specifications" section of {{RESTACT}}), and a client that does not see the
 token MUST NOT rely on them.
 
@@ -382,7 +381,7 @@ object's representation MUST NOT receive its events. A server MUST evaluate that
 stream opens and again for each event it delivers afterwards; the retained events it sends as the
 stream opens, all published before that evaluation, MAY rely on it. Each of the topic's OWN events carries a
 monotonic id; a client MAY request **replay** of the topic's own retained events it missed by sending
-`Last-Event-ID` (or an equivalent query parameter), and the server resumes after that id. A
+`Last-Event-ID` (or, on a server that accepts it, the query parameter `after`, which stands in for that field), and the server resumes after that id. A
 subscriber that sends no cursor is making no claim about what it has already seen: a server MAY
 begin the stream with the topic's retained events, and MAY instead begin at the live tail. A client
 that requires only new events MUST therefore be prepared to receive retained ones it has already
@@ -823,3 +822,7 @@ creates no registry.
 * In the "REST:ACT Feature Tokens" registry: the tokens in the table of {{events-relationship}},
   with `events` registered as reserved.
 * In the "REST:ACT Capability Interfaces" registry: `rest-act:plugin/event` ({{event-publish}}).
+* In the "REST:ACT CORS Header Fields" registry: the request field `Last-Event-ID`
+  ({{event-sse}}), for a server that advertises `event-subscriptions`, and the response fields
+  `Restact-Read-Set` and `Restact-Read-Set-Coarse` ({{read-set-headers}}), for a server that
+  advertises `targeted-invalidation`.

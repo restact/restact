@@ -85,6 +85,9 @@ informative:
   WASI:
     title: "WASI 0.2 and the WebAssembly Component Model"
     target: https://component-model.bytecodealliance.org/
+  DAP:
+    title: "Debug Adapter Protocol Specification"
+    target: https://microsoft.github.io/debug-adapter-protocol/specification
   IDEMPOTENCY:
     title: "The Idempotency-Key HTTP Header Field (draft-ietf-httpapi-idempotency-key-header)"
     target: https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header
@@ -343,7 +346,9 @@ In summary, and not exhaustively, the mandatory core of a server is:
 * on a server with authentication configured, refusing to let any caller but an operator subject
   define, replace or roll back a verb at root scope ({{root-scope}});
 * the refusal of a cross-origin request ({{security}}) on a server that accepts a credential a
-  browser attaches on its own or lets an anonymous caller change state; and
+  browser attaches on its own or lets an anonymous caller change state;
+* the preflight answer and the allowed and exposed header fields of {{cors}}, on a server that lets
+  a cross-origin script call it; and
 * TLS on its transport, except over a loopback interface ({{security}}).
 
 Optional features, each implemented and advertised independently, include: the object **data** plane
@@ -532,9 +537,9 @@ sub-tokens, delegated tokens, client actors and object provenance; its feature t
 `identity-actor` and `object-provenance`. REST:ACT Model Context Protocol Facet {{RESTACT-MCP}}
 defines a fixed set of Model Context Protocol tools over a server's verbs and objects, advertised
 by the `mcp-facet` feature token. REST:ACT HTTP Verbs {{RESTACT-HTTP-VERBS}} defines verbs that
-read declared request header fields and set their own response status, header fields and content
-type, and webhook verification, advertised by the `verb-http-handler` and `webhook-verification`
-feature tokens.
+read declared request header fields and query parameters and set their own response status, header
+fields and content type, and webhook verification, advertised by the `verb-http-handler`,
+`verb-http-query` and `webhook-verification` feature tokens.
 
 # Addressing {#addressing}
 
@@ -835,6 +840,36 @@ the object; one who may not gets the answer an absent object would get ({{non-re
 A server MAY instead serve any of these methods through a verb, where an advertised extension
 defines how ({{extensions}}, E7); the policy that extension names then governs the method.
 
+**Query parameters.** A request on an object path is answered by an accessor: the server's
+built-in one, which serves the request as this section describes, or a verb that a deployer
+defined, where an advertised extension lets a verb serve the method (above). A server MUST refuse
+a request on an object path that carries a query parameter under a name that is neither one the
+server answers before it chooses an accessor nor one the accessor admits, with `400`
+(`invalid-input`) and a detail that names the parameter; the refusal SHOULD carry an `errors`
+entry whose `source` has a `parameter` member naming it ({{errors}}). A server decodes the query
+and compares names as {{taxonomy}} sets for a request to a verb's route.
+
+* **Names answered before an accessor is chosen.** `meta`, which asks for a metadata facet of the
+  object in place of its representation ({{representations}}; an extension can define a facet, as
+  the "The provenance facet (OPTIONAL, feature `object-provenance`)" section of
+  {{RESTACT-DELEGATION}} does); `raw`, only together with `meta=policy` ({{representations}});
+  and, on a `GET` that opens an event stream, `scope` and `after` (the "Delivering events to
+  clients (SSE)" section of {{RESTACT-EVENTS}}). Each belongs to an optional feature. A server
+  that does not implement the feature does not answer the name, and refuses it as any other.
+* **The built-in accessors.** The built-in `get`, which serves the `GET` of an object from
+  storage, declares no name. The built-in `list`, which serves the object listing, declares the
+  names of that listing: `prefix`, `pageSize`, `pageToken`, `filter`, `readMask` and its alias
+  `read_mask` (the "Object collection listing" section of {{RESTACT-OBJECTS}}).
+* **A deployed accessor.** The names are those that {{taxonomy}} admits for a request to that
+  verb's route, `input` included (the "Active Properties (Accessor Verbs)" section of
+  {{RESTACT-OBJECTS}}).
+
+A refusal that depends on what is at the path, such as which accessor serves the request and the
+names it declared, comes only after the authorization checks, as {{taxonomy}} requires for a name
+that depends on the verb. A caller who may not make the request gets the answer it would get
+without the parameter ({{non-reader}}). The fixed paths under the API root ({{api-root}}) are not
+requests for object data; the section that defines each says which parameters it takes.
+
 `DELETE` removes only the object's stored data and leaves the verbs bound to its path in place,
 unless the server couples the verb and data planes ({{conformance}}).
 
@@ -889,6 +924,41 @@ Invoking a verb uses the bare `:verb` form. The method MUST follow the function/
 * A verb declared as an **action** (possible side effects) is invoked with `POST`. The request
   body is the verb's input. Actions are not cacheable.
 
+**Query parameters.** A request to a verb's route carries a query parameter only under a name that
+this section admits. A server MUST refuse a request that carries any other, with `400`
+(`invalid-input`) and a detail that names the parameter, and the verb does not run; the refusal
+SHOULD carry an `errors` entry whose `source` has a `parameter` member naming it ({{errors}}). A
+server MUST NOT drop a parameter and run the verb without it, except as the last item below
+provides. A server splits and decodes the query as {{deployment}} describes for the reference
+profile, and compares names after decoding them, case-sensitively. The names are:
+
+* `input`, on a function: the verb's input, as above. On an action a server MUST refuse it in the
+  same way, whatever its value, because an action's input is its request content.
+* A name that starts with `_`. These names are the protocol's: this document defines none, and a
+  later version of it or an extension may. A server MUST refuse a `_` name that it does not
+  define, as it refuses any other name it does not recognize. (Informative: `$` remains the mark
+  of a protocol member in a JSON body. In a query a shell expands it inside double quotes, and
+  most encoders write it `%24`.)
+* A name that the verb declared, where an extension whose feature token the server advertises
+  lets a verb declare the query parameters it reads ({{extensions}}; informative: the "Declared
+  query parameters (OPTIONAL, feature `verb-http-query`)" section of {{RESTACT-HTTP-VERBS}}).
+  Every name that is not `input` or `access_token` and does not start with `_` is the verb's to
+  declare. A verb that declared none takes no name but those above, and so does every verb on a
+  server that advertises no such extension.
+* Any other name, where such an extension lets a verb declare that it accepts the parameters it
+  did not declare, and the verb did: the server accepts the request and drops them.
+
+A server MUST refuse, in the same way, a request that carries `access_token`, whatever the verb
+declared: it is a name under which a client may send a bearer credential, and a request target
+reaches logs ({{security}}).
+
+The refusal of `access_token`, and of a `_` name that the server does not define, depends on the
+request alone, and a server MAY give it before it resolves the verb. A refusal that depends on the
+verb, as that of a name the verb did not declare does, comes only after the server has authorized
+the request ({{authz}}), checked the verb's kind against the method and applied the caller's
+quota ({{limits}}). A caller that the verb's `execute` policy does not admit therefore gets the
+answer it would get without the parameter, and learns nothing of what the verb declared.
+
 For retry-safe actions, clients SHOULD send an `Idempotency-Key` header {{IDEMPOTENCY}}; a server
 that honors it MUST return the original result for a repeated key within its retention window. The
 key is **scoped to the (principal, route)**: the same key on a different route, or from a different
@@ -896,8 +966,9 @@ principal, is a distinct request and re-executes — so one caller's key can nev
 result, nor a result from an unrelated verb. The cached result is retained for a bounded,
 server-defined window and MAY be evicted; a key whose entry has been evicted re-executes. While a
 first request bearing a key is still in flight, a concurrent retry with the same key MUST NOT execute
-a second time (single-flight) — it waits for, or is rejected in favor of, the first. A server MAY
-treat a repeat whose request payload differs from the original under the same key as a client error
+a second time (single-flight) — it waits for, or is rejected in favor of, the first. A server that
+rejects it answers `409` (`request-in-flight`) with a `Retry-After` header field ({{errors}}). A
+server MAY treat a repeat whose request payload differs from the original under the same key as a client error
 (`422 invalid-input`) rather than replaying a result that does not correspond to the new payload. A
 key is meaningful only for a caller with a stable identity: a server MAY decline to honor an
 `Idempotency-Key` from an unauthenticated (anonymous) caller, since every such caller shares one
@@ -984,6 +1055,52 @@ ignore `If-Match` and `If-None-Match` on the verb-property plane and its deploym
 client therefore cannot rely on them there. (Informative: per-property entity tags, `If-Match` on
 every write and create-only deployment are specified in the "Conditional verb management (OPTIONAL,
 feature `verb-conditional-requests`)" section of {{RESTACT-OBJECTS}}.)
+
+## Cross-origin scripts {#cors}
+
+A server **lets a cross-origin script call it** when it sends `Access-Control-Allow-Origin`
+({{FETCH}}) for any origin other than its own, whether it names the origins it allows or allows
+every origin. This section binds such a server and no other. A server that sends the field for no
+origin is not affected, and nothing here requires a server to allow an origin. The section does not
+change which requests a server accepts ({{authz}}, {{security}}). It keeps a browser from
+withholding, from a page the server chose to allow, what this protocol sends: a browser refuses a
+request that carries a field the preflight did not allow, and it gives a script a response field
+the server did not expose as absent, with no error, so a conditional write or a timed retry fails
+without a sign.
+
+The REST:ACT CORS Header Fields registry ({{iana}}) holds two lists, the request header fields a
+script sends and the response header fields a script reads, with one row for each field. A row
+names the servers it binds: every server, or a server that advertises a named feature token. An
+extension adds a row for each field it defines ({{extensions}}), so the lists grow without a change
+to this document. For every origin it allows, a server:
+
+* MUST answer a preflight request, which is an `OPTIONS` that carries `Origin` and
+  `Access-Control-Request-Method` ({{FETCH}}), on every path under its base URL ({{base-url}})
+  with a `2xx` status and `Access-Control-Allow-Origin`. A browser sends a preflight without
+  credentials, so the server answers it without authenticating it, and the answer is not the
+  `OPTIONS` of {{discovery}}: it comes whether or not a resource exists at the path, and on a path
+  where that `OPTIONS` answers `404`;
+* MUST name, in the `Access-Control-Allow-Methods` of that answer, the requested method when the
+  server supports that method on any path;
+* MUST name, in the `Access-Control-Allow-Headers` of that answer, every request field of the
+  registry whose row binds it. It names each field: the wildcard `*` does not stand for
+  `Authorization` ({{FETCH}});
+* MUST name, in `Access-Control-Expose-Headers`, every response field of the registry whose row
+  binds it, on every response to a request from that origin, a refusal included, and MUST send
+  `Access-Control-Allow-Origin` on each. The list is the same whether or not the response carries
+  a given field and whatever the path, so it tells a page nothing about the resource.
+
+A server still refuses a preflight whose `Host` it does not recognize ({{security}}), and MAY
+refuse one to bound the rate of requests from a source, as it may any request.
+
+A server MAY allow and expose further fields. A field that the browser lets every script send or
+read ({{FETCH}}), such as `Accept` on a request and `Content-Type` or `Cache-Control` on a
+response, needs no row.
+
+Where an application that embeds the server answers the preflight or sets these response fields
+itself, the requirements above fall on that application. A server implementation that is built to
+be mounted in such an application MUST give the application both lists, as they bind the features
+the mounted server advertises, so that the application has them to send.
 
 # Verb Resolution and Inheritance {#resolution}
 
@@ -1230,6 +1347,14 @@ grant flags of its deployment give it, by the rule that applies to a component (
 script deployed with no flag holds `compose` and `object` and no other gated capability. A server MUST be able to produce and execute the WebAssembly
 representation; support for any non-`application/wasm` source language is OPTIONAL and advertised via
 discovery ({{discovery}}).
+
+The Source Languages registry ({{iana}}) gives each source-only language a **guest contract**: the
+entry points the server calls, the input it passes, how a returned value becomes the output, the
+names through which a script reaches each capability interface and the grant each needs
+({{deployment}}), and how a script returns an error. A server that advertises such a language MUST
+follow its contract. No contract revision is advertised: feature tokens gate the bindings, and a
+contract only grows. A registry entry MAY name a subset of a language, and the registry then says
+what a server that advertises it owes a script.
 
 ## Verb declaration (deployment profile) {#deployment}
 
@@ -1808,6 +1933,10 @@ code describes only the route the calling verb named: when a verb that ran retur
 `not-found` instead. A calling verb can therefore treat `verb-not-deployed`, and only that code, as
 "no verb is deployed there".
 
+**Failure detail.** {{errors}} sets what a server tells a caller about a failure in a called verb,
+the runtime's message and the source position, and that the `invocation-error` the composed call
+returns to the calling verb carries neither.
+
 Composition MAY cross servers: invoking a verb on a remote REST:ACT server is itself a REST:ACT
 request, and the same rules apply at each server boundary. A cross-server hop starts a fresh budget
 and call stack on the remote server, so the intra-server cycle and depth bounds (rules 4–5) do NOT
@@ -2340,7 +2469,8 @@ For partial reads and writes, servers SHOULD support field masks {{AIP161}}: a `
 parameter selecting fields on `GET`, and an `updateMask` on `PATCH` (with `*` meaning full
 replacement). The object listing (the "Object collection listing" section of {{RESTACT-OBJECTS}})
 takes `readMask` like every other collection, and also accepts `read_mask` as an alias; it refuses
-with `400` (`invalid-input`) a request that carries both with different values.
+with `400` (`invalid-input`) a request that carries both with different values. {{object-noun}}
+sets which query parameters a request on an object path may carry.
 
 # Asynchronous Operations {#operations}
 
@@ -2424,7 +2554,8 @@ Error responses MUST use Problem Details {{RFC9457}} with media type `applicatio
 except a verb's own response that an advertised extension admits at E12 ({{extensions}}).
 REST:ACT defines two extension members: `restact_code`, a stable lower-kebab-case token naming the
 error condition, and `restact_verb`, the verb route in question (the path from the colon onward,
-e.g. `:summarize`). The defined `restact_code` values and their HTTP status codes are:
+e.g. `:summarize`). It defines a third, `restact_failure`, in the "Failure detail" paragraph
+below. The defined `restact_code` values and their HTTP status codes are:
 
 | `restact_code` | Status | Meaning |
 |---|---|---|
@@ -2443,7 +2574,8 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `unauthorized` | 401 | authentication required (or invalid credential) |
 | `unsupported-feature` | 501 | optional feature/level not supported |
 | `unsupported-consistency` | 501 | operation not admitted at the server's consistency level (e.g. `object-cas` under `atomic-invocation`), or a conditional write that the server cannot include in the commit of an HTTP verb's frame ({{RESTACT-HTTP-VERBS}}) |
-| `conflict` | 409 | unresolved write conflict (transactional level), another operator act in progress ({{admin-reset}}), or a duplicate of a request still in flight that the server runs at most once (single-flight), such as a retry under the same `Idempotency-Key` ({{taxonomy}}) |
+| `conflict` | 409 | unresolved write conflict (transactional level), or another operator act in progress ({{admin-reset}}). It does not name a duplicate of a request still in flight, which is `request-in-flight` |
+| `request-in-flight` | 409 | a duplicate of a request that the server is still running and runs at most once (single-flight), such as a retry under the same `Idempotency-Key` ({{taxonomy}}). The response carries `Retry-After` |
 | `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed, or the expected value of a compare-and-swap did not match (the `object-cas` feature of {{RESTACT-OBJECTS}}) |
 | `object-too-large` | 413 | object data exceeds a per-object size/key cap, or the objects one invocation writes exceed a per-invocation cap |
 | `payload-too-large` | 413 | the request content, or the stored state the request would produce (such as a verb's policy after a partial update merges into it), exceeds a server size cap |
@@ -2455,6 +2587,7 @@ e.g. `:summarize`). The defined `restact_code` values and their HTTP status code
 | `internal` | 500 | the server failed in a way the request did not cause |
 | `unavailable` | 503 | the server cannot serve the request now, because a store or backend failed or a server-wide capacity is full; a later retry may succeed |
 | `invalid-source` | 422 | source rejected by the runtime (parse/validation) |
+| `script-error` | 422 | a verb in a source-only language ended on an error of its script that named no code: an uncaught exception, or an entry point's promise that never settled, as the language's guest contract says ({{languages}}) |
 | `unsupported-language` | 415 | the server does not support the source language of uploaded verb code ({{languages}}) |
 | `invalid-input` | 400/415/422 | malformed or rejected input; `415` for a request body whose media type the server does not accept |
 | `cancelled` | none | the operation ended because a client cancelled it ({{operations}}). It appears only as the code of an operation's `error`, never as the code of a response |
@@ -2471,11 +2604,14 @@ alone.
 **Codes only the server attests.** A registered code is **guest-raisable** when its registry entry
 says so ({{iana}}). Of the codes in the table above, `invalid-input`, `forbidden`, `not-found` and
 `conflict` are guest-raisable, and a code that another document registers is not unless that
-document says so. Because a verb may return `conflict`, a `409` with that code does not show that the
-server holds a duplicate of the request in flight: a client that retries on it, as a retry under
-the same `Idempotency-Key` may, MUST bound its retries, since a verb's own `conflict` can recur on
-every attempt. Every other registered code, and every unregistered code that a server uses for a
-condition of its own, names a condition that only the server attests. A server SHOULD document the
+document says so. `request-in-flight` is not guest-raisable, so a `409` with that code shows that
+the server itself holds a duplicate of the request and is still running the first. A server that
+answers with it MUST send a `Retry-After` header field ({{RFC9110}}, Section 10.2.3). A client MAY
+repeat a request that was answered with `request-in-flight`, and one that does MUST NOT repeat it
+before the time that `Retry-After` gives. A `409` with `conflict` shows no such thing: a verb may
+return `conflict`, and a server's own `conflict` names another condition, so a client MUST NOT
+retry on `conflict` on the ground that an earlier attempt may still be running. Every other
+registered code, and every unregistered code that a server uses for a condition of its own, names a condition that only the server attests. A server SHOULD document the
 unregistered codes it uses for conditions of its own. When a verb returns such a code in its
 `invocation-error`, a server MUST NOT answer with that code unless the server itself raised a
 refusal with that code in the same invocation tree ({{composition}}). A composed call or a call to a
@@ -2502,6 +2638,50 @@ name as a string (e.g. `RESOURCE_EXHAUSTED`).
 
 An `invocation-error` is a code and a message. {{wit-base}} gives the record and the rule that keeps
 it so: structured detail would come through a new imported method, never a change to the record.
+
+**Failure detail.** When a verb's invocation fails, the runtime that ran the verb's code can hold
+text about the failure that the verb did not return: the message of a trap, or of an error that the
+code did not handle, and the place in the code where the failure arose. These are the **runtime's
+message** and the **source position**. A runtime message can hold data that a caller may not read,
+so a server gives both only to a caller who may replace the code that failed. The `message` of an
+`invocation-error` that a verb returns is the verb's own text ({{wit-base}}), not the runtime's
+message, and this paragraph does not govern it.
+
+A Problem Details object that reports such a failure carries the runtime's message and the source
+position in one extension member, `restact_failure`, and only for a caller who may replace the
+code of the verb that failed, which is that verb's `write` action ({{deployment}}, {{authz}}). For
+such a caller, a server MUST send the member when the runtime gave a message. For any other caller
+a server MUST NOT send the member, and MUST NOT put the runtime's message, the source position or a
+part of either in `detail`, in any other member of the object or anywhere else in its answer. The
+rule covers every Problem Details object that reports the failure: that of a response, and an
+operation's `error` ({{operations}}). The server writes the member. Nothing a verb returns sets
+it.
+
+The member's value is a JSON object. The names of its members that give a position are those of
+the Debug Adapter Protocol {{DAP}}:
+
+* `message` (string): the runtime's message.
+* `source` (object), `line` (integer) and `column` (integer): the source position, sent when the
+  runtime reports one. `source` holds a string member `name` that names the code the position
+  lies in, in a form the server chooses. `line` and `column` count from 1. A server omits `column` when the runtime reports a
+  line alone, and omits all three when it reports no position.
+* `stackFrames` (array): OPTIONAL. The frames of the call stack at the failure, innermost first.
+  Each is an object with `source`, `line` and `column` as above and, when the runtime names the
+  frame, a string member `name`. A server MUST leave out a frame that lies in the code of a verb
+  that the caller may not replace.
+
+~~~json
+"restact_failure": {
+  "message": "TypeError: cannot read property 'have' of undefined",
+  "source": { "name": "pantry:recount" }, "line": 8, "column": 10 }
+~~~
+
+A failure can arise in a verb that a composed call reached ({{composition}}). When a Problem
+Details object reports that failure, the test is made on that verb, the callee: the object carries
+the member when the caller may replace the callee's code, and does not otherwise, whatever the
+caller may do to the verb that the request named. The `invocation-error` that the composed call
+returns to the calling verb carries neither the runtime's message nor the source position, since a
+calling verb is not a caller that this test admits.
 
 # Operator Reset (OPTIONAL, feature `admin-reset`) {#admin-reset}
 
@@ -2952,8 +3132,10 @@ part of the trusted computing base and adopt defense in depth.
   MUST authorize every request it accepts as {{authz}} describes, whatever its CORS policy. A
   REST:ACT client presents a bearer credential that the page attaches itself, so a server SHOULD NOT
   send `Access-Control-Allow-Credentials`, and a server that allows cross-origin reads SHOULD name
-  the origins it allows.
-* **Input in the request target.** A function's `?input=` is part of the request target, so it can
+  the origins it allows. The header fields that such a server allows and exposes are those of
+  {{cors}}.
+* **Input in the request target.** A function's `?input=` is part of the request target, as is
+  every query parameter that a verb declared ({{taxonomy}}), so it can
   reach server and intermediary logs, browser history and the `Referer` header field ({{RFC9110}},
   Section 17.9).
 * **Paths a platform normalizes.** A server exempt from the dot-segment rule of {{grammar}}
@@ -3059,6 +3241,12 @@ This document requests the following registrations (details to be completed in a
   for `invalid-input`, `forbidden`, `not-found` and `conflict`, and `no` for every other code this
   document registers, which is also the value of an entry that does not state one. An extension
   specification registers the codes it defines ({{extensions}}).
+* A **"REST:ACT CORS Header Fields"** registry of the request header fields that a server which
+  lets a cross-origin script call it allows, and the response header fields it exposes ({{cors}}),
+  registration policy Specification Required. Each entry gives the field name, whether it is a
+  request or a response field, the servers it binds (every server, or one that advertises a named
+  feature token), a status and a reference. Initial entries in `registries/cors-header-fields.md`.
+  An extension specification registers the fields it defines ({{extensions}}).
 * The HTTP field name `Restact-Write-Scope`, a Structured Fields List ({{write-scope}}).
 * The reserved object paths `tokens/sub`, and `tokens/grants` and `tokens/exchange` with
   everything beneath each, under `/act/`, the reserved path `/mcp`, and the reserved `aud` value
@@ -3184,7 +3372,9 @@ The package comprises:
   world that imports it, until a release adds them as an addition ({{wit-contract}}).
 * `request` and `response` — the request that started the frame, and the verb's own HTTP response
   (feature `verb-http-handler`, gated), defined in the "The guest contract" section of
-  {{RESTACT-HTTP-VERBS}}.
+  {{RESTACT-HTTP-VERBS}}. The `api-root` function of `request` has a feature token of its own,
+  `request-api-root`, and so have its `query` and `query-all` functions, `verb-http-query`
+  ({{wit-contract}}).
 
 ## The worlds {#wit-worlds}
 

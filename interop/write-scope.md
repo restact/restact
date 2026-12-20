@@ -69,7 +69,7 @@ If someone else owns it, the server refuses to enter that verb.
 | [Write a shared property](../draft-byrd-restact-objects-00.md#object-data-access-object-data) | Check the declaration path. For `shelves/{id}`, the narrowest scope is `"shelves"`. It covers every shelf. `"shelves/3"` misses the declaration and braces are invalid in a scope. Stop if that boundary is too broad. |
 | [Publish an event](../draft-byrd-restact-events-00.md#publishing-events-event-publish) | The topic must be in scope. A refused event is neither retained nor delivered. |
 | [Call a model or send a webhook](../draft-byrd-restact-connectors-00.md#model-completion-optional-feature-llm-connector-llm) | You must own the connector. The usual permissions and budgets still apply. |
-| [Invoke a verb over MCP](../draft-byrd-restact-mcp-00.md#model-context-protocol-facet-optional-feature-mcp-facet-mcp-facet) | The client sets the header on the HTTP `POST` carrying `invoke_verb`. Other tools reject the header with a tool error carrying a `400` problem. |
+| [Invoke a verb over MCP](../draft-byrd-restact-mcp-00.md#model-context-protocol-facet-optional-feature-mcp-facet-mcp-facet) | The client sets the header on the HTTP `POST` carrying `call_function` or `call_action`. Other tools reject the header with a tool error carrying a `400` problem. |
 
 A [lifecycle hook](../draft-byrd-restact-events-00.md#events-triggers-and-scheduling-events)
 triggered by a write runs separately under its registrant’s authority. Your

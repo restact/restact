@@ -84,9 +84,11 @@ See the [upload parameters](../draft-byrd-restact-protocol-00.md#the-reference-u
 [authorization policy](../draft-byrd-restact-protocol-00.md#authorization-policy),
 [root verbs](../draft-byrd-restact-protocol-00.md#verbs-at-root-scope-root-scope)
 and [object binding](../draft-byrd-restact-objects-00.md#object-binding-object-binding).
-Both tested runners
-call `function invoke(input)`. Check the host’s documentation for other
-[language runtimes](../registries/source-languages.md).
+
+A server that accepts `text/javascript` calls `function invoke(input)` as the
+[guest contract for JavaScript](../registries/source-language-javascript.md)
+says. The [Source Languages registry](../registries/source-languages.md) lists
+the other languages and their contracts.
 
 ## The workflow as HTTP
 
