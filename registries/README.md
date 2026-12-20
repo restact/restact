@@ -22,6 +22,7 @@ registries and their initial contents.
 | REST:ACT UI Catalog Node Types | [`ui-catalog-nodes.md`](ui-catalog-nodes.md) | [`../draft-byrd-restact-presentation-00.md`](../draft-byrd-restact-presentation-00.md); `application/vnd.restact.ui+json` documents |
 | REST:ACT LLM Providers | [`llm-providers.md`](llm-providers.md) | [draft-byrd-restact-connectors-00](../draft-byrd-restact-connectors-00.md) §IANA Considerations; [ADR-0095](https://github.com/restact/restactd/blob/main/spec/decisions/0095-typed-connectors-llm.md); a `kind:"llm"` connector object's `provider` member |
 | REST:ACT Webhook Schemes | [`webhook-schemes.md`](webhook-schemes.md) | [draft-byrd-restact-http-verbs-00](../draft-byrd-restact-http-verbs-00.md) §IANA Considerations; the `verify` deployment parameter |
+| REST:ACT CORS Header Fields | [`cors-header-fields.md`](cors-header-fields.md) | draft §Cross-origin scripts; the `Access-Control-Allow-Headers` and `Access-Control-Expose-Headers` of a server that lets a cross-origin script call it |
 | REST:ACT Feature Tokens | [`feature-tokens.md`](feature-tokens.md) | draft §Conformance and Feature Discovery, §Discovery; `service.features`; the `featureToken` enum in [`openapi/x-restact-extension.schema.json`](https://github.com/restact/restactd/blob/main/openapi/x-restact-extension.schema.json) |
 
 ## Registration policy

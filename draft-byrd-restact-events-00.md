@@ -365,9 +365,9 @@ whatever unscoped refresh it would have performed without this feature; a server
 narrower value than it can justify, since an under-stated read set is silently stale rendering,
 which is the failure this feature exists to prevent.
 
-Both header names are outside the CORS-safelist, so a server that supports browser clients
-(the "Security Considerations" section of {{RESTACT}}) MUST expose them via `Access-Control-Expose-Headers` alongside the other REST:ACT
-response headers it exposes. A server that does not advertise `targeted-invalidation` emits neither
+Both header names are outside the CORS-safelist. This document registers them in the REST:ACT CORS
+Header Fields registry ({{events-iana}}), so a server that lets a cross-origin script call it
+exposes them as the "Cross-origin scripts" section of {{RESTACT}} requires. A server that does not advertise `targeted-invalidation` emits neither
 header (the "Extension specifications" section of {{RESTACT}}), and a client that does not see the
 token MUST NOT rely on them.
 
@@ -823,3 +823,7 @@ creates no registry.
 * In the "REST:ACT Feature Tokens" registry: the tokens in the table of {{events-relationship}},
   with `events` registered as reserved.
 * In the "REST:ACT Capability Interfaces" registry: `rest-act:plugin/event` ({{event-publish}}).
+* In the "REST:ACT CORS Header Fields" registry: the request field `Last-Event-ID`
+  ({{event-sse}}), for a server that advertises `event-subscriptions`, and the response fields
+  `Restact-Read-Set` and `Restact-Read-Set-Coarse` ({{read-set-headers}}), for a server that
+  advertises `targeted-invalidation`.

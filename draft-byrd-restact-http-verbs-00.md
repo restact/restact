@@ -632,8 +632,9 @@ the body and the values of `Content-Type`, `Content-Language` and `Content-Dispo
 responses with the same body and different header fields never share one. A verb cannot set `ETag`
 or `Last-Modified`.
 
-A server that lets cross-origin scripts read response header fields SHOULD expose
-`Content-Disposition` and `Location`, and MUST NOT vary the exposed list with the verb.
+A server that lets a cross-origin script call it exposes `Content-Disposition` and `Location`
+with the other response fields of the REST:ACT CORS Header Fields registry, as the "Cross-origin
+scripts" section of {{RESTACT}} requires, and MUST NOT vary the exposed list with the verb.
 
 ## The commit predicate {#http-commit}
 
@@ -1245,6 +1246,11 @@ new registry.
 * In the "REST:ACT Error Codes" registry: the codes of {{http-codes}}, neither guest-raisable. The
   entries for `secret-not-mount`, `secret-not-bound`, `secret-denied` and `secret-too-short` that
   {{RESTACT-CONNECTORS}} registers also list `webhook-verification`.
+
+* In the "REST:ACT CORS Header Fields" registry: the response field `Content-Disposition`
+  ({{http-headers}}), for a server that advertises `verb-http-handler`, and the response field
+  `Restact-Webhook-Replay` ({{http-replay}}), for a server that advertises
+  `webhook-verification`.
 
 **The REST:ACT Webhook Schemes registry.** This document creates the "REST:ACT Webhook Schemes"
 registry, with the registration policy Specification Required {{RFC8126}}. A provider's own
