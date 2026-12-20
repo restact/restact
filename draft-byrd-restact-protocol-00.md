@@ -3164,7 +3164,8 @@ The package comprises:
   world that imports it, until a release adds them as an addition ({{wit-contract}}).
 * `request` and `response` — the request that started the frame, and the verb's own HTTP response
   (feature `verb-http-handler`, gated), defined in the "The guest contract" section of
-  {{RESTACT-HTTP-VERBS}}.
+  {{RESTACT-HTTP-VERBS}}. The `api-root` function of `request` has a feature token of its own,
+  `request-api-root`.
 
 ## The worlds {#wit-worlds}
 

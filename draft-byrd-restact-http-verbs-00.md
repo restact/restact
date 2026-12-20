@@ -170,6 +170,8 @@ server that does not advertise its token.
 |---|---|
 | `verb-http-handler` | {{http-guest}}, {{http-deploy}}, {{http-request}}, {{http-response}}, {{http-entries}}, {{http-discovery}}, {{http-codes}} |
 | `webhook-verification` | {{http-webhooks}} |
+| `verb-relative-location` | the relative reference of {{http-location}} (form 3) |
+| `request-api-root` | the `api-root` function of {{http-guest}} and {{http-request}} |
 
 This document relaxes requirements of {{RESTACT}} at two of the extension points that the
 "Extension specifications" section of {{RESTACT}} names, and only while the token is advertised:
@@ -229,12 +231,24 @@ advertises `verb-http-handler` and `secrets-management` (the "The mediated secre
 feature `secrets-management`)" section of {{RESTACT-CONNECTORS}}). `verb-http-handler` depends on
 no other feature.
 
+A server that accepts a relative reference as a verb's `Location` ({{http-location}}) MUST
+advertise `verb-relative-location`, and a server that offers the `api-root` function of the
+`request` interface ({{http-guest}}) MUST advertise `request-api-root`. A server MUST NOT advertise
+either unless it also advertises `verb-http-handler`. Neither depends on the other.
+
 While a server does not advertise a token, it emits no discovery member, deployment parameter,
 response header field or code that the token covers. In particular:
 
 * A component that imports the `request` or `response` interface is refused at upload, as the
   "The guest contract (WIT)" section of {{RESTACT}} requires for an import the server does not
   grant.
+* A component that imports the `api-root` function of `request` is refused at upload in the same
+  way while the server does not advertise `request-api-root`, whether or not it advertises
+  `verb-http-handler`. A call of `api-root()` by a verb in a source-only language is then a fault
+  in the verb's code, with the outcome {{http-guest}} sets for a call of an interface the verb
+  does not hold.
+* A relative reference as a verb's `Location` is refused (`invalid-verb-response`) while the
+  server does not advertise `verb-relative-location` ({{http-location}}).
 * A deployment that carries a parameter of {{http-deploy}} is refused as carrying an unrecognized
   parameter (`400`, `invalid-input`, naming the parameter), as the "Verb declaration (deployment
   profile)" section of {{RESTACT}} requires, so a server never deploys an unverified receiver
@@ -271,6 +285,11 @@ interface request {
     /// error (`invalid-input`) that names `request_headers`.
     header: func(name: string)
         -> result<option<string>, invocation-error>;
+
+    /// The path of the API root as a client reaches it: the path
+    /// prefix of the server's base URL, then `/act`. For example
+    /// `/restact/act`. Feature `request-api-root`.
+    api-root: func() -> string;
 }
 
 interface response {
@@ -443,6 +462,18 @@ OpenAPI document, with its descriptor unchanged. A client tells that its route e
 `501` by a name in the verb's `httpVerb.requestHeaders` that `service.httpVerbs.requestHeaders`
 does not hold ({{http-discovery}}).
 
+**The API root's path.** On a server that advertises `request-api-root`, `api-root()` returns the
+path of the API root as a client reaches it: the path prefix of the server's base URL followed by
+`/act` (the "Base URL" and "API root" sections of {{RESTACT}}). It is `/restact/act` on a server
+whose base URL is `https://h.example/restact`, and `/act` on a server with the empty prefix. The
+value begins with `/`, does not end with `/`, and carries no scheme and no authority. The prefix in
+it is the one the server writes into its own URI references, which the "Base URL" section of
+{{RESTACT}} says how a server learns. The function is for the links a verb writes into a body: the
+value followed by an `act-path`, joined as text, is a reference that names that object or verb on
+this server, as `/restact/act/orders/17` names the object `/orders/17`. The value is the server's,
+not the request's, so every frame reads the same value, a frame that sees the synthetic request
+included.
+
 **Query.** A verb reads no query parameter through these interfaces. A function's `?input=` is its
 input, as for any verb.
 
@@ -537,7 +568,8 @@ repeats a field value.
 
 ## The Location field {#http-location}
 
-A `Location` that a verb sets is either a path on the server's origin or, under the
+A `Location` that a verb sets is a path on the server's origin, a reference relative to the URL of
+the request on a server that advertises `verb-relative-location`, or, under the
 `listed-origins` grant, an absolute URL on an origin the server lists. A server MUST accept a
 `Location` only when one of the following holds, and refuse it (`invalid-verb-response`)
 otherwise:
@@ -559,10 +591,32 @@ otherwise:
    `%2F` or `%5C`; it is at most 2048 bytes; and the origin that
    {{WHATWG-URL}} gives for it equals, as serialized, one of the origins the server's operator
    listed. The list holds origins only, compared exactly, with no pattern.
+3. **A relative reference.** The server advertises `verb-relative-location`; the value is not
+   empty, does not begin with `/`, and matches the `relative-ref` rule of {{RFC3986}}; it holds no
+   `\`, no space or control character, and no `%2F` or `%5C` in either case; and it is at most 2048
+   bytes. The server then resolves it with the URL parser of {{WHATWG-URL}} against the URL of the
+   request, as {{RFC9110}}, Section 10.2.2 has a client resolve it: the origin that form 1 resolves
+   against, followed by the path and query of the request as the client sent them, the base URL's
+   path prefix included (the "Base URL" section of {{RESTACT}}). The reference is therefore
+   relative to the verb that is answering, and the last segment of the request's path is replaced,
+   as in any relative resolution: from the route `orders:place` on the server at
+   `https://h.example/restact`, `orders/17` names `/restact/act/orders/17`. The server accepts the
+   value only when the result passes the checks form 1 makes of its result: it has that origin, and
+   its path, as serialized, does not begin with `//`. A value whose first segment holds a `:`, as
+   `orders:view` does, does not match `relative-ref`, because a URL parser reads what precedes the
+   `:` as a scheme. A verb writes such a reference with `./` first, as `./orders:view`, and a
+   server that refuses a value because its first segment holds a `:` says in the refusal's detail
+   that such a reference begins with `./`. In a frame that sees the synthetic request
+   ({{http-request}}), the server resolves against the URL that a request to the frame's own route
+   would have, with no query.
 
 On a server whose base URL has a path prefix (the "Base URL" section of {{RESTACT}}), a path that
-names one of the server's resources includes the prefix. A verb learns the prefix only from its
-deployer, since no interface carries it. A verb written for a server without a prefix that answers
+names one of the server's resources includes the prefix. The prefix is not a deployment parameter,
+and a verb does not need it in its code. On a server that advertises `verb-relative-location`, a
+relative reference (form 3) takes the prefix from the URL of the request. On a server that
+advertises `request-api-root`, `api-root()` returns the prefix with the API root, for the links a
+verb writes into a body ({{http-request}}).
+A verb written for a server without a prefix that answers
 `201` with `Location: /orders/1` names, on a server whose base URL is `https://h.example/restact`,
 a path outside that server's resources; form 1 still accepts it, because it is on the origin.
 
@@ -572,13 +626,15 @@ value that begins with two slashes.
 
 A `302` or `303` needs a grant: `same-origin` admits form 1, and `listed-origins` admits forms 1
 and 2. The default grant, `none`, admits no redirect. A `201` admits form 1 under every grant, and
-form 2 under `listed-origins`. There is no server-wide switch for redirects; the operator's control
+form 2 under `listed-origins`. Form 3 names a URL on the server's origin, and is admitted wherever
+form 1 is. There is no server-wide switch for redirects; the operator's control
 is the list of origins, which is empty unless the operator fills it.
 
 Test vectors. Form 1 values are resolved against `https://h.example`, and the grant "listed" is
 `listed-origins` with `https://partner.example` on the operator's list. The last vector passes the
 origin check of {{WHATWG-URL}}, which reads `\` as `/`, while some other URL parsers send it to
-`evil.example`:
+`evil.example`. The server of these vectors does not advertise `verb-relative-location`; one that
+does reads `evil.example/x` as form 3:
 
 | Location | Grant | Result |
 |---|---|---|
@@ -598,6 +654,23 @@ origin check of {{WHATWG-URL}}, which reads `\` as `/`, while some other URL par
 | `https://partner.example/cb` | listed | accepted |
 | `https://user@partner.example/cb` | listed | refused (`userinfo`) |
 | `https://partner.example\@evil.example/cb` | listed | refused (`\`) |
+
+Test vectors for form 3, on a server that advertises `verb-relative-location`. Each value is
+resolved against the request URL `https://h.example/restact/act/orders:place`, and the grant is any
+that admits form 1:
+
+| Location | Result |
+|---|---|
+| `orders/17` | accepted; names `/restact/act/orders/17` |
+| `17?x=1#y` | accepted; names `/restact/act/17?x=1#y` |
+| `./orders:view` | accepted; names `/restact/act/orders:view` |
+| `orders:view` | refused (first segment holds `:`; the detail says to begin with `./`) |
+| `evil.example/x` | accepted; names `/restact/act/evil.example/x` |
+| `../../x` | accepted; names `/x`, on the origin and outside the server's base URL |
+| `..//evil.example/` | accepted; names `/restact//evil.example/` |
+| `../..//evil.example/` | refused (resolved, its path begins with `//`) |
+| `.\evil.example/` | refused (`\`) |
+| `%2F%2Fevil.example/` | refused (`%2F`) |
 
 ## Content type and body {#http-content-type}
 
@@ -1240,10 +1313,12 @@ answer, and the ones it leaves.
 This document requests the following registrations in registries that {{RESTACT}} creates, and one
 new registry.
 
-* In the "REST:ACT Feature Tokens" registry: `verb-http-handler` ({{http-features}}) and
-  `webhook-verification` ({{http-webhooks}}).
+* In the "REST:ACT Feature Tokens" registry: `verb-http-handler` ({{http-features}}),
+  `webhook-verification` ({{http-webhooks}}), `verb-relative-location` ({{http-location}}) and
+  `request-api-root` ({{http-request}}).
 * In the "REST:ACT Capability Interfaces" registry: `rest-act:plugin/request` and
-  `rest-act:plugin/response` ({{http-guest}}), both under `verb-http-handler`.
+  `rest-act:plugin/response` ({{http-guest}}), both under `verb-http-handler`, with the `api-root`
+  function of `request` under `request-api-root`.
 * In the "REST:ACT Error Codes" registry: the codes of {{http-codes}}, neither guest-raisable. The
   entries for `secret-not-mount`, `secret-not-bound`, `secret-denied` and `secret-too-short` that
   {{RESTACT-CONNECTORS}} registers also list `webhook-verification`.
