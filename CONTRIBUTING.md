@@ -2,7 +2,8 @@
 
 A good place to start is a change you’d like to make to a site you use. Who
 should be able to add it? What should happen when someone else tries it?
-An example like that helps us see where the protocol needs work.
+An example like that helps us see where the protocol needs work. The
+[design principles](PRINCIPLES.md) give you questions to try against it.
 
 - **Have a question about a draft?** [Open an issue](https://github.com/restact/restact/issues)
   with the document name, section heading and the sentence that gave you trouble.

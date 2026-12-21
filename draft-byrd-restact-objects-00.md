@@ -83,58 +83,56 @@ informative:
 
 --- abstract
 
-This document specifies an optional extension to REST:ACT, the protocol for invoking sandboxed
-verbs over HTTP. It defines what a server may do with the data stored at an object path beyond
-reading and writing it whole. A client can list and query the objects under a path and remove a single
-property. An object can declare how each of its properties is stored and who may
-read or change it. An object's
-policy can be inherited from an ancestor, and an object can own the verbs bound to it. A verb can
-read and write object data through the `object` capability, and an accessor verb can serve the data
-plane for its object. The document also defines deployment history, rollback and conditional
-requests on verb management, and a JSON:API representation. A server advertises each feature with
-its own token.
+REST:ACT lets clients invoke server-side programs called verbs over
+HTTP. This extension defines how a verb can read or change stored data
+and how a server can use a verb to handle requests for that data.
+
+It also defines object listings and queries, property storage and
+access controls, policy inheritance, object binding, binary values
+and a JSON:API representation. Clients can use conditional requests
+to protect concurrent edits and deployment history to restore earlier
+code. Servers advertise these optional features individually.
 
 --- middle
 
 # Introduction {#objects-introduction}
 
-REST:ACT {{RESTACT}} lets a server store data at an object path and serve it with the ordinary HTTP
-methods: `GET` reads the object, `PUT` writes it, and `DELETE` removes it, each gated by the
-object's `$policy`. That is enough for a server that keeps object data.
-This document defines the optional features that build on it:
+A library member renews a loan. The next time the member checks
+the due date, the new date appears.
 
-* the object collection listing and its query parameters ({{object-listing}});
-* the `strict` object-binding mode, under which an object owns the verbs bound to it, and the rule
-  that guards creating an object below another principal's ({{object-binding}});
-* policy inherited from a governing ancestor, and governed creation
-  ({{object-policy-inheritance}});
-* a JSON:API representation ({{optional-json-api-representation}});
-* deployment history and rollback of a verb's code ({{verb-history}}), and conditional requests on
-  verb management ({{verb-conditional}});
-* the `object` capability, through which a verb reads and writes object data
-  ({{object-data}}), and sealed subject values, which a verb reads only in pairwise form
-  ({{sealed-subjects}});
-* accessor verbs, which serve data-plane methods for an object ({{active-properties}});
-* declared data properties, and the removal of a property by a `null` member of a `PUT`
-  ({{data-properties}}).
+~~~
+GET  /act/loans/42:due    June 4
+POST /act/loans/42:renew
+GET  /act/loans/42:due    June 18
+~~~
 
-Each is optional, and a server advertises each one it implements with its own feature token
-({{objects-relationship}}).
+Both {{RESTACT}} verbs use the `dueDate` property of `loans/42`.
+The `due` function reads it. The `renew` action checks eligibility
+and updates it. The `object` interface ({{object-data}}) gives both
+verbs access to the same data, subject to grants and policy.
+
+A librarian can also change how `due` formats dates. This extension
+lets an editor detect a concurrent edit ({{verb-conditional}}) or
+restore earlier code ({{verb-history}}). Restoring the old format
+leaves the new due date in place.
 
 ## Relationship to REST:ACT {#objects-relationship}
 
-This document is a REST:ACT extension, as described in the "Extension specifications" section of
-{{RESTACT}}. The server requirements of each section bind only a server that advertises a token
-that section names, as listed here. A requirement that also names a feature or mechanism of another document, such as a lifecycle hook
-or a delegated credential, binds a server that this document binds when that server also offers
-that feature or mechanism. A server
-that offers a feature with a token advertises the token, and a requirement on a mechanism no token
-covers, such as a lifecycle hook outside the data-plane CRUD subset, binds every server that offers
-the mechanism (the "Extension specifications" section of {{RESTACT}}). A client does not assume any
-behavior of this document from a server that does not advertise its token. A requirement this
-document places on a client, or on the author of a verb, binds every client or verb author that
-uses the feature or mechanism the requirement concerns. The token `object-set-invoker` is
-registered and reserved for a later amendment ({{object-data}}); no server advertises it yet.
+The "Extension specifications" section of {{RESTACT}} governs which
+requirements apply.
+
+* **Servers.** A server advertises each feature it offers that has a
+  token. A section's server requirements apply only to servers that
+  advertise a token the section names, as listed below. If a requirement
+  also depends on a feature or mechanism from another document, such as
+  a delegated credential, it applies when the server also offers that
+  feature or mechanism. A requirement on a mechanism with no token,
+  such as a lifecycle hook outside the data-plane CRUD subset, applies
+  to every server offering that mechanism.
+* **Clients and verb authors.** A client does not assume support for
+  a feature whose token is absent. Requirements on clients or verb
+  authors apply to everyone in that role using the feature or mechanism
+  concerned.
 
 | Feature tokens | Section |
 |---|---|
@@ -149,7 +147,7 @@ registered and reserved for a later amendment ({{object-data}}); no server adver
 | `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch` | {{active-properties}} |
 | `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
 | `binary-values` | {{binary-values}} |
-| `object-set-invoker` | none: reserved for a later amendment |
+| `object-set-invoker` | Registered and reserved. No server advertises it yet. |
 
 Most of these features only add requirements. Four of their tokens change a rule of {{RESTACT}},
 each at the extension point that the "Extension specifications" section of {{RESTACT}} names for it, and
@@ -417,75 +415,86 @@ extension-member mechanism, as `:` is reserved by {{RESTACT}} as the verb separa
 
 # Deployment history and rollback (OPTIONAL, feature `verb-history`) {#verb-history}
 
-This profile adds two properties to a verb (the "Verb properties (the program itself)" section of
-{{RESTACT}}):
+A rollback restores a verb's code. The object's data and the verb's
+current access policy stay in place.
+
+A server MAY offer this OPTIONAL profile by advertising `verb-history` (the "Discovery"
+section of {{RESTACT}}). It adds two verb properties (the "Verb properties
+(the program itself)" section of {{RESTACT}}).
 
 ~~~
-GET    /obj:verb/history    read deployment history
-POST   /obj:verb/rollback   roll code back to a prior deployment
+GET  /act/loans/42:due/history   Find an earlier version
+POST /act/loans/42:due/rollback  Restore its code
 ~~~
 
-Because every code replacement (the "Verb properties (the program itself)" section of {{RESTACT}}) simply overwrites a verb's registration, an
-implementation that retains no further record makes a bad redeploy unrecoverable in place and
-attributes no deployer identity distinct from the (possibly unchanged) owner. A server MAY support
-this OPTIONAL profile, advertised via the `verb-history` feature token (the "Discovery" section of {{RESTACT}}), to make
-deployment reversible without a client round-trip of code bytes.
+**Reading history.** For each verb registration the server MUST keep a bounded
+history of superseded deployments, newest first, and MUST expose it through
+`GET …:verb/history`. The verb's `write` action governs access (the "Authorization
+and Identity" section of {{RESTACT}}). A caller with only `execute` permission
+MUST NOT see the history. The response MUST NOT include code bytes.
 
-**History.** A server supporting this profile MUST maintain, per verb registration, a bounded,
-newest-first history of the deployments a code replacement has SUPERSEDED, and MUST expose it via
-`GET …:verb/history`. Each entry MUST identify the superseded version's full **hash triple** — the
-executable's content address, and, for a source-language verb (the "Verb code: source and executable" section of {{RESTACT}}), the source's content
-address together with its media type — and SHOULD additionally record the deployer's identity, when
-the code landed, and when it was superseded. A history entry MUST NOT be pushed when a property
-write does not change the effective hash triple (for example, a policy-only replacement of
-`policy`): pushing on every unrelated write would make the history record cost unbounded in the
-number of touches rather than the number of code changes. The response MUST NOT include the code's
-bytes; access is governed by the verb's `write` action (the "Authorization and Identity" section of {{RESTACT}}), since a principal entitled to
-replace the code is already entitled to see its lineage, while a principal that may merely `execute`
-the verb MUST NOT. A server MAY bound the retained history to a fixed depth per registration,
-discarding the oldest entries first, and MUST document that bound.
+The response is a JSON object describing the current version. Its
+`history` array contains one object per earlier version retained. Each entry MUST identify the
+superseded version by its full **hash triple**. Both the top-level object and
+each entry use the same fields.
 
-The `history` response is a JSON object. Its members `sha256`, `sourceSha256` and
-`sourceMediaType` give the current version's hash triple, and its `history` member is the array
-of entries, newest first. An entry is a JSON object whose `sha256` is the executable's content
-address and, for a source-language verb, whose `sourceSha256` and `sourceMediaType` are the
-source's content address and media type. For a verb with no source, the response and each entry
-omit both members. A content address is the SHA-256 digest of the bytes, written as 64 lowercase
-hexadecimal digits. An entry MAY carry
-`kind` (`function` or `action`), `deployedBy` (the deployer's subject) and `supersededAtUnix` (when
-it was superseded, in seconds since the Unix epoch), and the object MAY carry `kind`,
-`deployedBy` and `codeDeployedAtUnix` for the current version. A client ignores a member it does
-not recognize.
+| Field | Identifies | When present |
+|-------|------------|--------------|
+| `sha256` | Executable | Always |
+| `sourceSha256` | Source | Only for a verb with source |
+| `sourceMediaType` | Source media type | Only for a verb with source |
 
-**Rollback.** A server supporting this profile SHOULD expose `POST …:verb/rollback` to rebind a
-verb's code to a version named in its own history. The request body MUST supply an **expected echo**
-of the target entry's full hash triple: a JSON object holding the entry's `sha256` and, exactly
-when the entry has them, its `sourceSha256` and `sourceMediaType`, with the values the `history`
-response gave. The server MUST refuse the request (`409`) if no entry in
-the CURRENT history matches the echo exactly — a stale echo (superseded again since the client last
-read `history`, or naming an entry evicted by the retention bound) MUST be refused rather than
-silently applied to a different version, so a concurrent redeploy cannot be raced into a rollback the
-client did not intend. A rollback of a **wasm** verb rebinds `code` to the named executable
-directly. A rollback of a **source-language** verb MUST re-run source deployment (the "Verb code: source and executable" section of {{RESTACT}})
-against the server's CURRENT runtime registered for the entry's source media type, using the
-entry's stored source — it MUST NOT reinstate whatever runtime component was current when that
-source was originally deployed, since a source-language verb's semantic identity is its source, and
-the runtime is host-provided infrastructure a server may have since upgraded. If either the target
-executable or source cannot be retrieved, the server MUST fail the request rather than silently no-op.
-Because a rollback IS a code replacement, it is authorized identically to `PUT …:verb/code`
-(the "Verb properties (the program itself)" section of {{RESTACT}}) — including the runs-as-owner and, where supported, invoker-grant
-(the "Caller Identity" section of {{RESTACT}}) restriction to the owner, and the lifecycle-hook restriction to the
-owner (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) — except that, under the `strict` object-binding mode
-({{object-binding}}), a server MUST exempt rollback from that mode's ancestor-ownership
-requirement, since a rollback can only rebind code to a hash triple already recorded in the
-route's own history, named by an exact expected echo, and therefore never introduces code the
-caller was not already authorized to install. That exemption does not reach the rule of the "Verbs
-at Root Scope" section of {{RESTACT}}: a rollback still chooses which recorded version runs, so on
-a server with authentication configured its `403` (`forbidden`) refuses a rollback of a verb at
-root scope by a caller who is not an operator subject, whatever the history holds. A rollback MUST
-itself push the ROLLED-BACK-FROM version into history, so that rolling forward again is simply
-another rollback. A rollback MUST NOT change the verb's owner or policy, and MUST NOT accept
-parameters that would.
+The two source fields appear together for a source-language verb and are
+omitted for a verb with no source. Each content address is the SHA-256 digest
+of the corresponding bytes in 64 lowercase hexadecimal digits.
+
+An entry SHOULD also record who deployed the code, when it was deployed
+and when it was superseded. It MAY carry `kind` (`function` or `action`),
+`deployedBy` (the deployer's subject) and `supersededAtUnix`. The top-level
+object MAY carry `kind`, `deployedBy` and `codeDeployedAtUnix` for the current
+version. Times are in seconds since the Unix epoch. Clients ignore unknown members.
+
+A property write that leaves the hash triple unchanged, such as a policy edit,
+MUST NOT add an entry. The server MAY limit history to a fixed depth per
+registration, dropping the oldest entries first, and MUST document the bound.
+
+**Choosing a version.** A server supporting this profile SHOULD expose
+`POST …:verb/rollback`. Two checks serve different purposes.
+
+* **Which version to restore?** The request body MUST be a JSON object
+  repeating the selected entry's full hash triple (the **expected echo**).
+  Copy `sha256` and, exactly when present, `sourceSha256` and `sourceMediaType`.
+  The server MUST match these values exactly against this registration's
+  current history. If no entry matches, it MUST refuse with `409`. For
+  example, the server may have dropped the oldest entry since the client
+  read the history.
+* **Which version to replace?** The selected entry may still be available
+  after another edit. With `verb-conditional-requests` ({{verb-conditional}}),
+  a client can send the current code's entity tag in `If-Match` to detect
+  a change to that code.
+
+**Authorization.** Rollback follows the rules for `PUT …:verb/code` (the
+"Verb properties (the program itself)" section of {{RESTACT}}). Only the owner
+can roll back a verb that runs as its owner, a verb with the invoker grant
+where supported (the "Caller Identity" section of {{RESTACT}}), or a lifecycle
+hook (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}).
+
+In `strict` mode the server MUST exempt rollback from the ancestor-ownership
+requirement ({{object-binding}}). The target is already in this route's own
+history. The operator restriction still applies (the "Verbs at Root Scope"
+section of {{RESTACT}}). A server with authentication configured refuses a
+non-operator's rollback at root scope with `403` (`forbidden`).
+
+**Restoring the code.** For a wasm verb the server rebinds `code` directly
+to the named executable. For a source-language verb the server MUST deploy
+the stored source again using the current runtime for its media type (the
+"Verb code: source and executable" section of {{RESTACT}}). It MUST NOT
+reinstate the former runtime. If the target executable or source cannot
+be retrieved, the server MUST fail the request.
+
+A rollback MUST add the version it replaces to history, so another rollback
+can restore it. A rollback MUST NOT change the verb's owner or policy and
+MUST NOT accept parameters that would.
 
 # Conditional verb management (OPTIONAL, feature `verb-conditional-requests`) {#verb-conditional}
 
@@ -543,11 +552,15 @@ conditional writers to the same property succeeds.
 
 # Object Data Access {#object-data}
 
-The "world" tier of the "Capability Model" section of {{RESTACT}} is an OPTIONAL feature (token `object-data-access`). Its first increment lets
-a verb read and write the **declared data properties** ({{data-properties}}) of the object it is
-bound to, through a gated `object` capability interface the verb imports. A server that can read
-object data but not write it can offer its read tier alone (token `object-data-read`,
-{{object-data-read}}). The functions of the interface are:
+The `due` function uses `get("dueDate")`. The read tier
+(`object-data-read`, {{object-data-read}}) suffices. The `renew`
+action also needs `set`, which requires `object-data-access`.
+
+This is the OPTIONAL "world" tier of the "Capability Model" section
+of {{RESTACT}}. A verb imports the `object` capability interface to
+work with the bound object's data properties ({{data-properties}}).
+The server still checks the verb's grant and the authority under which
+it runs. The interface provides the following operations.
 
 * `path() -> option<string>` returns the path of the bound object itself (OPTIONAL feature, token
   `object-self-path`). The value MUST be the **concrete** object the verb was invoked on, never the

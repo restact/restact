@@ -1,0 +1,8 @@
+NN | Without the advertised token the server ignores the field. A check after sending cannot prevent a write.
+YNY | Reads remain allowed. yard/30 is outside the whole-segment prefix yard/3. The action can catch the refusal and still return success.
+NYN | Imani is the scoping caller. The server refuses entry under Sol's authority even for an in-scope path. Imani's owner-run frame stays bound and audit/log is outside lab.
+NYN | The declaration path is the target, not the instance. Only the parent prefix here covers the wildcard. Braces or wildcard patterns cannot be scope members.
+NYN | Caller-initiated async work inherits the limit. The lifecycle hook runs separately as Bo. The connector must belong to the scoping caller even if its path is in scope.
+NNN | Only call_action and call_function accept the field. get_object produces a tool error carrying a 400 problem, not a transport 400. The client sets the HTTP header outside the model's tool arguments.
+YNN | One leading slash is stripped and the normalized scope is echoed. An absent echo means the limit cannot be relied on. Treat the request as potentially unbounded.
+NNN | The missing event feature prevents testing publication, so a skip proves neither success nor failure. The topic is checked and an out-of-scope publish is refused with no retention or delivery.

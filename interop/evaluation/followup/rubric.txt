@@ -1,0 +1,1 @@
+NN | Writes check the declaration, not the instance. Braces are illegal in scope values. The narrowest valid prefix is shops, which also covers other shops. If the client cannot accept broader scope it should not send this operation.

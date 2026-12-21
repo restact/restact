@@ -1,0 +1,5 @@
+N | Without invocation-write-scope the server ignores the header. The client must not send a call that relies on that limit.
+Y | Ava is both the authenticated caller and the child's owner. The child stays scoped and plots/a is inside plots.
+Y | The hook runs independently as its registrant Ren, beyond the PUT caller's write scope.
+N | It is a tool error carrying a 400 problem, not an HTTP 400 response. Only invoke_verb accepts this field.
+N | shape-at lies outside the read tier and the script gets an empty shape. Uploading a component importing that function fails with 403 disallowed-import.

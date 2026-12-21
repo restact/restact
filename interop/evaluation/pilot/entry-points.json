@@ -1,0 +1,30 @@
+[
+  {
+    "source": "registry",
+    "start": 75,
+    "stop": 76,
+    "lines": [
+      "| `invocation-write-scope` | A caller may [bound what one request writes](../interop/write-scope.md). The request header field `Restact-Write-Scope` (a Structured Fields List of one to 16 object-path prefixes, or the token `none`) is read on a verb invocation and on a request on an object's data; every write made with the caller's authority anywhere in the call tree (object writes, removals and creation, event publication, the request's own write) whose target is outside every prefix is refused `403` `forbidden`, before stored state is read. A frame that would run as another owner (`runs_as=owner`) is not entered, and a connector call through another owner's connector is refused. Reads are not scoped. The response carries the field with the scope as applied; a malformed value, or the field on any other route, is `400` `invalid-input`. | provisional | draft §Invocation write scope; [ADR-0187](https://github.com/restact/restactd/blob/main/spec/decisions/0187-caller-set-write-scope.md) |\n"
+    ]
+  },
+  {
+    "source": "concepts",
+    "start": 179,
+    "stop": 181,
+    "lines": [
+      "advertising `invocation-write-scope`, you can [limit what one call can\n",
+      "write](interop/write-scope.md) or send `Restact-Write-Scope: none` to forbid\n",
+      "writes. The action can still read what you can read through its capabilities.\n"
+    ]
+  },
+  {
+    "source": "interop",
+    "start": 10,
+    "stop": 10,
+    "lines": [
+      "\n",
+      "Calling someone else’s action? [Limit what the call can write](write-scope.md)\n",
+      "before giving it access to your data.\n"
+    ]
+  }
+]

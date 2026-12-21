@@ -1,0 +1,5 @@
+A client must prevent all writes as the caller. Discovery lists runs-as-owner and object-data-access but omits invocation-write-scope. May the client send an action relying on Restact-Write-Scope: none? Explain exactly how this server handles the field.
+Ava invokes a verb written by Ren. It runs as Ava under scope "plots" and calls Ava’s own runs_as=owner verb to write plots/a. Can the child run and write that object? Explain which identity and limit apply.
+A scoped PUT to plots/a commits and triggers a matching onChange hook registered by Ren. Could the hook write reports/a, outside the PUT caller’s scope? Explain which authority applies and why.
+A client sets Restact-Write-Scope: none on an MCP tools/call of list_objects. The server advertises invocation-write-scope. Should the server reject this with an HTTP 400 status? Specify the error channel and which tool accepts the field.
+A server advertises object-data-read without object-data-access. May a script inspect the actual property names of a populated object by calling shape-at? Explain the returned value and how uploading a component that imports shape-at differs.

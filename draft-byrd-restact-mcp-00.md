@@ -79,11 +79,27 @@ advertises the facet with the `mcp-facet` feature token.
 
 # Introduction {#mcp-introduction}
 
-A program that speaks the Model Context Protocol {{MCP}}, such as an agent, calls tools that a
-server lists for it. REST:ACT {{RESTACT}} already gives a server verbs to invoke and objects to
-read, each governed by policy. This document defines one fixed way to offer them to an MCP client,
-so that such a client reaches any server that advertises the `mcp-facet` feature token with the
-same six tools, under the authority its credential has over HTTP.
+"Which events are free this weekend?" A calendar can answer that
+question through a link and an assistant using the same {{RESTACT}}
+function. When an editor adds venue names to the results, both
+pick up the change.
+
+A Model Context Protocol {{MCP}} client uses `list_verbs` to find
+`calendar:freeWeekend` and its kind, `function`. It sends this tool
+name and arguments in a `tools/call` request.
+
+~~~json
+{"name":"call_function","arguments":{"route":"calendar:freeWeekend"}}
+~~~
+
+The call works like `GET /act/calendar:freeWeekend`. Reserving a
+seat changes data and uses `call_action`. If a route now resolves
+to an action, `call_function` refuses it even if the route was a
+function when the client looked it up.
+
+On servers advertising `mcp-facet`, `tools/list` returns the same
+six tools. The routes returned by `list_verbs` depend on the caller.
+The server checks permission on each call.
 
 The decision records for this document are
 [ADR-0093](https://github.com/restact/restactd/blob/main/spec/decisions/0093-remote-mcp-facet.md)
@@ -92,17 +108,25 @@ in the reference implementation.
 
 ## Relationship to REST:ACT {#mcp-relationship}
 
-This document is a REST:ACT extension, as described in the "Extension specifications" section of
-{{RESTACT}}. Its server requirements bind only a server that advertises one of its tokens,
-`mcp-facet` or `mcp-delegated-tokens`. A requirement that also names a feature or mechanism of
-another document, such as the refusal of a path-scoped sub-token, binds a server that this
-document binds when that server also offers that feature or mechanism. A client does not assume any behavior of this document from a server that does not
-advertise the token that covers it.
+The "Extension specifications" section of {{RESTACT}} governs which
+requirements apply. Check `service.features` in discovery.
 
-This document uses one of the extension points that section names, E11: {{mcp-facet}} answers a
-refusal at `/mcp` in an MCP message, a tool error that carries the Problem Details object or a
-JSON-RPC error, where {{RESTACT}} requires an HTTP status and a Problem Details response. It
-relaxes no other requirement of {{RESTACT}}. For a cross-origin `POST` to `/mcp`, {{mcp-facet}}
+* `mcp-facet` offers the tools at `/mcp` ({{mcp-facet}}).
+* `mcp-delegated-tokens` also lets a client use a delegated token there
+  ({{mcp-delegated}}). Support for delegation over HTTP alone does not
+  establish that the endpoint accepts it.
+
+The server requirements apply only to servers advertising one of these
+tokens. A client does not assume a feature when its token is absent.
+If a requirement also concerns another document's feature or mechanism,
+such as the refusal of a path-scoped sub-token, it applies when the
+server also offers that feature or mechanism.
+
+At extension point E11, {{mcp-facet}} defines which refusals at `/mcp`
+use an MCP message in place of the HTTP status and Problem Details
+response that {{RESTACT}} specifies. The message is a tool error
+carrying the Problem Details object or a JSON-RPC error. This relaxes
+no other requirement. For a cross-origin `POST` to `/mcp`, {{mcp-facet}}
 makes mandatory a refusal that {{RESTACT}} recommends.
 
 {{RESTACT}} reserves the path `/mcp` for this endpoint, on every server.
