@@ -791,6 +791,11 @@ With public defaults, restricting execution alone leaves the code public.
 Without authentication all visitors share the same anonymous principal
 ({{anonymous-requests}}).
 
+`exec=owner` limits **who can call** the verb. The separate
+`runs_as=owner` option ({{exec-identity}}) changes **whose authority
+the verb uses**. For example, Bob can call a function that runs as
+Luis only if its `execute` policy admits Bob.
+
 ## Editing an existing verb {#verb-edit}
 
 First identify the definition to edit ({{resolution}}). A branch can read inherited
@@ -1077,13 +1082,13 @@ rule matches the principal and no `deny` rule matches.
 
 ## The simple (MOO-style) profile {#simple-profile}
 
-In this example Luis owns the pantry verb. The policy lets Luis and Bob run it.
+Luis owns the pantry's surplus list. He lets Priya and Bob open it.
 Only Luis can read or replace its code.
 
 ~~~ yaml
 owner: luis
 read: owner
-execute: [owner, "sub:bob"]
+execute: [owner, "sub:priya", "sub:bob"]
 write: owner
 ~~~
 
@@ -1095,8 +1100,17 @@ rendered back into the simple profile.
 
 **Editing a verb's policy.** For a partial update of an existing verb
 (`PUT …:verb/policy`, {{verb-properties}}), an action the body omits MUST keep its current
-value. Luis can withdraw Bob's access with `{"execute":"owner"}`. The update replaces
-the entire `execute` list and leaves `read` and `write` alone.
+value. Luis can withdraw Bob's access and keep Priya's with this request.
+
+~~~
+PUT /act/pantry:spare/policy
+Content-Type: application/json
+
+{"execute":["owner","sub:priya"]}
+~~~
+
+The update replaces the entire `execute` list and leaves `read` and
+`write` alone. Sending `{"execute":"owner"}` would remove Priya too.
 
 The `owner` field names the resource's fixed owner ({{ownership}}). In a verb policy
 update, omitting the field or restating the current owner leaves ownership unchanged.
@@ -1345,11 +1359,28 @@ only way an owner changes.
 
 ## Invocation write scope (OPTIONAL, feature `invocation-write-scope`) {#write-scope}
 
-A caller who can update several pantries may want an action to update only one.
-A server MAY let the caller narrow the action's write authority for one request
-({{exec-identity}}). A server that does so advertises the `invocation-write-scope`
-feature token and meets every requirement of this section. A server that does not advertise the
-token ignores the field, so a client MUST NOT rely on a scope unless the token is advertised.
+Priya can update stock at two pantry branches. Today she counts ten
+cans of beans at north. Both branches use the same `recount` action.
+The invocation path selects north's inventory for the action's local
+reads and writes ({{resolution}}). The action could also write to
+south by naming it explicitly.
+
+A server MAY let the caller narrow the action's write authority for
+one request ({{exec-identity}}). A server that does so advertises
+`invocation-write-scope` and meets every requirement of this section.
+A server without the token ignores the field, so a client MUST NOT
+rely on a scope unless the token is advertised.
+
+~~~
+POST /act/pantry/north:recount
+Content-Type: application/json
+Restact-Write-Scope: "pantry/north"
+
+{"name":"Beans","count":10}
+~~~
+
+Here Priya limits writes made on her behalf to `pantry/north` and
+its descendants. A scope of `"pantry"` would include south too.
 
 **The field.** `Restact-Write-Scope` is a request and response header field. Its value is a List
 of Structured Fields {{RFC9651}}, in one of two forms:
@@ -1395,17 +1426,22 @@ the tree makes it. The writes are:
 * any other change to stored state that an extension lets a verb make as its caller, whose target
   that extension names.
 
-A frame of the tree is bound when its principal has the scoping caller's subject. That covers a
-frame that runs as the caller, at any depth, and a frame that runs as its owner
-(`runs_as=owner`) when that owner is the scoping caller: were the second not bound, another
-principal's verb could compose the caller's own owner-run verb with a path of its choosing and
-write outside the scope.
+**Whose authority applies?** A frame is bound when its principal
+has the scoping caller's subject. Within the scope, a server MUST
+refuse to enter a frame that would run with any other principal's
+authority. This applies to the first verb and every nested call,
+including calls to functions.
 
-A server MUST refuse, within the scope, to enter a frame that would run with any other principal's
-authority: an invocation of a `runs_as=owner` verb whose owner is not the scoping caller, whether
-it is the request's own verb or one composed beneath it, does not run. Such a frame would receive
-the caller's input and could write wherever its own owner may. The verb's descriptor advertises
-the switch ({{exec-identity}}), so a client knows before it sends the field.
+For example, suppose Luis wrote the action Priya calls.
+
+* If it runs as its caller, Priya's scope applies.
+* If it calls a verb that runs as its owner and Priya owns that
+  verb, the scope still applies. Luis cannot get around the limit
+  by passing a different path to Priya's verb.
+* If either verb runs as Luis, the server refuses to enter that
+  verb, even if its intended target is inside the scope.
+
+A verb's descriptor advertises `runsAs: "owner"` ({{exec-identity}}).
 
 **Refusals.** Each refusal of this rule is `403` (`forbidden`), given to a verb as the
 `forbidden` error of the call it made and to the client as the response when the refused act is
@@ -1416,10 +1452,12 @@ document or an extension would refuse without it, and every other check still ap
 credential that is itself bounded, such as a delegated token of {{RESTACT-DELEGATION}}, both
 bounds hold.
 
-**What it does not bound.** Reads are not scoped. A function writes nothing ({{taxonomy}}), so the
-field changes nothing for one. A server-initiated invocation that a write inside the scope causes,
-such as a lifecycle hook, runs with its registrant's authority ({{exec-identity}}) and is not part
-of the tree. Within the scope the verb may write, replace and remove as the caller could.
+**Reads and separate invocations.** The scope leaves read permissions
+unchanged. A function already cannot write ({{taxonomy}}). The check
+on whose authority it would use still applies. A server-initiated
+invocation caused by a write, such as a lifecycle hook, runs separately
+with its registrant's authority ({{exec-identity}}). Within the scope
+the verb may write, replace and remove as the caller could.
 
 **The response.** A server that applied a scope MUST send `Restact-Write-Scope` on the response,
 with the scope as applied, on every response to the request other than the `400` above. A server

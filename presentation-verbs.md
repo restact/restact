@@ -4,7 +4,7 @@ Priya finds four cans of tomatoes on the back shelf. That makes ten,
 but the [donation list](README.md#try-it) still asks for four. She wants
 to check the shelf counts on her phone and correct them on the spot.
 
-After the [bean delivery](concepts.md#record-a-delivery), she selects
+After the [bean delivery](README.md#change-the-count-keep-the-rule), she selects
 Tomatoes and enters the new total. Here’s how her screen might look.
 
 > **Cans on the shelf**
@@ -19,8 +19,8 @@ Tomatoes and enters the new total. Here’s how her screen might look.
 >
 > **Save count**
 
-When Priya taps **Save count**, the form calls the same `recount` action
-that recorded the beans. The next donor opens the usual link and sees
+When Priya taps **Save count**, the form calls the pantry’s `recount`
+action. The next donor opens the usual link and sees
 `All stocked up`.
 
 On a site that supports **presentation verbs**, a volunteer can add
@@ -31,7 +31,7 @@ the link directly in a browser gives you the description as JSON.
 ## Add a view
 
 Continue on the [local pantry](README.md#try-it) after you’ve
-[recorded the beans](concepts.md#record-a-delivery). If you also recorded
+[added the `recount` action](concepts.md#record-a-delivery). If you also recorded
 [Bob’s pickup](concepts.md#what-can-we-spare), the corn count will be
 “Corn (8 of 8)”. In the terminal where you set `BASE`, check that
 `service.features` includes `presentation-verbs`.
@@ -97,6 +97,12 @@ minute while the page is visible.
 **Could Bob save a count too?** In the [shared pantry](concepts.md#whose-permissions-count),
 Bob can read stock but can’t change it. Even if he sees the form, the
 server still checks his permission to run `recount` and write the inventory.
+
+**What if the form is for one branch?** For north’s stock, the view
+reads `pantry/north` and sets `submit.verb` to `pantry/north:recount`.
+Priya can update both branches. On a server that supports write scope,
+her client can [limit that save to north](interop/write-scope.md#send-the-narrowest-scope-you-need)
+with a header on the HTTP request.
 
 ## Which program would you edit?
 

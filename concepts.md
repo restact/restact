@@ -1,36 +1,62 @@
 # How REST:ACT works
 
-The [pantry’s shopping list](README.md#try-it) says “Tomatoes (4), Beans (2)”.
-Someone delivers two cans of beans. How does the next shopper know to
-bring only tomatoes?
+The [donation list](README.md#try-it) says “Tomatoes (4), Beans (2)”.
+Two cans of beans arrive. A volunteer [updates the inventory](README.md#change-the-count-keep-the-rule).
+The next shopper opens the same link and sees just “Tomatoes (4)”.
 
 Each time a shopper opens `/act/pantry:needed`, the site runs a small
-program called `needed` against the latest inventory. REST:ACT calls
-the program a **verb** and the pantry that holds the inventory an **object**.
+program called `needed` against the latest inventory. The beans have
+reached their target of ten, so the program leaves them off the list.
 
 ## One inventory, two kinds of change
 
-A delivery changes the count on the shelf. A request to show how many
-cans are missing calls for a change to the rule. Each has its own address.
+REST:ACT calls the pantry that holds the inventory an **object**
+and the program that makes the list a **verb**. With permission,
+you can read either with `GET` and save your changes with `PUT`.
 
 | What to change | Where to read and save it | What stays the same |
 |---|---|---|
 | The count | `/act/pantry` | The rule that makes the list. |
 | [The rule](README.md#change-the-rule-keep-the-link) | `/act/pantry:needed/code` | The stock, the link and who can use it. |
 
-With permission, read either one with `GET`, edit it and send it back with
-`PUT`. For the beans, all we need to change is the count.
+### Can I put the old rule back?
 
-On a shared site, check [permissions](#whose-permissions-count) and
-[how to avoid overwriting another volunteer’s changes](#what-if-two-volunteers-count-at-once)
-before saving.
+Yes. After the [bean delivery](README.md#change-the-count-keep-the-rule),
+the original rule returns **Tomatoes**. It still reads today’s stock.
+The quantities disappear and the beans stay off the list.
+
+<details>
+<summary>Try it on your local pantry</summary>
+
+Copy the [command that saved the program](README.md#change-the-rule-keep-the-link)
+into a text editor. In the `PUT` to `/act/pantry:needed/code`, change
+just the `label` line back to its original form.
+
+```js
+const label = item => item.name
+```
+
+Run the edited command and refresh the list. You should see `Tomatoes`.
+Run the same example from the README unchanged to continue with
+`Tomatoes (4)`. Both versions use the same link.
+
+</details>
+
+On a shared site, [find the rule behind the link](#which-branches-will-see-my-edit)
+and [check for other people’s edits](#what-if-two-volunteers-count-at-once)
+before saving. You can use a copy you kept or [restore a version from
+history](interop/README.md#restoring-an-earlier-program) if the site offers
+it. Either way, the list keeps its current permissions.
 
 ## Record a delivery
 
-There were eight cans of beans on the shelf. Now there are ten. Volunteers
-should be able to enter that one number without editing the whole inventory.
-Give the pantry another verb, an **action** called `recount`. It accepts
-the item name and the new total, checks both and saves the revised stock.
+For the beans, you changed one number but sent the whole `stock` array.
+Could a volunteer just enter one count?
+
+Add an **action** called `recount` to the pantry. The volunteer sends
+the item name and the new total. The action checks both and updates
+the stock on the server. On a shared site, check [permissions](#whose-permissions-count)
+and [what happens if two volunteers count at once](#what-if-two-volunteers-count-at-once).
 
 After [adding quantities](README.md#change-the-rule-keep-the-link), continue in
 the terminal where you set `BASE`. Keep this unauthenticated demo on your machine.
@@ -54,7 +80,9 @@ curl -sS "$BASE/act/modules?verb=pantry:recount&kind=action&lang=text/javascript
   }'
 ```
 
-Send the new total in the body of a `POST`.
+Send the **total on the shelf** in the body of a `POST`. If you already
+recorded the beans in the walkthrough, this confirms the count of ten.
+It won’t add another ten cans.
 
 ```sh
 curl -sS "$BASE/act/pantry:recount" -H 'Content-Type: application/json' \
@@ -75,13 +103,13 @@ curl -sS "$BASE/act/pantry:needed"
 Tomatoes (4)
 ```
 
-The beans disappeared even though nobody edited the program. What if
-you now [put the old rule back](#can-i-put-the-old-rule-back)? The list
-would say `Tomatoes`. The delivery still counts.
+Try a count of `9`. The list should say `Tomatoes (4), Beans (1)`.
+A count of `-1` fails and the list stays the same. Send `10` again
+and the beans disappear.
 
-Try changing the count to `-1`. The action rejects it before saving anything.
-It also accepts digits sent as text, so a volunteer can [add a form for
-counting cans on a phone](presentation-verbs.md) that calls this same action.
+The action also accepts digits sent as text. Now a volunteer can
+[add a form for counting cans on a phone](presentation-verbs.md)
+that calls this same action.
 
 ### Why use two verbs?
 
@@ -124,8 +152,8 @@ curl -sS "$BASE/act/modules?verb=pantry:spare&kind=function&lang=text/javascript
   -H 'Content-Type: text/javascript' \
   --data 'function invoke() {
     const extra = obj.get("stock").filter(item => item.have > item.target)
-    return extra.map(item => item.name + " (" + (item.have - item.target) + ")")
-      .join(", ") || "Nothing to spare"
+    const label = item => `${item.name} (${item.have - item.target})`
+    return extra.map(label).join(", ") || "Nothing to spare"
   }'
 curl -sS "$BASE/act/pantry:spare"
 ```
@@ -146,42 +174,24 @@ example assumes REST:ACT runs at the root of the same site.
 
 ## Whose permissions count?
 
-Suppose only volunteers and partner pantries should be able to open
-the new link. What happens if Bob forwards it to a friend?
+Bob opens the surplus list and sees **Corn (4)**. If he forwards the
+link to a friend, can she see it too?
 
-The local demo treats everyone as one anonymous visitor. On the pantry’s
-site, people sign in. Luis owns the inventory and writes the programs.
-Priya can update the stock with `recount`. Bob can read the stock but
-can’t change it.
+Only if she has access too. The pantry checks each person who opens
+the link. Bob can still copy the answer into a message.
 
-### Who can see my first version?
-
-Luis wants to try `spare` privately. Copying the code from `needed`
-doesn’t copy its permissions. What could Bob do the moment Luis uploads
-the new program?
-
-| Site defaults | Luis’s first upload | Can Bob run it? | Can Bob read the code? |
-|---|---|---|---|
-| Private | Use defaults | No | No |
-| Private | Let everyone run it (`exec=public`) | Yes | No |
-| Public | Use defaults | Yes | Yes |
-| Public | Restrict use to Luis (`exec=owner`, where supported) | No | Yes |
-
-Only Luis can edit the code in all four cases. Restricting who can run
-the program can still leave its source public. Luis
-[checks for `verb-private-default` before uploading](interop/README.md#before-uploading-javascript).
-If it’s missing, he keeps the draft on his machine.
+In this example people sign in. Luis owns the inventory and programs.
+Priya can update stock with `recount`. Bob can read the stock but can’t
+change it. The local restactd demo treats everyone as one anonymous visitor.
 
 ### Sharing a verb and sharing authority
 
-On a site with private uploads, Luis shares `spare` with Priya first.
-When he’s ready to add Bob, he checks `GET /act/pantry:spare/policy`.
-Only Luis can read or edit the code. The people who can run it
-(`execute`) are `owner` and `sub:priya`.
+To change the list, Luis adds `/code` to its link. To change who can
+open it, he adds `/policy`.
 
-Luis sends the [whole audience](draft-byrd-restact-protocol-00.md#the-simple-moo-style-profile-simple-profile)
-he wants after the change. Sending just `["owner","sub:bob"]` would
-**remove Priya**.
+`GET /act/pantry:spare/policy` shows that Luis and Priya can run
+the program. Only Luis can read or edit its code. To add Bob, Luis
+changes just `execute`, the list of people who can run it.
 
 ```http
 PUT /act/pantry:spare/policy
@@ -190,58 +200,116 @@ Content-Type: application/json
 {"execute":["owner","sub:priya","sub:bob"]}
 ```
 
-Priya keeps her access. Bob can now open the link. If he forwards it to
-a friend outside that list, the server refuses to run `spare` for them.
-The update leaves `read` and `write` alone, so only Luis can read or edit
-the code. The donation list has its own policy at `/act/pantry:needed/policy`.
+**Keep Priya in the list.** Each field replaces its [entire list](draft-byrd-restact-protocol-00.md#the-simple-moo-style-profile-simple-profile),
+including any roles, groups, scopes or claims. Leaving out `sub:priya`
+would remove Priya. Omitted fields stay as they were, so only Luis
+can still read or edit the code.
 
-Each field you specify replaces its entire list, including any roles,
-groups, scopes or claims. To return to owner-only use, Luis can save
-`{"execute":"owner"}`. On sites with [conditional requests for verbs](#what-if-two-volunteers-count-at-once),
+After the pickup, Luis checks the current policy again. If the audience
+is unchanged, he can remove Bob by saving
+`{"execute":["owner","sub:priya"]}`. Bob’s bookmark stops working.
+Priya’s still works. Access to the donation list and the inventory
+stays the same.
+
+On sites with [conditional requests for verbs](#what-if-two-volunteers-count-at-once),
 use the tag from `/policy` to catch a change while editing.
 
 ### Can Bob see the stock?
 
-Giving Bob permission to run `spare` doesn’t lend him Luis’s access.
-When Bob opens the link, the server checks [three permissions](draft-byrd-restact-protocol-00.md#authorization-and-identity-authz).
+Yes. Bob could already open `/act/pantry` directly. Keep private
+information such as donor addresses separate from data he can read.
 
-1. **Can Bob run `spare`?** Luis just added him to `execute`.
+To see why the list works, follow [the server’s checks](draft-byrd-restact-protocol-00.md#authorization-and-identity-authz)
+while Bob has access.
+
+1. **Can Bob run `spare`?** Luis included him in `execute`.
 2. **Can the program read data?** The server has to grant the program
    that capability, even when Luis runs it.
 3. **Can Bob read this inventory?** By default the program acts as Bob.
    If the pantry makes its stock private, the program can still run
    but can no longer show him the stock.
 
-While Bob has read access, he can also open the inventory directly.
-Keep donor addresses separate. Leaving them off the list won’t hide
-them from someone who can read the underlying data.
+<details>
+<summary>Could Bob check whether there’s corn to spare while the inventory stays private?</summary>
+
+Suppose the pantry now keeps its stock private. For one pickup Luis
+can send Bob the answer. For a live link, Luis can write a separate
+function called `cornOffer`.
+
+```js
+function invoke() {
+  const corn = obj.getAt("pantry", "stock").find(item => item.name === "Corn")
+  return corn && corn.have > corn.target ? "Yes" : "No"
+}
+```
+
+The code fixes both the item and the pantry. Even a call through a
+[branch’s link](#how-does-a-verb-find-its-object) checks the same stock.
+
+On a site advertising [`runs-as-owner`](draft-byrd-restact-protocol-00.md#execution-identity-exec-identity),
+Luis can choose `runs_as=owner` at deployment. He starts with
+[a private upload](#who-can-see-my-first-version), then lets Bob run it.
+The server checks whether Bob may call the function and whether Luis
+may read the stock. For that read it uses Luis’s user ID without his
+roles, groups, scopes or claims.
+
+Bob opens `/act/pantry:cornOffer` and sees `Yes`. After the pickup he
+sees `No`. He still can’t open the inventory. Only Luis can replace
+this code. Before saving an edit, he checks what the new answer would
+reveal to everyone who can open the link.
+
+</details>
 
 The identity the server checks is called a **principal**. It can come
 from the site’s existing sign-in or a bearer token. Try
 [one verb, two callers in restactd](https://github.com/restact/restactd/blob/main/docs/guides/caller-walkthrough.md)
 or [two callers in restact-js](https://github.com/restact/restact-js/tree/main/examples/two-principal-node).
 
+### Who can see my first version?
+
+Luis wants to try a new function privately. Copying another program’s
+code doesn’t copy its permissions. Before uploading, he [checks for
+`verb-private-default`](interop/README.md#before-uploading-javascript)
+on the signed-in site. If it’s missing, he keeps the draft on his machine.
+
+| Site defaults | Luis’s first upload | Can Bob run it? | Can Bob read the code? |
+|---|---|---|---|
+| Private | Use defaults | No | No |
+| Private | Let everyone run it (`exec=public`) | Yes | No |
+| Public | Use defaults | Yes | Yes |
+| Public | Restrict use to Luis (`exec=owner`, where supported) | No | Yes |
+
+Only Luis can edit the code in all four cases. `exec=owner` limits
+**who can run it**. The source can still be public. The separate
+`runs_as=owner` option changes **whose permissions it uses**.
+
 ### Whose access does an action use?
 
-Priya checks Luis’s `recount` code and capabilities because the action
-normally uses **her** write access. If the host advertises
-`invocation-write-scope`, she can [limit writes](interop/write-scope.md)
-with `Restact-Write-Scope: "pantry"` or use `none` to block all writes on
-her behalf. Reads stay unchanged.
+Luis wrote `recount`. Priya runs it. By default the action uses
+**Priya’s permissions**. She can update two branches, but today she’s
+counting beans at north. Could the action also change south’s stock?
 
-Suppose Priya chooses `"pantry"`.
+It could if its code wrote there. The address `/act/pantry/north:recount`
+tells the action where to start. To [limit writes on this call](interop/write-scope.md),
+Priya’s client first checks for `invocation-write-scope` in discovery.
+If it’s missing, the server ignores the limit.
 
-| What happens next? | Whose permissions apply? |
+| What Priya sends with the count | Where the action can write as Priya |
 |---|---|
-| The action calls another verb as the caller or starts asynchronous work. | Priya’s. The pantry limit follows the call. |
-| A verb runs as its owner (`runsAs: "owner"` in the descriptor). | If Priya owns it, the limit still applies. If Luis owns it, the server refuses to run it, even for a write inside the pantry. |
-| A stock change triggers a [low-stock hook](draft-byrd-restact-events-00.md#events-triggers-and-scheduling-events). | Like a scheduled job, the hook runs separately under its registrant’s limited authority. Priya’s scope ends at that boundary. |
+| No extra header | Anywhere her permissions and the action’s capabilities allow |
+| `Restact-Write-Scope: "pantry"` | The pantry and all its branches, including south |
+| `Restact-Write-Scope: "pantry/north"` | North and its descendants |
+| `Restact-Write-Scope: none` | Nowhere |
 
-If Priya sends no scope and Luis has opted into
-[owner execution](draft-byrd-restact-protocol-00.md#execution-identity-exec-identity),
-the verb uses Luis’s subject without his roles, groups, scopes or claims.
-The server still checks Priya’s permission to run it and charges her by
-default. Luis should check what callers can make his verb reveal or change.
+Priya chooses `"pantry/north"`. She can still count at south in a
+separate request. The limit grants no new permissions and leaves reads
+alone, so she still checks what the code might copy into north.
+
+The limit [follows calls the action makes](interop/write-scope.md#what-if-the-action-calls-something-else).
+If Luis sets the action to [run as its owner](draft-byrd-restact-protocol-00.md#execution-identity-exec-identity),
+the server refuses Priya’s scoped call. Without a scope, it checks
+Priya’s permission to run the action and charges her by default, but
+the action uses Luis’s identity without his roles, groups, scopes or claims.
 
 ### What an agent needs
 
@@ -355,13 +423,13 @@ a compare-and-swap operation if the host offers `object-cas`. See “Consistency
 
 ## How does a verb find its object?
 
-The pantry opens two branches. North needs seven cans of tomatoes. South
-needs four. Both branches use the same program.
+The pantry opens two branches. Each wants ten cans of tomatoes.
+North has three and south has six. One program can make both lists.
 
-```http
-GET /act/pantry/north:needed
-GET /act/pantry/south:needed
-```
+| Open this link | What you see |
+|---|---|
+| `GET /act/pantry/north:needed` | Tomatoes (7) |
+| `GET /act/pantry/south:needed` | Tomatoes (4) |
 
 The path before the colon tells the program **whose stock to read**.
 For the first request, the server looks for `needed` on `pantry/north`,
@@ -371,57 +439,43 @@ This is **inheritance**. Changing the shared rule changes both lists.
 
 ### Which branches will see my edit?
 
-Start with the link you use. On a site that lets you read the verb’s
-metadata, add `/meta` and look at `route` to see **where the rule lives**.
+North wants a shorter list for a sign. South still wants quantities.
+To see whether they share a rule, add `/meta` to each link and compare
+`route` if you have access to the metadata.
 
 ```http
 GET /act/pantry/north:needed/meta
+GET /act/pantry/south:needed/meta
 ```
 
-If the answer says `"route": "pantry:needed"`, north uses the pantry’s
-rule. You have two choices.
+If both say `"route": "pantry:needed"`, a [code edit](README.md#change-the-rule-keep-the-link)
+at `/act/pantry:needed/code` would change **both** lists.
 
-- **Edit the shared rule.** [Read and save the code](README.md#change-the-rule-keep-the-link)
-  at `/act/pantry:needed/code`. Every branch still using that rule sees the change.
-- **Customize north.** [Upload a function](README.md#give-the-list-a-url) with
-  `verb=pantry/north:needed` and `kind=function`. This creates a new rule
-  with its own [initial permissions](interop/README.md#before-uploading-javascript).
-  North keeps its link. Future edits to the shared rule reach only south.
+For north alone, check [who can use a new upload](interop/README.md#before-uploading-javascript).
+Then [upload the original function](README.md#give-the-list-a-url)
+with `verb=pantry/north:needed` and `kind=function`. North keeps its
+link. Its `route` now reads `pantry/north:needed`. Further edits go to
+`/act/pantry/north:needed/code`.
 
-After that upload, north’s `route` reads `pantry/north:needed`. You can now
-edit `/act/pantry/north:needed/code` directly. To **use the shared rule again**,
-first check which rule and permissions would take over. The owner can remove
-north’s definition with `DELETE /act/pantry/north:needed/code`.
-The next visit uses the current shared rule, including any edits made
-while north had its own version.
+Later a volunteer adds the word “cans” to the shared rule. North
+wants that change too.
+
+| What changes | North’s link | South’s link |
+|---|---|---|
+| North gets its own rule | Tomatoes | Tomatoes (4) |
+| The shared rule adds units | Tomatoes | Tomatoes (4 cans) |
+| North goes back to sharing | Tomatoes (7 cans) | Tomatoes (4 cans) |
+
+To **use the shared rule again**, check which program and permissions
+would take over. The owner can then remove north’s definition with
+`DELETE /act/pantry/north:needed/code`. North picks up the latest
+shared rule and future edits to it. [Restoring earlier code](#can-i-put-the-old-rule-back)
+on north would leave it with its own separate rule.
 
 A site can also share a rule through a pattern like `pantry/{id}:needed`.
 It matches any single branch name. A definition for `pantry/north:needed`
 takes precedence there. See [how an editor identifies the right address](interop/README.md#finding-the-rule-behind-a-link)
 and [how the server chooses among matches](draft-byrd-restact-protocol-00.md#verb-resolution-and-inheritance-resolution).
-
-### Can I put the old rule back?
-
-Suppose you [added quantities](README.md#change-the-rule-keep-the-link),
-then someone delivered the beans. You decide the shorter list was easier
-to read. What should Bob see when you restore the original program?
-
-| What happened | Bob opens the same link |
-|---|---|
-| Original list | Tomatoes, Beans |
-| You add quantities | Tomatoes (4), Beans (2) |
-| The beans arrive | Tomatoes (4) |
-| You restore the original program | Tomatoes |
-
-The old program reads today’s stock. The delivery still counts, and Bob
-keeps the access he has today.
-
-You can save a copy of the source before editing and put it back later
-as an ordinary code edit. Some sites also let you [restore a version from
-history](interop/README.md#restoring-an-earlier-program). Either way, check
-for [other people’s edits](#what-if-two-volunteers-count-at-once) first.
-Restoring an earlier program on north keeps north’s own rule. Removing
-that rule lets north inherit again.
 
 ### Does the object have to exist?
 
@@ -514,6 +568,7 @@ For the pantry example, start here.
 | `405` | Check the verb’s current kind. `needed` is a function (`GET`) and `recount` an action (`POST`). |
 | `409 object-binding` | Create the pantry before adding the verb on a strict server. |
 | `415` on upload | Check for `text/javascript` in discovery and send the right content type. |
+| `422` on a shared list | Check whether [the person opening the link can read the stock](#can-bob-see-the-stock). The example calls `filter` on the stock array and fails if it can’t read it. |
 | `422` on recount | Check the item name, capitalization and count. |
 | `429`, `504` or `507` | Check for a quota or compute limit, an expired deadline or a memory limit, respectively. |
 | `508` | Check for a call cycle, too many nested calls or too many calls from one verb. |

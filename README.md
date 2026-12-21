@@ -22,23 +22,29 @@ add and improve features on the sites they use, with the site’s permission.
 ## A mutable web
 
 In a spreadsheet, you can edit a number or the formula that uses it.
-At the pantry, you can edit the stock counts or the rule that turns
-those counts into a shopping list. Both have web addresses.
+At the pantry, the inventory and the rule that turns it into a list
+each have a web address.
 
-Start with the link you opened at the store. Add `/code` to see how
-the list works. The pantry wants ten cans of tomatoes and has six, so
-you change the rule to show the difference, `item.target - item.have`.
+Start with the link you opened at the store, `/act/pantry:needed`.
+Add `/code` to read the program behind it. To show quantities,
+change one line.
 
-| What you do | HTTP request | What happens |
-|---|---|---|
-| Open the list | `GET /act/pantry:needed` | Tomatoes, Beans |
-| Read the rule | `GET /act/pantry:needed/code` | You see the program that lists items below target |
-| Save the revised program | `PUT /act/pantry:needed/code` | The rule changes. Stock stays the same. |
-| Open the list again | `GET /act/pantry:needed` | Tomatoes (4), Beans (2) |
+```diff
+- const label = item => item.name
++ const label = item => `${item.name} (${item.target - item.have})`
+```
 
-You can read and save the inventory the same way, with `GET` and `PUT`
-at `/act/pantry`. The site decides who can change the stock, open the
-list, read the program or edit it.
+The pantry wants ten cans of tomatoes and has six. That’s where the
+**4** in “Tomatoes (4)” comes from.
+
+| What do you want to change? | Read with `GET` and save with `PUT` |
+|---|---|
+| How the list works | `/act/pantry:needed/code` |
+| How many cans are on the shelf | `/act/pantry` |
+| [Who can open the list](concepts.md#sharing-a-verb-and-sharing-authority) | `/act/pantry:needed/policy` |
+
+The site decides who can open the list, read or edit the program,
+and update the stock.
 
 **What if the pantry only has an inventory?** You can write the first
 version of the list yourself or [ask an agent to help](#work-with-an-agent).
@@ -47,17 +53,25 @@ a program like this a **verb**.
 
 ## Try it
 
-Start with a pantry that has no shopping list. You’ll add one, open it
-in your browser and change what everyone sees at that link.
+Start with an empty pantry. You’ll upload the first version of the
+list, edit its rule and record a delivery.
 
-We’ll use [**restactd**](https://github.com/restact/restactd#quick-start),
-the standalone Rust server. If you prefer Node, you can
-[run the same example with **restact-js**](interop/README.md#try-the-pantry-on-both-servers).
+Use a fresh local [**restactd**](https://github.com/restact/restactd#quick-start)
+server with the JavaScript runner and the `/act` API. If you prefer Node,
+[try the same example with **restact-js**](interop/README.md#try-the-pantry-on-both-servers).
 
-Use a fresh local server with the JavaScript runner and the `/act` API. If you’ve
-[installed restactd](https://github.com/restact/restactd/blob/main/docs/start/install.md),
-run `restactd`. If your build uses the older API, build from source with Git, Make and Docker.
-The first build takes several minutes.
+**Keep the demo on your machine.** With authentication off, anyone
+who can reach the server can change the inventory and the code.
+
+If you’ve [installed restactd](https://github.com/restact/restactd/blob/main/docs/start/install.md),
+run `restactd` and [stock the pantry](#stock-the-pantry).
+
+<details>
+<summary>Build and run restactd with Git, Make and Docker</summary>
+
+The first build takes several minutes. Docker saves the inventory and
+code in the `restact-pantry` volume. Choose a new volume name if you’ve
+tried this before.
 
 ```sh
 git clone https://github.com/restact/restactd
@@ -66,9 +80,7 @@ make docker-build
 make docker-run DOCKER_SEED_DIRS= DATA_VOL=restact-pantry
 ```
 
-**Keep this demo on your machine.** Authentication is off. Anyone who can reach
-the server can change the inventory and the code. The Docker example saves both
-in the `restact-pantry` volume. Use a new volume name if you’ve tried it before.
+</details>
 
 ### Stock the pantry
 
@@ -103,7 +115,8 @@ curl -sS "$BASE/act/modules?verb=pantry:needed&kind=function&lang=text/javascrip
   -H 'Content-Type: text/javascript' \
   --data 'function invoke() {
     const low = obj.get("stock").filter(item => item.have < item.target)
-    return low.map(item => item.name).join(", ") || "All stocked up"
+    const label = item => item.name
+    return low.map(label).join(", ") || "All stocked up"
   }'
 ```
 
@@ -127,16 +140,15 @@ A neighbor asks, “How many cans?” Start with the link they opened. Add
 curl -sS "$BASE/act/pantry:needed/code" -H 'Accept: text/javascript'
 ```
 
-Change the `return` statement to show how many more cans we need. Save
-the whole program back to the address you read it from, then open the
-original link again.
+Change just the `label` line. Save the whole program back to the address
+you read it from, then open the original link again.
 
 ```sh
 curl -sS -i -X PUT "$BASE/act/pantry:needed/code" -H 'Content-Type: text/javascript' \
   --data 'function invoke() {
     const low = obj.get("stock").filter(item => item.have < item.target)
-    return low.map(item => item.name + " (" + (item.target - item.have) + ")")
-      .join(", ") || "All stocked up"
+    const label = item => `${item.name} (${item.target - item.have})`
+    return low.map(label).join(", ") || "All stocked up"
   }'
 curl -sS "$BASE/act/pantry:needed"
 ```
@@ -148,10 +160,41 @@ Tomatoes (4), Beans (2)
 After the save returns `204 No Content`, refresh the browser tab. The same people
 can use the same link. Now they know how many cans to bring.
 
-**Two cans of beans just arrived.** Keep the server running to
-[record the delivery](concepts.md#record-a-delivery) and watch the beans
-disappear from the list. You can also adapt the rule to answer a second
-question for a nearby pantry. [What can we spare?](concepts.md#what-can-we-spare)
+### Change the count, keep the rule
+
+Two cans of beans just arrived. Check the inventory before recording
+them. It still says eight. Editing the program left the counts alone.
+
+```sh
+curl -sS "$BASE/act/pantry"
+```
+
+Change the beans’ `have` from `8` to `10`. Save the updated `stock`
+array and open the same link once more.
+
+```sh
+curl -sS -i -X PUT "$BASE/act/pantry" -H 'Content-Type: application/json' \
+  --data '{
+    "stock": [
+      {"name":"Tomatoes", "have":6,  "target":10},
+      {"name":"Corn",     "have":12, "target":8},
+      {"name":"Beans",    "have":10, "target":10}
+    ]
+  }'
+curl -sS "$BASE/act/pantry:needed"
+```
+
+```text
+Tomatoes (4)
+```
+
+The beans disappeared. The rule still shows quantities. Would the beans
+come back if you [restored the original rule](concepts.md#can-i-put-the-old-rule-back)?
+
+**Could the next volunteer just enter one number?** Keep the server
+running to [add a way to record a count](concepts.md#record-a-delivery).
+Or give the neighboring pantry its own link to answer
+[“What can we spare?”](concepts.md#what-can-we-spare).
 
 Ctrl-C stops the server.
 If a request failed, [check the response code](concepts.md#when-a-request-fails).
@@ -187,12 +230,14 @@ change the stock. An **action** runs on `POST` and can make changes, like record
 a delivery. The site checks permission to run a verb separately from permission
 to edit its code or access the data.
 
-To change who can open the list, [edit the policy](concepts.md#sharing-a-verb-and-sharing-authority).
-If several branches share a rule, [choose which branches see your edit](concepts.md#which-branches-will-see-my-edit).
+By default, a verb runs with **the caller’s permissions**. If you
+[share the surplus list with Bob](concepts.md#sharing-a-verb-and-sharing-authority),
+it can read only the stock Bob can read. If he forwards the link, the
+site checks whoever opens it next.
 
-By default, a verb runs with **the caller’s permissions**. Sharing a link doesn’t
-give a neighbor your staff access. Uploaded programs run in a WebAssembly sandbox
-with limits on time, memory and which operations they can use.
+Before editing a shared rule, [check which branches will see your change](concepts.md#which-branches-will-see-my-edit).
+Uploaded programs run in a WebAssembly sandbox with limits on time,
+memory and which operations they can use.
 
 See [one verb, two callers](https://github.com/restact/restactd/blob/main/docs/guides/caller-walkthrough.md)
 for a working example. Before accepting other people’s code, review the

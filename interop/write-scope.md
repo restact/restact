@@ -1,8 +1,9 @@
 # Limit what one call can write
 
-You can update two food pantries. A volunteer wrote an action to count stock
-at one of them. How do you keep that action from changing the other pantry
-when it runs with your permissions?
+Priya counts ten cans of beans at the north branch. She can update
+both branches. How can her client make sure this call to
+[`recount`](../concepts.md#record-a-delivery) can’t change south’s stock
+with her permissions?
 
 **Check support before you call.** Read `GET $BASE/.well-known/restact` with
 the caller’s credential. Include any mount prefix in `$BASE`. Look for
@@ -12,42 +13,49 @@ ignores the header.
 
 ## Send the narrowest scope you need
 
-Suppose the first pantry is at `ws/1` and the second at `ws/10`. Both use the
-[`recount` action](../concepts.md#record-a-delivery). Send the first pantry’s
-path in double quotes, without the base URL or `/act/`.
+Both branches [share one action](../concepts.md#how-does-a-verb-find-its-object)
+defined at `pantry`. Send the path of the inventory Priya wants to
+change, in double quotes. A scope of `"pantry"` would cover both branches.
 
 ```http
-POST $BASE/act/ws/1:recount
+POST $BASE/act/pantry/north:recount
 Authorization: Bearer $TOKEN
 Content-Type: application/json
-Restact-Write-Scope: "ws/1"
+Restact-Write-Scope: "pantry/north"
 
 {"name":"Beans","count":10}
 ```
 
-The scope covers `ws/1` and descendants like `ws/1/a`. It excludes `ws/10`
-because a prefix has to match whole path segments.
-The action still needs permission to write each target.
+The scope includes `pantry/north` and descendants like `pantry/north/shelf`.
+It excludes `pantry/south` and `pantry/northeast`. A prefix matches whole
+path segments. For the same reason, `"ws/1"` excludes `ws/10`.
 
-Send `"ws/1"` without a leading slash. Under the
-[core rules for write scope](../draft-byrd-restact-protocol-00.md#invocation-write-scope-optional-feature-invocation-write-scope-write-scope),
-a server also accepts `"/ws/1"` and echoes it as `"ws/1"`. Older servers
-may reject that form.
+If someone [edits the action to write to south](write-scope-review.md#what-if-someone-edits-the-action),
+the server blocks that write. Priya can still update south in a separate
+request. The usual permissions apply to every write.
 
-If you’re following the original pantry example, keep `POST $BASE/act/pantry:recount`
-and add `Restact-Write-Scope: "pantry"` after checking support.
+**Reads stay unchanged.** The action could still read south’s stock and
+copy it into north if its capabilities and Priya’s permissions allow
+both. Check who can read the destination.
 
-For several paths, send up to 16 quoted prefixes separated by commas. To
-forbid all writes as you, send the unquoted token `none`. The quoted string
-`"none"` names a path.
+For the [single pantry](../concepts.md#record-a-delivery), use `POST $BASE/act/pantry:recount`
+with `Restact-Write-Scope: "pantry"` after checking support.
 
-**Reads stay unchanged.** The action could still read stock from `ws/10`
-and copy it into `ws/1` if its capabilities and your permissions allow both.
-Check who can read the destination.
+<details>
+<summary>How to write other scopes</summary>
+
+Use paths without the base URL or `/act/`. Under the
+[core rules](../draft-byrd-restact-protocol-00.md#invocation-write-scope-optional-feature-invocation-write-scope-write-scope),
+a server also accepts `"/ws/1"` and echoes it as `"ws/1"`.
+For several paths, send up to 16 quoted prefixes separated by commas.
+To forbid all writes as you, send the unquoted token `none`. The
+quoted string `"none"` names a path.
+
+</details>
 
 ## Check the response
 
-Look for `Restact-Write-Scope: "ws/1"` on the response. The server echoes
+Look for `Restact-Write-Scope: "pantry/north"` on the response. The server echoes
 the scope it applied. If the echo is missing, treat the call as potentially
 unbounded. Don’t retry it blindly. A replay with an idempotency key carries
 the scope of the original call.
@@ -55,14 +63,16 @@ the scope of the original call.
 | What happened? | What to expect on a server that supports write scope |
 |---|---|
 | The scope is malformed or sent on a verb property such as `/code`. | `400 invalid-input`. Nothing runs and no scope is echoed. |
-| You send a direct `PUT` to `ws/10` with scope `"ws/1"`. | `403 forbidden` with the echo, whether or not the target exists. |
-| The action tries to write to `ws/10`. | The write fails with `forbidden`. The action can handle the error, so its HTTP response can still be a success. |
+| Priya sends a direct `PUT` to `pantry/south` with scope `"pantry/north"`. | `403 forbidden` with the echo, whether or not the target exists. |
+| The action tries to write to `pantry/south` with the same scope. | The write fails with `forbidden`. The action can handle the error, so its HTTP response can still be a success. |
 
 ## What if the action calls something else?
 
-The scope follows the caller through nested calls and asynchronous work started by the
-request. A verb set to run as its owner stays within scope if you own it.
-If someone else owns it, the server refuses to enter that verb.
+The scope follows Priya through nested calls and asynchronous work the
+request starts. For each verb with `runsAs: "owner"`, compare its owner
+with Priya. If she owns it, the scope still applies. If Luis owns it,
+the server refuses to enter it, even if it’s a function or would write
+only inside north. The same check applies to the first verb she calls.
 
 | Operation | Which limit applies? |
 |---|---|

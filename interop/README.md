@@ -8,7 +8,8 @@ donation list, each choice has a different HTTP request.
 | Open the list | `GET /act/pantry:needed` | [Find the function](#calling-a-function-someone-else-deployed) as the person opening it. |
 | Add the list | `POST /act/modules` | [Check support and initial access](#before-uploading-javascript), then [declare the function](../README.md#give-the-list-a-url). |
 | Edit the rule | `PUT /act/pantry:needed/code` | [Replace just the source](../README.md#change-the-rule-keep-the-link) of an existing local definition. |
-| Restore an earlier rule | `PUT …/code` or `POST …/rollback` | [Use saved source or server history](#restoring-an-earlier-program). Check the current version before replacing it. |
+| Restore an earlier rule | `PUT …/code` or `POST …/rollback` | [Use saved source or server history](#restoring-an-earlier-program). The definition stays in place. |
+| Resume shared edits | `DELETE /act/pantry/north:needed/code` | [Check which rule would take over](#finding-the-rule-behind-a-link) before removing north’s definition. |
 | Share the list | `PUT /act/pantry:needed/policy` | [Set the full audience](../concepts.md#sharing-a-verb-and-sharing-authority) for `execute`. Omitted actions keep their settings. Each list has its own policy. |
 
 For code and policy, check `OPTIONS` on the property’s own URL. A method
@@ -37,11 +38,14 @@ to the requests in the README, [recount](../concepts.md#record-a-delivery),
 1. Set `BASE=http://127.0.0.1:8787/restact` instead of the restactd address.
    Keep the `/restact` prefix even for discovery.
 2. Add `-H "Authorization: Bearer $TOKEN"` to each curl request to this server.
-   Use the new base URL for the donation link too.
+   Use the curl commands to open the list. A browser tab won’t send
+   your terminal’s token.
 
 When you replace the function’s code, restact-js returns `200 OK` and
 restactd returns `204 No Content`. On both servers, the next request to
-`/act/pantry:needed` returns `Tomatoes (4), Beans (2)`. The Hono example
+`/act/pantry:needed` returns `Tomatoes (4), Beans (2)`. After you
+[update the inventory](../README.md#change-the-count-keep-the-rule),
+the same request returns `Tomatoes (4)`. The Hono example
 starts empty each time. If you restart it, copy the fresh token and create
 the pantry again.
 
@@ -88,9 +92,19 @@ For a new branch rule, [upload](#before-uploading-javascript) with
 create an action instead.
 
 A [create-only upload](#before-uploading-javascript) checks the exact
-branch definition. An inherited rule doesn’t block creation. For later
-edits with `verb-conditional-requests`, send `If-Match` with the tag
-from the chosen definition’s `/code`.
+branch definition. An inherited rule doesn’t block creation.
+
+**Going back to sharing.** First confirm that north has its own
+definition. Check the [next matching rule](../draft-byrd-restact-protocol-00.md#verb-resolution-and-inheritance-resolution)
+and its permissions. A pattern like `pantry/{id}:needed` can take
+precedence over `pantry:needed`. If you can’t establish what readers
+will get, keep the local definition. After removal, check north’s
+`/meta` again and open the list as an intended reader.
+
+For an edit or removal with `verb-conditional-requests`, send
+`If-Match` with the tag from the chosen definition’s `/code`.
+That check covers the code you replace or remove. A shared rule or
+its policy can change independently.
 
 ## Restoring an earlier program
 

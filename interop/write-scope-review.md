@@ -1,5 +1,34 @@
 # Write scope interoperability results
 
+## What if someone edits the action?
+
+On December 21, 2026, we tried the [north branch request](write-scope.md#send-the-narrowest-scope-you-need)
+on local restactd and restact-js servers with disposable inventories.
+The same signed-in volunteer could update both branches. Both started
+with eight cans of beans. Each request below sent a count of ten to
+`POST /act/pantry/north:recount`.
+
+| Action | `Restact-Write-Scope` | HTTP response | North after | South after |
+|---|---|---|---|---|
+| Original | `"pantry/north"` | `200` | 10 | 8 |
+| Edited to write to south | `"pantry/north"` | `403` | 10 | 8 |
+| Same edited action | `"pantry"` | `200` | 10 | 10 |
+
+We ran the rows in order. For the second row we replaced
+`obj.set("stock", stock)` in [the original action](../concepts.md#record-a-delivery)
+with `obj.setAt("pantry/south", "stock", stock)`. For the third row we
+changed only the header. Both servers echoed the scope on all three
+responses. We read each inventory separately to verify the counts.
+
+We also tested a function that runs as its owner. Without a scope,
+Bob could call Luis’s [corn offer](../concepts.md#can-bob-see-the-stock).
+With `none` or `"pantry"`, Bob got `403` even though the function only
+reads. Luis could call it with `none`.
+
+These examples used a restactd debug build from the `d49145b91`
+worktree and the restact-js Hono test server at `9b3da434` with owner
+execution enabled. The conformance results below cover a separate run.
+
 ## Check the saved results
 
 Run the [summary and expansion commands](write-scope.md#check-an-implementation)
@@ -12,7 +41,7 @@ The [archived JavaScript run](https://github.com/restact/restact-js/blob/35402d0
 had 25 write scope passes and five skips. Check the runner revision as well
 as the IDs. The same check can exercise different inputs in different versions.
 
-On December 19, 2026, the guide’s `/act/ws/1:recount` request succeeded on
+On December 19, 2026, the original guide’s `/act/ws/1:recount` request succeeded on
 both local hosts. The stock at `ws/1` changed from 8 to 10 and `ws/10`
 stayed at 8. The following counts cover only the 30 `OPT/WSCOPE-` checks
 with the [runner that accepts one leading slash](https://github.com/restact/restactd/blob/be8ec7c407b109f389b5cf97cf1e035f2c0cef62/conformance/src/write_scope.rs).
