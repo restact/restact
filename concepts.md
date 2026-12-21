@@ -1,8 +1,12 @@
 # How REST:ACT works
 
-The [pantry’s shopping list](README.md#try-it) has one link,
-`/act/pantry:needed`. Open it and the site runs `needed`, a **verb**,
-on `pantry`, the **object** that holds the inventory.
+The [pantry’s shopping list](README.md#try-it) says “Tomatoes (4), Beans (2)”.
+Someone delivers two cans of beans. How does the next shopper know to
+bring only tomatoes?
+
+Each time a shopper opens `/act/pantry:needed`, the site runs a small
+program called `needed` against the latest inventory. REST:ACT calls
+the program a **verb** and the pantry that holds the inventory an **object**.
 
 ## One inventory, two kinds of change
 
@@ -15,25 +19,18 @@ cans are missing calls for a change to the rule. Each has its own address.
 | [The rule](README.md#change-the-rule-keep-the-link) | `/act/pantry:needed/code` | The stock, the link and who can use it. |
 
 With permission, read either one with `GET`, edit it and send it back with
-`PUT`. Then open `/act/pantry:needed` again to see the result.
+`PUT`. For the beans, all we need to change is the count.
 
-**Want someone else to use it?** [Edit the verb’s policy](#sharing-a-verb-and-sharing-authority).
-You can leave the stock and the program alone.
-
-**Want to add a new feature?** [Upload a verb](README.md#give-the-list-a-url)
-and choose whether it runs on `GET` or `POST`. Giving [one branch its own
-rule](#which-branches-will-see-my-edit) creates a new definition there.
-
-If you’re running the local example, [record a delivery](#record-a-delivery).
-On a shared site, check [permissions](#whose-permissions-count),
-[server support](#what-does-this-server-support) and [concurrent edits](#what-if-two-volunteers-count-at-once).
+On a shared site, check [permissions](#whose-permissions-count) and
+[how to avoid overwriting another volunteer’s changes](#what-if-two-volunteers-count-at-once)
+before saving.
 
 ## Record a delivery
 
-Two cans of beans just came in. There are now ten on the shelf. To save
-volunteers from editing the whole inventory each time, give the pantry
-another verb. This one is an **action** called `recount`. It accepts the
-item name and the new total, checks both and saves the revised stock.
+There were eight cans of beans on the shelf. Now there are ten. Volunteers
+should be able to enter that one number without editing the whole inventory.
+Give the pantry another verb, an **action** called `recount`. It accepts
+the item name and the new total, checks both and saves the revised stock.
 
 After [adding quantities](README.md#change-the-rule-keep-the-link), continue in
 the terminal where you set `BASE`. Keep this unauthenticated demo on your machine.
@@ -42,7 +39,10 @@ the terminal where you set `BASE`. Keep this unauthenticated demo on your machin
 curl -sS "$BASE/act/modules?verb=pantry:recount&kind=action&lang=text/javascript&produces=application/json" \
   -H 'Content-Type: text/javascript' \
   --data 'function invoke(input) {
-    const { name, count } = JSON.parse(input)
+    let { name, count } = JSON.parse(input)
+    if (typeof count === "string" && /^[0-9]+$/.test(count)) {
+      count = Number(count)
+    }
     const stock = obj.get("stock")
     const item = stock.find(row => row.name === name)
     if (!item || !Number.isSafeInteger(count) || count < 0) {
@@ -75,20 +75,13 @@ curl -sS "$BASE/act/pantry:needed"
 Tomatoes (4)
 ```
 
+The beans disappeared even though nobody edited the program. What if
+you now [put the old rule back](#can-i-put-the-old-rule-back)? The list
+would say `Tomatoes`. The delivery still counts.
+
 Try changing the count to `-1`. The action rejects it before saving anything.
-Or count ten cans of tomatoes and check the list again. It should say
-`All stocked up`.
-
-If you can edit the pantry page, you can add the link with one line of HTML.
-This example assumes REST:ACT runs at the root of the same site.
-
-```html
-<a href="/act/pantry:needed">What should I bring?</a>
-```
-
-Installing a verb gives it a URL. The site chooses how to show it. A page can
-fetch the answer, a form can submit a recount, and a client that supports
-[presentation verbs](presentation-verbs.md) can display a view the volunteer designs.
+It also accepts digits sent as text, so a volunteer can [add a form for
+counting cans on a phone](presentation-verbs.md) that calls this same action.
 
 ### Why use two verbs?
 
@@ -102,59 +95,131 @@ event or call an action. It can take input in the URL, as in
 things. Check what an action does before running it, especially when an agent
 found it through a description written by someone else.
 
+## What can we spare?
+
+Bob from a nearby pantry calls. They’re out of corn. You have twelve
+cans and want to keep eight. Could Bob check what you can spare before
+he drives over?
+
+You already have almost the right program. The [donation list](README.md#change-the-rule-keep-the-link)
+shows how far **below** target you are. Turn the calculation around
+to show how far **above** target you are. Upload that version as
+`spare` so donors can keep using `needed`.
+
+| Open this link after the delivery | What it shows | How it counts |
+|---|---|---|
+| `/act/pantry:needed` | Tomatoes (4) | Target minus stock |
+| `/act/pantry:spare` | Corn (4) | Stock minus target |
+
+<details>
+<summary>Add the second link to your local pantry</summary>
+
+Use the [local pantry](README.md#try-it). In the program below, `<`
+becomes `>` and the subtraction runs the other way. On a shared site, first check
+[who can see the new program](#who-can-see-my-first-version) and
+[how to avoid replacing an existing one](interop/README.md#before-uploading-javascript).
+
+```sh
+curl -sS "$BASE/act/modules?verb=pantry:spare&kind=function&lang=text/javascript&produces=text/plain" \
+  -H 'Content-Type: text/javascript' \
+  --data 'function invoke() {
+    const extra = obj.get("stock").filter(item => item.have > item.target)
+    return extra.map(item => item.name + " (" + (item.have - item.target) + ")")
+      .join(", ") || "Nothing to spare"
+  }'
+curl -sS "$BASE/act/pantry:spare"
+```
+
+If you’ve added [`recount`](#record-a-delivery), try recording the
+pickup with `{"name":"Corn","count":8}`. The new link says `Nothing to spare`.
+The donation list stays the same.
+
+</details>
+
+If you can edit the pantry page, you can put both links on it. This
+example assumes REST:ACT runs at the root of the same site.
+
+```html
+<a href="/act/pantry:needed">What should I bring?</a>
+<a href="/act/pantry:spare">What can we spare?</a>
+```
+
 ## Whose permissions count?
 
-The local demo treats everyone as the same anonymous visitor. On a shared site
-with sign-in, the server knows who made each request. That identity is called a
-**principal**. It can come from the site’s existing sign-in or a bearer token.
+Suppose only volunteers and partner pantries should be able to open
+the new link. What happens if Bob forwards it to a friend?
 
-Suppose Luis owns the inventory and Priya helps count cans. Their neighbor
-Bob wants to use the list. Here’s who can work with the inventory.
+The local demo treats everyone as one anonymous visitor. On the pantry’s
+site, people sign in. Luis owns the inventory and writes the programs.
+Priya can update the stock with `recount`. Bob can read the stock but
+can’t change it.
 
-| Person | Read stock | Run `recount` and write stock | Change the code |
+### Who can see my first version?
+
+Luis wants to try `spare` privately. Copying the code from `needed`
+doesn’t copy its permissions. What could Bob do the moment Luis uploads
+the new program?
+
+| Site defaults | Luis’s first upload | Can Bob run it? | Can Bob read the code? |
 |---|---|---|---|
-| Bob | Yes | No | No |
-| Priya | Yes | Yes | No |
-| Luis | Yes | Yes | Yes |
+| Private | Use defaults | No | No |
+| Private | Let everyone run it (`exec=public`) | Yes | No |
+| Public | Use defaults | Yes | Yes |
+| Public | Restrict use to Luis (`exec=owner`, where supported) | No | Yes |
 
-When Bob opens the link, the server checks [three permissions](draft-byrd-restact-protocol-00.md#authorization-and-identity-authz).
-
-1. **Can Bob run the list?** The verb’s policy decides who can run `needed`.
-2. **Can the program read data?** The server has to grant the verb that
-   capability, even when Luis runs it.
-3. **Can Bob read this inventory?** By default the program acts as Bob.
-   If the pantry makes its stock private, the same link can still run
-   without being able to show him the stock.
-
-Protect donor addresses separately. Leaving them off the list still lets
-anyone with access to the underlying inventory read them there.
-
-For a live example, try [one verb, two callers in restactd](https://github.com/restact/restactd/blob/main/docs/guides/caller-walkthrough.md)
-or [two callers in restact-js](https://github.com/restact/restact-js/tree/main/examples/two-principal-node).
+Only Luis can edit the code in all four cases. Restricting who can run
+the program can still leave its source public. Luis
+[checks for `verb-private-default` before uploading](interop/README.md#before-uploading-javascript).
+If it’s missing, he keeps the draft on his machine.
 
 ### Sharing a verb and sharing authority
 
-Luis checks `GET /act/pantry:needed/policy` and finds that only he can
-run the list, read its code or edit it. Bob can already read the inventory.
+On a site with private uploads, Luis shares `spare` with Priya first.
+When he’s ready to add Bob, he checks `GET /act/pantry:spare/policy`.
+Only Luis can read or edit the code. The people who can run it
+(`execute`) are `owner` and `sub:priya`.
 
-To let Bob run the list too, Luis sends this [policy update](draft-byrd-restact-protocol-00.md#the-simple-moo-style-profile-simple-profile)
-with his credential.
+Luis sends the [whole audience](draft-byrd-restact-protocol-00.md#the-simple-moo-style-profile-simple-profile)
+he wants after the change. Sending just `["owner","sub:bob"]` would
+**remove Priya**.
 
 ```http
-PUT /act/pantry:needed/policy
+PUT /act/pantry:spare/policy
 Content-Type: application/json
 
-{"execute":["owner","sub:bob"]}
+{"execute":["owner","sub:priya","sub:bob"]}
 ```
 
-This replaces the entire `execute` list. It leaves `read` and `write` alone.
-Bob can open the link and see each improvement Luis makes. He still can’t
-read or edit the code. To go back to owner-only use, Luis saves
-`{"execute":"owner"}`.
+Priya keeps her access. Bob can now open the link. If he forwards it to
+a friend outside that list, the server refuses to run `spare` for them.
+The update leaves `read` and `write` alone, so only Luis can read or edit
+the code. The donation list has its own policy at `/act/pantry:needed/policy`.
 
-[Check the audience before uploading](interop/README.md#before-uploading-javascript).
-Some sites let everyone run a new verb and read its code from the start.
-Policies can also name roles, groups, scopes or claims.
+Each field you specify replaces its entire list, including any roles,
+groups, scopes or claims. To return to owner-only use, Luis can save
+`{"execute":"owner"}`. On sites with [conditional requests for verbs](#what-if-two-volunteers-count-at-once),
+use the tag from `/policy` to catch a change while editing.
+
+### Can Bob see the stock?
+
+Giving Bob permission to run `spare` doesn’t lend him Luis’s access.
+When Bob opens the link, the server checks [three permissions](draft-byrd-restact-protocol-00.md#authorization-and-identity-authz).
+
+1. **Can Bob run `spare`?** Luis just added him to `execute`.
+2. **Can the program read data?** The server has to grant the program
+   that capability, even when Luis runs it.
+3. **Can Bob read this inventory?** By default the program acts as Bob.
+   If the pantry makes its stock private, the program can still run
+   but can no longer show him the stock.
+
+While Bob has read access, he can also open the inventory directly.
+Keep donor addresses separate. Leaving them off the list won’t hide
+them from someone who can read the underlying data.
+
+The identity the server checks is called a **principal**. It can come
+from the site’s existing sign-in or a bearer token. Try
+[one verb, two callers in restactd](https://github.com/restact/restactd/blob/main/docs/guides/caller-walkthrough.md)
+or [two callers in restact-js](https://github.com/restact/restact-js/tree/main/examples/two-principal-node).
 
 ### Whose access does an action use?
 
@@ -253,8 +318,9 @@ for the kind of edit you want to make.
 
 - **Inventory.** Look for `conditional-requests` and check the server’s
   consistency level below.
-- **Program.** Look for `verb-conditional-requests`. Use the tag from
-  `/act/pantry:needed/code`. A tag on the shopping list describes the
+- **Program or policy.** Look for `verb-conditional-requests`. Use the tag
+  from the property you’re editing, `/act/pantry:needed/code` or
+  `/act/pantry:needed/policy`. A tag on the shopping list describes the
   result, which can change even when the program stays the same.
 
 When supported, keep the `ETag` from the `GET` and send it back in
@@ -277,39 +343,73 @@ a compare-and-swap operation if the host offers `object-cas`. See “Consistency
 
 ## How does a verb find its object?
 
-Suppose the pantry opens a second branch. Each branch has its own stock.
-You can give both branches the same rule by defining `needed` on `pantry`.
+The pantry opens two branches. North needs seven cans of tomatoes. South
+needs four. Both branches use the same program.
 
 ```http
 GET /act/pantry/north:needed
 GET /act/pantry/south:needed
 ```
 
-For the first request, the server looks for `needed` on `pantry/north`, then
-`pantry`, then the root. It runs the closest definition it finds. Even if the
-code lives on `pantry`, `obj.get("stock")` reads the **north branch’s** stock.
-
-A route pattern like `pantry/{id}:needed` matches any single branch name. At
-the same depth a literal beats a wildcard at the first differing segment from
-the left. Deployment order doesn’t matter.
+The path before the colon tells the program **whose stock to read**.
+For the first request, the server looks for `needed` on `pantry/north`,
+then `pantry`, then the root. It runs the closest definition it finds.
+Even if the code lives on `pantry`, `obj.get("stock")` reads north’s stock.
+This is **inheritance**. Changing the shared rule changes both lists.
 
 ### Which branches will see my edit?
 
-Reading `/code` finds the program the branch uses. Writing `/code` targets
-the exact path or pattern you name. That distinction matters when the north
-branch inherits its rule.
+Start with the link you use. On a site that lets you read the verb’s
+metadata, add `/meta` and look at `route` to see **where the rule lives**.
 
-| What you want | Where to save |
+```http
+GET /act/pantry/north:needed/meta
+```
+
+If the answer says `"route": "pantry:needed"`, north uses the pantry’s
+rule. You have two choices.
+
+- **Edit the shared rule.** [Read and save the code](README.md#change-the-rule-keep-the-link)
+  at `/act/pantry:needed/code`. Every branch still using that rule sees the change.
+- **Customize north.** [Upload a function](README.md#give-the-list-a-url) with
+  `verb=pantry/north:needed` and `kind=function`. This creates a new rule
+  with its own [initial permissions](interop/README.md#before-uploading-javascript).
+  North keeps its link. Future edits to the shared rule reach only south.
+
+After that upload, north’s `route` reads `pantry/north:needed`. You can now
+edit `/act/pantry/north:needed/code` directly. To **use the shared rule again**,
+first check which rule and permissions would take over. The owner can remove
+north’s definition with `DELETE /act/pantry/north:needed/code`.
+The next visit uses the current shared rule, including any edits made
+while north had its own version.
+
+A site can also share a rule through a pattern like `pantry/{id}:needed`.
+It matches any single branch name. A definition for `pantry/north:needed`
+takes precedence there. See [how an editor identifies the right address](interop/README.md#finding-the-rule-behind-a-link)
+and [how the server chooses among matches](draft-byrd-restact-protocol-00.md#verb-resolution-and-inheritance-resolution).
+
+### Can I put the old rule back?
+
+Suppose you [added quantities](README.md#change-the-rule-keep-the-link),
+then someone delivered the beans. You decide the shorter list was easier
+to read. What should Bob see when you restore the original program?
+
+| What happened | Bob opens the same link |
 |---|---|
-| Change the rule for every branch that inherits it | Edit `/act/pantry:needed/code`. |
-| Give the north branch its own rule | [Upload a function](README.md#give-the-list-a-url) with `verb=pantry/north:needed` and `kind=function`. |
-| Revise that local rule later | Edit `/act/pantry/north:needed/code`. |
+| Original list | Tomatoes, Beans |
+| You add quantities | Tomatoes (4), Beans (2) |
+| The beans arrive | Tomatoes (4) |
+| You restore the original program | Tomatoes |
 
-The first local save creates a definition. A bare `PUT` of inherited code
-can create an action, breaking the branch’s `GET` link. Declare the
-function explicitly. If someone else might have added a local rule, use
-`If-None-Match: *` on the upload to avoid replacing it. Only rely on this
-protection when the server advertises `verb-conditional-requests`.
+The old program reads today’s stock. The delivery still counts, and Bob
+keeps the access he has today.
+
+You can save a copy of the source before editing and put it back later
+as an ordinary code edit. Some sites also let you [restore a version from
+history](interop/README.md#restoring-an-earlier-program). Either way, check
+for [other people’s edits](#what-if-two-volunteers-count-at-once) first.
+Restoring an earlier program on north keeps north’s own rule. Removing
+that rule lets north inherit again.
 
 ### Does the object have to exist?
 
@@ -332,8 +432,9 @@ function to compute a response. An `:update` action can validate a `PUT`.
 Check the object’s policy separately to protect the stored values.
 
 For a different layout, a [presentation verb](presentation-verbs.md) can return
-a page, list or form that a compatible client knows how to draw. Someone who
-wants a compact list on their phone can add a view alongside the original one.
+a page, list or form that a compatible client knows how to draw. A volunteer
+can [change how the form asks for a count](presentation-verbs.md#which-program-would-you-edit)
+while keeping the same action behind the button.
 
 ## What runs on the server?
 

@@ -14,7 +14,7 @@ opens **the same link** and sees “Tomatoes (4), Beans (2)”.
 When the beans arrive, another volunteer updates the inventory. Now the
 link shows “Tomatoes (4)”.
 
-**REST:ACT is an open HTTP protocol for a mutable web.** It lets people
+**REST:ACT is an open, experimental HTTP protocol for a mutable web.** It lets people
 add and improve features on the sites they use, with the site’s permission.
 
 [Try it](#try-it) · [How it works](concepts.md) · [Work with an agent](#work-with-an-agent) · [Read the specification](#specification-documents) · [Contribute](#contributing)
@@ -22,35 +22,37 @@ add and improve features on the sites they use, with the site’s permission.
 ## A mutable web
 
 In a spreadsheet, you can edit a number or the formula that uses it.
-At the pantry, you can edit the inventory or the program that turns it
-into a shopping list. REST:ACT calls that program a **verb**.
+At the pantry, you can edit the stock counts or the rule that turns
+those counts into a shopping list. Both have web addresses.
 
-```http
-GET /act/pantry               # read the inventory
-GET /act/pantry:needed        # run the program to get today’s list
-GET /act/pantry:needed/code   # read the program itself
-```
+Start with the link you opened at the store. Add `/code` to see how
+the list works. The pantry wants ten cans of tomatoes and has six, so
+you change the rule to show the difference, `item.target - item.have`.
 
-To edit the inventory or the code, read it with `GET`, make your changes
-and send it back to the same address with `PUT`. The site decides who can
-edit the inventory, run the verb, read its code or change it.
+| What you do | HTTP request | What happens |
+|---|---|---|
+| Open the list | `GET /act/pantry:needed` | Tomatoes, Beans |
+| Read the rule | `GET /act/pantry:needed/code` | You see the program that lists items below target |
+| Save the revised program | `PUT /act/pantry:needed/code` | The rule changes. Stock stays the same. |
+| Open the list again | `GET /act/pantry:needed` | Tomatoes (4), Beans (2) |
 
-Where did the list come from in the first place? A volunteer wrote a
-small function and uploaded it to the pantry. You can do that yourself
-or [ask an agent to help](#work-with-an-agent). Once you save it, anyone
-with access can use the link.
+You can read and save the inventory the same way, with `GET` and `PUT`
+at `/act/pantry`. The site decides who can change the stock, open the
+list, read the program or edit it.
 
-This repository holds the **experimental specification**. There are two ways to
-try it today.
-
-- [**restactd**](https://github.com/restact/restactd#quick-start) is the standalone
-  Rust reference server. We’ll use it for the pantry below.
-- [**restact-js**](https://github.com/restact/restact-js#try-it) adds REST:ACT to an
-  existing JavaScript or TypeScript app. Try the game club example with Node,
-  [run the pantry on both servers](interop/README.md#try-the-pantry-on-both-servers)
-  or [use Hono, Express or a Fetch handler](https://github.com/restact/restact-js/blob/main/docs/mounting.md).
+**What if the pantry only has an inventory?** You can write the first
+version of the list yourself or [ask an agent to help](#work-with-an-agent).
+Upload the program to the pantry and it gets its own link. REST:ACT calls
+a program like this a **verb**.
 
 ## Try it
+
+Start with a pantry that has no shopping list. You’ll add one, open it
+in your browser and change what everyone sees at that link.
+
+We’ll use [**restactd**](https://github.com/restact/restactd#quick-start),
+the standalone Rust server. If you prefer Node, you can
+[run the same example with **restact-js**](interop/README.md#try-the-pantry-on-both-servers).
 
 Use a fresh local server with the JavaScript runner and the `/act` API. If you’ve
 [installed restactd](https://github.com/restact/restactd/blob/main/docs/start/install.md),
@@ -87,10 +89,14 @@ curl -sS -i -X PUT "$BASE/act/pantry" -H 'Content-Type: application/json' \
 
 ### Give the list a URL
 
-After `201 Created`, upload the program. On this first save, tell the site
-that `pantry:needed` is a **function** so people can open it with `GET`
-without changing anything. Each time they do, `obj.get("stock")` reads the
-latest inventory.
+After `201 Created`, add a **function** called `needed` to `pantry`.
+Choosing `kind=function` gives people a link they can open with `GET`
+without changing anything. Each time they do, `obj.get("stock")` reads
+the latest inventory.
+
+This example assumes a fresh local pantry. On a shared site, first check
+[who can see your code](concepts.md#who-can-see-my-first-version) and
+[whether saving could replace someone else’s work](interop/README.md#before-uploading-javascript).
 
 ```sh
 curl -sS "$BASE/act/modules?verb=pantry:needed&kind=function&lang=text/javascript&produces=text/plain" \
@@ -101,8 +107,8 @@ curl -sS "$BASE/act/modules?verb=pantry:needed&kind=function&lang=text/javascrip
   }'
 ```
 
-The server describes the new verb. [Open the list locally](http://127.0.0.1:8080/act/pantry:needed)
-or call it with curl.
+[Open the list in your browser](http://127.0.0.1:8080/act/pantry:needed)
+and leave the tab open, or use curl.
 
 ```sh
 curl -sS "$BASE/act/pantry:needed"
@@ -139,27 +145,31 @@ curl -sS "$BASE/act/pantry:needed"
 Tomatoes (4), Beans (2)
 ```
 
-Refresh the original link after `204 No Content`. The same people can
-open it with `GET` and see the quantities. To change who can open it,
-[edit the policy](concepts.md#sharing-a-verb-and-sharing-authority).
+After the save returns `204 No Content`, refresh the browser tab. The same people
+can use the same link. Now they know how many cans to bring.
 
-Keep the server running to [record the delivery of beans](concepts.md#record-a-delivery)
-or [make a view for the pantry page](presentation-verbs.md). Ctrl-C stops the server.
+**Two cans of beans just arrived.** Keep the server running to
+[record the delivery](concepts.md#record-a-delivery) and watch the beans
+disappear from the list. You can also adapt the rule to answer a second
+question for a nearby pantry. [What can we spare?](concepts.md#what-can-we-spare)
+
+Ctrl-C stops the server.
 If a request failed, [check the response code](concepts.md#when-a-request-fails).
 
 ## Work with an agent
 
 You can start with a request like this one.
 
-> Check whether the pantry already has a donation list. If it doesn’t, draft a
-> read-only function that lists items below target. Show me how it handles a
-> full pantry before you save anything.
+> Find the pantry’s donation list. If you can’t find one, draft a read-only
+> function that lists items below target. Show me what happens when the pantry
+> is full, who could use the list and who could read the code. Leave the site
+> unchanged for now.
 
 An agent can [discover the site’s verbs](interop/README.md#calling-a-function-someone-else-deployed)
-and try an existing function. If it writes a new one, review the code and try it
-on sample data. You can publish it yourself or give the agent permission to
-upload it over HTTP. The next volunteer can use the same function from a web
-page, a script or a different assistant.
+and try an existing function. A private rule can be missing from its results.
+Review new code on sample data and [protect any existing definition](interop/README.md#before-uploading-javascript)
+before you or the agent upload it. The next volunteer can use the same
+function from a web page, a script or a different assistant.
 
 If your agent uses the Model Context Protocol (MCP), the optional server endpoint
 lets it find and call verbs and read objects. To let it **install** a verb, use
@@ -173,6 +183,9 @@ A **function** runs on `GET`. The server blocks writes, so opening the list can�
 change the stock. An **action** runs on `POST` and can make changes, like recording
 a delivery. The site checks permission to run a verb separately from permission
 to edit its code or access the data.
+
+To change who can open the list, [edit the policy](concepts.md#sharing-a-verb-and-sharing-authority).
+If several branches share a rule, [choose which branches see your edit](concepts.md#which-branches-will-see-my-edit).
 
 By default, a verb runs with **the caller’s permissions**. Sharing a link doesn’t
 give a neighbor your staff access. Uploaded programs run in a WebAssembly sandbox
@@ -196,28 +209,38 @@ or [runtime support in restact-js](https://github.com/restact/restact-js#runtime
 
 ## Specification documents
 
+Start with the [**core protocol**](draft-byrd-restact-protocol-00.md#introduction).
+It follows the pantry link from opening the list to editing the code behind it.
+The same draft defines [how to add a verb](draft-byrd-restact-protocol-00.md#creating-a-verb-verb-create)
+and [whose permissions it uses](draft-byrd-restact-protocol-00.md#execution-identity-exec-identity).
+
+Every server supports calling verbs. To see whether a site also supports
+uploads or a feature below, check its [discovery document](concepts.md#what-does-this-server-support)
+at `/.well-known/restact`, relative to its base URL.
+
+| Optional extension | What you can build |
+|---|---|
+| [Objects and Data](draft-byrd-restact-objects-00.md#introduction-objects-introduction) | Let a program read and update stock. Keep a history of the program so you can restore an earlier version. |
+| [Presentation Verbs](draft-byrd-restact-presentation-00.md#introduction-introduction) | Give volunteers a [form for counting cans on a phone](presentation-verbs.md). |
+| [Events](draft-byrd-restact-events-00.md#introduction-events-introduction) | Refresh the pantry page when stock changes or run a report every Friday. |
+| [Identity and Delegation](draft-byrd-restact-delegation-00.md#introduction-delegation-introduction) | Give an agent limited access and revoke it later. |
+| [Model Context Protocol Facet](draft-byrd-restact-mcp-00.md#introduction-mcp-introduction) | Let an MCP client find and call the donation list. |
+| [HTTP Verbs](draft-byrd-restact-http-verbs-00.md#introduction-http-introduction) | Have the server verify a delivery webhook’s signature before running your program. |
+| [Connectors](draft-byrd-restact-connectors-00.md#introduction-connectors-introduction) | Send a signed webhook without giving the program the signing secret. |
+
+The drafts and [registries](registries/README.md) define the protocol.
+[Concepts](concepts.md) explains how it works. The [design principles](PRINCIPLES.md)
+explain what we want editing a site to feel like.
+
 These are individual Internet-Drafts intended for the Independent Submission
 stream in the Experimental category. They haven’t been submitted to the IETF or
-adopted as standards. The drafts and registry entries define the protocol.
-[Concepts](concepts.md) explains the design with examples.
-
-Start with the [**core protocol**](draft-byrd-restact-protocol-00.md) for URLs,
-invocation, discovery, permissions, execution limits and errors. A server lists
-its optional features at `/.well-known/restact`, relative to its base URL.
-Support for uploading code is one of those options.
-
-| Optional extension | What it covers |
-|---|---|
-| [Objects and Data](draft-byrd-restact-objects-00.md) | Store data, control access, attach verbs and keep deployment history. |
-| [Presentation Verbs](draft-byrd-restact-presentation-00.md) | Describe a view that a compatible client can render. |
-| [Events](draft-byrd-restact-events-00.md) | React to changes, subscribe to events and schedule work. |
-| [Identity and Delegation](draft-byrd-restact-delegation-00.md) | Give an agent limited access and revoke it. |
-| [Model Context Protocol Facet](draft-byrd-restact-mcp-00.md) | Expose verbs and objects to MCP clients. |
-| [HTTP Verbs](draft-byrd-restact-http-verbs-00.md) | Handle HTTP requests, set response headers and verify webhooks. |
-| [Connectors](draft-byrd-restact-connectors-00.md) | Use external services and secrets through the host. |
+adopted as standards.
 
 ## Implementations and tools
 
+- **Add REST:ACT to a JavaScript or TypeScript app.** Try the
+  [restact-js game club example](https://github.com/restact/restact-js#try-it)
+  or [use Hono, Express or a Fetch handler](https://github.com/restact/restact-js/blob/main/docs/mounting.md).
 - **Write a client.** [Follow the HTTP requests](interop/README.md) and look up
   [feature tokens and other registered names](registries/README.md).
 - **Test a server.** Run the [conformance suite](https://github.com/restact/restactd/blob/main/conformance/README.md)

@@ -417,75 +417,87 @@ extension-member mechanism, as `:` is reserved by {{RESTACT}} as the verb separa
 
 # Deployment history and rollback (OPTIONAL, feature `verb-history`) {#verb-history}
 
-This profile adds two properties to a verb (the "Verb properties (the program itself)" section of
-{{RESTACT}}):
+A volunteer restores the pantry's original donation list after a delivery.
+The old program reads today's inventory. The delivery and the list's current
+access policy still stand.
+
+A server MAY offer this OPTIONAL profile by advertising `verb-history` (the "Discovery"
+section of {{RESTACT}}). It adds two verb properties (the "Verb properties
+(the program itself)" section of {{RESTACT}}).
 
 ~~~
-GET    /obj:verb/history    read deployment history
-POST   /obj:verb/rollback   roll code back to a prior deployment
+GET  /act/pantry:needed/history   Find an earlier version
+POST /act/pantry:needed/rollback  Restore its code
 ~~~
 
-Because every code replacement (the "Verb properties (the program itself)" section of {{RESTACT}}) simply overwrites a verb's registration, an
-implementation that retains no further record makes a bad redeploy unrecoverable in place and
-attributes no deployer identity distinct from the (possibly unchanged) owner. A server MAY support
-this OPTIONAL profile, advertised via the `verb-history` feature token (the "Discovery" section of {{RESTACT}}), to make
-deployment reversible without a client round-trip of code bytes.
+**Reading history.** For each verb registration the server MUST keep a bounded
+history of superseded deployments, newest first, and MUST expose it through
+`GET …:verb/history`. The verb's `write` action governs access (the "Authorization
+and Identity" section of {{RESTACT}}). A caller with only `execute` permission
+MUST NOT see the history. The response MUST NOT include code bytes.
 
-**History.** A server supporting this profile MUST maintain, per verb registration, a bounded,
-newest-first history of the deployments a code replacement has SUPERSEDED, and MUST expose it via
-`GET …:verb/history`. Each entry MUST identify the superseded version's full **hash triple** — the
-executable's content address, and, for a source-language verb (the "Verb code: source and executable" section of {{RESTACT}}), the source's content
-address together with its media type — and SHOULD additionally record the deployer's identity, when
-the code landed, and when it was superseded. A history entry MUST NOT be pushed when a property
-write does not change the effective hash triple (for example, a policy-only replacement of
-`policy`): pushing on every unrelated write would make the history record cost unbounded in the
-number of touches rather than the number of code changes. The response MUST NOT include the code's
-bytes; access is governed by the verb's `write` action (the "Authorization and Identity" section of {{RESTACT}}), since a principal entitled to
-replace the code is already entitled to see its lineage, while a principal that may merely `execute`
-the verb MUST NOT. A server MAY bound the retained history to a fixed depth per registration,
-discarding the oldest entries first, and MUST document that bound.
+The response is a JSON object describing the current version. Its
+`history` array contains one object per earlier version retained. Each entry MUST identify the
+superseded version by its full **hash triple**. Both the top-level object and
+each entry use the same fields.
 
-The `history` response is a JSON object. Its members `sha256`, `sourceSha256` and
-`sourceMediaType` give the current version's hash triple, and its `history` member is the array
-of entries, newest first. An entry is a JSON object whose `sha256` is the executable's content
-address and, for a source-language verb, whose `sourceSha256` and `sourceMediaType` are the
-source's content address and media type. For a verb with no source, the response and each entry
-omit both members. A content address is the SHA-256 digest of the bytes, written as 64 lowercase
-hexadecimal digits. An entry MAY carry
-`kind` (`function` or `action`), `deployedBy` (the deployer's subject) and `supersededAtUnix` (when
-it was superseded, in seconds since the Unix epoch), and the object MAY carry `kind`,
-`deployedBy` and `codeDeployedAtUnix` for the current version. A client ignores a member it does
-not recognize.
+| Field | Identifies | When present |
+|-------|------------|--------------|
+| `sha256` | Executable | Always |
+| `sourceSha256` | Source | Only for a verb with source |
+| `sourceMediaType` | Source media type | Only for a verb with source |
 
-**Rollback.** A server supporting this profile SHOULD expose `POST …:verb/rollback` to rebind a
-verb's code to a version named in its own history. The request body MUST supply an **expected echo**
-of the target entry's full hash triple: a JSON object holding the entry's `sha256` and, exactly
-when the entry has them, its `sourceSha256` and `sourceMediaType`, with the values the `history`
-response gave. The server MUST refuse the request (`409`) if no entry in
-the CURRENT history matches the echo exactly — a stale echo (superseded again since the client last
-read `history`, or naming an entry evicted by the retention bound) MUST be refused rather than
-silently applied to a different version, so a concurrent redeploy cannot be raced into a rollback the
-client did not intend. A rollback of a **wasm** verb rebinds `code` to the named executable
-directly. A rollback of a **source-language** verb MUST re-run source deployment (the "Verb code: source and executable" section of {{RESTACT}})
-against the server's CURRENT runtime registered for the entry's source media type, using the
-entry's stored source — it MUST NOT reinstate whatever runtime component was current when that
-source was originally deployed, since a source-language verb's semantic identity is its source, and
-the runtime is host-provided infrastructure a server may have since upgraded. If either the target
-executable or source cannot be retrieved, the server MUST fail the request rather than silently no-op.
-Because a rollback IS a code replacement, it is authorized identically to `PUT …:verb/code`
-(the "Verb properties (the program itself)" section of {{RESTACT}}) — including the runs-as-owner and, where supported, invoker-grant
-(the "Caller Identity" section of {{RESTACT}}) restriction to the owner, and the lifecycle-hook restriction to the
-owner (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}) — except that, under the `strict` object-binding mode
-({{object-binding}}), a server MUST exempt rollback from that mode's ancestor-ownership
-requirement, since a rollback can only rebind code to a hash triple already recorded in the
-route's own history, named by an exact expected echo, and therefore never introduces code the
-caller was not already authorized to install. That exemption does not reach the rule of the "Verbs
-at Root Scope" section of {{RESTACT}}: a rollback still chooses which recorded version runs, so on
-a server with authentication configured its `403` (`forbidden`) refuses a rollback of a verb at
-root scope by a caller who is not an operator subject, whatever the history holds. A rollback MUST
-itself push the ROLLED-BACK-FROM version into history, so that rolling forward again is simply
-another rollback. A rollback MUST NOT change the verb's owner or policy, and MUST NOT accept
-parameters that would.
+The two source fields appear together for a source-language verb and are
+omitted for a verb with no source. Each content address is the SHA-256 digest
+of the corresponding bytes in 64 lowercase hexadecimal digits.
+
+An entry SHOULD also record who deployed the code, when it was deployed
+and when it was superseded. It MAY carry `kind` (`function` or `action`),
+`deployedBy` (the deployer's subject) and `supersededAtUnix`. The top-level
+object MAY carry `kind`, `deployedBy` and `codeDeployedAtUnix` for the current
+version. Times are in seconds since the Unix epoch. Clients ignore unknown members.
+
+A property write that leaves the hash triple unchanged, such as a policy edit,
+MUST NOT add an entry. The server MAY limit history to a fixed depth per
+registration, dropping the oldest entries first, and MUST document the bound.
+
+**Choosing a version.** A server supporting this profile SHOULD expose
+`POST …:verb/rollback`. Two checks serve different purposes.
+
+* **Which version to restore?** The request body MUST be a JSON object
+  repeating the selected entry's full hash triple (the **expected echo**).
+  Copy `sha256` and, exactly when present, `sourceSha256` and `sourceMediaType`.
+  The server MUST match these values exactly against this registration's
+  current history. If no entry matches, it MUST refuse with `409`. For
+  example, the server may have dropped the oldest entry since the client
+  read the history.
+* **Which version to replace?** The selected entry may still be available
+  after another edit. With `verb-conditional-requests` ({{verb-conditional}}),
+  a client can send the current code's entity tag in `If-Match` to detect
+  a change to that code.
+
+**Authorization.** Rollback follows the rules for `PUT …:verb/code` (the
+"Verb properties (the program itself)" section of {{RESTACT}}). Only the owner
+can roll back a verb that runs as its owner, a verb with the invoker grant
+where supported (the "Caller Identity" section of {{RESTACT}}), or a lifecycle
+hook (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}).
+
+In `strict` mode the server MUST exempt rollback from the ancestor-ownership
+requirement ({{object-binding}}). The target is already in this route's own
+history. The operator restriction still applies (the "Verbs at Root Scope"
+section of {{RESTACT}}). A server with authentication configured refuses a
+non-operator's rollback at root scope with `403` (`forbidden`).
+
+**Restoring the code.** For a wasm verb the server rebinds `code` directly
+to the named executable. For a source-language verb the server MUST deploy
+the stored source again using the current runtime for its media type (the
+"Verb code: source and executable" section of {{RESTACT}}). It MUST NOT
+reinstate the former runtime. If the target executable or source cannot
+be retrieved, the server MUST fail the request.
+
+A rollback MUST add the version it replaces to history, so another rollback
+can restore it. A rollback MUST NOT change the verb's owner or policy and
+MUST NOT accept parameters that would.
 
 # Conditional verb management (OPTIONAL, feature `verb-conditional-requests`) {#verb-conditional}
 

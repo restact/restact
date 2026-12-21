@@ -8,7 +8,7 @@ safety decision but did not meet both criteria overall.
 
 ## Eight scenarios
 
-Twelve fresh model sessions answered the same [eight questions](questions.txt).
+Twelve fresh model sessions answered the same [eight questions](pilot/questions.txt).
 Each model read each version twice, with the order reversed on the second
 pair. Readers started at the feature registry. They could search or open
 source lines, reuse earlier evidence and consult the guide when available.
@@ -45,7 +45,7 @@ original scores here.
 
 **The judges agreed on 94 of 96 explanations.** [Sol](pilot/judge-a.json)
 and [Astra](pilot/judge-b.json) independently graded shuffled packets with
-the same [rubric](rubric.txt). They saw no model names, version labels,
+the same [rubric](pilot/rubric.txt). They saw no model names, version labels,
 timings or prediction codes. In the [response table](pilot/responses.csv),
 Sol accepted IDs 19 and 61. Astra wanted an explicit explanation of invalid
 braces and of path segment boundaries, respectively. Accepting either
@@ -117,5 +117,3 @@ Timing includes inference and tool latency. A reader can mark an irrelevant
 line quickly. Answers within a session share context, and the sample is
 small. These results do not establish human comprehension, implementation
 effort, runtime performance or a reduction in overall protocol complexity.
-Reserve the [human review](../write-scope-review.md) for the end. Keep its
-questions and answer key out of model sessions.

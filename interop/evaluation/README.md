@@ -2,8 +2,10 @@
 
 Test whether an agent can find and apply the rules using the original
 documentation or the same material with the [guide](../write-scope.md).
-Keep the [human review](../write-scope-review.md) separate. No model
-service, credential or network access is needed to prepare or score a run.
+These runs measure model lookup and reasoning on specific questions.
+They can’t tell us how easily a newcomer learns REST:ACT or what keeps
+them interested. No model service, credential or network access is needed
+to prepare or score a run.
 
 ## Replay the saved scores
 
@@ -28,11 +30,16 @@ python3 score.py report owners
 ## Run the comparison
 
 Use Python 3 from this directory with `restactd` checked out beside
-`restact`. [Preparation](prepare.py) reads the original registry, concepts,
-interop page and drafts at `6cc8819`. The guide version replaces the three
-entry points with the working copies and adds the guide. Both versions
-include the same runner README and checks at `be8ec7c40`. Neither version
-includes review notes or an answer key.
+`restact`. For a new comparison, [preparation](prepare.py) reads the registry,
+concepts, interop page and drafts at `bbc64da`. The guide version replaces
+the three entry points with working copies and adds the current guide.
+Both versions use the same drafts, runner README and checks (restactd
+`be8ec7c40`). Neither includes review notes or an answer key.
+
+The saved studies used an earlier MCP draft with one invocation tool,
+`invoke_verb`. Selecting a study restores the earlier drafts at `6cc8819`
+and uses the guide and entry points saved at `1b10ac0` for the revisions
+below. New comparisons use `call_function` and `call_action`.
 
 Create a fresh directory per experiment. Use a new session ID per reader.
 This example sets up one pair. Add pairs for each model and repetition

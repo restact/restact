@@ -81,7 +81,8 @@ The [write scope checks](https://github.com/restact/restactd/blob/main/conforman
 use IDs starting with `OPT/WSCOPE-`. Look at the reason for each skip.
 For example, `OPT/WSCOPE-PUBLISH` needs `event-subscriptions`, and
 `OPT/WSCOPE-PATCH` needs both `active-properties` and `bare-path-accessor-dispatch`.
-A server can enforce write scope and still skip either check.
+A server can enforce write scope and still skip either check. See the
+[results from both servers](write-scope-review.md) for examples.
 
 <details>
 <summary>Summarize a saved run</summary>

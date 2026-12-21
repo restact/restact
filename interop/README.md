@@ -8,18 +8,17 @@ donation list, each choice has a different HTTP request.
 | Open the list | `GET /act/pantry:needed` | [Find the function](#calling-a-function-someone-else-deployed) as the person opening it. |
 | Add the list | `POST /act/modules` | [Check support and initial access](#before-uploading-javascript), then [declare the function](../README.md#give-the-list-a-url). |
 | Edit the rule | `PUT /act/pantry:needed/code` | [Replace just the source](../README.md#change-the-rule-keep-the-link) of an existing local definition. |
-| Share the list | `PUT /act/pantry:needed/policy` | [Set the full audience](../concepts.md#sharing-a-verb-and-sharing-authority) for `execute`. Omitted actions keep their settings. |
+| Restore an earlier rule | `PUT …/code` or `POST …/rollback` | [Use saved source or server history](#restoring-an-earlier-program). Check the current version before replacing it. |
+| Share the list | `PUT /act/pantry:needed/policy` | [Set the full audience](../concepts.md#sharing-a-verb-and-sharing-authority) for `execute`. Omitted actions keep their settings. Each list has its own policy. |
 
 For code and policy, check `OPTIONS` on the property’s own URL. A method
 in `Allow` tells you the site supports it. The caller still needs permission.
-If the rule is [inherited](../concepts.md#which-branches-will-see-my-edit),
-decide which branches should see the change before saving.
+Before saving, [find the rule behind the link](#finding-the-rule-behind-a-link).
 
 **[Edit code or redeploy?](../draft-byrd-restact-protocol-00.md#editing-an-existing-verb-verb-edit)**
 Repeating the upload can replace an existing verb and reset options you
 omit. A code edit keeps the existing grants. The new code can still use them differently.
-For a first upload that must leave an existing definition alone, require
-`verb-conditional-requests` and send `If-None-Match: *` on the upload.
+If you only want to add a missing feature, use a [create-only upload](#before-uploading-javascript).
 
 [Try the pantry](#try-the-pantry-on-both-servers) or [follow the eight
 requests](#the-workflow-as-http) from the [recorded test](results.md).
@@ -32,8 +31,8 @@ and stop before creating the game shelf. Copy the server’s `TOKEN=...` line
 into a second terminal as directed there. Keep that token private.
 
 Start at [Stock the pantry](../README.md#stock-the-pantry). Make two changes
-to the requests in the README, [recount](../concepts.md#record-a-delivery)
-and [pantry view](../presentation-verbs.md).
+to the requests in the README, [recount](../concepts.md#record-a-delivery),
+[second list](../concepts.md#what-can-we-spare) and [pantry view](../presentation-verbs.md).
 
 1. Set `BASE=http://127.0.0.1:8787/restact` instead of the restactd address.
    Keep the `/restact` prefix even for discovery.
@@ -66,29 +65,87 @@ the pantry again.
    [Errors](../draft-byrd-restact-protocol-00.md#errors-errors) such as
    `401` and `403` use Problem Details.
 
+## Finding the rule behind a link
+
+Reading code follows inheritance. Writing code targets the exact path
+you name. To [choose where to save](../concepts.md#which-branches-will-see-my-edit),
+check `route` in the response to `GET /act/pantry/north:needed/meta`.
+
+| `route` | Where to read and edit that definition |
+|---|---|
+| `pantry/north:needed` | `/act/pantry/north:needed/code` |
+| `pantry:needed` | `/act/pantry:needed/code` |
+| `pantry/{id}:needed` | `/act/pantry/%7Bid%7D:needed/code` |
+
+Keep the site’s base URL prefix. Both restactd and restact-js also identified shared code
+in the `Content-Location` header of the branch’s `GET …/code` response.
+A server can omit that header or lack `meta`. If you can’t identify the
+definition, ask the editor to choose a known target. Identical source
+and matching entity tags don’t prove a definition is local.
+
+For a new branch rule, [upload](#before-uploading-javascript) with
+`kind=function` to keep the link working on `GET`. A bare `PUT …/code` can
+create an action instead.
+
+A [create-only upload](#before-uploading-javascript) checks the exact
+branch definition. An inherited rule doesn’t block creation. For later
+edits with `verb-conditional-requests`, send `If-Match` with the tag
+from the chosen definition’s `/code`.
+
+## Restoring an earlier program
+
+First [identify the definition](#finding-the-rule-behind-a-link) and review
+its current code. With a saved copy, send the earlier source to that
+definition’s `/code` using `PUT` and the source’s media type.
+
+With `verb-history`, a caller with `write` access can instead look up
+earlier versions using `GET /act/pantry:needed/history`. Check that
+`OPTIONS /act/pantry:needed/rollback` lists `POST` in `Allow`.
+
+Two different versions matter when you restore from history.
+
+| Question | What to send with `POST /act/pantry:needed/rollback` |
+|---|---|
+| Which program do I want back? | In the JSON body, copy `sha256` from the chosen `history` entry. Include `sourceSha256` and `sourceMediaType` exactly when present. A `409` for a missing entry means you need to check history again. |
+| Which program am I willing to replace? | With `verb-conditional-requests`, send the `ETag` from the current `GET …/code` in `If-Match`. On `412`, review the new code before deciding whether to proceed. |
+
+The same `If-Match` check applies to restoring a saved copy with `PUT`.
+Without `verb-conditional-requests`, coordinate with other editors. An old
+version can still be in history after someone else has changed the program.
+
 ## Before uploading JavaScript
 
-The [feature registry](../registries/feature-tokens.md) explains the names
-in `service.features`. For the deployment in this example, check these first.
+Consider a volunteer who wants to **try a new donation list privately
+without replacing an existing one**. Read `GET $BASE/.well-known/restact`
+with the volunteer’s credential. Two independent [features](../registries/feature-tokens.md)
+in `service.features` matter for this request.
+
+| Goal | What the client checks before sending code |
+|---|---|
+| Keep the first version private | Look for `verb-private-default` on a site with sign-in. Leave `exec` unset. Only the owner starts with permission to run, read or edit the verb. |
+| Create only | Look for `verb-conditional-requests`. Send `If-None-Match: *` on `POST /act/modules`. If an existing definition would be replaced, an otherwise authorized request gets `412` and changes nothing. |
+
+If either protection is missing, keep this draft local. A private verb
+can be absent from the caller’s listing, and a lookup can’t reserve a
+name. Setting `exec=owner` controls execution alone. Changing policy later
+can’t undo an earlier disclosure.
+
+**Can this site run the program?** Check these details for any
+[reference upload](../draft-byrd-restact-protocol-00.md#the-reference-upload-reference-upload).
 
 | Check | What to look for |
 |---|---|
-| Upload endpoint | `verb-reference-deployment` and `code-management` advertise `POST /act/modules`. If this profile is unsupported, report the refusal (`404`, `405` or `501`) instead of retrying. |
-| Language | Look for `source-languages` and `text/javascript` in `service.acceptedSourceLanguages`. An unsupported language gets `415`. |
-| Caller | On a server with authentication, use a credential that can deploy here. Only operators can define, replace or roll back a root verb such as `:greet` or `{id}:greet`. |
-| Object | With `service.objectBinding` set to `strict`, create the object first. You must own it and be allowed to write it. An absent object gets `409`. A caller who can read it but lacks permission gets `403`. An omitted binding mode means `implicit`. |
-| [Audience](../draft-byrd-restact-protocol-00.md#creating-a-verb-verb-create) | With `verb-private-default`, only the owner can read or run a new verb by default. Without it, both are public by default. `exec` controls execution alone. A later policy change can’t undo an earlier disclosure. |
-| Parameters | Send the source as the body, set both `lang=text/javascript` and `Content-Type: text/javascript`, and use parameters the server supports. An unknown parameter gets `400`. Asking for `fuel` on a host without a per-verb compute limit gets `501`. |
+| Endpoint | `verb-reference-deployment` and `code-management` advertise `POST /act/modules`. Report an unsupported profile (`404`, `405` or `501`) without retrying. |
+| Language | Look for `source-languages` in `service.features` and `text/javascript` in `service.acceptedSourceLanguages`. An unsupported language gets `415`. |
+| Caller | Use a credential that can deploy here. On a site with authentication, only operators can define, replace or roll back [root verbs](../draft-byrd-restact-protocol-00.md#verbs-at-root-scope-root-scope) such as `:greet` or `{id}:greet`. |
+| [Object](../draft-byrd-restact-objects-00.md#object-binding-object-binding) | With `service.objectBinding` set to `strict`, create the object first. You must own it and be allowed to write it. An absent object gets `409`. A caller who can read it but lacks permission gets `403`. An omitted mode means `implicit`. |
+| Parameters | Send source in the body. Set both `lang=text/javascript` and `Content-Type: text/javascript`. An unknown parameter gets `400`. Asking for `fuel` without per-verb compute limits gets `501`. |
 
-See the [upload parameters](../draft-byrd-restact-protocol-00.md#the-reference-upload-reference-upload),
-[authorization policy](../draft-byrd-restact-protocol-00.md#authorization-policy),
-[root verbs](../draft-byrd-restact-protocol-00.md#verbs-at-root-scope-root-scope)
-and [object binding](../draft-byrd-restact-objects-00.md#object-binding-object-binding).
-
-A server that accepts `text/javascript` calls `function invoke(input)` as the
-[guest contract for JavaScript](../registries/source-language-javascript.md)
-says. The [Source Languages registry](../registries/source-languages.md) lists
-the other languages and their contracts.
+The [pantry function](../README.md#give-the-list-a-url) also needs
+`object-data-read` and an `object` grant to read stock. The
+[JavaScript contract](../registries/source-language-javascript.md)
+defines `invoke(input)` and `obj.get`. See the [Source Languages registry](../registries/source-languages.md)
+for other languages.
 
 ## The workflow as HTTP
 
@@ -96,8 +153,10 @@ the other languages and their contracts.
 host answered. Here they are as plain HTTP, for a client of your own. `$BASE` is the base URL,
 including any prefix, and `$TOKEN` is a bearer token. Carry the token in a header, never in a URL.
 
-**1. Discover.** Read the feature list and the accepted languages, and check for the tokens in the
-table above.
+This test uses fresh names and code that can be public. It makes no
+assumption that either service supports private or create-only uploads.
+
+**1. Discover.** Check the upload endpoint and accepted languages.
 
     GET $BASE/.well-known/restact
 
@@ -146,7 +205,9 @@ See “Verb properties (the program itself)” in the core draft. The
     GET $BASE/act/interop:greet?input=Ada
     Authorization: Bearer $TOKEN
 
-**7. Deploy a public verb.** The same program under another name, with `exec=public`.
+**7. Let anyone run the verb.** Upload the same program under another name
+with `exec=public`. The [default for reading the code](../draft-byrd-restact-protocol-00.md#creating-a-verb-verb-create)
+still applies.
 
     POST $BASE/act/modules?verb=interop:hello&kind=function&lang=text/javascript&exec=public
     Authorization: Bearer $TOKEN
