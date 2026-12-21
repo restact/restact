@@ -91,34 +91,31 @@ changed an object. A server advertises each feature with its own token.
 
 # Introduction {#delegation-introduction}
 
-Priya can check the food pantry's donation list and record deliveries.
-She wants an assistant to check the list for her on shopping days.
-How can she keep the assistant from changing the stock?
+A writer wants an assistant to check a blog for broken links.
+The writer can publish posts. The assistant only needs to read them.
 
-In {{RESTACT}} an ordinary request carries its principal's authority.
-With this extension, Priya can give the assistant a **read-only grant**
-({{delegated-tokens}}). Priya is the **subject**. The assistant acting
-for her is the **actor**.
+In {{RESTACT}} the writer can create a **read-only grant**
+({{delegated-tokens}}). The writer is the **subject** and the
+assistant acting on the writer's behalf is the **actor**.
 
 ~~~
-GET  /act/pantry:needed   Run the function if Priya may run it
-POST /act/pantry:recount  Refused even if Priya can record counts
+GET  /act/blog:links    Allowed if the writer can run the function
+POST /act/blog:publish  Refused even if the writer can publish
 ~~~
 
-Read-only limits changes. It does not confine the assistant to the
-shopping list. If Priya can read the underlying inventory, the grant
-can also allow that read. For temporary read access confined to one
-object-path prefix over HTTP, see {{path-scoped-tokens}}. The MCP
-endpoint refuses these path-scoped credentials ({{RESTACT-MCP}}).
+Read-only access can still expose drafts the writer can read.
+For temporary HTTP access confined to one object-path prefix,
+see {{path-scoped-tokens}}. The MCP endpoint refuses path-scoped
+credentials ({{RESTACT-MCP}}).
 
-Priya can revoke the grant without changing the list's policy. The
-server advertises how long revocation can take ({{delegated-tokens}}).
-An already authenticated request can finish.
+The writer can revoke the grant without changing the blog's policy.
+The server advertises how long revocation can take. An authenticated
+request already in flight can finish.
 
-Other features let a program act without its own principal
-({{client-actors}}), show who created or last changed an object
-({{provenance-facet}}) and let an operator recover resources a former
-owner can no longer manage ({{admin-reown}}).
+Other features cover programs without a principal of their own
+({{client-actors}}), who created or last changed an object
+({{provenance-facet}}) and recovery of resources a former owner
+can no longer manage ({{admin-reown}}).
 
 The decision records for this document are
 [ADR-0092](https://github.com/restact/restactd/blob/main/spec/decisions/0092-path-scoped-sub-tokens.md),
@@ -322,15 +319,15 @@ authenticated by a sub-token.
 A server MAY let a **subject** authorize an **actor** to act on the
 subject's behalf within agreed bounds. The server keeps both identities.
 
-For example, Priya creates a durable **grant** naming her assistant as
-the actor. The assistant proves its identity to exchange the grant for
-a short-lived **delegated token**. The token authenticates as Priya,
-subject to the bounds of the grant.
+The subject creates a durable **grant** naming the actor. The actor
+proves its identity to exchange the grant for a short-lived
+**delegated token**. It authenticates as the subject within the
+bounds of the grant.
 
 ~~~
-POST   /act/tokens/grants       Priya creates the grant
-POST   /act/tokens/exchange     The assistant obtains a token
-DELETE /act/tokens/grants/{id}  Priya revokes the grant
+POST   /act/tokens/grants       The subject creates a grant
+POST   /act/tokens/exchange     The actor obtains a token
+DELETE /act/tokens/grants/{id}  The subject revokes the grant
 ~~~
 
 The token can expire while the grant is still live. The assistant can

@@ -1,11 +1,11 @@
-# Give the pantry a page
+# Give an existing action a form
 
-Priya finds four cans of tomatoes on the back shelf. That makes ten,
-but the [donation list](README.md#try-it) still asks for four. She wants
-to check the shelf counts on her phone and correct them on the spot.
+A site already accepts stock counts. To let people count on a phone,
+add a **presentation verb**, a function that returns a description
+of the screen. A compatible client draws the form. Opening the URL
+directly in a browser gives you JSON.
 
-After the [bean delivery](README.md#change-the-count-keep-the-rule), she selects
-Tomatoes and enters the new total. Here’s how her screen might look.
+Here’s how the [local pantry](README.md#try-it) might look.
 
 > **Cans on the shelf**
 >
@@ -19,22 +19,14 @@ Tomatoes and enters the new total. Here’s how her screen might look.
 >
 > **Save count**
 
-When Priya taps **Save count**, the form calls the pantry’s `recount`
-action. The next donor opens the usual link and sees
-`All stocked up`.
-
-On a site that supports **presentation verbs**, a volunteer can add
-this screen by uploading a function. It reads the inventory and returns
-a description of the list and form. The site’s app draws them. Opening
-the link directly in a browser gives you the description as JSON.
+**Save count** calls the same action a script can use. The screen
+and the action can change independently.
 
 ## Add a view
 
-Continue on the [local pantry](README.md#try-it) after you’ve
-[added the `recount` action](concepts.md#record-a-delivery). If you also recorded
-[Bob’s pickup](concepts.md#what-can-we-spare), the corn count will be
-“Corn (8 of 8)”. In the terminal where you set `BASE`, check that
-`service.features` includes `presentation-verbs`.
+Continue after [adding `recount`](concepts.md#record-a-delivery).
+In the terminal where you set `BASE`, check that `service.features`
+includes `presentation-verbs`.
 
 ```sh
 curl -sS "$BASE/.well-known/restact"
@@ -94,22 +86,16 @@ now says `All stocked up`. The next time the client fetches the view it
 shows “Tomatoes (10 of 10)”. Here `refresh: 60` asks it to check once a
 minute while the page is visible.
 
-**Could Bob save a count too?** In the [shared pantry](concepts.md#whose-permissions-count),
-Bob can read stock but can’t change it. Even if he sees the form, the
-server still checks his permission to run `recount` and write the inventory.
-
-**What if the form is for one branch?** For north’s stock, the view
-reads `pantry/north` and sets `submit.verb` to `pantry/north:recount`.
-Priya can update both branches. On a server that supports write scope,
-her client can [limit that save to north](interop/write-scope.md#send-the-narrowest-scope-you-need)
-with a header on the HTTP request.
+Seeing the form gives no extra permissions. The server still checks
+whether the caller can run `recount` and write the inventory. On sites
+with [write scope](interop/write-scope.md), the client can limit writes
+on the request that submits the form.
 
 ## Which program would you edit?
 
-Volunteers keep entering the number of cans that just arrived. Priya
-can edit the view, so she changes the label from **New total** to
-**Cans on the shelf now**. The field still sends `count`, so the action
-works as before.
+People keep entering the number of cans that just arrived. Change
+**New total** to **Cans on the shelf now** in the view. The field
+still sends `count`, so the action works as before.
 
 | What you want to change | Where to [read and save the code](README.md#change-the-rule-keep-the-link) | Who sees the change |
 |---|---|---|
@@ -121,8 +107,7 @@ still check the input because anyone with permission can call it directly.
 
 ## What if someone else has the page open?
 
-Another volunteer is counting corn across the room. Can their phone
-show Priya’s new tomato count before the next minute is up?
+A second phone can show the new count before the next timed refresh.
 
 In [the view’s code](#which-program-would-you-edit), add one line
 just after `refresh: 60,` and save the program.
@@ -132,7 +117,7 @@ subscribe: ["pantry"],
 ```
 
 On a server that advertises `event-subscriptions` and publishes stock
-changes, a compatible client can [listen for changes to the pantry](draft-byrd-restact-events-00.md#introduction-events-introduction).
+changes, a compatible client can [listen for changes](draft-byrd-restact-events-00.md#introduction-events-introduction).
 When it hears about one, it fetches the view again with that volunteer’s
 permissions. The minute timer still works. If the server lacks the
 feature, the client ignores `subscribe`.

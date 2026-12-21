@@ -131,45 +131,36 @@ own. A server advertises each feature with its own token.
 
 # Introduction {#http-introduction}
 
-A supplier sends a signed delivery notice to a food pantry.
+A build service sends a signed notice when a test run finishes.
+A project dashboard accepts it at `POST /act/builds:finished`.
+An editor can change how the dashboard records failures without
+handling the signing key.
 
-~~~
-POST /act/pantry:delivery
-~~~
-
-Before the pantry records the shipment, how can it tell who sent
-the notice? The pantry deploys `delivery` as an HTTP action with
-`verify` and a reference to the supplier's shared secret. The server
-checks the signature **before the action runs**. A volunteer can
-edit how the action records shipments without handling the key
-({{http-webhooks}}).
-
-The server also guards against replay of an accepted delivery. The
-supplier could sign a fresh notice for the same shipment. To record
-each shipment only once, the action checks the shipment identifier
-in the signed body ({{http-replay}}).
-
-An ordinary {{RESTACT}} verb returns a body. The server supplies the
-`200` status on success and writes its own Problem Details on refusal.
-An **HTTP verb** can do more, within limits.
+An ordinary {{RESTACT}} verb returns a body. The server supplies
+the success status (`200`) and writes its own Problem Details on
+refusal. This extension gives a deployer three choices.
 
 * With `http=true`, a verb can read declared request header fields,
   choose a status and a declared content type, and set certain response
-  header fields. It could return `201 Created` with a `Location`, name
+  header fields. It can return `201 Created` with a `Location`, name
   a download or redirect a browser after a form submission
   ({{http-response}}, {{http-security}}).
-* With `request_query`, it can read declared query parameters
-  ({{http-query}}).
-* With signature verification, an action accepts signed webhooks.
-  The owner's webhook account pays for the verified delivery
-  ({{http-webhook-cost}}). A verified action cannot declare query
-  parameters because the signature does not cover them
-  ({{http-verify-deploy}}).
+* With `request_query`, an HTTP verb can read declared query
+  parameters ({{http-query}}).
+* With `verify` and a secret reference, an HTTP action can receive
+  webhooks. The server checks the signature before running the action
+  ({{http-webhooks}}) and charges the owner's webhook account
+  ({{http-webhook-cost}}). The signature excludes the query, so a
+  verified action cannot declare query parameters ({{http-verify-deploy}}).
 
-The threat model of {{RESTACT}} treats the verb, its declarations
-and each request as potentially hostile. The server retains control
-of its own refusals, credentials, caching and origin-wide state.
-For sending a signed webhook, see {{RESTACT-CONNECTORS}}.
+The server guards against replay of an accepted delivery. A service
+can sign a fresh notice for the same build. To count each build once,
+the dashboard checks the build identifier in the signed body ({{http-replay}}).
+
+The threat model of {{RESTACT}} treats the verb, its declarations and
+each request as potentially hostile. The server retains control of its
+own refusals, credentials, caching and origin-wide state. For sending
+signed webhooks, see {{RESTACT-CONNECTORS}}.
 
 ## Relationship to REST:ACT {#http-relationship}
 

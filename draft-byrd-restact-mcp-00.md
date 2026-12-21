@@ -79,29 +79,27 @@ advertises the facet with the `mcp-facet` feature token.
 
 # Introduction {#mcp-introduction}
 
-"What should I bring to the food pantry today?" A donor can ask an
-assistant or open the pantry's donation list in a browser. Both use
-the same {{RESTACT}} function. When a volunteer edits it to include
-quantities, both answers change from "Tomatoes" to "Tomatoes (4)".
+"Which events are free this weekend?" A calendar can answer that
+question through a link and an assistant using the same {{RESTACT}}
+function. When an editor adds venue names to the results, both
+pick up the change.
 
-Over the Model Context Protocol {{MCP}}, the client uses `list_verbs`
-to find the route `pantry:needed` and its kind, `function`. It then
-sends the following tool name and arguments in a `tools/call` request.
+A Model Context Protocol {{MCP}} client uses `list_verbs` to find
+`calendar:freeWeekend` and its kind, `function`. It sends this tool
+name and arguments in a `tools/call` request.
 
 ~~~json
-{"name":"call_function","arguments":{"route":"pantry:needed"}}
+{"name":"call_function","arguments":{"route":"calendar:freeWeekend"}}
 ~~~
 
-The call reads the list as `GET /act/pantry:needed` would. Recording
-a delivery uses a different tool, `call_action`, because it can change
-the inventory. If the route resolves to an action, `call_function`
-refuses to run it, even if the route changed after the client looked
-it up.
+The call works like `GET /act/calendar:freeWeekend`. Reserving a
+seat changes data and uses `call_action`. If a route now resolves
+to an action, `call_function` refuses it even if the route was a
+function when the client looked it up.
 
-Every server advertising `mcp-facet` offers the same six tools.
-`tools/list` returns that fixed set. `list_verbs` returns routes
-visible to this caller. The server checks permission on each call.
-The tools themselves grant no access.
+On servers advertising `mcp-facet`, `tools/list` returns the same
+six tools. The routes returned by `list_verbs` depend on the caller.
+The server checks permission on each call.
 
 The decision records for this document are
 [ADR-0093](https://github.com/restact/restactd/blob/main/spec/decisions/0093-remote-mcp-facet.md)

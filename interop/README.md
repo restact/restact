@@ -1,16 +1,17 @@
 # Calling and publishing a verb across servers
 
-Start with what the person using your client wants to do. For the pantry’s
-donation list, each choice has a different HTTP request.
+Suppose a client opens a report at `/act/team:report`. The same link
+leads to the code and the policy. Before saving, check where the
+program is defined.
 
 | Goal | Request | What to check |
 |---|---|---|
-| Open the list | `GET /act/pantry:needed` | [Find the function](#calling-a-function-someone-else-deployed) as the person opening it. |
-| Add the list | `POST /act/modules` | [Check support and initial access](#before-uploading-javascript), then [declare the function](../README.md#give-the-list-a-url). |
-| Edit the rule | `PUT /act/pantry:needed/code` | [Replace just the source](../README.md#change-the-rule-keep-the-link) of an existing local definition. |
-| Restore an earlier rule | `PUT …/code` or `POST …/rollback` | [Use saved source or server history](#restoring-an-earlier-program). The definition stays in place. |
-| Resume shared edits | `DELETE /act/pantry/north:needed/code` | [Check which rule would take over](#finding-the-rule-behind-a-link) before removing north’s definition. |
-| Share the list | `PUT /act/pantry:needed/policy` | [Set the full audience](../concepts.md#sharing-a-verb-and-sharing-authority) for `execute`. Omitted actions keep their settings. Each list has its own policy. |
+| Open a link | `GET /act/team:report` | [Find the function](#calling-a-function-someone-else-deployed) as the person opening it. |
+| Add a feature | `POST /act/modules` | [Check support and initial access](#before-uploading-javascript), then [declare the function](../README.md#give-the-list-a-url). |
+| Edit the program | `PUT /act/team:report/code` | [Replace the source](../README.md#change-the-rule-keep-the-link) of the intended definition. |
+| Restore a version | `PUT /act/team:report/code` or `POST …/rollback` | [Use saved source or server history](#restoring-an-earlier-program). |
+| Resume shared edits | `DELETE …/code` | [Check which rule would take over](#finding-the-rule-behind-a-link) before removing a local definition. |
+| Share it | `PUT /act/team:report/policy` | [Set the full audience](../concepts.md#sharing-a-verb-and-sharing-authority) for `execute`. Omitted actions keep their settings. |
 
 For code and policy, check `OPTIONS` on the property’s own URL. A method
 in `Allow` tells you the site supports it. The caller still needs permission.
@@ -73,33 +74,32 @@ the pantry again.
 
 Reading code follows inheritance. Writing code targets the exact path
 you name. To [choose where to save](../concepts.md#which-branches-will-see-my-edit),
-check `route` in the response to `GET /act/pantry/north:needed/meta`.
+check `route` in the response to `GET /act/offices/paris:holidays/meta`.
 
 | `route` | Where to read and edit that definition |
 |---|---|
-| `pantry/north:needed` | `/act/pantry/north:needed/code` |
-| `pantry:needed` | `/act/pantry:needed/code` |
-| `pantry/{id}:needed` | `/act/pantry/%7Bid%7D:needed/code` |
+| `offices/paris:holidays` | `/act/offices/paris:holidays/code` |
+| `offices:holidays` | `/act/offices:holidays/code` |
+| `offices/{id}:holidays` | `/act/offices/%7Bid%7D:holidays/code` |
 
-Keep the site’s base URL prefix. Both restactd and restact-js also identified shared code
-in the `Content-Location` header of the branch’s `GET …/code` response.
+Keep the site’s base URL prefix. A `GET …/code` response can also
+identify shared code in `Content-Location`.
 A server can omit that header or lack `meta`. If you can’t identify the
 definition, ask the editor to choose a known target. Identical source
 and matching entity tags don’t prove a definition is local.
 
-For a new branch rule, [upload](#before-uploading-javascript) with
-`kind=function` to keep the link working on `GET`. A bare `PUT …/code` can
-create an action instead.
+To give Paris its own rule, [upload a new function](#before-uploading-javascript)
+with `verb=offices/paris:holidays` and `kind=function` to keep the link
+working on `GET`. A bare `PUT …/code` can create an action instead.
+A create-only upload checks for an existing definition at that
+exact path. An inherited rule doesn’t block creation.
 
-A [create-only upload](#before-uploading-javascript) checks the exact
-branch definition. An inherited rule doesn’t block creation.
-
-**Going back to sharing.** First confirm that north has its own
+**Going back to sharing.** First confirm that Paris has its own
 definition. Check the [next matching rule](../draft-byrd-restact-protocol-00.md#verb-resolution-and-inheritance-resolution)
-and its permissions. A pattern like `pantry/{id}:needed` can take
-precedence over `pantry:needed`. If you can’t establish what readers
-will get, keep the local definition. After removal, check north’s
-`/meta` again and open the list as an intended reader.
+and its permissions. A pattern like `offices/{id}:holidays` can take
+precedence over `offices:holidays`. If you can’t establish what readers
+will get, keep the local definition. After removal, check Paris’s
+`/meta` again and open the calendar as an intended reader.
 
 For an edit or removal with `verb-conditional-requests`, send
 `If-Match` with the tag from the chosen definition’s `/code`.
@@ -113,12 +113,12 @@ its current code. With a saved copy, send the earlier source to that
 definition’s `/code` using `PUT` and the source’s media type.
 
 With `verb-history`, a caller with `write` access can instead look up
-earlier versions using `GET /act/pantry:needed/history`. Check that
-`OPTIONS /act/pantry:needed/rollback` lists `POST` in `Allow`.
+earlier versions using `GET /act/team:report/history`. Check that
+`OPTIONS /act/team:report/rollback` lists `POST` in `Allow`.
 
 Two different versions matter when you restore from history.
 
-| Question | What to send with `POST /act/pantry:needed/rollback` |
+| Question | What to send with `POST /act/team:report/rollback` |
 |---|---|
 | Which program do I want back? | In the JSON body, copy `sha256` from the chosen `history` entry. Include `sourceSha256` and `sourceMediaType` exactly when present. A `409` for a missing entry means you need to check history again. |
 | Which program am I willing to replace? | With `verb-conditional-requests`, send the `ETag` from the current `GET …/code` in `If-Match`. On `412`, review the new code before deciding whether to proceed. |
@@ -129,10 +129,9 @@ version can still be in history after someone else has changed the program.
 
 ## Before uploading JavaScript
 
-Consider a volunteer who wants to **try a new donation list privately
-without replacing an existing one**. Read `GET $BASE/.well-known/restact`
-with the volunteer’s credential. Two independent [features](../registries/feature-tokens.md)
-in `service.features` matter for this request.
+To **try a new function privately without replacing an existing one**,
+read `GET $BASE/.well-known/restact` with the uploader’s credential.
+Check both [tokens](../registries/feature-tokens.md) in `service.features`.
 
 | Goal | What the client checks before sending code |
 |---|---|

@@ -211,15 +211,11 @@ This edit changes the rule and leaves the stock alone. When two cans
 of beans arrive, a volunteer changes the stock and leaves the rule
 alone. The same link now returns "Tomatoes (4)".
 
-Another pantry wants to know what this one can spare. The volunteer
-gives it a **new link**, `/act/pantry:spare`, that lists items above
-target. With twelve cans of corn and a target of eight, it returns
-"Corn (4)". The donors' list still says "Tomatoes (4)".
-
-To add either list, the volunteer uploads the program and declares a
-function ({{verb-create}}). The reference profile uses `POST /act/modules`
-for this step ({{reference-upload}}). Each list has its own policy
-({{simple-profile}}).
+To add a different feature, upload a program under a new name.
+For example, `/act/pantry:spare` could list items above target.
+Each function has its own link and policy ({{verb-create}},
+{{simple-profile}}). The reference upload uses `POST /act/modules`
+({{reference-upload}}).
 
 ## The three addressing forms
 
@@ -257,13 +253,11 @@ and uploads are optional.
 3. The server checks the caller's permission on each request ({{authz}}).
    Permission to run the list alone grants no right to change it.
 
-Here the pantry defines its own program. For a branch using a shared
-program, first choose which definition to edit ({{resolution}}).
-Editing the code keeps the existing grants ({{verb-edit}}).
-
-To share the list, its owner can change `execute` at
-`/act/pantry:needed/policy` ({{simple-profile}}). By default the
-program reads stock with the donor's permissions ({{exec-identity}}).
+When several objects share code, first choose the definition
+to edit ({{resolution}}). A code edit preserves grants ({{verb-edit}}).
+The owner can change who can run the program by editing `execute`
+at `/act/pantry:needed/policy` ({{simple-profile}}). By default the
+program uses the caller's permissions ({{exec-identity}}).
 
 For server requirements, see {{conformance}}. The URL rules and formal
 grammar are in {{addressing}}. See {{security}} before accepting uploads.
@@ -678,14 +672,15 @@ the mounted server advertises, so that the application has them to send.
 
 # Verb Resolution and Inheritance {#resolution}
 
-Suppose the north and south branches share a rule defined on `pantry`.
-A request names the object to use. The server finds the rule to run.
+Two offices share a function that displays holidays. Each office
+keeps its own dates. The request selects the office whose data to
+use. The server finds the closest definition of the function.
 
 ~~~
-GET /act/pantry/north:needed       Run the rule on north's stock
-GET /act/pantry/north:needed/code  Read the shared rule
-PUT /act/pantry:needed/code        Edit the rule both branches use
-PUT /act/pantry/north:needed/code  Target north's own definition
+GET /act/offices/paris:holidays       Show Paris holidays
+GET /act/offices/paris:holidays/code  Read the shared function
+PUT /act/offices:holidays/code        Edit it for both offices
+PUT /act/offices/paris:holidays/code  Target a local definition
 ~~~
 
 **Reading and writing code.** A `GET …:verb/code` returns the *effective* definition,
@@ -694,22 +689,22 @@ SHOULD include a header identifying the defining object. Where available, the
 `route` in `meta` ({{verb-properties}}) names the definition.
 
 Writing a verb property targets the **exact path or pattern** in the request
-({{grammar}}). Writing north's code leaves the shared rule alone. To change a
-rule defined on `pantry/{id}`, name that pattern in the write.
+({{grammar}}). Writing the Paris office's code leaves the shared rule alone.
+To change a rule defined on `offices/{id}`, name that pattern in the write.
 
 If a definition already exists at the exact path or pattern, `PUT …:verb/code`
 replaces its code ({{verb-edit}}). Otherwise a local definition would shadow any
 inherited rule. Creating a verb also requires its kind, call graph, limits,
 capability grants and produced media type ({{deployment}}). A server MAY require
 the deployment profile and reject a bare code write with `404`, or accept it and
-default the remaining declarations. It MUST document which. To give north its own
+default the remaining declarations. It MUST document which. To give Paris its own
 rule that still runs on `GET`, a client can declare a function at creation
 ({{verb-create}}).
 
 **Selecting a definition.** When a verb is invoked on an object, the server MUST
 search the target object, then each ancestor in turn up to the root, stopping at the
-first level with a matching definition. For `pantry/north:needed` the search order
-is `pantry/north`, `pantry`, then the root. An **unbound** verb (`/:verb`, {{grammar}})
+first level with a matching definition. For `offices/paris:holidays` the search order
+is `offices/paris`, `offices`, then the root. An **unbound** verb (`/:verb`, {{grammar}})
 is resolved only at the service root.
 
 Each segment of a definition's **path pattern** is a literal object name or
@@ -717,9 +712,9 @@ a **wildcard** `{id}` matching one concrete segment ({{terminology}}). A level
 MAY have several matches. The server MUST select the most specific match at
 that level and MUST NOT depend on creation or storage order.
 
-* Depth comes first. On north, `pantry/{id}:needed` wins over `pantry:needed`.
+* Depth comes first. For Paris, `offices/{id}:holidays` wins over `offices:holidays`.
 * At equal depth, compare from the left. At the first difference a literal wins
-  over a wildcard. Thus `pantry/north:needed` wins over `pantry/{id}:needed`,
+  over a wildcard. Thus `offices/paris:holidays` wins over `offices/{id}:holidays`,
   and `ws/1/{id}/{id}` wins over `ws/{id}/pages/{id}` for `ws/1/pages/2`.
   This orders all matching patterns made up of literals and single-segment
   wildcards. A new kind of wildcard would require revisiting the rule.
@@ -743,11 +738,10 @@ shared across instances, write-once, or access-controlled.)
 
 # Verb declaration (deployment profile) {#deployment}
 
-To add the pantry's donation list, a volunteer uploads the program once
-and declares `verb=pantry:needed` and `kind=function` ({{reference-upload}}).
-Donors can then use `GET /act/pantry:needed`. To change the rule later,
-edit `/act/pantry:needed/code` ({{verb-edit}}). To change the audience,
-edit `/act/pantry:needed/policy` ({{simple-profile}}).
+An upload with `verb=team:report` and `kind=function` gives clients
+a link they can open with `GET /act/team:report` ({{reference-upload}}).
+To change the program later, edit `/code` ({{verb-edit}}). To change
+its audience, edit `/policy` ({{simple-profile}}).
 
 A deployment declares the verb's kind ({{taxonomy}}), call graph including each call's kind
 ({{composition}}), per-invocation limits ({{limits}}), capability grants ({{capabilities}}) and
@@ -793,8 +787,8 @@ Without authentication all visitors share the same anonymous principal
 
 `exec=owner` limits **who can call** the verb. The separate
 `runs_as=owner` option ({{exec-identity}}) changes **whose authority
-the verb uses**. For example, Bob can call a function that runs as
-Luis only if its `execute` policy admits Bob.
+the verb uses**. The server still checks the caller against the
+verb's `execute` policy.
 
 ## Editing an existing verb {#verb-edit}
 
@@ -841,8 +835,8 @@ Both MUST be performed by the owner.
 ## The reference upload {#reference-upload}
 
 Send the code in the body of `POST /act/modules` and the declarations in
-the query. For the pantry, `lang=text/javascript` describes the program
-and `produces=text/plain` describes the list it returns.
+the query. For example, `lang=text/javascript` describes the program
+and `produces=text/plain` describes its result.
 
 | Parameter | Meaning |
 |-----------|---------|
@@ -1060,21 +1054,20 @@ deployer and treat it, including every `title` and `description` inside it, as u
 
 # Authorization and Identity {#authz}
 
-A person can use a feature without being able to change it. Suppose Bob opens the
-pantry's donation list. The server makes separate decisions for the verb and the
-inventory it uses.
+A team member can run a report without being allowed to edit it.
+The server checks access to the program and to the data separately.
 
 | Request or operation | Permission checked |
 |----------------------|--------------------|
-| `GET /act/pantry:needed` | `execute` on the verb |
-| The function reads stock | `read` on the inventory, by default as Bob |
-| `GET /act/pantry:needed/code` | `read` on the verb's code (`read-code`) |
-| `PUT /act/pantry:needed/code` | `write` on the code (`write-code`, {{verb-edit}}) |
-| `PUT /act/pantry:needed/policy` | `manage` on the verb |
+| `GET /act/team:report` | `execute` on the verb |
+| Read the team's data | `read` on the object, by default as the caller |
+| `GET /act/team:report/code` | `read` on the code (`read-code`) |
+| `PUT /act/team:report/code` | `write` on the code (`write-code`, {{verb-edit}}) |
+| `PUT /act/team:report/policy` | `manage` on the verb |
 
-The function also needs the capability to read object data ({{capabilities}}). If Bob
-loses access to the inventory, the function can no longer read it on his behalf, even
-while he can still invoke it. For exceptions to execution as the caller, see {{exec-identity}}.
+Reading data also requires the matching capability ({{capabilities}}).
+Permission to run the report alone gives the caller no new access to
+the data. See {{exec-identity}} for execution under a different identity.
 
 Each object or verb has a **policy** that determines who can perform each action.
 Access is denied by default. A policy grants an action only if at least one `allow`
@@ -1082,8 +1075,8 @@ rule matches the principal and no `deny` rule matches.
 
 ## The simple (MOO-style) profile {#simple-profile}
 
-Luis owns the pantry's surplus list. He lets Priya and Bob open it.
-Only Luis can read or replace its code.
+In this example the owner shares a report with Priya and Bob.
+Only the owner can read or replace the code.
 
 ~~~ yaml
 owner: luis
@@ -1100,10 +1093,10 @@ rendered back into the simple profile.
 
 **Editing a verb's policy.** For a partial update of an existing verb
 (`PUT …:verb/policy`, {{verb-properties}}), an action the body omits MUST keep its current
-value. Luis can withdraw Bob's access and keep Priya's with this request.
+value. This request removes Bob while keeping Priya.
 
 ~~~
-PUT /act/pantry:spare/policy
+PUT /act/team:report/policy
 Content-Type: application/json
 
 {"execute":["owner","sub:priya"]}
@@ -1146,10 +1139,9 @@ compute cost unless an advertised extension attributes it otherwise ({{extension
 **Server-initiated calls.** When the server starts an invocation without a request
 caller, it runs with the attenuated authority ({{attenuation}}) of the principal who
 registered it, its **registrant**. This includes triggers and schedules
-(the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}). For example,
-if Luis registers a hook on the pantry, a delivery Priya records can trigger it.
-The hook runs with Luis's attenuated authority at his expense. It sees only what
-policy exposes about Priya through the event payload.
+(the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}). A hook triggered by a new reply
+runs at the expense of whoever registered it. It sees only what policy exposes
+about the person who replied through the event payload.
 
 **Runs-as-owner (OPTIONAL, feature `runs-as-owner`).** A server MAY let a verb's owner
 opt in at deployment to lending the verb the owner's attenuated authority
@@ -1359,11 +1351,9 @@ only way an owner changes.
 
 ## Invocation write scope (OPTIONAL, feature `invocation-write-scope`) {#write-scope}
 
-Priya can update stock at two pantry branches. Today she counts ten
-cans of beans at north. Both branches use the same `recount` action.
-The invocation path selects north's inventory for the action's local
-reads and writes ({{resolution}}). The action could also write to
-south by naming it explicitly.
+A user with editing rights on two projects wants to update just
+one. The invocation path selects an object ({{resolution}}), but
+the program could also write to another object by naming it.
 
 A server MAY let the caller narrow the action's write authority for
 one request ({{exec-identity}}). A server that does so advertises
@@ -1372,15 +1362,12 @@ A server without the token ignores the field, so a client MUST NOT
 rely on a scope unless the token is advertised.
 
 ~~~
-POST /act/pantry/north:recount
-Content-Type: application/json
-Restact-Write-Scope: "pantry/north"
-
-{"name":"Beans","count":10}
+POST /act/projects/site:archive
+Restact-Write-Scope: "projects/site"
 ~~~
 
-Here Priya limits writes made on her behalf to `pantry/north` and
-its descendants. A scope of `"pantry"` would include south too.
+This scope covers `projects/site` and its descendants. A scope of
+`"projects"` would include every project.
 
 **The field.** `Restact-Write-Scope` is a request and response header field. Its value is a List
 of Structured Fields {{RFC9651}}, in one of two forms:
@@ -1432,16 +1419,10 @@ refuse to enter a frame that would run with any other principal's
 authority. This applies to the first verb and every nested call,
 including calls to functions.
 
-For example, suppose Luis wrote the action Priya calls.
-
-* If it runs as its caller, Priya's scope applies.
-* If it calls a verb that runs as its owner and Priya owns that
-  verb, the scope still applies. Luis cannot get around the limit
-  by passing a different path to Priya's verb.
-* If either verb runs as Luis, the server refuses to enter that
-  verb, even if its intended target is inside the scope.
-
-A verb's descriptor advertises `runsAs: "owner"` ({{exec-identity}}).
+For a verb that runs as its owner (`runsAs: "owner"` in the
+descriptor, {{exec-identity}}), compare that owner with the scoping
+caller. If they are the same, the scope still applies. Otherwise
+the server refuses entry, even for an intended write inside the scope.
 
 **Refusals.** Each refusal of this rule is `403` (`forbidden`), given to a verb as the
 `forbidden` error of the call it made and to the client as the response when the refused act is
@@ -1980,8 +1961,8 @@ with `/` replaces the prefix when it is resolved that way. With the base URL
 ~~~
 /.well-known/restact
   https://shop.example/restact/.well-known/restact
-/act/pantry:needed
-  https://shop.example/restact/act/pantry:needed
+/act/team:report
+  https://shop.example/restact/act/team:report
 ~~~
 
 **Finding the base URL.** A client is given a server's base URL as configuration. Nothing in a URL
@@ -2019,8 +2000,8 @@ discovery document, objects and verbs, and nothing in this document relates one 
 
 The **API root** is the fixed path `/act`, relative to the base URL. A server serves every object,
 verb and verb-property path of {{grammar}} under it: the path of the request is `/act` followed by
-the `act-path`. The object `/pantry/north` of {{grammar}} is requested at
-`/act/pantry/north`, and the unbound verb `/:bulkImport` at `/act/:bulkImport`.
+the `act-path`. The object `/offices/paris` of {{grammar}} is requested at
+`/act/offices/paris`, and the unbound verb `/:bulkImport` at `/act/:bulkImport`.
 
 The API root separates the paths of {{grammar}} from the server's other paths, so that no object
 or verb is named by a path that means something else. Its name is the one the `act-path`
@@ -2030,7 +2011,7 @@ versions its own interface does so in its object paths or in its base URL.
 
 **How paths are written.** This document and its extensions write a path of {{grammar}} in one of
 two ways. Written with the API root, as in `GET /act/<obj>?meta=policy`, it is the path a request
-carries, relative to the base URL. Written without it, as in `/pantry:needed` or
+carries, relative to the base URL. Written without it, as in `/team:report` or
 `/obj:verb/<prop>`, it is an `act-path`, which starts at the API root, and a request for it
 carries `/act` first. The paths outside the API root, below, are always written in full.
 
@@ -2053,14 +2034,14 @@ collections an extension defines there, such as `/act/schedules` of {{RESTACT-EV
 
 **The form of a route.** A route or an object path written into a message ({{base-url}}) is the
 `act-path` without its leading `/`. It carries no prefix, no `/act` and no leading `/`: the verb
-`/pantry:needed` has the route `pantry:needed`, and the unbound verb
+`/team:report` has the route `team:report`, and the unbound verb
 `/:bulkImport` has the route `:bulkImport`. A client forms the URL by joining, as text, the base
 URL, then `/act/`, then the route, percent-encoding any character of the route that a URI path
 does not permit ({{RFC3986}}, Section 3.3). With the base URL
 `https://shop.example/restact`:
 
 ~~~
-pantry:needed   https://shop.example/restact/act/pantry:needed
+team:report     https://shop.example/restact/act/team:report
 :bulkImport     https://shop.example/restact/act/:bulkImport
 ~~~
 
@@ -2069,7 +2050,7 @@ SHOULD write it with no leading `/`. A server that is given one that begins with
 as the same name without that `/`. No `act-path` gives a name that begins with `/`, so the value
 can name nothing else, and no two names become one. The server removes the `/` before it makes an
 authorization decision about the name, compares it or stores it. It removes one only: a value that
-still begins with `/`, as `//pantry` does, is not a route or an object path. A server MUST
+still begins with `/`, as `//team` does, is not a route or an object path. A server MUST
 NOT write the `/`: every route and object path it stores or sends has none, so a policy sent with
 `readers:/reports/q3` reads back as `readers:reports/q3`.
 
@@ -2077,8 +2058,8 @@ This applies wherever a server is given such a name: a path a verb passes to a c
 or composes ({{composition}}), an argument of an MCP tool ({{RESTACT-MCP}}), an event topic
 ({{RESTACT-EVENTS}}), the path of a `readers:<path>` matcher ({{authz}}), a member of
 `Restact-Write-Scope` ({{write-scope}}) and the `prefix` of the object listing
-({{RESTACT-OBJECTS}}). It does not turn the path of a request into a name: `/act/pantry/north`
-given as an object path names an object `act/pantry/north`, not `pantry/north`.
+({{RESTACT-OBJECTS}}). It does not turn the path of a request into a name: `/act/offices/paris`
+given as an object path names an object `act/offices/paris`, not `offices/paris`.
 
 ## Grammar {#grammar}
 
@@ -2168,11 +2149,11 @@ further `/name` segment after a verb property, once the request has passed authe
 authorization ({{authz}}), with `404` (`not-found`), never `405`. Examples:
 
 ~~~
-/pantry/north              the north branch object
-/pantry/north:needed       invoke the branch's donation list
-/pantry/north/:needed      the same route as the line above
-/pantry/north:needed/code  the verb's code
-/:bulkImport               an unbound verb on the service root
+/offices/paris                the Paris office
+/offices/paris:holidays       invoke its holiday function
+/offices/paris/:holidays      the same route as the line above
+/offices/paris:holidays/code  the verb's code
+/:bulkImport                  an unbound verb on the service root
 ~~~
 
 A value that names a route or an object path, wherever it appears (a `calls` entry, a composition

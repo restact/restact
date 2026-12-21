@@ -60,31 +60,23 @@ Servers advertise support with the `presentation-verbs` feature token.
 
 # Introduction {#introduction}
 
-The food pantry in {{RESTACT}} already has an action for recording a
-count. A volunteer wants a form on a phone that calls the same action.
-On a site with a compatible client, the volunteer can add the form by
-uploading a function called `stockView`.
+An event page shows who is attending but has no RSVP button.
+The site already accepts `POST /act/events/42:join`. A member with
+permission to edit the view can add the missing button.
 
-~~~
-GET  /act/pantry:stockView  Show the stock and a count form
-POST /act/pantry:recount    Save the count when the user submits
+~~~json
+{"type":"action","label":"I'll be there","verb":"events/42:join"}
 ~~~
 
-Opening the view leaves the inventory untouched. The function returns
-a **UI document** describing the screen. The client draws the controls.
-For example, the form in the document can include this member.
+A presentation verb is a {{RESTACT}} function that returns a
+**UI document**. A compatible client draws the screen using a fixed
+catalog ({{catalog}}). It treats the label as text and validates the
+route before wiring the button.
 
-~~~
-"submit": {"label": "Save count", "verb": "pantry:recount"}
-~~~
-
-The volunteer can change the button's label by editing `stockView`.
-The action still checks the count and the server still checks the
-caller's permissions. Other clients can keep calling `recount` directly.
-
-The client accepts only controls from a fixed catalog ({{catalog}}).
-It validates the route before invoking the action and treats the label
-as text. The volunteer's code runs on the server.
+Opening the view leaves the guest list alone. Pressing the button
+calls `join` with the user's permissions. The server checks access
+and the action still enforces the event's capacity. Editing the
+label leaves other clients free to call the same action.
 
 The decision records for this document are
 [ADR-0056](https://github.com/restact/restactd/blob/main/spec/decisions/0056-presentation-verbs.md) and
@@ -116,7 +108,7 @@ A **presentation verb** (also called a *view verb*) has three properties.
 2. Its deployment declares `produces=application/vnd.restact.ui+json`.
    In the query of `POST /act/modules`, encode the plus sign as `%2B`.
 3. It returns a UI document, a JSON tree of catalog nodes ({{catalog}}).
-   A view such as `stockView` reads the bound object's data through the
+   A view can read the bound object's data through the
    gated `object` capability ([ADR-0023](https://github.com/restact/restactd/blob/main/spec/decisions/0023-object-data-capability.md)),
    as in [examples/render-html](https://github.com/restact/restactd/tree/main/examples/render-html).
 

@@ -2,20 +2,17 @@
 
 **What if you could edit what a website does as naturally as you edit what it says?**
 
-You volunteer at a food pantry. At the grocery store, you open the pantry’s
-**“What should I bring?”** link. It says “Tomatoes, Beans”.
+At the grocery store you open the food pantry’s **“What should I bring?”**
+link. It says “Tomatoes, Beans”. How many cans?
 
-*How many cans?* Everyone who opens that link has the same question.
+The site lets volunteers edit the rule behind the list. You change it
+to show how many cans are missing. The next person opens **the same link**
+and sees “Tomatoes (4), Beans (2)”.
 
-The pantry lets volunteers edit the rule behind the list. You change it
-to show how many cans are missing and save it on the site. The next person
-opens **the same link** and sees “Tomatoes (4), Beans (2)”.
-
-When the beans arrive, another volunteer updates the inventory. Now the
-link shows “Tomatoes (4)”.
-
-**REST:ACT is an open, experimental HTTP protocol for a mutable web.** It lets people
-add and improve features on the sites they use, with the site’s permission.
+**REST:ACT is an open, experimental HTTP protocol for a mutable web.**
+With a site’s permission you can change a feature you use or add one
+that’s missing. A calendar could gain a “Free this weekend” link.
+An event page could gain an RSVP button.
 
 [Try it](#try-it) · [How it works](concepts.md) · [Work with an agent](#work-with-an-agent) · [Read the specification](#specification-documents) · [Contribute](#contributing)
 
@@ -43,13 +40,10 @@ The pantry wants ten cans of tomatoes and has six. That’s where the
 | How many cans are on the shelf | `/act/pantry` |
 | [Who can open the list](concepts.md#sharing-a-verb-and-sharing-authority) | `/act/pantry:needed/policy` |
 
-The site decides who can open the list, read or edit the program,
-and update the stock.
+The site decides who can do each of these things.
 
-**What if the pantry only has an inventory?** You can write the first
-version of the list yourself or [ask an agent to help](#work-with-an-agent).
-Upload the program to the pantry and it gets its own link. REST:ACT calls
-a program like this a **verb**.
+**What if there’s no list yet?** Upload a program to the pantry and it
+gets its own link. REST:ACT calls a program like this a **verb**.
 
 ## Try it
 
@@ -188,62 +182,51 @@ curl -sS "$BASE/act/pantry:needed"
 Tomatoes (4)
 ```
 
-The beans disappeared. The rule still shows quantities. Would the beans
-come back if you [restored the original rule](concepts.md#can-i-put-the-old-rule-back)?
+The program still shows quantities. The beans disappeared because
+you changed the inventory. [What if you restore the old rule now?](concepts.md#can-i-put-the-old-rule-back)
 
-**Could the next volunteer just enter one number?** Keep the server
-running to [add a way to record a count](concepts.md#record-a-delivery).
-Or give the neighboring pantry its own link to answer
-[“What can we spare?”](concepts.md#what-can-we-spare).
+To keep experimenting, [let someone enter a single count](concepts.md#record-a-delivery)
+or [adapt the program to make a second list](concepts.md#what-can-we-spare).
 
 Ctrl-C stops the server.
 If a request failed, [check the response code](concepts.md#when-a-request-fails).
 
 ## Work with an agent
 
-Once a volunteer adds quantities, the next person can ask an agent
-the same question they’d ask at the store.
+An assistant can use the same feature you use in a browser.
 
-> What should I bring to the pantry today? Use the pantry’s donation
-> list and give me the link so I can check again before I leave.
+> Which events are free this weekend? Give me the link so I can check again on Friday.
 
-The agent can [find and call](interop/README.md#calling-a-function-someone-else-deployed)
-`pantry:needed`. The link and the agent use the same program. When a
-volunteer changes the rule, both pick up the change on their next call.
+An agent can [find and call](interop/README.md#calling-a-function-someone-else-deployed)
+a site’s `calendar:freeWeekend` function. When someone improves the
+function, both the agent and the link get the new results.
 
-**What if the site has no list yet?** Give the agent a few sample rows
-and ask it to draft the function. You can try the draft locally without
-giving the agent access to the site. A private list might be missing
-from the agent’s results, so [protect existing definitions](interop/README.md#before-uploading-javascript)
-when you upload.
+If the feature is missing, ask the agent to draft a function using sample
+data. You can try it locally without giving the agent site access.
+[Check before uploading](interop/README.md#before-uploading-javascript).
+A private program can be missing from search results.
 
-The optional Model Context Protocol (MCP) endpoint lets an agent find
-and call verbs and read objects. [Choose what access to give it](concepts.md#what-an-agent-needs)
-before connecting. See [how to call a verb from restact-js](https://github.com/restact/restact-js/blob/main/docs/agents.md).
-Uploading a new verb uses the HTTP API or a separate
-tool such as the [`restact mcp` bridge](https://github.com/restact/restactd/blob/main/docs/guides/agent-walkthrough.md#5-let-the-agent-deploy-a-verb).
+The optional [Model Context Protocol (MCP) endpoint](draft-byrd-restact-mcp-00.md#introduction-mcp-introduction)
+lets an agent discover and call verbs and read objects. [Choose its access](concepts.md#what-an-agent-needs)
+before connecting. See [how to call verbs from restact-js](https://github.com/restact/restact-js/blob/main/docs/agents.md).
+Uploads use the HTTP API or a separate tool such as
+the [`restact mcp` bridge](https://github.com/restact/restactd/blob/main/docs/guides/agent-walkthrough.md#5-let-the-agent-deploy-a-verb).
 
 ## Who can change what?
 
-A **function** runs on `GET`. The server blocks writes, so opening the list can’t
-change the stock. An **action** runs on `POST` and can make changes, like recording
-a delivery. The site checks permission to run a verb separately from permission
-to edit its code or access the data.
+A **function** runs on `GET`. The server blocks writes, so a browser
+can preview the link without booking a seat. An **action**
+runs on `POST` and can make changes, like reserving a seat.
 
-By default, a verb runs with **the caller’s permissions**. If you
-[share the surplus list with Bob](concepts.md#sharing-a-verb-and-sharing-authority),
-it can read only the stock Bob can read. If he forwards the link, the
-site checks whoever opens it next.
+By default a verb runs with **the caller’s permissions**. Forwarding a
+link doesn’t give someone your access. The site checks who can run
+a program, who can edit it and what data it can use.
+[See one verb with two callers](https://github.com/restact/restactd/blob/main/docs/guides/caller-walkthrough.md).
 
-Before editing a shared rule, [check which branches will see your change](concepts.md#which-branches-will-see-my-edit).
-Uploaded programs run in a WebAssembly sandbox with limits on time,
-memory and which operations they can use.
-
-See [one verb, two callers](https://github.com/restact/restactd/blob/main/docs/guides/caller-walkthrough.md)
-for a working example. Before accepting other people’s code, review the
-[permission model and its limits](concepts.md#whose-permissions-count) and the
-[isolation options in restactd](https://github.com/restact/restactd/blob/main/docs/architecture/security-model.md)
-or [runtime support in restact-js](https://github.com/restact/restact-js#runtimes).
+Before saving a change, [check who will see it](concepts.md#which-branches-will-see-my-edit).
+Before accepting uploads, review the [permission model](concepts.md#whose-permissions-count)
+and the sandbox and resource limits in [restactd](https://github.com/restact/restactd/blob/main/docs/architecture/security-model.md)
+or [restact-js](https://github.com/restact/restact-js#runtimes).
 
 ## Compared with other approaches
 
@@ -268,13 +251,13 @@ at `/.well-known/restact`, relative to its base URL.
 
 | Optional extension | What you can build |
 |---|---|
-| [Objects and Data](draft-byrd-restact-objects-00.md#introduction-objects-introduction) | Let a program read and update stock. Keep a history of the program so you can restore an earlier version. |
-| [Presentation Verbs](draft-byrd-restact-presentation-00.md#introduction-introduction) | Give volunteers a [form for counting cans on a phone](presentation-verbs.md). |
-| [Events](draft-byrd-restact-events-00.md#introduction-events-introduction) | Refresh the pantry page when stock changes or run a report every Friday. |
-| [Identity and Delegation](draft-byrd-restact-delegation-00.md#introduction-delegation-introduction) | Give an agent limited access and revoke it later. |
-| [Model Context Protocol Facet](draft-byrd-restact-mcp-00.md#introduction-mcp-introduction) | Let an MCP client find and call the donation list. |
-| [HTTP Verbs](draft-byrd-restact-http-verbs-00.md#introduction-http-introduction) | Receive a delivery notice. The server checks the supplier’s signature before your program runs. |
-| [Connectors](draft-byrd-restact-connectors-00.md#introduction-connectors-introduction) | Tell a neighboring pantry what you can spare. The server signs the webhook without giving your program the key. |
+| [Objects and Data](draft-byrd-restact-objects-00.md#introduction-objects-introduction) | Let library members renew a loan and check the new due date. |
+| [Presentation Verbs](draft-byrd-restact-presentation-00.md#introduction-introduction) | Add an RSVP button to an event page. |
+| [Events](draft-byrd-restact-events-00.md#introduction-events-introduction) | Refresh a discussion when someone replies. |
+| [Identity and Delegation](draft-byrd-restact-delegation-00.md#introduction-delegation-introduction) | Let an assistant check a blog for broken links without letting it publish. |
+| [Model Context Protocol Facet](draft-byrd-restact-mcp-00.md#introduction-mcp-introduction) | Let an assistant use the same weekend calendar as the website. |
+| [HTTP Verbs](draft-byrd-restact-http-verbs-00.md#introduction-http-introduction) | Verify a build notification before updating a dashboard. |
+| [Connectors](draft-byrd-restact-connectors-00.md#introduction-connectors-introduction) | Draft a wiki translation without exposing the model provider’s API key. |
 
 The drafts and [registries](registries/README.md) define the protocol.
 [Concepts](concepts.md) explains how it works. The [design principles](PRINCIPLES.md)

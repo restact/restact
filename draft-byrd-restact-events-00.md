@@ -76,36 +76,31 @@ advertises each feature with its own token.
 
 # Introduction {#events-introduction}
 
-Two volunteers have a food pantry's stock page open. One saves a
-new count. How does the other see the change without reloading the
-page by hand?
+Two people are reading the same discussion. One posts a reply.
+How does the other see it without reloading the page?
 
-Suppose the REST:ACT {{RESTACT}} server advertises `event-subscriptions`
-and offers Server-Sent Events ({{event-sse}}). The second volunteer's
-client can listen for changes to the `pantry` object.
+On a {{RESTACT}} server offering `event-subscriptions` and
+Server-Sent Events ({{event-sse}}), a client can listen to the
+discussion object.
 
 ~~~
-GET /act/pantry
+GET /act/threads/42
 Accept: text/event-stream
 ~~~
 
-In this example the server automatically publishes `onChange` when
-the inventory changes ({{event-publish}}). On receiving the event, the
-client fetches the view again with `GET /act/pantry:stockView`.
-The event tells the client when to ask. The view supplies the counts
-under the viewer's permissions ({{RESTACT-PRESENTATION}}). The server
-checks access to the inventory when the stream opens and as it delivers
-events ({{event-sse}}).
+Suppose posting a reply updates that object and the server publishes
+`onChange` automatically ({{event-publish}}). The event tells the
+client when to fetch `GET /act/threads/42:view` again. The view
+({{RESTACT-PRESENTATION}}) determines which replies the reader sees.
+The server checks access when opening the stream and delivering events.
 
-This extension also lets the server run a verb on a change ({{events}}),
-deliver events to a subscribed verb ({{verb-subscriptions}}) or run a
-report every Friday ({{schedules}}). Each runs under the limited
-authority of the principal who registered it.
-
-Clients can learn which objects a view read ({{read-set-headers}}),
-manage subscriptions and schedules ({{registrations}}) and check how
-their invocations ended ({{registration-outcomes}}). These features
-are optional ({{events-relationship}}).
+A server can also run a verb on a change ({{events}}), deliver events
+to a subscribed verb ({{verb-subscriptions}}) or schedule a weekly
+digest ({{schedules}}). Each runs under the registrant's limited
+authority. Clients can inspect which objects a view read
+({{read-set-headers}}), manage registrations ({{registrations}})
+and check outcomes ({{registration-outcomes}}). Support varies by
+feature ({{events-relationship}}).
 
 ## Relationship to REST:ACT {#events-relationship}
 

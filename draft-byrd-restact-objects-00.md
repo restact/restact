@@ -97,29 +97,24 @@ code. Servers advertise these optional features individually.
 
 # Introduction {#objects-introduction}
 
-The food pantry in {{RESTACT}} keeps its inventory at `/act/pantry`.
-The inventory says there are six cans of tomatoes. A volunteer counts
-ten. The volunteer can read the inventory with `GET`, correct
-the count and save it with `PUT`. The object's `$policy` controls access.
-
-Alternatively, the pantry can give volunteers a way to enter a single
-count. Two verbs use the same `stock` property of the same object.
+A library member renews a loan. The next time the member checks
+the due date, the new date appears.
 
 ~~~
-GET  /act/pantry:needed    Returns "Tomatoes (4)"
-POST /act/pantry:recount   Send {"name":"Tomatoes","count":"10"}
-GET  /act/pantry:needed    Returns "All stocked up"
+GET  /act/loans/42:due    June 4
+POST /act/loans/42:renew
+GET  /act/loans/42:due    June 18
 ~~~
 
-Here tomatoes were the only item below target. The `recount` action
-reads the stock, checks the new count and writes the updated stock.
-The `needed` function reads the result the next time a donor opens
-the list. Neither program needs a copy of the inventory of its own.
+Both {{RESTACT}} verbs use the `dueDate` property of `loans/42`.
+The `due` function reads it. The `renew` action checks eligibility
+and updates it. The `object` interface ({{object-data}}) gives both
+verbs access to the same data, subject to grants and policy.
 
-This extension defines the `object` interface that makes those reads
-and writes possible ({{object-data}}). It also lets a client protect
-an edit to the program ({{verb-conditional}}) or restore earlier code
-({{verb-history}}). Restoring the list's code leaves the count at ten.
+A librarian can also change how `due` formats dates. This extension
+lets an editor detect a concurrent edit ({{verb-conditional}}) or
+restore earlier code ({{verb-history}}). Restoring the old format
+leaves the new due date in place.
 
 ## Relationship to REST:ACT {#objects-relationship}
 
@@ -420,17 +415,16 @@ extension-member mechanism, as `:` is reserved by {{RESTACT}} as the verb separa
 
 # Deployment history and rollback (OPTIONAL, feature `verb-history`) {#verb-history}
 
-A volunteer restores the pantry's original donation list after a delivery.
-The old program reads today's inventory. The delivery and the list's current
-access policy still stand.
+A rollback restores a verb's code. The object's data and the verb's
+current access policy stay in place.
 
 A server MAY offer this OPTIONAL profile by advertising `verb-history` (the "Discovery"
 section of {{RESTACT}}). It adds two verb properties (the "Verb properties
 (the program itself)" section of {{RESTACT}}).
 
 ~~~
-GET  /act/pantry:needed/history   Find an earlier version
-POST /act/pantry:needed/rollback  Restore its code
+GET  /act/loans/42:due/history   Find an earlier version
+POST /act/loans/42:due/rollback  Restore its code
 ~~~
 
 **Reading history.** For each verb registration the server MUST keep a bounded
@@ -558,10 +552,9 @@ conditional writers to the same property succeeds.
 
 # Object Data Access {#object-data}
 
-The pantry's `needed` function uses `get("stock")`. A server offering
-only the read tier (`object-data-read`, {{object-data-read}}) can
-support that operation. The `recount` action also uses `set` to save
-the revised stock. That requires `object-data-access`.
+The `due` function uses `get("dueDate")`. The read tier
+(`object-data-read`, {{object-data-read}}) suffices. The `renew`
+action also needs `set`, which requires `object-data-access`.
 
 This is the OPTIONAL "world" tier of the "Capability Model" section
 of {{RESTACT}}. A verb imports the `object` capability interface to

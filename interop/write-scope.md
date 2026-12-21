@@ -1,9 +1,8 @@
 # Limit what one call can write
 
-Priya counts ten cans of beans at the north branch. She can update
-both branches. How can her client make sure this call to
-[`recount`](../concepts.md#record-a-delivery) can’t change south’s stock
-with her permissions?
+You can update stock at two food pantry branches. When you
+[save a count](../concepts.md#record-a-delivery) at the north branch,
+how do you keep the action from changing stock at the south branch?
 
 **Check support before you call.** Read `GET $BASE/.well-known/restact` with
 the caller’s credential. Include any mount prefix in `$BASE`. Look for
@@ -13,8 +12,8 @@ ignores the header.
 
 ## Send the narrowest scope you need
 
-Both branches [share one action](../concepts.md#how-does-a-verb-find-its-object)
-defined at `pantry`. Send the path of the inventory Priya wants to
+Both branches [share an action](../concepts.md#how-does-a-verb-find-its-object)
+defined at `pantry`. Send the path of the inventory you want to
 change, in double quotes. A scope of `"pantry"` would cover both branches.
 
 ```http
@@ -31,11 +30,11 @@ It excludes `pantry/south` and `pantry/northeast`. A prefix matches whole
 path segments. For the same reason, `"ws/1"` excludes `ws/10`.
 
 If someone [edits the action to write to south](write-scope-review.md#what-if-someone-edits-the-action),
-the server blocks that write. Priya can still update south in a separate
+the server blocks that write. You can still update south in a separate
 request. The usual permissions apply to every write.
 
 **Reads stay unchanged.** The action could still read south’s stock and
-copy it into north if its capabilities and Priya’s permissions allow
+copy it into north if its capabilities and your permissions allow
 both. Check who can read the destination.
 
 For the [single pantry](../concepts.md#record-a-delivery), use `POST $BASE/act/pantry:recount`
@@ -63,16 +62,16 @@ the scope of the original call.
 | What happened? | What to expect on a server that supports write scope |
 |---|---|
 | The scope is malformed or sent on a verb property such as `/code`. | `400 invalid-input`. Nothing runs and no scope is echoed. |
-| Priya sends a direct `PUT` to `pantry/south` with scope `"pantry/north"`. | `403 forbidden` with the echo, whether or not the target exists. |
+| You send a direct `PUT` to `pantry/south` with scope `"pantry/north"`. | `403 forbidden` with the echo, whether or not the target exists. |
 | The action tries to write to `pantry/south` with the same scope. | The write fails with `forbidden`. The action can handle the error, so its HTTP response can still be a success. |
 
 ## What if the action calls something else?
 
-The scope follows Priya through nested calls and asynchronous work the
-request starts. For each verb with `runsAs: "owner"`, compare its owner
-with Priya. If she owns it, the scope still applies. If Luis owns it,
-the server refuses to enter it, even if it’s a function or would write
-only inside north. The same check applies to the first verb she calls.
+The scope follows you through nested calls and asynchronous work.
+For **each** verb with `runsAs: "owner"`, compare its owner with the
+original caller. If you own it, the scope still applies. Otherwise the
+server refuses entry, even for a function or a write inside the scope.
+This also applies to the first verb you call.
 
 | Operation | Which limit applies? |
 |---|---|

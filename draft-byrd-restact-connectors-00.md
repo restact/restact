@@ -103,42 +103,33 @@ registry.
 
 # Introduction {#connectors-introduction}
 
-A volunteer opens the food pantry's surplus list
-(`GET /act/pantry:spare`) and sees four cans of corn to spare.
-How can she tell the neighboring pantry without sending a message
-every time someone opens the list?
+A community wiki wants a "Draft translation" button. Editors can
+change the instructions sent to a language model. How can the site
+keep its API key private and limit spending?
 
-In {{RESTACT}} a function cannot send a webhook. The volunteer can
-choose when to share the news by running a separate action.
+The {{RESTACT}} action `POST /act/wiki:translate` can ask for a
+bounded text completion ({{llm}}) through a **connector**. The
+connector's owner selects the service and sets the budget. The
+server checks permission, builds the request and bills the caller.
+The action gets the result without direct network access or the key.
 
-~~~
-POST /act/pantry:notify
-~~~
+A second interface lets an action send a signed JSON webhook
+({{webhook}}). The action supplies the message. The connector's owner
+fixes the destination and path. A function cannot send a webhook, so
+opening a page cannot trigger a delivery through that function.
+For receiving signed notices, see {{RESTACT-HTTP-VERBS}}.
 
-With the `webhook` capability, the action names a **connector**
-and supplies a JSON message. The connector's owner fixes the
-destination and path. The server checks permission, signs the
-message and sends it. A volunteer can edit how the action describes
-the surplus. The code never sees the signing key or gets direct
-network access ({{webhook}}). For receiving signed notices, see
-{{RESTACT-HTTP-VERBS}}.
+Each interface offers one operation. A different operation requires
+its own interface and feature token. Both use a **mediated outbound
+call** ({{mediated-egress}}), a bounded HTTP request the server
+makes as the request's principal. This mechanism has no HTTP route
+of its own.
 
-The same boundary applies when a verb asks a model for a text
-completion ({{llm}}). The connector's owner sets the budget and
-the server bills the caller. Each interface offers one specific
-operation. The server builds the request. A different operation
-requires its own interface and feature token.
-
-Both operations use a **mediated outbound call** ({{mediated-egress}}).
-The server makes one bounded HTTP request as the request's principal.
-This mechanism belongs to the server's embedding interface and has
-no HTTP route of its own.
-
-Credentials come from the **secrets mount** ({{secrets-mount}}).
-A client calls `seal` at a mount path. The server passes the secret
-to an external secrets backend and keeps only metadata at that path.
-No path returns the value. The server can use a key to sign a webhook
-or insert a credential into an outbound request as it sends it.
+A client stores a credential by calling `seal` at a **secrets mount**
+({{secrets-mount}}). The server passes the value to an external
+secrets backend and keeps only metadata at the mount path. No path
+returns the value. The server can use it to sign a webhook or insert
+it into an outbound request as it sends it.
 
 The decision records for this document are
 [ADR-0087](https://github.com/restact/restactd/blob/main/spec/decisions/0087-secrets-backend-and-mediated-mount.md),
