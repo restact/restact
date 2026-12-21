@@ -83,58 +83,61 @@ informative:
 
 --- abstract
 
-This document specifies an optional extension to REST:ACT, the protocol for invoking sandboxed
-verbs over HTTP. It defines what a server may do with the data stored at an object path beyond
-reading and writing it whole. A client can list and query the objects under a path and remove a single
-property. An object can declare how each of its properties is stored and who may
-read or change it. An object's
-policy can be inherited from an ancestor, and an object can own the verbs bound to it. A verb can
-read and write object data through the `object` capability, and an accessor verb can serve the data
-plane for its object. The document also defines deployment history, rollback and conditional
-requests on verb management, and a JSON:API representation. A server advertises each feature with
-its own token.
+REST:ACT lets clients invoke server-side programs called verbs over
+HTTP. This extension defines how a verb can read or change stored data
+and how a server can use a verb to handle requests for that data.
+
+It also defines object listings and queries, property storage and
+access controls, policy inheritance, object binding, binary values
+and a JSON:API representation. Clients can use conditional requests
+to protect concurrent edits and deployment history to restore earlier
+code. Servers advertise these optional features individually.
 
 --- middle
 
 # Introduction {#objects-introduction}
 
-REST:ACT {{RESTACT}} lets a server store data at an object path and serve it with the ordinary HTTP
-methods: `GET` reads the object, `PUT` writes it, and `DELETE` removes it, each gated by the
-object's `$policy`. That is enough for a server that keeps object data.
-This document defines the optional features that build on it:
+The food pantry in {{RESTACT}} keeps its inventory at `/act/pantry`.
+The inventory says there are six cans of tomatoes. A volunteer counts
+ten. The volunteer can read the inventory with `GET`, correct
+the count and save it with `PUT`. The object's `$policy` controls access.
 
-* the object collection listing and its query parameters ({{object-listing}});
-* the `strict` object-binding mode, under which an object owns the verbs bound to it, and the rule
-  that guards creating an object below another principal's ({{object-binding}});
-* policy inherited from a governing ancestor, and governed creation
-  ({{object-policy-inheritance}});
-* a JSON:API representation ({{optional-json-api-representation}});
-* deployment history and rollback of a verb's code ({{verb-history}}), and conditional requests on
-  verb management ({{verb-conditional}});
-* the `object` capability, through which a verb reads and writes object data
-  ({{object-data}}), and sealed subject values, which a verb reads only in pairwise form
-  ({{sealed-subjects}});
-* accessor verbs, which serve data-plane methods for an object ({{active-properties}});
-* declared data properties, and the removal of a property by a `null` member of a `PUT`
-  ({{data-properties}}).
+Alternatively, the pantry can give volunteers a way to enter a single
+count. Two verbs use the same `stock` property of the same object.
 
-Each is optional, and a server advertises each one it implements with its own feature token
-({{objects-relationship}}).
+~~~
+GET  /act/pantry:needed    Returns "Tomatoes (4)"
+POST /act/pantry:recount   Send {"name":"Tomatoes","count":"10"}
+GET  /act/pantry:needed    Returns "All stocked up"
+~~~
+
+Here tomatoes were the only item below target. The `recount` action
+reads the stock, checks the new count and writes the updated stock.
+The `needed` function reads the result the next time a donor opens
+the list. Neither program needs a copy of the inventory of its own.
+
+This extension defines the `object` interface that makes those reads
+and writes possible ({{object-data}}). It also lets a client protect
+an edit to the program ({{verb-conditional}}) or restore earlier code
+({{verb-history}}). Restoring the list's code leaves the count at ten.
 
 ## Relationship to REST:ACT {#objects-relationship}
 
-This document is a REST:ACT extension, as described in the "Extension specifications" section of
-{{RESTACT}}. The server requirements of each section bind only a server that advertises a token
-that section names, as listed here. A requirement that also names a feature or mechanism of another document, such as a lifecycle hook
-or a delegated credential, binds a server that this document binds when that server also offers
-that feature or mechanism. A server
-that offers a feature with a token advertises the token, and a requirement on a mechanism no token
-covers, such as a lifecycle hook outside the data-plane CRUD subset, binds every server that offers
-the mechanism (the "Extension specifications" section of {{RESTACT}}). A client does not assume any
-behavior of this document from a server that does not advertise its token. A requirement this
-document places on a client, or on the author of a verb, binds every client or verb author that
-uses the feature or mechanism the requirement concerns. The token `object-set-invoker` is
-registered and reserved for a later amendment ({{object-data}}); no server advertises it yet.
+The "Extension specifications" section of {{RESTACT}} governs which
+requirements apply.
+
+* **Servers.** A server advertises each feature it offers that has a
+  token. A section's server requirements apply only to servers that
+  advertise a token the section names, as listed below. If a requirement
+  also depends on a feature or mechanism from another document, such as
+  a delegated credential, it applies when the server also offers that
+  feature or mechanism. A requirement on a mechanism with no token,
+  such as a lifecycle hook outside the data-plane CRUD subset, applies
+  to every server offering that mechanism.
+* **Clients and verb authors.** A client does not assume support for
+  a feature whose token is absent. Requirements on clients or verb
+  authors apply to everyone in that role using the feature or mechanism
+  concerned.
 
 | Feature tokens | Section |
 |---|---|
@@ -149,7 +152,7 @@ registered and reserved for a later amendment ({{object-data}}); no server adver
 | `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch` | {{active-properties}} |
 | `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
 | `binary-values` | {{binary-values}} |
-| `object-set-invoker` | none: reserved for a later amendment |
+| `object-set-invoker` | Registered and reserved. No server advertises it yet. |
 
 Most of these features only add requirements. Four of their tokens change a rule of {{RESTACT}},
 each at the extension point that the "Extension specifications" section of {{RESTACT}} names for it, and
@@ -555,11 +558,16 @@ conditional writers to the same property succeeds.
 
 # Object Data Access {#object-data}
 
-The "world" tier of the "Capability Model" section of {{RESTACT}} is an OPTIONAL feature (token `object-data-access`). Its first increment lets
-a verb read and write the **declared data properties** ({{data-properties}}) of the object it is
-bound to, through a gated `object` capability interface the verb imports. A server that can read
-object data but not write it can offer its read tier alone (token `object-data-read`,
-{{object-data-read}}). The functions of the interface are:
+The pantry's `needed` function uses `get("stock")`. A server offering
+only the read tier (`object-data-read`, {{object-data-read}}) can
+support that operation. The `recount` action also uses `set` to save
+the revised stock. That requires `object-data-access`.
+
+This is the OPTIONAL "world" tier of the "Capability Model" section
+of {{RESTACT}}. A verb imports the `object` capability interface to
+work with the bound object's data properties ({{data-properties}}).
+The server still checks the verb's grant and the authority under which
+it runs. The interface provides the following operations.
 
 * `path() -> option<string>` returns the path of the bound object itself (OPTIONAL feature, token
   `object-self-path`). The value MUST be the **concrete** object the verb was invoked on, never the

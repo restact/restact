@@ -91,19 +91,34 @@ changed an object. A server advertises each feature with its own token.
 
 # Introduction {#delegation-introduction}
 
-In REST:ACT {{RESTACT}} a request carries its principal's whole authority, and a resource's owner
-never changes. This document defines optional features, each under its own feature token, that
-change one of those facts or record who acted:
+Priya can check the food pantry's donation list and record deliveries.
+She wants an assistant to check the list for her on shopping days.
+How can she keep the assistant from changing the stock?
 
-* an operator act that reassigns the owner of resources a former owner can no longer manage
-  ({{admin-reown}});
-* path-scoped sub-tokens, read-only credentials confined to one object-path prefix
-  ({{path-scoped-tokens}});
-* delegated tokens, with which an actor acts for a subject within the bounds of a grant the subject
-  made, together with the delegation actor in the `identity` interface ({{delegated-tokens}});
-* client actors, programs with no principal of their own that a grant names as its actor
-  ({{client-actors}});
-* the provenance facet, which says who created and last changed an object ({{provenance-facet}}).
+In {{RESTACT}} an ordinary request carries its principal's authority.
+With this extension, Priya can give the assistant a **read-only grant**
+({{delegated-tokens}}). Priya is the **subject**. The assistant acting
+for her is the **actor**.
+
+~~~
+GET  /act/pantry:needed   Run the function if Priya may run it
+POST /act/pantry:recount  Refused even if Priya can record counts
+~~~
+
+Read-only limits changes. It does not confine the assistant to the
+shopping list. If Priya can read the underlying inventory, the grant
+can also allow that read. For temporary read access confined to one
+object-path prefix over HTTP, see {{path-scoped-tokens}}. The MCP
+endpoint refuses these path-scoped credentials ({{RESTACT-MCP}}).
+
+Priya can revoke the grant without changing the list's policy. The
+server advertises how long revocation can take ({{delegated-tokens}}).
+An already authenticated request can finish.
+
+Other features let a program act without its own principal
+({{client-actors}}), show who created or last changed an object
+({{provenance-facet}}) and let an operator recover resources a former
+owner can no longer manage ({{admin-reown}}).
 
 The decision records for this document are
 [ADR-0092](https://github.com/restact/restactd/blob/main/spec/decisions/0092-path-scoped-sub-tokens.md),
@@ -114,13 +129,11 @@ in the reference implementation.
 
 ## Relationship to REST:ACT {#delegation-relationship}
 
-This document is a REST:ACT extension, as described in the "Extension specifications" section of
-{{RESTACT}}. That section says whom this document binds: a server that offers a mechanism one of
-these feature tokens covers advertises the token and is bound by what this document requires of
-that mechanism. The tokens are `admin-reown`, `path-scoped-tokens`, `delegated-tokens`,
-`delegated-client-actors`, `identity-actor` and `object-provenance`. The token
-`delegated-prefixes` is registered and reserved for a later amendment ({{delegation-iana}}); no
-server advertises it yet.
+Under the "Extension specifications" section of {{RESTACT}}, a server
+that offers a mechanism in the table advertises its token and follows
+the requirements for that mechanism. The token `delegated-prefixes` is
+reserved for a later amendment ({{delegation-iana}}). No server
+advertises it yet.
 
 | Feature token | Section |
 |---|---|
@@ -132,12 +145,15 @@ server advertises it yet.
 | `object-provenance` | {{provenance-facet}} |
 | `delegated-prefixes` | none: reserved for a later amendment |
 
-That section makes one exception for this document: the rules of {{delegated-tokens}} for a server
-that implements delegated tokens but does not advertise `delegated-tokens`, because it cannot sign or
-because its operator has switched delegation off, bind that server too. A server
-that implements none of this document is still bound by the core's reservation of the paths
-`tokens/sub`, and of `tokens/grants` and `tokens/exchange` and everything beneath each, under
-`/act/`, and of the `aud` value `restact-delegated`.
+**When delegation is off.** The core makes one exception. A server
+that implements delegated tokens may be unable to sign them, or its
+operator may have disabled delegation. The rules in {{delegated-tokens}}
+for that case still apply even though the server omits the token.
+
+Every server reserves `/act/tokens/sub`, the paths `/act/tokens/grants`
+and `/act/tokens/exchange` and everything beneath the latter two, and
+the `aud` value `restact-delegated`. These reservations apply even to
+servers that implement none of this extension.
 
 Path-scoped sub-tokens, delegated tokens and client actors are bearer credentials or are carried
 on them. A server that accepts no bearer credential, for instance one that establishes principals
@@ -145,11 +161,11 @@ only through the authentication of an application it is mounted in or a trusted 
 field (the "Authentication" section of {{RESTACT}}), does not offer them and does not advertise
 `path-scoped-tokens`, `delegated-tokens`, `identity-actor` or `delegated-client-actors`.
 
-This document uses three of the extension points that section names. E1 is the operator act of
+This document uses three extension points of {{RESTACT}}. E1 is the operator act of
 {{admin-reown}}, and E4 is that act's withdrawal of a runs-as-owner opt-in. E9 covers the delegation
 actor that the `identity` interface exposes ({{delegated-tokens}}). The bounds of a sub-token and of
-a delegated token need no extension point: they only narrow what a credential may do, as that
-section lets any extension do. Their refusals take precedence over the answer the core gives a
+a delegated token need no extension point. They only narrow what a credential may do.
+Their refusals take precedence over the answer the core gives a
 caller who may not read (the "Refusing a caller who may not read" section of {{RESTACT}}).
 
 A requirement that also names a feature or mechanism of another document, such as a lifecycle
@@ -303,14 +319,26 @@ authenticated by a sub-token.
 
 # Delegated tokens (OPTIONAL, feature `delegated-tokens`) {#delegated-tokens}
 
-Every credential defined so far is either a principal's COMPLETE authority or, for a sub-token
-({{path-scoped-tokens}}), a read-only view of one subtree. A server MAY additionally let one
-principal (the **subject**) authorize another (the **actor**) to act for them, within bounds,
-while BOTH identities stay visible. The subject creates a durable **grant**; the actor presents
-proof of itself and receives a short-lived **delegated token** that authenticates as the subject,
-bounded by the grant.
+A server MAY let a **subject** authorize an **actor** to act on the
+subject's behalf within agreed bounds. The server keeps both identities.
 
-**Four independent tokens.**
+For example, Priya creates a durable **grant** naming her assistant as
+the actor. The assistant proves its identity to exchange the grant for
+a short-lived **delegated token**. The token authenticates as Priya,
+subject to the bounds of the grant.
+
+~~~
+POST   /act/tokens/grants       Priya creates the grant
+POST   /act/tokens/exchange     The assistant obtains a token
+DELETE /act/tokens/grants/{id}  Priya revokes the grant
+~~~
+
+The token can expire while the grant is still live. The assistant can
+then exchange again. Revoking the grant ends that option and limits
+the use of tokens already issued, subject to the advertised revocation
+latency.
+
+**Feature tokens.**
 
 * `delegated-tokens`: the grant, the grants API, the exchange, the delegated token, the bounds
   and their reach, the refused surfaces, traces, and secret values (this section).

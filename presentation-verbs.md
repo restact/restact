@@ -113,6 +113,24 @@ works as before.
 The form’s `min: 0` helps people enter a valid count. The action must
 still check the input because anyone with permission can call it directly.
 
+## What if someone else has the page open?
+
+Another volunteer is counting corn across the room. Can their phone
+show Priya’s new tomato count before the next minute is up?
+
+In [the view’s code](#which-program-would-you-edit), add one line
+just after `refresh: 60,` and save the program.
+
+```js
+subscribe: ["pantry"],
+```
+
+On a server that advertises `event-subscriptions` and publishes stock
+changes, a compatible client can [listen for changes to the pantry](draft-byrd-restact-events-00.md#introduction-events-introduction).
+When it hears about one, it fetches the view again with that volunteer’s
+permissions. The minute timer still works. If the server lacks the
+feature, the client ignores `subscribe`.
+
 ## How a site finds the view
 
 Look up `pantry:stockView` in [discovery](concepts.md#what-does-this-server-support).

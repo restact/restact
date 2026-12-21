@@ -131,50 +131,62 @@ own. A server advertises each feature with its own token.
 
 # Introduction {#http-introduction}
 
-A REST:ACT {{RESTACT}} verb answers with a body. The server chooses the status, the header fields
-and, from the verb's declaration, the content type: a successful invocation answers `200`, and a
-refusal is a Problem Details document that the server writes. That is enough for a verb that
-computes a value. It is not enough for a verb that implements an HTTP resource of its own, such as
-one that answers `201 Created` with a `Location`, offers a download under a file name, redirects a
-browser after a form post, or receives a webhook, whose sender reads only the status and whose
-authenticity rests on a signature in a header field. ({{http-security}} says which pages serve the
-form of such a post.)
+A supplier sends a signed delivery notice to a food pantry.
 
-This document defines three optional features:
+~~~
+POST /act/pantry:delivery
+~~~
 
-* **HTTP verbs** ({{http-guest}} through {{http-codes}}): a verb deployed with the `http`
-  declaration reads the request header fields it declared and sets its own status, a closed set of
-  response header fields and a content type from the set it declared.
-* **Declared query parameters** ({{http-query}}): an HTTP verb deployed with `request_query` reads
-  the query parameters it declared.
-* **Webhook verification** ({{http-webhooks}}): a verb deployed with `verify` runs only for a
-  request whose signature the server has verified under a registered scheme, once per signed
-  delivery, and the compute cost of the delivery is charged to an account of the verb's owner
-  rather than to the anonymous sender.
+Before the pantry records the shipment, how can it tell who sent
+the notice? The pantry deploys `delivery` as an HTTP action with
+`verify` and a reference to the supplier's shared secret. The server
+checks the signature **before the action runs**. A volunteer can
+edit how the action records shipments without handling the key
+({{http-webhooks}}).
 
-The threat model is that of {{RESTACT}}: the verb, its declarations and every request are
-possibly hostile. Every rule below exists so that a verb that controls its own response still
-cannot speak for the server, change state that outlives its own response, or reach a credential
-that the caller's request carried.
+The server also guards against replay of an accepted delivery. The
+supplier could sign a fresh notice for the same shipment. To record
+each shipment only once, the action checks the shipment identifier
+in the signed body ({{http-replay}}).
+
+An ordinary {{RESTACT}} verb returns a body. The server supplies the
+`200` status on success and writes its own Problem Details on refusal.
+An **HTTP verb** can do more, within limits.
+
+* With `http=true`, a verb can read declared request header fields,
+  choose a status and a declared content type, and set certain response
+  header fields. It could return `201 Created` with a `Location`, name
+  a download or redirect a browser after a form submission
+  ({{http-response}}, {{http-security}}).
+* With `request_query`, it can read declared query parameters
+  ({{http-query}}).
+* With signature verification, an action accepts signed webhooks.
+  The owner's webhook account pays for the verified delivery
+  ({{http-webhook-cost}}). A verified action cannot declare query
+  parameters because the signature does not cover them
+  ({{http-verify-deploy}}).
+
+The threat model of {{RESTACT}} treats the verb, its declarations
+and each request as potentially hostile. The server retains control
+of its own refusals, credentials, caching and origin-wide state.
+For sending a signed webhook, see {{RESTACT-CONNECTORS}}.
 
 ## Relationship to REST:ACT {#http-relationship}
 
-This document is a REST:ACT extension, as described in the "Extension specifications" section of
-{{RESTACT}}. Its server requirements bind a server that advertises the token that covers the
-mechanism they constrain: `verb-http-handler` for {{http-guest}} through {{http-codes}},
-`verb-http-query` for {{http-query}} and for the `request_query` declaration, the `query` and
-`query-all` functions and the `requestQuery` member wherever those sections name them, and
-`webhook-verification` for {{http-webhooks}}. The rules in {{http-features}} for a verb that a
-server holds while it does not advertise the token covering it constrain a mechanism that neither
-token covers, and bind every server that holds such a verb. A requirement that also names a feature
-of another document, such as an accessor verb, binds a server that this document binds when that
-server also offers that feature. A client does not assume any behavior of this document from a
-server that does not advertise its token.
+Under the "Extension specifications" section of {{RESTACT}}, the
+requirements for each feature apply to a server advertising its
+token. A client checks for the token before relying on the feature.
+Where a rule also concerns another document's feature, such as an
+accessor verb, it applies when the server also offers that feature.
+
+One case applies even when a token is absent. A server may still
+hold a verb that depends on the missing feature. Every server holding
+such a verb follows the rules in {{http-features}}.
 
 | Feature tokens | Section |
 |---|---|
 | `verb-http-handler` | {{http-guest}}, {{http-deploy}}, {{http-request}}, {{http-response}}, {{http-entries}}, {{http-discovery}}, {{http-codes}} |
-| `verb-http-query` | {{http-query}} |
+| `verb-http-query` | {{http-query}} and the `request_query` declaration, `query` and `query-all` functions and `requestQuery` member wherever the preceding sections name them |
 | `webhook-verification` | {{http-webhooks}} |
 | `verb-relative-location` | the relative reference of {{http-location}} (form 3) |
 | `request-api-root` | the `api-root` function of {{http-guest}} and {{http-request}} |

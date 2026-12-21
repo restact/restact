@@ -45,27 +45,46 @@ informative:
 
 --- abstract
 
-This document specifies an optional extension to REST:ACT, the protocol for invoking sandboxed
-verbs over HTTP. A presentation verb is a REST:ACT function that returns a declarative
-user-interface document: a JSON tree of nodes drawn from a closed catalog, which a trusted, generic
-client renders. The catalog has no node that carries markup or script, and the client escapes every
-string, so an untrusted verb can change what a client displays without the client trusting the
-verb. This document defines presentation verbs, the `application/vnd.restact.ui+json` media type,
-the client conformance requirements for rendering it, and the REST:ACT UI Catalog Node Types
-registry that holds the node vocabulary. A server advertises support with the `presentation-verbs`
-feature token.
+This optional REST:ACT extension lets a server-side function describe
+a screen that a client can draw. The function, called a presentation
+verb, returns a JSON document built from a closed catalog of controls.
+The client supplies the controls and renders untrusted content without
+executing code from the document.
+
+This document defines presentation verbs, the
+`application/vnd.restact.ui+json` media type, client rendering
+requirements and the REST:ACT UI Catalog Node Types registry.
+Servers advertise support with the `presentation-verbs` feature token.
 
 --- middle
 
 # Introduction {#introduction}
 
-REST:ACT {{RESTACT}} lets an untrusted client change an application's **functionality** by uploading
-a sandboxed verb. It has no equivalent for **presentation**: a verb can transform the data a client
-displays, but cannot add a field, add a view, or reshape a layout — the client owns rendering.
-Presentation verbs close that gap **without a protocol change**: a verb returns a *declarative UI
-document* drawn from a fixed **component catalog** that a trusted, generic client renders. Because
-the catalog is closed and the client escapes everything, an untrusted verb can shape presentation
-without the client trusting it.
+The food pantry in {{RESTACT}} already has an action for recording a
+count. A volunteer wants a form on a phone that calls the same action.
+On a site with a compatible client, the volunteer can add the form by
+uploading a function called `stockView`.
+
+~~~
+GET  /act/pantry:stockView  Show the stock and a count form
+POST /act/pantry:recount    Save the count when the user submits
+~~~
+
+Opening the view leaves the inventory untouched. The function returns
+a **UI document** describing the screen. The client draws the controls.
+For example, the form in the document can include this member.
+
+~~~
+"submit": {"label": "Save count", "verb": "pantry:recount"}
+~~~
+
+The volunteer can change the button's label by editing `stockView`.
+The action still checks the count and the server still checks the
+caller's permissions. Other clients can keep calling `recount` directly.
+
+The client accepts only controls from a fixed catalog ({{catalog}}).
+It validates the route before invoking the action and treats the label
+as text. The volunteer's code runs on the server.
 
 The decision records for this document are
 [ADR-0056](https://github.com/restact/restactd/blob/main/spec/decisions/0056-presentation-verbs.md) and
@@ -74,14 +93,15 @@ in the reference implementation.
 
 ## Relationship to REST:ACT {#relationship}
 
-This document is a REST:ACT extension, as described in the "Extension specifications" section of
-{{RESTACT}}. It changes no behavior that {{RESTACT}} requires of a conformant server or client, and
-it redefines no token, field or media type defined there. The server requirements in this document
-are gated on the `presentation-verbs` feature token: they apply to a server that advertises the
-token in `service.features`, and a client does not assume them of a server that does not advertise
-it. The requirements {{client-conformance}} places on a client apply to every
-`application/vnd.restact.ui+json` document a client renders, whether or not the server that
-returned it advertises the token.
+This extension preserves the behavior, tokens, fields and media types
+defined by {{RESTACT}} (see its "Extension specifications" section).
+
+* **Server support.** The server requirements apply when a server
+  advertises `presentation-verbs` in `service.features`. A client
+  cannot assume them if the token is absent.
+* **Client rendering.** The requirements in {{client-conformance}}
+  apply to every `application/vnd.restact.ui+json` document a client
+  renders, even if the server did not advertise the token.
 
 The key words in this document are used as in {{RESTACT}}:
 
@@ -89,13 +109,16 @@ The key words in this document are used as in {{RESTACT}}:
 
 # A presentation verb {#presentation-verb}
 
-A **presentation verb** (informally a *view verb*) is an ordinary REST:ACT verb with three properties:
+A **presentation verb** (also called a *view verb*) has three properties.
 
-1. **`kind=function`** — GET-safe, cacheable, side-effect-free (it is invoked with `GET /act/<obj>:<verb>`).
-2. **`produces=application/vnd.restact.ui+json`** — declared at deploy (`POST /act/modules?…&produces=…`).
-3. Its body returns a **UI document** ({{catalog}}): a JSON tree of catalog nodes. It typically reads the bound
-   object's data via the gated `object` capability ([ADR-0023](https://github.com/restact/restactd/blob/main/spec/decisions/0023-object-data-capability.md)),
-   exactly like [examples/render-html](https://github.com/restact/restactd/tree/main/examples/render-html).
+1. Its kind is `function`. A client invokes it with `GET /act/<obj>:<verb>`.
+   The call is safe, cacheable and free of observable side effects.
+2. Its deployment declares `produces=application/vnd.restact.ui+json`.
+   In the query of `POST /act/modules`, encode the plus sign as `%2B`.
+3. It returns a UI document, a JSON tree of catalog nodes ({{catalog}}).
+   A view such as `stockView` reads the bound object's data through the
+   gated `object` capability ([ADR-0023](https://github.com/restact/restactd/blob/main/spec/decisions/0023-object-data-capability.md)),
+   as in [examples/render-html](https://github.com/restact/restactd/tree/main/examples/render-html).
 
 A verb that may answer with `application/vnd.restact.ui+json`, by its `produces` type or, on a
 server that offers HTTP verbs, by any type it declares it may send (`http_produces`, the

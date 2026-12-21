@@ -245,21 +245,33 @@ default. Luis should check what callers can make his verb reveal or change.
 
 ### What an agent needs
 
-An agent can help without signing in at all. Give it sample rows and ask it to
-draft a function. You can inspect and upload the code yourself. If you want it
-to work on the site directly, start by letting it look for an existing verb.
-Give it permission to publish code only where you want it to make changes.
+Priya wants her assistant to check what to bring on her way to the
+pantry. She can usually record deliveries, but she wants to keep that
+job for herself.
 
-- A client using HTTP can read discovery, call a verb and, where supported,
-  deploy one. The [interoperability guide](interop/README.md) shows the requests.
-- The optional [MCP endpoint](draft-byrd-restact-mcp-00.md#model-context-protocol-facet-optional-feature-mcp-facet-mcp-facet)
-  lets an agent list and call verbs and read objects. When write scope is
-  supported, the client sets `Restact-Write-Scope` on the `POST` carrying
-  `call_function` or `call_action`. The model can’t set it in tool arguments.
-  The separate [`restact mcp` bridge](https://github.com/restact/restactd/blob/main/cli/docs/mcp/README.md)
-  also offers deployment tools.
-- [Delegation](draft-byrd-restact-delegation-00.md) lets a site issue limited
-  credentials. See [how to give an agent a revocable grant](https://github.com/restact/restactd/blob/main/docs/guides/ai-agents.md#limit-what-an-agent-can-change).
+With a [read-only grant](draft-byrd-restact-delegation-00.md#introduction-delegation-introduction),
+the assistant can call `pantry:needed`. The server will refuse a call
+to `pantry:recount` even if Priya herself could make it.
+
+**Read-only can still reveal more than the list.** Priya can read
+the inventory, so her assistant may be able to read it too. If she
+only wants help planning one shopping trip, she can paste the list
+into the conversation and give the assistant no site access.
+
+For ongoing access through the [Model Context Protocol (MCP)](draft-byrd-restact-mcp-00.md#introduction-mcp-introduction),
+check for `mcp-delegated-tokens` in discovery. The client uses
+`list_verbs` to find the list and `call_function` to open it. Recording
+a delivery would require `call_action` and permission to make changes.
+Where supported, the client can [limit writes on a single call](interop/write-scope.md#what-if-the-action-calls-something-else)
+by setting `Restact-Write-Scope` on the `POST` to `/mcp`. The model
+can’t set that header through tool arguments.
+
+Priya can [revoke the grant](https://github.com/restact/restactd/blob/main/docs/guides/ai-agents.md#limit-what-an-agent-can-change)
+with `DELETE /act/tokens/grants/{id}` without changing anyone else’s
+access to the list. Check `service.delegation.revocationLatencySeconds`
+in discovery. At zero, revocation applies to the next request the
+server authenticates. Otherwise the server may honor the old grant
+for up to that many seconds. Work already in flight can finish.
 
 ## What does this server support?
 

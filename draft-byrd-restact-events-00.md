@@ -76,38 +76,51 @@ advertises each feature with its own token.
 
 # Introduction {#events-introduction}
 
-REST:ACT {{RESTACT}} runs a verb when a client invokes it. This document defines the optional
-features under which a server also runs verbs on its own, and publishes and delivers events:
+Two volunteers have a food pantry's stock page open. One saves a
+new count. How does the other see the change without reloading the
+page by hand?
 
-* lifecycle hooks, subscriptions and schedules, each run under the authority of the principal that
-  registered it ({{events}});
-* the event-publish capability, through which a verb publishes an event on a topic, and the events
-  the server publishes itself ({{event-publish}});
-* the read set, which tells a client which objects a rendered view depends on
-  ({{read-set-headers}});
-* delivery of a topic's events to clients over Server-Sent Events ({{event-sse}});
-* verb subscriptions, which deliver a topic's events to a verb ({{verb-subscriptions}});
-* schedules, which run a verb on a recurrence ({{schedules}});
-* the rules that subscriptions and schedules share as registered resources, and how a server
-  reports how their firings ended ({{registrations}}, {{registration-outcomes}}).
+Suppose the REST:ACT {{RESTACT}} server advertises `event-subscriptions`
+and offers Server-Sent Events ({{event-sse}}). The second volunteer's
+client can listen for changes to the `pantry` object.
 
-Each is optional, and a server advertises each one it implements with its own feature token
-({{events-relationship}}).
+~~~
+GET /act/pantry
+Accept: text/event-stream
+~~~
+
+In this example the server automatically publishes `onChange` when
+the inventory changes ({{event-publish}}). On receiving the event, the
+client fetches the view again with `GET /act/pantry:stockView`.
+The event tells the client when to ask. The view supplies the counts
+under the viewer's permissions ({{RESTACT-PRESENTATION}}). The server
+checks access to the inventory when the stream opens and as it delivers
+events ({{event-sse}}).
+
+This extension also lets the server run a verb on a change ({{events}}),
+deliver events to a subscribed verb ({{verb-subscriptions}}) or run a
+report every Friday ({{schedules}}). Each runs under the limited
+authority of the principal who registered it.
+
+Clients can learn which objects a view read ({{read-set-headers}}),
+manage subscriptions and schedules ({{registrations}}) and check how
+their invocations ended ({{registration-outcomes}}). These features
+are optional ({{events-relationship}}).
 
 ## Relationship to REST:ACT {#events-relationship}
 
-This document is a REST:ACT extension, as described in the "Extension specifications" section of
-{{RESTACT}}. That section says whom this document binds: a server that offers a mechanism one of
-these feature tokens covers advertises the token and is bound by what this document requires of
-that mechanism, and a requirement on a mechanism no token covers, such as a lifecycle hook outside
-the data-plane CRUD subset, binds every server that offers the mechanism. The tokens are
-`lifecycle-hooks`, `event-subscriptions`, `verb-subscriptions`, `verb-subscriptions-read-gate`,
-`schedules`, `registration-outcomes`, `targeted-invalidation` and `admin-checkpoint`. The token
-`events` is registered and reserved; no server advertises it. A requirement that also names a
-feature or mechanism of another
-document, such as a delegated credential or a presentation verb, binds a server that this document
-binds when that server also offers that feature or mechanism. A client does not assume any behavior of this document from a server that does not
-advertise its token.
+The "Extension specifications" section of {{RESTACT}} governs which
+requirements apply.
+
+* A server that offers a mechanism covered by a token in the table
+  advertises that token and follows the requirements for that mechanism.
+  A client does not assume support when the token is absent.
+* Requirements on a mechanism with no token, such as a lifecycle hook
+  outside the data-plane CRUD subset, apply to every server offering
+  that mechanism.
+* If a requirement also depends on another document's feature or
+  mechanism, such as a delegated credential or a presentation verb,
+  it applies when the server also offers that feature or mechanism.
 
 | Feature tokens | Section |
 |---|---|
@@ -118,7 +131,7 @@ advertise its token.
 | `targeted-invalidation` | {{event-publish}}, {{read-set-headers}}, {{event-sse}} |
 | `verb-subscriptions`, `verb-subscriptions-read-gate` | {{verb-subscriptions}}, {{registrations}} |
 | `registration-outcomes` | {{registration-outcomes}} |
-| `events` | none: registered and reserved |
+| `events` | Registered and reserved. No server advertises it. |
 
 Every invocation this document starts without a request caller (a lifecycle hook, a subscription
 delivery or a scheduled firing) runs under the authority of the principal that registered it,

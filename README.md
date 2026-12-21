@@ -158,24 +158,27 @@ If a request failed, [check the response code](concepts.md#when-a-request-fails)
 
 ## Work with an agent
 
-You can start with a request like this one.
+Once a volunteer adds quantities, the next person can ask an agent
+the same question they’d ask at the store.
 
-> Find the pantry’s donation list. If you can’t find one, draft a read-only
-> function that lists items below target. Show me what happens when the pantry
-> is full, who could use the list and who could read the code. Leave the site
-> unchanged for now.
+> What should I bring to the pantry today? Use the pantry’s donation
+> list and give me the link so I can check again before I leave.
 
-An agent can [discover the site’s verbs](interop/README.md#calling-a-function-someone-else-deployed)
-and try an existing function. A private rule can be missing from its results.
-Review new code on sample data and [protect any existing definition](interop/README.md#before-uploading-javascript)
-before you or the agent upload it. The next volunteer can use the same
-function from a web page, a script or a different assistant.
+The agent can [find and call](interop/README.md#calling-a-function-someone-else-deployed)
+`pantry:needed`. The link and the agent use the same program. When a
+volunteer changes the rule, both pick up the change on their next call.
 
-If your agent uses the Model Context Protocol (MCP), the optional server endpoint
-lets it find and call verbs and read objects. To let it **install** a verb, use
-the HTTP API or the [`restact mcp` bridge](https://github.com/restact/restactd/blob/main/docs/guides/agent-walkthrough.md#5-let-the-agent-deploy-a-verb).
-See [how to limit an agent’s access](https://github.com/restact/restactd/blob/main/docs/guides/ai-agents.md#limit-what-an-agent-can-change)
-and [how to call a verb from restact-js over MCP](https://github.com/restact/restact-js/blob/main/docs/agents.md).
+**What if the site has no list yet?** Give the agent a few sample rows
+and ask it to draft the function. You can try the draft locally without
+giving the agent access to the site. A private list might be missing
+from the agent’s results, so [protect existing definitions](interop/README.md#before-uploading-javascript)
+when you upload.
+
+The optional Model Context Protocol (MCP) endpoint lets an agent find
+and call verbs and read objects. [Choose what access to give it](concepts.md#what-an-agent-needs)
+before connecting. See [how to call a verb from restact-js](https://github.com/restact/restact-js/blob/main/docs/agents.md).
+Uploading a new verb uses the HTTP API or a separate
+tool such as the [`restact mcp` bridge](https://github.com/restact/restactd/blob/main/docs/guides/agent-walkthrough.md#5-let-the-agent-deploy-a-verb).
 
 ## Who can change what?
 
@@ -205,7 +208,7 @@ or [runtime support in restact-js](https://github.com/restact/restact-js#runtime
 | GraphQL or RPC | A client that needs a new calculation can save it on the server as a verb. Anyone with permission can then call it by URL. |
 | Serverless functions | The site can let a volunteer publish code on one object without giving them a cloud account or deployment access to the application. |
 | WebAssembly runtimes | The runtime isolates the code. REST:ACT defines how clients address, share and run it under the site’s access rules. |
-| MCP | An agent can help create a tool that people can also use through an ordinary web link or button. |
+| MCP | An agent can discover and call the same program people use through a web link or button. |
 
 ## Specification documents
 
@@ -225,8 +228,8 @@ at `/.well-known/restact`, relative to its base URL.
 | [Events](draft-byrd-restact-events-00.md#introduction-events-introduction) | Refresh the pantry page when stock changes or run a report every Friday. |
 | [Identity and Delegation](draft-byrd-restact-delegation-00.md#introduction-delegation-introduction) | Give an agent limited access and revoke it later. |
 | [Model Context Protocol Facet](draft-byrd-restact-mcp-00.md#introduction-mcp-introduction) | Let an MCP client find and call the donation list. |
-| [HTTP Verbs](draft-byrd-restact-http-verbs-00.md#introduction-http-introduction) | Have the server verify a delivery webhook’s signature before running your program. |
-| [Connectors](draft-byrd-restact-connectors-00.md#introduction-connectors-introduction) | Send a signed webhook without giving the program the signing secret. |
+| [HTTP Verbs](draft-byrd-restact-http-verbs-00.md#introduction-http-introduction) | Receive a delivery notice. The server checks the supplier’s signature before your program runs. |
+| [Connectors](draft-byrd-restact-connectors-00.md#introduction-connectors-introduction) | Tell a neighboring pantry what you can spare. The server signs the webhook without giving your program the key. |
 
 The drafts and [registries](registries/README.md) define the protocol.
 [Concepts](concepts.md) explains how it works. The [design principles](PRINCIPLES.md)

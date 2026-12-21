@@ -103,37 +103,42 @@ registry.
 
 # Introduction {#connectors-introduction}
 
-An application often calls services outside the server for its users, with credentials that belong
-to them: an API key for a model provider, or a token for a ticketing system. REST:ACT {{RESTACT}}
-gives a verb no network access. A verb reaches an outside service only through a host interface
-that names the operation (the "Capability Model" section of {{RESTACT}}). This document defines
-four features for that, each optional and each advertised by its own feature token:
+A volunteer opens the food pantry's surplus list
+(`GET /act/pantry:spare`) and sees four cans of corn to spare.
+How can she tell the neighboring pantry without sending a message
+every time someone opens the list?
 
-* The mediated secrets mount ({{secrets-mount}}, `secrets-management`): object paths at which a
-  credential written by a client goes to an external secrets backend. The server stores only
-  metadata there, and no path on the server returns the value.
-* The mediated outbound call ({{mediated-egress}}, `mediated-egress`): one bounded outbound HTTP
-  request that the server makes as the request's principal through a governed **connector**
-  object, placing a mounted credential into the request at the moment of sending. It belongs to
-  the server's embedding surface and defines no HTTP route.
-* Model completion ({{llm}}, `llm-connector`): the `llm` capability interface, through which a verb
-  asks a language model for one bounded, text-only completion over a connector, billed to the
-  caller against a budget that the connector's owner controls.
-* Webhook delivery ({{webhook}}, `webhook-connector`): the `webhook` capability interface, through
-  which a verb sends one signed JSON `POST` to the destination and path that a connector's owner
-  fixed, and learns only the status it was answered with.
+In {{RESTACT}} a function cannot send a webhook. The volunteer can
+choose when to share the news by running a separate action.
 
-Each builds on the one before it. An outbound call places only credentials held in the mount, and
-a model completion or a webhook delivery is made under the rules of the outbound call, through a
-connector of kind `llm` or `webhook`. The tokens are still advertised separately;
-{{llm-discovery}} and {{webhook-discovery}} say when a server advertises `llm-connector` and
-`webhook-connector`.
+~~~
+POST /act/pantry:notify
+~~~
 
-`llm` and `webhook` are typed interfaces: each names the one operation it performs, and the server,
-not the verb, builds the request on the wire. No feature of this document gives a verb a request
-whose method, target, header fields and content are all its own. An outside service that needs a
-shape these interfaces do not offer is reached through a further typed interface under its own
-feature token, or not from a verb.
+With the `webhook` capability, the action names a **connector**
+and supplies a JSON message. The connector's owner fixes the
+destination and path. The server checks permission, signs the
+message and sends it. A volunteer can edit how the action describes
+the surplus. The code never sees the signing key or gets direct
+network access ({{webhook}}). For receiving signed notices, see
+{{RESTACT-HTTP-VERBS}}.
+
+The same boundary applies when a verb asks a model for a text
+completion ({{llm}}). The connector's owner sets the budget and
+the server bills the caller. Each interface offers one specific
+operation. The server builds the request. A different operation
+requires its own interface and feature token.
+
+Both operations use a **mediated outbound call** ({{mediated-egress}}).
+The server makes one bounded HTTP request as the request's principal.
+This mechanism belongs to the server's embedding interface and has
+no HTTP route of its own.
+
+Credentials come from the **secrets mount** ({{secrets-mount}}).
+A client calls `seal` at a mount path. The server passes the secret
+to an external secrets backend and keeps only metadata at that path.
+No path returns the value. The server can use a key to sign a webhook
+or insert a credential into an outbound request as it sends it.
 
 The decision records for this document are
 [ADR-0087](https://github.com/restact/restactd/blob/main/spec/decisions/0087-secrets-backend-and-mediated-mount.md),
@@ -143,13 +148,19 @@ in the reference implementation.
 
 ## Relationship to REST:ACT {#connectors-relationship}
 
-This document is a REST:ACT extension, as described in the "Extension specifications" section of
-{{RESTACT}}. The server requirements of each section bind only a server that advertises the token
-that section names: `secrets-management` for {{secrets-mount}}, `mediated-egress` for
-{{mediated-egress}}, `llm-connector` for {{llm}}, and `webhook-connector` for {{webhook}}. A requirement that also names a feature or
-mechanism of another document, such as the refusal of a path-scoped sub-token, binds a server that
-this document binds when that server also offers that feature or mechanism. A client does not assume any behavior of this document from a server
-that does not advertise its token.
+Under the "Extension specifications" section of {{RESTACT}}, the
+requirements for each feature apply only to a server advertising
+its token. A client checks for the token before relying on the
+feature. Where a rule also concerns another document's feature or
+mechanism, such as the refusal of a path-scoped sub-token, it
+applies when the server also offers that feature or mechanism.
+
+| Feature token | Requirements |
+|---|---|
+| `secrets-management` | {{secrets-mount}} |
+| `mediated-egress` | {{mediated-egress}} |
+| `llm-connector` | {{llm}}, including discovery in {{llm-discovery}} |
+| `webhook-connector` | {{webhook}}, including discovery in {{webhook-discovery}} |
 
 A secrets mount takes a secret as the input of `seal`, a verb that the server provides at every
 mount pattern (the "Resource Limits" section of {{RESTACT}}) and that passes the value to a system
@@ -197,9 +208,9 @@ the reference's path, with one of these inputs:
 ~~~
 POST /act/<mount path>:seal
 
-{"value":"sk-…"}                     create or rotate
-{"value":"sk-…","ifVersion":"3"}     rotate only if the reference is at version 3
-{"value":"sk-…","ifVersion":"0"}     only if the reference has never held a value
+{"value":"sk-…"}                  create or rotate
+{"value":"sk-…","ifVersion":"3"}  rotate only at version 3
+{"value":"sk-…","ifVersion":"0"}  only if no value has ever been set
 ~~~
 
 The input is a JSON object. `value` is REQUIRED and is a JSON string; the secret is that string's
