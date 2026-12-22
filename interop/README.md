@@ -88,9 +88,13 @@ A server can omit that header or lack `meta`. If you can’t identify the
 definition, ask the editor to choose a known target. Identical source
 and matching entity tags don’t prove a definition is local.
 
-To give Paris its own rule, [upload a new function](#before-uploading-javascript)
-with `verb=offices/paris:holidays` and `kind=function` to keep the link
-working on `GET`. A bare `PUT …/code` can create an action instead.
+To give Paris its own rule, save it at `/act/offices/paris:holidays/code`.
+You need permission to add verbs to Paris and to read the shared code.
+Your copy keeps the link working on `GET` for the same people, and you own it.
+[The rules for an override](../draft-byrd-restact-protocol-00.md#overriding-an-inherited-verb-by-saving-code-code-override)
+say what it keeps. A `409` means the shared rule has authority a code save can’t carry.
+Then [upload a new function](#before-uploading-javascript)
+with `verb=offices/paris:holidays` and `kind=function`.
 A create-only upload checks for an existing definition at that
 exact path. An inherited rule doesn’t block creation.
 
