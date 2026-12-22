@@ -183,9 +183,9 @@ tool's input schema admits only the members listed for it.
   `input` as the verb's input. A server MUST refuse a call of `call_function` whose route resolves
   to an action, and a call of `call_action` whose route resolves to a function, before the verb
   runs, with a tool error that names the other tool.
-* `get_operation` names one asynchronous operation (the "Asynchronous Operations" section of
-  {{RESTACT}}) and returns its state and, once it has finished, its final result, as a `GET` of
-  the operation resource would. It reads only an operation the caller started.
+* `get_operation` takes `name`, the string `operations/` followed by the id of one asynchronous
+  operation (the "Asynchronous Operations" section of {{RESTACT}}), and returns its state and, once
+  it has finished, its final result, as a `GET` of the operation resource would. It reads only an operation the caller started.
 * `list_verbs` takes no arguments and returns `{"verbs": [...]}`: the `verbs` array of the caller's
   discovery document (the "Discovery" section of {{RESTACT}}).
 * `list_objects` takes an optional `prefix`, `pageSize` and `pageToken`. On a server that
