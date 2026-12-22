@@ -861,7 +861,7 @@ which every declaration above is expressible. For the optional `description`,
 `input_schema` and `output_schema` parameters, see {{deployment-documentation}}.
 
 **Source language.** `lang` is authoritative. A server MAY refuse a `Content-Type` that
-disagrees with it, with `400` (`invalid-input`).
+disagrees with it.
 
 **Discovery (OPTIONAL).** A server MAY serve the reference profile. Servers can also
 accept code through verb properties ({{verb-properties}}) or install it out of band.
