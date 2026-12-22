@@ -216,7 +216,10 @@ value (the "API root" section of {{RESTACT}}), so `/ws/1/` is the prefix `ws/1/`
 the empty prefix. A server MUST reject with a `400` problem
 (`invalid-input`) a non-empty prefix that does not end in `/`, and a prefix that no object path can
 begin with: one that still begins with `/`, contains `//`, or has a segment beginning with `@`. It MAY
-reject a prefix holding a character it cannot store in the same way. The trailing `/` keeps a timed
+reject a prefix holding a character it cannot store in the same way. A prefix is judged by its form and
+never by its length: a server that limits the length of an object path MUST NOT reject a prefix as
+longer than that limit, and the listing under such a prefix is empty. A limit on the size of the whole
+request still applies. The trailing `/` keeps a timed
 probe to whole path segments ({{objects-security}}). A `pageToken` is bound to the prefix it was issued
 under, and the server MUST reject it with a `400` problem (`invalid-input`) when it arrives with a
 different prefix or none. A server that does not advertise the token may ignore the parameter, so a
@@ -791,7 +794,9 @@ it runs. The interface provides the following operations.
   ({{object-listing}}). A server MUST fail the invocation with `invalid-input`, before it reads any
   object, on a prefix that the listing rejects with `400`: a non-empty prefix that does not end in
   `/`, or one that no object path can begin with. It MAY fail the invocation in the same way on a
-  prefix holding a character it cannot store. A call by a verb the server has not granted the
+  prefix holding a character it cannot store. As on the listing, a prefix's length is never a reason to
+  refuse it. A verb can therefore query the `path` of any row it was given with `/` added, however long
+  a path another principal chose. A call by a verb the server has not granted the
   `object` capability returns a `query-page` with no rows and no cursor, whatever its arguments.
   `predicate` is a single `key == literal` equality, the
   literal being a string that matches a stored string byte-for-byte and any other stored value whose
