@@ -234,8 +234,10 @@ and "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" sections of {{REST
 **The value is held nowhere.** A server MUST refuse a call of `seal`, before it reads the value into
 any stored record, when the request:
 
-* asks for an asynchronous answer (the "Asynchronous Operations" section of {{RESTACT}});
-* carries `Idempotency-Key` (the "Verb invocation (the bare verb)" section of {{RESTACT}});
+* asks for an asynchronous answer (the "Asynchronous Operations" section of {{RESTACT}}), with `400`
+  (`invalid-input`);
+* carries `Idempotency-Key` (the "Verb invocation (the bare verb)" section of {{RESTACT}}), with
+  `400` (`invalid-input`);
 * comes from another verb through composition (the "Composition" section of {{RESTACT}}), or from a
   lifecycle hook, a schedule or an event trigger (the "Events, Triggers, and Scheduling" section of
   {{RESTACT-EVENTS}}); or
@@ -245,8 +247,13 @@ any stored record, when the request:
 The input of `seal` MUST NOT appear in a log, an operation record, the idempotency ledger, an
 event or an audit record.
 
-**The route is the server's.** A server MUST refuse a deployment at `<mount pattern>:seal`, and
-one that would shadow the server's verb there.
+**The name is the server's.** While a server advertises `secrets-management`, the verb name `seal`
+means only the verb above, at every path. The server MUST refuse every deployment of a verb named
+`seal`, at a mount pattern or anywhere else. It MUST refuse a call of `seal` on a path that is not a
+mount path with `404` (`not-found`), and MUST NOT give the input to any verb, including one deployed
+under that name before the server advertised the token. The owner of such a verb can still remove it.
+A secret sent to a mistyped path therefore reaches no deployed code. A server that does not advertise
+the token does not reserve the name.
 
 **No accessor dispatch.** The server serves every data-plane request on a mount path itself, and a
 server MUST NOT dispatch such a request to an accessor verb (the "Active Properties (Accessor
@@ -274,9 +281,9 @@ client MUST NOT assume a mount exists. A server lists `seal` in the `verbs` arra
 document as it lists any verb (the "Discovery" section of {{RESTACT}}), with the mount pattern as
 the entry's `route`. That entry is how a client learns where the mount is. It is listed to a caller
 who could call the verb, and so never to the anonymous principal. This document defines no member
-of the `service` object that names a mount. A `POST …:seal` to a path that is not a mount path, or
-to a server that does not advertise the token, is an ordinary invocation of a verb the server does
-not provide: where none is deployed under that name it is refused, and nothing is stored.
+of the `service` object that names a mount. On a server that does not advertise the token, a
+`POST …:seal` is an ordinary invocation: it is refused where no verb is deployed under that name, and
+otherwise its body is that verb's input.
 
 # The mediated outbound call (OPTIONAL, feature `mediated-egress`) {#mediated-egress}
 
@@ -856,9 +863,12 @@ and the owner of a connector or a mount.
   that destination as a deterministic test harness, without following a redirect ({{mediated-egress}}). Holding `read` on a connector lets a caller have the server splice the
   owner's credential into a call; it never lets the caller see the credential.
 * A secret travels only as the input of `seal`, which the server provides at a mount path and
-  nowhere else, so a write that misses the mount finds no such verb; a `PUT` on a mount path cannot
-  carry one. The value goes to the secrets backend and is never persisted or returned,
-  and no verb receives it: no accessor serves a mount path, no hook input or event payload
+  nowhere else; a `PUT` on a mount path cannot carry one. A server that advertises
+  `secrets-management` reserves the name, so a `seal` that misses the mount reaches no verb. That
+  does not cover a server without the token, where anyone who may deploy can own a verb named `seal`,
+  so a client checks for the token before it sends a secret. Nor does it cover a request that names
+  another verb by mistake: that verb receives the body. The value goes to the secrets backend and is
+  never persisted or returned, and no verb receives it: no accessor serves a mount path, no hook input or event payload
   carries it, and no verb, hook, schedule or event trigger can call `seal`. The server keeps the
   input in no log, operation record, idempotency ledger, event or audit record ({{secrets-mount}}).
   The MCP facet neither lists nor calls `seal`, but a server cannot tell a third-party MCP wrapper
