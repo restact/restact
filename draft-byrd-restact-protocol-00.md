@@ -2971,6 +2971,21 @@ rule covers every Problem Details object that reports the failure: that of a res
 operation's `error` ({{operations}}). The server writes the member. Nothing a verb returns sets
 it.
 
+A caller may replace the code when the server would accept that replacement from the caller's
+credential. A caller whom the verb's `write` policy admits, and whom another rule refuses the
+replacement, does not pass this test. One such rule is that only the owner replaces the code of a
+verb that runs as its owner ({{verb-edit}}). Two more cases limit who receives the member:
+
+* **Lent authority.** Code can run with authority that an owner lent, through `runs_as=owner` on
+  the verb itself or on a verb that called it ({{exec-identity}}). The runtime's message can then
+  hold data that the `write` action on the failed verb does not let a caller read. For such a
+  failure, a server MUST NOT send the member to any caller but the failed verb's owner, and MAY
+  withhold it from a credential of that owner that carries less than the owner's full authority.
+* **Replaced code.** The code of a verb can be replaced between the failure and a later read that
+  reports it, such as a read of an operation. A server MAY withhold the member from such a read,
+  since the caller may replace the present code and might not have been allowed to replace the code
+  that failed.
+
 The member's value is a JSON object. The names of its members that give a position are those of
 the Debug Adapter Protocol {{DAP}}:
 
