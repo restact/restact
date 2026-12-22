@@ -41,15 +41,15 @@ expose as absent, with no error. A server that allows no cross-origin call is no
 |---|---|---|---|---|
 | `ETag` | every | learn the entity tag a conditional request sends back | provisional | draft §Consistency |
 | `Location` | every | find the operation of an asynchronous request, or a resource a request created | provisional | draft §Asynchronous Operations |
-| `Retry-After` | every | time a retry after a refusal | reserved | draft §Errors |
-| `Link` | every | follow the links a server conveys in the header | reserved | draft §Native representation |
-| `Allow` | every | learn the methods a path supports | reserved | draft §Discovery |
-| `WWW-Authenticate` | every | learn the challenge of a `401` | reserved | draft §Authentication |
+| `Retry-After` | every | time a retry after a refusal | provisional | draft §Errors |
+| `Link` | every | follow the links a server conveys in the header | provisional | draft §Native representation |
+| `Allow` | every | learn the methods a path supports | provisional | draft §Discovery |
+| `WWW-Authenticate` | every | learn the challenge of a `401` | provisional | draft §Authentication |
 | `Restact-Write-Scope` | `invocation-write-scope` | confirm the scope the server applied | provisional | draft §Invocation write scope |
 | `Restact-Read-Set` | `targeted-invalidation` | learn the objects an invocation read | provisional | [draft-byrd-restact-events-00](../draft-byrd-restact-events-00.md) §The read set of an invocation |
 | `Restact-Read-Set-Coarse` | `targeted-invalidation` | learn the common ancestor of the objects an invocation read | provisional | [draft-byrd-restact-events-00](../draft-byrd-restact-events-00.md) §The read set of an invocation |
 | `Content-Disposition` | `verb-http-handler` | learn the file name an HTTP verb offers | provisional | [draft-byrd-restact-http-verbs-00](../draft-byrd-restact-http-verbs-00.md) §Response header fields |
-| `Restact-Webhook-Replay` | `webhook-verification` | tell a replayed delivery from one the verb ran for | reserved | [draft-byrd-restact-http-verbs-00](../draft-byrd-restact-http-verbs-00.md) §Replay |
+| `Restact-Webhook-Replay` | `webhook-verification` | tell a replayed delivery from one the verb ran for | provisional | [draft-byrd-restact-http-verbs-00](../draft-byrd-restact-http-verbs-00.md) §Replay |
 
 ## Notes
 
