@@ -185,7 +185,8 @@ tool's input schema admits only the members listed for it.
   runs, with a tool error that names the other tool.
 * `get_operation` takes `name`, the string `operations/` followed by the id of one asynchronous
   operation (the "Asynchronous Operations" section of {{RESTACT}}), and returns its state and, once
-  it has finished, its final result, as a `GET` of the operation resource would. It reads only an operation the caller started.
+  it has finished, its final result, as a `GET` of the operation resource would. It
+  reads only an operation the caller started.
 * `list_verbs` takes no arguments and returns `{"verbs": [...]}`: the `verbs` array of the caller's
   discovery document (the "Discovery" section of {{RESTACT}}).
 * `list_objects` takes an optional `prefix`, `pageSize` and `pageToken`. On a server that
