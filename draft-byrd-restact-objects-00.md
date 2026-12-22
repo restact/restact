@@ -662,7 +662,8 @@ it runs. The interface provides the following operations.
   `inherit` property, the inherited value or the declared `default` ({{data-properties}}). It is
   authorized exactly as a `set` of the same name, and a `shared`-scoped property is removed from the
   state of its declaration, where `set` writes it. Removing a property that is not set succeeds and
-  changes nothing.
+  changes nothing, unless the removal exceeds the server's limit on held removals (step 7 of the
+  order below).
 * `remove-at(path, name) -> result<_, invocation-error>` removes a property of another object by path (token
   `object-remove`), under the same cross-object write-policy intersection as `set-at`: it is
   permitted only where the **runs-as-caller** principal could have written that property directly,
@@ -939,7 +940,14 @@ of the first step that fails. A call that fails removes nothing.
    as for `set`. A refused caller who may read the object gets `forbidden`, and one who may not
    gets `not-found` ({{objects-non-reader}}).
 6. A `final` property that is set gives `property-final`.
-7. The removal is recorded with the invocation's writes (the "Consistency" section of {{RESTACT}}): a `remove` with the
+7. The removal fits the server's limit on held removals, if it has one; else `object-too-large`. A
+   server MAY limit the removals that one invocation holds for one object until it commits, by the
+   number of distinct names and by the total size of those names. The limit MUST be large enough to
+   remove every property an object can hold on that server, and a name already held MUST NOT count
+   again. Whether a removal fits MUST be decided from the invocation's own calls, never from whether
+   the property is set, so the refusal tells the caller nothing about stored data. A `remove-at` that
+   commits at the call is not held, so the limit does not apply to it.
+8. The removal is recorded with the invocation's writes (the "Consistency" section of {{RESTACT}}): a `remove` with the
    bound object's buffered writes, and a `remove-at` at the call, as a `set-at` commits. Whether the
    property is set is decided against the state the removal commits to. A property that is not set
    there is left alone, and the call still succeeds.
