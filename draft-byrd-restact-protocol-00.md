@@ -808,6 +808,10 @@ explicit flag changes it. If there is no record for that capability, the initial
 apply to an omitted flag ({{deployment-grants}}).
 This includes a replacement whose code declares a capability for the first time.
 
+On a server advertising `runs-as-owner`, the deployment also re-declares `runs_as`
+({{reference-upload}}). A replacement that omits it declares `caller`, so a verb that ran
+as its owner then runs as its caller.
+
 Both kinds of replacement record the kind of each call again ({{deployment-calls}}).
 For declarations derived from code on a server advertising `verb-owned-by-caller`,
 see {{ownership-marker}}.
@@ -850,10 +854,14 @@ and `produces=text/plain` describes its result.
 | `mem_mb`, `wall_ms` | Memory and elapsed time limits |
 | `compose`, `object`, `event`, `llm`, `webhook` | Capability grants ({{deployment-grants}}) |
 | `exec` | Who may invoke the verb ({{verb-create}}, {{verb-edit}}) |
+| `runs_as` | `owner`, or `caller`, the default; under `runs-as-owner` only ({{exec-identity}}). Re-declared by a deployment through this profile ({{verb-edit}}) |
 
 A server MAY offer an equivalent manifest form, but MUST document a profile through
 which every declaration above is expressible. For the optional `description`,
 `input_schema` and `output_schema` parameters, see {{deployment-documentation}}.
+
+**Source language.** `lang` is authoritative. A server MAY refuse a `Content-Type` that
+disagrees with it.
 
 **Discovery (OPTIONAL).** A server MAY serve the reference profile. Servers can also
 accept code through verb properties ({{verb-properties}}) or install it out of band.
@@ -2364,6 +2372,13 @@ function's side effect ({{taxonomy}}), an anonymous caller's `401` ({{authz}}), 
 advertised extension sets on the credential itself ({{extensions}}), such as the bounds of the
 sub-tokens and delegated tokens of {{RESTACT-DELEGATION}}. A server MUST give such a refusal the same
 way whether or not the object exists, so it takes precedence over the answer this rule sets.
+
+One exception applies on a server that couples the verb and data planes ({{conformance}}). Its
+binding refusals are the `409` (`object-binding`), the `403` for an object owned by another
+principal, and the answer to a caller who may not read the object (informative, the "Object Binding"
+section of {{RESTACT-OBJECTS}}). The server MAY give a binding refusal before a refusal of the
+request's content that depends on nothing stored, such as a component that does not compile, source
+that does not parse or a body over a size cap. Every other refusal keeps the precedence above.
 
 The rule holds at every consistency level ({{consistency-txn}}). Where a write is buffered to commit
 with the invocation (any write under `atomic-invocation`, or a write an advertised extension
