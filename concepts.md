@@ -152,11 +152,11 @@ If Paris and London both report `offices:holidays`, they share the rule.
 | Goal | Where to save |
 |---|---|
 | Change the date format for both offices | `PUT /act/offices:holidays/code` |
-| Give Paris its own format | [Upload a function](interop/README.md#before-uploading-javascript) with `verb=offices/paris:holidays` and `kind=function` |
+| Give Paris its own format | `PUT /act/offices/paris:holidays/code` |
 | Edit that local version later | `PUT /act/offices/paris:holidays/code` |
 
-Paris keeps its link, but its new function has its own permissions.
-Check who can use it. Reading code can find an inherited program.
+Paris keeps its link, and the same people can use it. The new function
+belongs to whoever saved it. Reading code can find an inherited program.
 Writing code always targets the exact path you name.
 
 **To resume sharing**, check which rule and permissions would take

@@ -692,14 +692,15 @@ Writing a verb property targets the **exact path or pattern** in the request
 ({{grammar}}). Writing the Paris office's code leaves the shared rule alone.
 To change a rule defined on `offices/{id}`, name that pattern in the write.
 
-If a definition already exists at the exact path or pattern, `PUT …:verb/code`
-replaces its code ({{verb-edit}}). Otherwise a local definition would shadow any
-inherited rule. Creating a verb also requires its kind, call graph, limits,
-capability grants and produced media type ({{deployment}}). A server MAY require
-the deployment profile and reject a bare code write with `404`, or accept it and
-default the remaining declarations. It MUST document which. To give Paris its own
-rule that still runs on `GET`, a client can declare a function at creation
-({{verb-create}}).
+A `PUT …:verb/code` does one of three things:
+
+* **Edit.** A definition exists at the exact path or pattern. The write replaces its code
+  ({{verb-edit}}).
+* **Override.** No definition exists there, but the verb is inherited. The write creates a local
+  definition ({{code-override}}).
+* **Neither.** No definition of that name exists there or is inherited. A server MUST refuse the
+  write with `404` (`not-found`) and create nothing. A code write states no kind, so a new name is
+  created through the deployment profile ({{verb-create}}).
 
 **Selecting a definition.** When a verb is invoked on an object, the server MUST
 search the target object, then each ancestor in turn up to the root, stopping at the
@@ -789,6 +790,62 @@ Without authentication all visitors share the same anonymous principal
 `runs_as=owner` option ({{exec-identity}}) changes **whose authority
 the verb uses**. The server still checks the caller against the
 verb's `execute` policy.
+
+## Overriding an inherited verb by saving code {#code-override}
+
+Ana owns `offices` and wrote `offices:holidays`, a function that anyone may read and run. Ben owns
+`offices/paris`. He saves his version at the address where he read the shared one:
+
+~~~
+PUT /act/offices/paris:holidays/code HTTP/1.1
+Content-Type: text/javascript
+
+function invoke() { return obj.get("dates").join(" / ") }
+
+HTTP/1.1 201 Created
+~~~
+
+`GET /act/offices/paris:holidays` still works for the same people and now runs Ben's code. Ben owns
+the new definition. `offices:holidays` and every other office are unchanged. Had no `holidays` been
+inherited, the answer would have been `404`.
+
+In this section the **inherited definition** is the one whose code a `GET` of the same address
+returns.
+
+**Who may override.** A server MUST decide the write as it decides the creation of a verb at that
+path ({{verb-create}}), and MUST also refuse a caller who may not read the inherited definition's
+code, with the answer a `GET` of the code gives that caller, because the new definition discloses
+the inherited one's declarations. It MUST NOT require `write` on the inherited definition: the write
+does not change that definition.
+
+**What the new definition is.** The caller becomes its owner ({{ownership}}). It keeps from the
+inherited definition:
+
+* the kind, the limits, the declared calls, the required features, the description, the schemas, the
+  produced media type and any other declaration that is not a grant of authority;
+* the `read` and `execute` rules of the policy, in which `owner` now names the new owner; and
+* each withheld capability, which stays withheld ({{deployment-grants}}).
+
+Its `write` rule admits only its owner. It runs with its caller's authority ({{exec-identity}}). The
+kind of each call is recorded again ({{deployment-calls}}). A successful override answers `201`.
+
+**What cannot be overridden this way.** A code write cannot state authority, and dropping it without
+a word could break the verb or remove a check. A server MUST therefore refuse the write with `409`
+(`conflict`), create nothing, and name the deployment profile in the detail, when the inherited
+definition:
+
+* runs with its owner's authority ({{exec-identity}}), as a lifecycle hook also does;
+* holds a capability, or any other authority, that a new verb gets only when its deployment asks for
+  it, such as `llm` ({{deployment-grants}}); or
+* verifies its requests as a webhook receiver does.
+
+The caller can still create a definition through the deployment profile, and states there what it
+needs. (Informative: lifecycle hooks are in the "Events, Triggers, and Scheduling" section of
+{{RESTACT-EVENTS}}, and verification is in {{RESTACT-HTTP-VERBS}}.)
+
+**Preconditions.** Where the server honours `If-Match` on this write, it is compared with the code a
+`GET` of the same address returns, here the inherited code. A client that wants to create a
+definition and never replace one uses a create-only deployment ({{verb-create}}).
 
 ## Editing an existing verb {#verb-edit}
 
