@@ -316,7 +316,9 @@ to do with other content. The header text of such a response is only in
 
 The hook also gets the called `route`, the original `caller` and a `signal`
 for its time limit. A predicate gets the parsed answer and a `signal` of its
-own, since the one given to `prepare` ends with preparation. A composed call is checked like a direct one. A hook that
+own, since the one given to `prepare` ends with preparation.
+
+A composed call is checked like a direct one. A hook that
 calls a model can remember its verdict for identical content, so a parent
 that relays a child's answer does not pay twice.
 
