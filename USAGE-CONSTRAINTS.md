@@ -279,8 +279,9 @@ A `check` covers every kind its host serves. If a host serves a kind but
 cannot show it to checks yet, it refuses to start until the registration
 names that kind in `skip`. A site can also skip a kind by choice. The names
 are `errors`, `objects`, `listings`, `responses`, `actions` and `events`.
-Functions cannot be skipped. A custom HTTP verb is always a response, even
-if it is an action.
+Functions cannot be skipped. The answer of a custom HTTP verb is always a
+response, even if the verb is an action. If the verb raises an error
+instead of answering, the result is an error.
 
 The uploader chooses which kind of verb to deploy. Skipping a kind lets
 anyone who can deploy under that scope return unchecked answers with it.
@@ -290,12 +291,14 @@ since they may pass on uploaded content. A filter makes no promise, so a
 host only documents the kinds it filters.
 
 Each result has its `kind`, its `bytes` and media type, and a `value` if it
-is JSON. An error also has its `code` and `message`, and a response its
+is JSON. JSON means `application/json`, `text/json` or any `+json` type. An
+error also has its `code` and `message`, and a response its
 `status` and `headers`.
 
-Each result also has `strings`, the list of text a reader would see. It
+Each result also has `strings`, the list of text it contains. It
 holds decoded JSON strings and member names, an error's code and message,
-or a text body. For a response it adds the headers the verb set, with an
+or a text body as written. HTML and XML character references are not
+decoded. For a response it adds the headers the verb set, with an
 encoded `filename*` decoded. A search of the raw bytes would miss a word
 written with JSON escapes. `strings` is `null` unless the body is valid
 UTF-8 text and any declared charset is UTF-8, so a hook has to decide what
@@ -323,7 +326,10 @@ Adding, replacing or deleting a deployed `:get`
 [accessor](draft-byrd-restact-objects-00.md#active-properties-accessor-verbs-active-properties),
 or turning accessor dispatch off, does not change what is covered. A `:get`
 route covers every plain read of those objects, including one that a
-`:list` accessor answers.
+`:list` accessor answers, and their values in a listing. An accessor that
+serves a data method is also covered at its own route. Where a `prepare`
+covers `:get`, refuse any read that storage would answer, so deleting the
+accessor cannot avoid the predicate.
 
 Authorization comes first, so a caller who may not read the object gets
 the usual answer. Checks take no part in access decisions such as a
@@ -352,9 +358,10 @@ not after a conflict or a passed deadline. A server that promises
 [atomic invocations](draft-byrd-restact-protocol-00.md#consistency-consistency-txn)
 then discards everything the action wrote.
 
-Other servers can only discard what they still hold. A refusal cannot undo
-a child action that finished, an event already published, a call to
-another service or an object write that took effect at once. The answer is
+Other servers can only discard what they still hold, so an object write
+that took effect at once stays. Below the `transactional` level a refusal
+cannot undo a child action that finished. No server can undo an event
+already published or a call to another service. The answer is
 withheld, but some effects may remain. Follow the host's existing rules
 for retrying a failed action.
 
@@ -366,9 +373,11 @@ It makes no promise. The checks that follow judge what it produced, since
 a cleanup can break a shape or assemble something new. Removing a tag from
 `<scr<script>ipt>` leaves `<script>`.
 
-- A filter can change the JSON value of a function or action, the text
-  body of a custom response, or the message of an error. It cannot change
-  a status, a header or an error code.
+- A filter can change the `value` of a JSON function, action or response,
+  the `text` of one with any other UTF-8 body, or the `message` of an error.
+  Any other change, such as a status, header or error code, is a hook
+  failure.
+- The filtered result counts as the verb's output, over MCP as well.
 - It never applies to stored objects, listings or events. A client could
   read a masked object, edit it and save the mask over the original.
   Publish a cleaned view from a separate function instead.
@@ -425,9 +434,11 @@ so keep the caller's subject and claims out of the replacement input.
    that arrives late. A deadline check cannot interrupt a hook that blocks,
    so hooks need bounded work. Only the boolean `true` accepts. Apart from
    a registered filter, never trim, reorder or reserialize the answer.
-6. **Deliver the decision.** Finish all of this before a held write commits, an operation or idempotency record is
-   stored, or a parent, HTTP handler or MCP tool receives the result.
-   Apply [function caching and preconditions](draft-byrd-restact-protocol-00.md#verb-invocation-the-bare-verb-taxonomy)
+6. **Deliver the decision.** Finish all of this before a held write
+   commits, an operation or idempotency record is stored, or a parent,
+   HTTP handler or MCP tool receives the result. Apply [function caching
+   and
+   preconditions](draft-byrd-restact-protocol-00.md#verb-invocation-the-bare-verb-taxonomy)
    only to accepted output. A rejected answer cannot become a `304` or
    supply an output ETag. Mark every response from a covered address
    `Cache-Control: private` or stricter.
@@ -449,7 +460,7 @@ those records expire or clear them.
 | A hook throws, or returns a value of the wrong type | `500 internal`. Log the exception and keep its text out of the response. |
 | Store failure during the catalog read | `503 unavailable`. |
 | Deadline passed during preparation, execution, filtering or checking | `504 timeout`, even if a check accepted. |
-| The guest raises an error where a `prepare` applies | Run the filters and checks. If they accept, replace the message with fixed text. Keep the code only if it is `invalid-input`, `forbidden`, `not-found` or `conflict`, and otherwise answer `invalid-input`. |
+| The guest raises an error where a `prepare` applies | First apply the draft's rules for codes that only the server attests. Run the filters and checks. If they accept, keep the code if it is `invalid-input`, `forbidden`, `not-found` or `conflict`, or a refusal the host raised in this call tree. Otherwise answer `invalid-input`. Replace the message with fixed text, which names the raised code only if the server attests that code. |
 | The guest raises an error elsewhere | Run the filters and checks on it. If they accept, use the host's existing failure path. |
 | Ordinary authorization failure or host limit | Preserve the host's existing failure path. Skip the hooks. |
 
@@ -458,9 +469,10 @@ text and code would otherwise be a way to say anything else.
 
 Three kinds of result have no single status to replace. If a hook refuses,
 fails or runs late there, log it and withhold the content: drop the event,
-leave out the values of the listed object, or leave the representation out
-of a write's response. One bad object then cannot break a whole listing.
-The host documents the deadline it uses for reads, listings and events.
+leave out the values of the listed object and let no filter match it, or
+leave the representation out of a write's response. One bad object then
+cannot break a whole listing. The host documents the deadline it uses for
+reads, listings and events.
 
 The [runtime's message](draft-byrd-restact-protocol-00.md#errors-errors) in `restact_failure` goes
 only to someone who may replace the code, so checks do not apply to it.
@@ -535,14 +547,15 @@ A `check` receives the result and its context and returns `true` or
 nothing to leave the result alone, or an object with the new `value`,
 `text` or `message`. In Rust both are ordinary functions that may block
 until the deadline. One that needs the network says so with
-`Hook::new(looks_safe).needs_network()`.
+`Hook::new(looks_safe).needs_network()`. A `check` takes an optional `skip`
+list, such as `skip: ["events"]`. A `prepare` cannot ask for the network.
 
 A **`prepare`** function prepares one call. It receives the original
 caller, the called route and the scoped `read`. It returns a predicate
 over the parsed JSON answer, which may also return a promise, with an
-optional replacement input and an optional byte limit. Omitting the input preserves the caller's bytes.
-Omitting the limit leaves the host's output cap. Returning `null`
-(`None` in Rust) refuses the call.
+optional replacement input and an optional byte limit. Omitting the input
+preserves the caller's bytes. Omitting the limit leaves the host's output
+cap. Returning `null` (`None` in Rust) refuses the call.
 
 The server owns parsing, deadlines, refusal and delivery. Changing a
 registration requires restarting the host. Updating the games or their
@@ -600,27 +613,29 @@ alter a registration.
 ### Isolated workers
 
 Apart from hooks that need the network, keep preparation, filtering and
-checking together in the worker, before it commits. Reads that never enter a worker are checked in the parent. The Rust
-[embedding entry point](https://github.com/restact/restactd/blob/2cdbdc0861dff0b060580ef90ca06516360e4dbf/host/src/lib.rs#L404)
-already rebuilds the host on each worker start. Register the same
-checks on that path. Use deterministic registrations and change the
-revision whenever the rule or its static settings change. The revision
-is an operator assertion. It cannot prove that two callbacks do the
-same work.
+checking together in the worker, before it commits. Reads that never enter
+a worker are checked in the parent. The Rust [embedding entry
+point](https://github.com/restact/restactd/blob/2cdbdc0861dff0b060580ef90ca06516360e4dbf/host/src/lib.rs#L404)
+already rebuilds the host on each worker start. Register the same checks
+on that path. Use deterministic registrations and change the revision
+whenever the rule or its static settings change. The revision is an
+operator assertion. It cannot prove that two callbacks do the same work.
 
 When checks are configured, send a distinct internal request frame
 carrying a bounded list of every registration in the order it applies,
-with its scope, hook, `skip` names, network need and revision. Validate the size of this list at startup. Even an unrestricted
-root can call a checked child. A worker must match the whole list
-before running any guest code. A worker with local checks must also
-reject an ordinary request lacking the list.
-The [current frame reader](https://github.com/restact/restactd/blob/2cdbdc0861dff0b060580ef90ca06516360e4dbf/host/src/frames.rs#L78)
+with its scope, hook, `skip` names, network need and revision. Validate
+the size of this list at startup. Even an unrestricted root can call a
+checked child. A worker must match the whole list before running any guest
+code. A worker with local checks must also reject an ordinary request
+lacking the list. The [current frame
+reader](https://github.com/restact/restactd/blob/2cdbdc0861dff0b060580ef90ca06516360e4dbf/host/src/frames.rs#L78)
 rejects unknown frame types, so a worker at the tested revision will
 refuse the new request. Fail the request on mismatch without retrying in
-process. Keep the existing frame for installations with no checks.
-This change stays inside restactd.
+process. Keep the existing frame for installations with no checks. This
+change stays inside restactd.
 
 A confined worker may have no network, so a hook that calls a model cannot
-run there. For a hook that needs the network, the worker sends the result to
-the parent, which runs the hook and answers before the worker commits. A host without that exchange refuses to start with both
-process isolation and such a registration.
+run there. For a hook that needs the network, the worker sends the result
+to the parent, which runs the hook and answers before the worker commits.
+A host without that exchange refuses to start with both process isolation
+and such a registration.
