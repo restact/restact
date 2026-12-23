@@ -1,0 +1,159 @@
+diff --git a/host/src/wasm_exec/club.rs b/host/src/wasm_exec/club.rs
+new file mode 100644
+index 0000000..a15d7a0
+--- /dev/null
++++ b/host/src/wasm_exec/club.rs
+@@ -0,0 +1,99 @@
++// Experiment only. The site builds this table into the host and its workers.
++use super::{data::acl_owner_of, ExecCtx, InvokeError, Principal};
++
++type Check = fn(&[u16]) -> Result<bool, ()>;
++
++#[derive(serde::Serialize)]
++struct Game {
++    id: String,
++    minutes: u16,
++}
++
++pub(super) struct Rule {
++    catalog: Vec<Game>,
++    check: Check,
++}
++
++fn fits_evening(minutes: &[u16]) -> Result<bool, ()> {
++    Ok(minutes.iter().sum::<u16>() <= 120)
++}
++
++pub(super) fn refusal() -> InvokeError {
++    InvokeError::Guest { code: "invalid-selection".into(), message: "No suggestions available".into() }
++}
++
++// Read one locally stored field using the original caller's authority. The site
++// keeps write access to this object. Never forward extra fields to the guest.
++fn lineup(ctx: &ExecCtx, invoker: &Principal) -> Result<Vec<Game>, InvokeError> {
++    let attrs = ctx.store.get_attrs("lineup").map_err(|_| refusal())?;
++    if acl_owner_of(&attrs, None) != "admin" || !attrs.contains_key("games") {
++        return Err(refusal());
++    }
++    let games = ctx.object_get_at_in("lineup", "games", invoker, &attrs, false)?.ok_or_else(refusal)?;
++    let rows = games.as_array().filter(|rows| rows.len() <= 32).ok_or_else(refusal)?;
++    let mut result: Vec<Game> = Vec::new();
++    for row in rows {
++        let id = row["id"].as_str().ok_or_else(refusal)?;
++        let minutes = row["minutes"].as_f64().ok_or_else(refusal)?;
++        if !(1..=32).contains(&id.len())
++            || !id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
++            || result.iter().any(|g| g.id == id)
++            || !(1.0..=1440.0).contains(&minutes)
++            || minutes.fract() != 0.0
++        {
++            return Err(refusal());
++        }
++        result.push(Game { id: id.to_owned(), minutes: minutes as u16 });
++    }
++    Ok(result)
++}
++
++pub(super) fn capture(
++    ctx: &ExecCtx,
++    route: &str,
++    invoker: &Principal,
++    input: &mut Vec<u8>,
++) -> Result<Option<Rule>, InvokeError> {
++    let membership: Check = |_| Ok(true);
++    let check: Check = match route {
++        "club/rules:fixed" | "club/rules:pick" | "club/rules:live" => membership,
++        "club/rules:tonight" | "club/rules:plan" => fits_evening,
++        // Failure fixtures. A required but unavailable rule differs from no rule.
++        "club/rules:missing" => return Err(refusal()),
++        "club/rules:failed" => |_| Err(()),
++        _ => return Ok(None),
++    };
++    let catalog = if matches!(route, "club/rules:live" | "club/rules:plan") {
++        let games = lineup(ctx, invoker)?;
++        *input = serde_json::to_vec(&games).map_err(|_| refusal())?;
++        games
++    } else {
++        let mut games = vec![Game { id: "kites".into(), minutes: 45 }, Game { id: "red-moon".into(), minutes: 90 }];
++        if route == "club/rules:fixed" || invoker.subject.as_deref() == Some("member") {
++            games.push(Game { id: "night-ferry".into(), minutes: 25 });
++        }
++        games
++    };
++    Ok(Some(Rule { catalog, check }))
++}
++
++impl Rule {
++    pub(super) fn accepts(&self, bytes: &[u8]) -> bool {
++        if bytes.len() > 512 {
++            return false;
++        }
++        let Ok(ids) = serde_json::from_slice::<Vec<String>>(bytes) else { return false };
++        if ids.len() > 5 {
++            return false;
++        }
++        let mut minutes = Vec::new();
++        for (i, id) in ids.iter().enumerate() {
++            if ids[..i].contains(id) {
++                return false;
++            }
++            let Some(game) = self.catalog.iter().find(|g| g.id == *id) else { return false };
++            minutes.push(game.minutes);
++        }
++        (self.check)(&minutes).unwrap_or(false)
++    }
++}
+diff --git a/host/src/wasm_exec.rs b/host/src/wasm_exec.rs
+index 78a15c0..4764094 100644
+--- a/host/src/wasm_exec.rs
++++ b/host/src/wasm_exec.rs
+@@ -42,6 +42,7 @@ use crate::sync::LockExt;
+ // isolation and this file stays focused on the execution core. The types module
+ // is re-exported wholesale so existing `crate::wasm_exec::{InvokeError, …}` paths
+ // keep resolving.
++mod club;
+ mod frame;
+ pub(crate) mod props;
+ mod types;
+@@ -5960,7 +5961,7 @@ fn invoke_core(
+ fn invoke_core_resolved(
+     ctx: &ExecCtx,
+     route: &str,
+-    input: Vec<u8>,
++    mut input: Vec<u8>,
+     pool: &Arc<AtomicU64>,
+     // D3 (ADR-0095): the tree-shared `llm.complete` call counter, threaded
+     // exactly like `pool` (see `HostState::llm_calls`'s doc comment).
+@@ -6085,6 +6086,16 @@ fn invoke_core_resolved(
+         }
+     }
+
++    let selection = club::capture(ctx, route, invoker, &mut input)?;
++    if selection.is_some()
++        && (dv.kind != VerbKind::Function
++            || dv.http.is_some()
++            || dv.native.is_some()
++            || dv.runs_as_owner
++            || dv.produces.as_deref() != Some("application/json"))
++    {
++        return Err(club::refusal());
++    }
+     // The entry gate (ADR-0161 D18): a verify-gated verb runs only as the root of an `invoke_http` call
+     // whose entry carries the mark the parent sets after verifying. A composed child, a schedule, a
+     // subscription and any other entry reach here with no entry, so none can borrow a verification.
+@@ -6355,6 +6366,15 @@ fn invoke_core_resolved(
+                 };
+                 let (mut r, mut store, trap_ran) =
+                     instantiate_and_call(&ctx.engine, &pre, state, deadline, ctx.tick_ms, grant, input);
++                if let (Some(rule), Ok(bytes)) = (&selection, &r) {
++                    let expired = || store.data().wall.expired() || tree_deadline.passed() || worker_deadline_passed();
++                    let accepted = !expired() && rule.accepts(bytes);
++                    if expired() {
++                        r = Err(InvokeError::Timeout);
++                    } else if !accepted {
++                        r = Err(club::refusal());
++                    }
++                }
+                 // A composed or registered HTTP verb answering 400 or more is a failure, not a body (ADR-0161 D15).
+                 if r.is_ok() {
+                     if let Some(e) = store.data().http.as_ref().and_then(|h| h.failed_outcome()) {

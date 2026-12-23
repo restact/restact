@@ -88,6 +88,7 @@ include the reasoning behind completed decisions as well as open work.
 | JavaScript implementation | [Original package proposal](https://github.com/restact/restact/issues/39) and [restact-js issues](https://github.com/restact/restact-js/issues) for the runner and framework adapters. |
 | Protocol and conformance | [Splitting the drafts](https://github.com/restact/restact/issues/40), [core decisions](https://github.com/restact/restact/issues/45) and [the question of IETF submission](https://github.com/restact/restact/issues/16). |
 | Optional server features | [Reference server extensions](https://github.com/restact/restactd/issues/810) and [current restactd work](https://github.com/restact/restactd/issues). |
+| Editable functions | [Usage constraints](USAGE-CONSTRAINTS.md) and the [pre-release comparison](https://github.com/restact/restact/issues/362) explore how a site can check the answers an editable function returns. |
 
 For new ideas, [start with the use case](CONTRIBUTING.md#three-kinds-of-change).
 Include a request you’d like to make and what a site without the feature
