@@ -7,10 +7,16 @@
 Callers who can invoke the editable helper directly can still get
 other answers.
 
-**Proposed for embedding applications**, an optional check follows
-the editable address itself. A [local experiment on both servers](interop/usage-constraints/README.md#checking-the-editable-address-itself)
-demonstrated this behavior. The [registration API](#implementation-plan)
-below is a proposal. It adds no requirement to the REST:ACT drafts.
+**For implementers**, start with the [shared contract](#shared-contract-for-embedding-applications)
+and [acceptance tests](#delivery-and-acceptance-tests). A [local
+experiment on both servers](interop/usage-constraints/README.md#checking-the-editable-address-itself)
+demonstrated a site-owned check at the editable address. The
+[registration APIs](#what-the-site-configures) are proposals.
+
+This document specifies the behavior the two embedding libraries aim
+to share. It adds no REST:ACT protocol requirement, discovery token,
+deployment field or WIT interface. Clients cannot infer a check from
+discovery or an output schema.
 
 The [design principles](PRINCIPLES.md) distinguish editing code
 from changing access or sharing. The same distinction applies to
@@ -102,10 +108,10 @@ the duration check rejects the pair for a two-hour meeting.
 
 ## Decision for the example
 
-Use the existing recipe. Keep the runtime private behind a gateway that
-exposes the exact checked operation. Keep reader credentials on the
-server and allow edits only to the intended source. The experiment
-modeled one preview route in memory. A real gateway still needs its own
+Use the existing recipe. For a public preview, keep the runtime private
+behind a gateway that exposes the exact checked operation. Keep reader
+credentials on the server and allow edits only to the intended source.
+The experiment modeled one preview route in memory. A real gateway still needs its own
 routing, permission and isolation tests.
 
 ## When the editable address itself needs the guarantee
@@ -133,26 +139,6 @@ member has access to that game. The site uses the identity of the
 original caller to choose an eligible list independently of the input.
 The member gets the game ID. The reader gets a refusal. A parent
 function can catch that refusal and offer a fallback.
-
-### Keep the server feature small
-
-1. **Choose the check at the site.** Use the exact address being called,
-   even if it inherits its code. Check execute permission as usual. An
-   address with no rule behaves as before. Refuse an incompatible
-   definition or a missing required check.
-2. **Save the facts for this call.** For a fixed list this is just a
-   constant. For a reader-specific list the site supplies trusted data.
-   If the program needs the list too, give it a copy of that same
-   snapshot. The site decides which fields to include.
-3. **Check the whole answer once.** Bound the bytes before parsing, stay
-   within the call deadline and check before returning success to a parent
-   or evaluating an HTTP output ETag. On rejection or checker error, return
-   a fixed failure without the proposed answer.
-
-All three levels fit one decision. The fixed and reader-specific cases
-differ in where the list comes from. The two-hour rule adds a small
-trusted function over the durations of the selected games. It needs no
-new execution authority, recursive calls or separate validator verb.
 
 A check applies only to successful results at the selected address.
 It does not constrain a parent's own output, other addresses, what the
@@ -184,25 +170,82 @@ The snapshot covers one invocation. Other functions in the same call
 tree can see later changes. A site requiring immediate withdrawal would
 need an additional check before release.
 
-## What needs to be portable?
+### When to consider a protocol extension
 
-| Approach | When to use it |
+A site that controls the public entry point can use the wrapper. A
+site that promises the same result checks to direct callers would need
+the proposed host API or equivalent controls. Consider a portable extension if, for example,
+a club needs to transfer its function to another host and require proof
+that the new host will enforce the same rule before activating it.
+
+## Shared contract for embedding applications
+
+**For a registered address, each invocation either returns the complete
+answer approved for that call or returns a failure.** The contract
+applies to the server delivering that answer. A parent can catch a
+failure and make its own decision.
+
+| Decision | Behavior |
 |---|---|
-| Ordinary checked function | The site chooses which operation it exposes. This covers the club preview today. |
-| Local server check | The site needs to govern direct and composed calls to the editable address itself. |
-| Optional extension | Independent clients or servers need to discover, require or transfer that promise. First identify one such client and the decision it must make. |
+| Who sets the rule? | The embedding application at startup. A verb upload, policy change or source edit cannot add, replace or remove it. |
+| What does the rule follow? | The canonical concrete address being invoked, independent of the [definition selected by resolution](draft-byrd-restact-protocol-00.md#verb-resolution-and-inheritance-resolution). Registering `club/rules:pick` leaves `club:pick`, `club/rules:other` and `club/rules/child:pick` alone. |
+| What if the address has no rule? | Use ordinary invocation. On a server without this facility the application must use a wrapper or decline to expose a route that requires a check. |
+| Whose permissions govern the read? | Use the original request principal, including roles, groups, scopes and claims. A parent switching to its owner cannot expand this read. Ordinary execution and composition permission checks still apply. |
+| How long is the decision valid? | One invocation of the registered function. Two calls from the same parent prepare separately. Never cache an approval by route, caller or result. |
+| What can the guest change? | Its own copy of the input and its proposed answer. The saved data and predicate stay with the host. |
 
-**Recommendation.** Keep the protocol unchanged. For a server that
-needs this feature, start with one optional site hook per exact address.
-It prepares the call and returns a check that remembers the authorized
-data. A fixed check can leave the input alone. A selection check can
-also supply the input. Keep both pieces under site control and run
-the check in the same executor that runs the editable function.
+### Invocation order
 
-Revisit a portable extension if, for example, a club needs to move its
-editable function to another host and refuse to activate it until the
-destination can enforce the rule. An output schema alone cannot tell
-the club who controls the check or whether the destination runs it.
+1. **Resolve and authorize.** Preserve normal request validation, execution
+   permissions, composition rules and admission limits. An absent definition
+   gets the usual missing-verb response. Look up the rule even when the
+   selected code is inherited. For a registered address, require an uploaded
+   function running as its caller with `produces=application/json`. Refuse
+   an action, custom HTTP verb, native target, owner-running target or
+   incompatible media type before running it. A native *parent* may call
+   an eligible function.
+2. **Prepare once.** Allow at most one local member read, scoped to
+   preparation. Check the expected owner, object read policy and property
+   access on the same stored record. A failed read ends preparation.
+   Keep write access to this data under site control. The host provides
+   no write, compose or network operations to the hook. It grants no
+   additional capabilities to the guest.
+3. **Run with the prepared input.** Require a positive integer byte limit
+   and an acceptance function. If the replacement input is absent, pass
+   the original bytes through. An explicit JSON `null` replaces the input
+   with the bytes for `null`. Serialize replacement data separately from the
+   saved facts. Enforce the ordinary request and guest input limits.
+4. **Check a successful return.** Apply the smaller of the host output cap
+   and the prepared limit to the raw bytes, including whitespace. Decode
+   strict UTF-8 and parse one JSON value. Call the synchronous predicate
+   once. Only the boolean `true` accepts. Never trim, filter, reorder or
+   reserialize the guest's answer. Preparation and checking share the
+   invocation deadline. Check time before and after validation. Trusted
+   callbacks need bounded work because a deadline check cannot interrupt
+   arbitrary synchronous host code.
+5. **Deliver the decision.** Perform the check inside the executing
+   frame before a parent, HTTP handler or MCP tool receives the bytes.
+   Apply [function caching and preconditions](draft-byrd-restact-protocol-00.md#verb-invocation-the-bare-verb-taxonomy)
+   only to accepted output. A rejected answer cannot become a `304` or
+   supply an output ETag. Treat caller-specific results as private.
+
+### Failure behavior
+
+| Condition | Outcome |
+|---|---|
+| No registration | Follow the existing invocation path. |
+| Invalid registration, or a worker missing a required check | Reject configuration at startup or refuse dispatch before guest execution. Never retry unchecked. |
+| Missing, unreadable or wrong-owner catalog, incompatible target or application refusal during preparation | Stop before guest execution. Use the site's fixed refusal. |
+| Malformed answer, prepared byte limit exceeded or negative decision | Discard the entire answer. Return the same fixed refusal without including rejected data. The host's own limits take precedence. |
+| Malformed hook return, thrown exception or checker failure | Fail closed. Keep exception text private. The club fixture uses its fixed refusal. |
+| Ordinary authorization failure, guest error, host limit, timeout or store fault | Preserve the host's existing failure path. Skip the predicate on guest failure. A deadline that expires during checking overrides acceptance. |
+
+The club's application refusal is `422 invalid-selection` over HTTP,
+an error to the composing caller and a tool error through MCP.
+This example code is application-specific. A caller cannot use it as
+proof of enforcement. A guest can also return application errors.
+The [experiment](interop/usage-constraints/README.md#results-at-the-protected-address)
+records what the prototypes actually exercised.
 
 ## Implementation plan
 
@@ -276,40 +319,19 @@ async function clubEvening({ read }) {
 }
 ```
 
-Keep the host interface narrow. Offer one local member read during
-preparation using the original caller's full principal. Check the
-expected owner, object policy and member access against the same
-record. A denied, missing or wrong-owner read ends preparation. The
-site must keep write access to that data under its control. The hook
-gets no write, compose or network API. It runs as trusted host code,
-so only register bounded work. A deadline check cannot preempt a
-blocking host callback.
+### Registration lifetime
 
-### What the server enforces
+Validate and freeze registrations at startup. Use the server’s concrete
+route parser and canonical keys. Reject duplicate keys, patterns,
+invalid revisions where required, and missing callbacks. Empty or absent
+configuration leaves all paths unchanged. A site can reserve an address
+before its function exists.
 
-1. **At startup**, validate and freeze the registrations. Use the
-   server's concrete route parser and canonical keys. Reject duplicate
-   keys, patterns, malformed entries and missing callbacks. Empty or
-   absent configuration leaves all paths unchanged. Allow the site
-   to reserve an address before its function exists.
-2. **At each invocation**, run ordinary resolution, permission and
-   admission checks. Look up the concrete address, including for
-   inherited code. For a registered address require a plain uploaded
-   JSON function running as the caller. Refuse incompatible replacements
-   before executing them. Prepare once inside the executor. Count any
-   replacement input against existing limits and give the guest a
-   serialized copy.
-3. **On success**, enforce both the host output cap and the prepared
-   byte limit before parsing. Check the deadline around validation.
-   Release the original bytes only on acceptance, before the parent
-   receives them or HTTP evaluates an ETag. Apply this to every
-   composition hop and MCP invocation.
-4. **On failure**, discard the proposed answer. Use a fixed application
-   refusal for rejected selections (`422 invalid-selection` in the
-   experiment). Preserve normal access denials, guest errors, timeouts
-   and host failures. Never expose rejected bytes or checker exceptions.
-   A failed preparation or missing required rule must never fall back
-   to unchecked execution.
+Removing the local definition may expose inherited code. Saving an
+[override](draft-byrd-restact-protocol-00.md#overriding-an-inherited-verb-by-saving-code-code-override)
+can make the definition local again. In either case the check follows
+the called address. Editing, redeploying or restoring a verb cannot
+alter a registration.
 
 ### Isolated workers
 
@@ -334,6 +356,9 @@ process. Keep the existing frame for installations with no checks.
 This change stays inside restactd.
 
 ### Delivery and acceptance tests
+
+Use the [test map](interop/usage-constraints/README.md#how-to-test-an-implementation)
+to distinguish the shared outcomes from checks each host still needs.
 
 1. **restact-js first.** Replace the route switch in the disposable
    patch with registrations supplied by the test app. Start with a

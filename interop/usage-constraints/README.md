@@ -2,7 +2,31 @@
 
 **2026-12-22 · Local experiment.** A game club wants members to change how
 games are ranked. The club promises to show only games this reader may
-choose. See [the design decision](../../USAGE-CONSTRAINTS.md).
+choose. See the [shared contract](../../USAGE-CONSTRAINTS.md#shared-contract-for-embedding-applications).
+
+## How to test an implementation
+
+These are application tests. The ordinary run needs no new API. The
+patched run shows what happened with the club rules compiled into
+disposable hosts. Neither run demonstrates a released registration API.
+
+| Behavior to preserve | Existing evidence | Add in the embedding library |
+|---|---|---|
+| Ordinary calls and schemas | [Wrapper comparison](experiment.mjs) | Repeat with absent and empty registrations. |
+| Exact address and code changes | [Address tests](address.mjs), including fallback to inherited code | Reject duplicate canonical routes, patterns and invalid handlers at startup. Test the first upload after reserving a route. |
+| Result validation | Fixed, reader and duration checks in [addressChecks](address.mjs) | Exercise invalid UTF-8, a checker that returns a non-boolean where possible, a deadline expiring during validation and preservation of accepted bytes. |
+| Original caller and changing permissions | [Live tests](address.mjs) with the [pause probe](native.rs) | Give the caller access to the object but deny the member. Repeat under an owner-running parent. |
+| Worker agreement | The patched isolated worker runs the same compiled checks. | Exercise stale, missing, extra and malformed rules, an older worker and an unchecked root calling a checked child. Assert zero guest executions on mismatch. |
+
+For a release comparison, replace the patches with the host's registration
+API in the test application. Keep the same callers and expected answers.
+The runner boots a fresh server for each binding mode. It runs
+`experiment` first to create the admin's shelf, then `addressChecks`
+against that same server. Supply the MCP tool name for the revision
+under test. The names in [run.mjs](run.mjs) match the pinned revisions.
+Use [the ordinary commands](#reproduce) for the baseline and the
+[address experiment](#reproduce-the-address-experiment) to reproduce
+the historical comparison.
 
 ## What ran
 

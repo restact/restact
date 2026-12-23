@@ -223,6 +223,10 @@ link doesn’t give someone your access. The site checks who can run
 a program, who can edit it and what data it can use.
 [See one verb with two callers](https://github.com/restact/restactd/blob/main/docs/guides/caller-walkthrough.md).
 
+Can club members change how a game night is planned while the club
+decides which games can appear? See how to [check the result of an
+editable function](USAGE-CONSTRAINTS.md#a-working-recipe-with-existing-verbs).
+
 Before saving a change, [check who will see it](concepts.md#which-branches-will-see-my-edit).
 Before accepting uploads, review the [permission model](concepts.md#whose-permissions-count)
 and the sandbox and resource limits in [restactd](https://github.com/restact/restactd/blob/main/docs/architecture/security-model.md)
