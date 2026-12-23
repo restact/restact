@@ -268,7 +268,7 @@ site stricter.
 | Kind of result | Includes |
 |---|---|
 | Function | The answer of a direct call, a composed call, an MCP tool or an asynchronous operation, whatever its media type. |
-| Error | The code and message that a verb raised. |
+| Error | The code and message that a verb raised or passed on, or that the host gave when it refused something the verb set. |
 | Object | The stored representation in a plain read or an MCP object tool, treated as the answer of a built-in `:get`. |
 | Listing | Each object whose stored values a listing returns or compares with a filter. |
 | Response | The body, status and headers of a [custom HTTP verb](draft-byrd-restact-http-verbs-00.md), including its own error responses. |
@@ -277,7 +277,9 @@ site stricter.
 
 A `check` covers every kind its host serves. If a host serves a kind but
 cannot show it to checks yet, it refuses to start until the registration
-names that kind in `skip`. A site can also skip a kind by choice. The names
+names that kind in `skip`. It asks only for kinds the scope can reach, so a
+check on `club/rules:pick` need not name stored objects. A site can also
+skip a kind by choice. The names
 are `errors`, `objects`, `listings`, `responses`, `actions` and `events`.
 Functions cannot be skipped. The answer of a custom HTTP verb is always a
 response, even if the verb is an action. If the verb raises an error
@@ -290,10 +292,12 @@ Verbs that the application provides itself are covered like uploaded ones,
 since they may pass on uploaded content. A filter makes no promise, so a
 host only documents the kinds it filters.
 
-Each result has its `kind`, its `bytes` and media type, and a `value` if it
-is JSON. JSON means `application/json`, `text/json` or any `+json` type. An
-error also has its `code` and `message`, and a response its
-`status` and `headers`.
+Each result has its `kind`, `bytes` and `mediaType`, and a `value` if it is
+JSON. The kinds are `function`, `error`, `object`, `response`, `action` and
+`event`. A listed object is an `object`. JSON means `application/json`,
+`text/json` or any `+json` type. An error also has its `code` and `message`.
+Its bytes are the message as `text/plain; charset=utf-8`. A response also
+has its `status` and `headers`.
 
 Each result also has `strings`, the list of text it contains. It
 holds decoded JSON strings and member names, an error's code and message,
@@ -426,11 +430,13 @@ so keep the caller's subject and claims out of the replacement input.
    replacement data separately from the saved facts. Enforce the ordinary
    request and guest input limits.
 4. **Read the result.** Apply the host output cap, or the smallest
-   prepared limit if that is lower, to the raw bytes, including whitespace.
-   If the declared type is JSON, decode strict UTF-8 without a byte order
-   mark and parse one JSON value. As for [declared schemas](draft-byrd-restact-protocol-00.md#descriptions-and-schemas-deployment-documentation),
-   reject a repeated member name, an unpaired surrogate or a number outside
-   the binary64 range, so both servers pass a hook the same value.
+   prepared limit if that is lower, to the raw bytes, including
+   whitespace. If the declared type is JSON, decode strict UTF-8 without a
+   byte order mark and parse one JSON value. As for [declared
+   schemas](draft-byrd-restact-protocol-00.md#descriptions-and-schemas-deployment-documentation),
+   reject a repeated member name, an unpaired surrogate or a number
+   outside the binary64 range. Also reject more than 64 levels of nesting.
+   Both servers then pass a hook the same value.
 5. **Filter and check.** Run the filters, then the checks. A hook may
    finish later, as a call to a model does, but it shares the invocation's
    deadline. Check the time before and after each one and pass on no result
@@ -444,7 +450,7 @@ so keep the caller's subject and claims out of the replacement input.
    preconditions](draft-byrd-restact-protocol-00.md#verb-invocation-the-bare-verb-taxonomy)
    only to accepted output. A rejected answer cannot become a `304` or
    supply an output ETag. Mark every response from a covered address
-   `Cache-Control: private` or stricter.
+   `Cache-Control: private` or stricter, even for a kind the site skips.
 
 A stored operation result or an idempotent replay repeats an answer that
 was approved when the verb ran. A site that tightens a rule should let
@@ -461,11 +467,13 @@ those records expire or clear them.
 | Missing, unreadable or wrong-owner catalog | `422 result-refused` before guest execution. The answer does not say which. |
 | Malformed answer, prepared byte limit exceeded, or a check returns `false` | `422 result-refused`. Discard the entire result. The host's own output cap takes precedence. |
 | A hook throws, or returns a value of the wrong type | `500 internal`. Log the exception and keep its text out of the response. |
+| A replacement input over the host's input limit | `413 payload-too-large` before guest execution. |
+| A replacement input that cannot be serialized | `500 internal` before guest execution. |
 | Store failure during the catalog read | `503 unavailable`. |
 | Deadline passed during preparation, execution, filtering or checking | `504 timeout`, even if a check accepted. |
 | The guest raises an error where a `prepare` applies | First apply the draft's rules for codes that only the server attests. Run the filters and checks. If they accept, keep the code if it is `invalid-input`, `forbidden`, `not-found` or `conflict`, or a refusal the host raised in this call tree. Otherwise answer `invalid-input`. Replace the message with fixed text, which names the raised code only if the server attests that code. |
 | The guest raises an error elsewhere | Run the filters and checks on it. If they accept, use the host's existing failure path. |
-| Ordinary authorization failure or host limit | Preserve the host's existing failure path. Skip the hooks. |
+| The host itself refuses or ends this call, as for authorization, a limit or a trap | Preserve the host's existing failure path. Skip the hooks. A parent that passes such a failure on raises an error, so its own address checks it. |
 
 A `prepare` route promises answers from a known set. The guest's own error
 text and code would otherwise be a way to say anything else.
@@ -479,6 +487,7 @@ reads, listings and events.
 
 The [runtime's message](draft-byrd-restact-protocol-00.md#errors-errors) in `restact_failure` goes
 only to someone who may replace the code, so checks do not apply to it.
+A refused error keeps that member for them.
 
 `result-refused` has the same meaning on both servers. It is a `422` over
 HTTP, an error with that code to the composing caller and a tool error
