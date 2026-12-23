@@ -297,19 +297,26 @@ JSON. The kinds are `function`, `error`, `object`, `response`, `action` and
 `event`. A listed object is an `object`. JSON means `application/json`,
 `text/json` or any `+json` type. An error also has its `code` and `message`.
 Its bytes are the message as `text/plain; charset=utf-8`. A response also
-has its `status` and `headers`.
+has its `status` and `headers`, which map lower-case names to the values the
+verb set. The content type is only in `mediaType`.
+
+An action or a response may have no body. It is then judged without a
+`value`, whatever its declared type. A JSON function with no body is a
+malformed answer.
 
 Each result also has `strings`, the list of text it contains. It
 holds decoded JSON strings and member names, an error's code and message,
 or a text body as written. HTML and XML character references are not
-decoded. For a response it adds the headers the verb set, with an
-encoded `filename*` decoded. A search of the raw bytes would miss a word
+decoded. For a response it then adds the header values, and the decoded
+name from an encoded `filename*`. A search of the raw bytes would miss a word
 written with JSON escapes. `strings` is `null` unless the body is valid
 UTF-8 text and any declared charset is UTF-8, so a hook has to decide what
-to do with other content.
+to do with other content. The header text of such a response is only in
+`headers`. With no body, `strings` holds the header values alone.
 
 The hook also gets the called `route`, the original `caller` and a `signal`
-for the deadline. A composed call is checked like a direct one. A hook that
+for its time limit. A predicate gets the parsed answer and a `signal` of its
+own, since the one given to `prepare` ends with preparation. A composed call is checked like a direct one. A hook that
 calls a model can remember its verdict for identical content, so a parent
 that relays a child's answer does not pay twice.
 
@@ -336,15 +343,20 @@ route covers every plain read of those objects, including one that a
 `:list` accessor answers, and their values in a listing. An accessor that
 serves a data method is also covered at its own route. Where a `prepare`
 covers `:get`, refuse any read that storage would answer, so deleting the
-accessor cannot avoid the predicate.
+accessor cannot avoid the predicate. The refusal comes after authorization
+and does not call the hook.
 
 Authorization comes first, so a caller who may not read the object gets
 the usual answer. Checks take no part in access decisions such as a
 `readers:` matcher or the gate on an event stream. A refused read has no
 representation and no entity tag. Conditional writes still compare the
-stored object. When the response to a write would carry a representation
-that a check refuses, the write stands and the host leaves the
-representation out.
+stored object.
+
+When the response to a write would carry a representation that a check
+refuses, or that a `prepare` on `:get` covers, the write stands. The host
+answers `201` for a new object or `204` for an existing one, with no body
+or entity tag. This holds for any members the response would carry, also
+for a writer who may not read the object.
 
 Checks apply to every caller, the object's owner included. A hook can
 decide by `caller` if someone needs to read refused content to repair it.
@@ -439,7 +451,9 @@ so keep the caller's subject and claims out of the replacement input.
    Both servers then pass a hook the same value.
 5. **Filter and check.** Run the filters, then the checks. A hook may
    finish later, as a call to a model does, but it shares the invocation's
-   deadline. Check the time before and after each one and pass on no result
+   time limit. A host may let a site give hooks more time than the guest,
+   but never past the call tree's deadline or what a parent has left. Check
+   the time before and after each one and pass on no result
    that arrives late. A deadline check cannot interrupt a hook that blocks,
    so hooks need bounded work. Only the boolean `true` accepts. Apart from
    a registered filter, never trim, reorder or reserialize the answer.
