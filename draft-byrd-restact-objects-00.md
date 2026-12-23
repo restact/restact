@@ -138,6 +138,7 @@ requirements apply.
 |---|---|
 | `object-listing`, `object-query`, `object-listing-prefix` | {{object-listing}} |
 | `object-binding`, `ancestor-creation-guard` | {{object-binding}} |
+| `delete-refuse-cascade` | {{object-binding}} |
 | `object-policy-inheritance`, `governed-creation` | {{object-policy-inheritance}} |
 | `jsonapi` | {{optional-json-api-representation}} |
 | `verb-history` | {{verb-history}} |
@@ -338,12 +339,37 @@ authorized to remove every verb the cascade would remove. The problem MUST carry
 `DELETE`, as the discovery document writes it. A server MAY limit the number of entries to a bound
 that it documents. The bound MUST be at least one, and an array of that length may be incomplete. The
 refusal SHOULD state that resubmitting the request unchanged will not succeed. This document defines
-the member for this refusal only.
+the member for this refusal and for that of `_cascade=refuse` below only.
 
 ~~~json
 { "status": 409, "restact_code": "object-binding",
   "restact_blocking_verbs": [ "notes/{id}:archive", "notes:purge" ] }
 ~~~
+
+**Refusing the cascade (OPTIONAL, feature `delete-refuse-cascade`).** A client can ask that a
+`DELETE` remove no verb, for example because the person it acts for may delete data and not code:
+
+~~~
+DELETE /act/notes/42?_cascade=refuse
+~~~
+
+A server that advertises the token accepts the query parameter `_cascade` on the `DELETE` of an
+object, with the value `refuse`. While that `DELETE` would remove any verb, including one deployed
+while the request is processed, the server MUST refuse it with `409` (`object-binding`), removing
+nothing. The refusal is evaluated where the rule above is and carries `restact_blocking_verbs` in the
+same way, listing any verb the cascade would remove. The parameter changes no answer that is decided
+before this refusal: a caller whose `DELETE` is refused by an earlier check gets the same refusal with
+it.
+
+Under `implicit` a `DELETE` removes no verb, so the parameter has no effect there. The same holds for a
+`DELETE` served by a deployed accessor, whose own delete never removes a verb ({{object-data}}); the
+accessor does not receive the parameter.
+
+A server MUST refuse any other value, and a request that carries the parameter with two different
+values, with `400` (`invalid-input`) and a detail that names the parameter. A server that does not
+advertise the token refuses the parameter as one it does not recognize (the "Object data (the
+noun)" section of {{RESTACT}}). A client MUST NOT rely on that refusal, since the `DELETE` it guards
+cannot be undone: it checks the token first.
 
 The mode governs **deployment and deletion** only; it does not change **invocation**. A deployed verb
 is still invoked on any concrete object the resolution rules (the "Verb Resolution and Inheritance" section of {{RESTACT}}) match — including an
@@ -395,21 +421,22 @@ and has no nearer governing anchor. A descendant that stores its own `$policy`, 
 governing anchor governs, does not block the delete. The server evaluates the second rule after
 every other check that would refuse the delete (authentication, both authorities above, the
 authority over the verbs a cascading delete would remove, and the refusal of a cascade that would
-remove a verb that runs as its owner or has the invoker grant, {{object-binding}}); a delete refused
-for another reason receives that refusal, so the `409` reaches only a caller who would otherwise
-have been allowed. The refusal MUST NOT identify a descendant, and SHOULD state that resubmitting
-the request unchanged will not succeed. A server MAY bound the work it spends on this check. A
-delete whose check reaches the bound is refused as if such a descendant existed, and the refusal's
-status, code and detail MUST NOT reveal which of the two occurred. A server SHOULD make the check
-and the removal one step, so that an object created below the anchor in between is not left
-ungoverned. An owner who means to remove the anchor first deletes the descendants it governs, gives
-them policies of their own, or removes the anchor's policy or its `inherit` marker with a `$policy`
-write, which the owner's authority already covers; an object whose stored `$policy` is no longer a
-governing anchor is deleted under the `delete` policy alone. The rule applies to every interface
-that can delete an object, including a deletion a verb performs where an advertised feature lets a
-verb delete one (`object-delete`, {{object-data}}), for which the authority is that of the principal the deletion runs as. Where a
-`delete` accessor serves the `DELETE` ({{active-properties}}), the accessor's policy governs the
-method, and any deletion of the object that follows is subject to this rule.
+remove a verb that runs as its owner or has the invoker grant, or any verb where the request carries
+`_cascade=refuse`, {{object-binding}}); a delete refused for another reason receives that refusal,
+so the `409` reaches only a caller who would otherwise have been allowed. The refusal MUST NOT
+identify a descendant, and SHOULD state that resubmitting the request unchanged will not succeed. A
+server MAY bound the work it spends on this check. A delete whose check reaches the bound is refused
+as if such a descendant existed, and the refusal's status, code and detail MUST NOT reveal which of
+the two occurred. A server SHOULD make the check and the removal one step, so that an object created
+below the anchor in between is not left ungoverned. An owner who means to remove the anchor first
+deletes the descendants it governs, gives them policies of their own, or removes the anchor's policy
+or its `inherit` marker with a `$policy` write, which the owner's authority already covers; an
+object whose stored `$policy` is no longer a governing anchor is deleted under the `delete` policy
+alone. The rule applies to every interface that can delete an object, including a deletion a verb
+performs where an advertised feature lets a verb delete one (`object-delete`, {{object-data}}), for
+which the authority is that of the principal the deletion runs as. Where a `delete` accessor serves
+the `DELETE` ({{active-properties}}), the accessor's policy governs the method, and any deletion of
+the object that follows is subject to this rule.
 
 **Governed creation (OPTIONAL, feature `governed-creation`).** The creation rule above governs only
 paths a governing anchor reaches; where none does, first-writer-owns applies and the omitted-policy
@@ -1139,7 +1166,8 @@ authority over the verbs it would remove, and that mode's authority over the obj
 also covers, on a server that advertises `object-policy-inheritance`, the authority over `$policy`
 that the `DELETE` of a governing anchor needs ({{object-policy-inheritance}}). That section's `409`
 (`governing-anchor`) and the `409` (`object-binding`) of a `DELETE` that would remove a verb that
-runs as its owner or has the invoker grant ({{object-binding}}) are not refusals for want of
+runs as its owner or has the invoker grant, or any verb
+where the request carries `_cascade=refuse` ({{object-binding}}), are not refusals for want of
 authority and are decided after it, so the rule does not change them.
 
 The rule governs only how a refusal is answered, so it does not refuse a `set-at-if` by a principal
@@ -1550,7 +1578,7 @@ The error codes this document defines, with the HTTP status of each, are:
 
 | `restact_code` | Status | Meaning |
 |---|---|---|
-| `object-binding` | 409 | the `strict` object-binding mode ({{object-binding}}) refused the deploy/bind: the object is absent, the caller may not read it, or the verb's path begins with a wildcard ({{objects-non-reader}}); or it refused a verb's `delete` or `delete-at` of an object because a `DELETE` of that object would remove a verb ({{object-data}}); or it refused a `DELETE` of an object that would remove a verb that runs as its owner or has the invoker grant ({{object-binding}}) |
+| `object-binding` | 409 | the `strict` object-binding mode ({{object-binding}}) refused the deploy/bind: the object is absent, the caller may not read it, or the verb's path begins with a wildcard ({{objects-non-reader}}); or it refused a verb's `delete` or `delete-at` of an object because a `DELETE` of that object would remove a verb ({{object-data}}); or it refused a `DELETE` of an object that would remove a verb that runs as its owner or has the invoker grant ({{object-binding}}); or it refused a `DELETE` that carries `_cascade=refuse` and would remove a verb ({{object-binding}}) |
 | `invalid-filter` | 400 | a malformed collection/listing `filter` ({{object-listing}}) |
 | `ancestor-claim` | 409 | the object was not created because objects stored below its path might be owned by another principal ({{object-binding}}) |
 | `governing-anchor` | 409 | the object was not deleted because it is a governing anchor and an object below it might take its effective policy from it ({{object-policy-inheritance}}) |

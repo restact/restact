@@ -427,6 +427,8 @@ verb's route ({{taxonomy}}). A name can be accepted in two ways.
    * `raw` is available only with `meta=policy` ({{representations}}).
    * `scope` and `after` apply to a `GET` opening an event stream (the
      "Delivering events to clients (SSE)" section of {{RESTACT-EVENTS}}).
+   * `_cascade` applies to a `DELETE` (the "Object Binding" section of
+     {{RESTACT-OBJECTS}}).
 
 2. **The chosen accessor admits it.** The built-in `get` reads the
    object from storage and declares no names. The built-in `list`
