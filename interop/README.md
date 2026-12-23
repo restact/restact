@@ -25,6 +25,12 @@ If you only want to add a missing feature, use a [create-only upload](#before-up
 [Try the pantry](#try-the-pantry-on-both-servers) or [follow the eight
 requests](#the-workflow-as-http) from the [recorded test](results.md).
 
+If someone else can edit the function, [check which answers the site
+will accept](../USAGE-CONSTRAINTS.md#a-working-recipe-with-existing-verbs).
+The [game club experiment](usage-constraints/README.md) compares what
+happens when a reader calls the editable function directly or through
+a function the club controls.
+
 ## Try the pantry on both servers
 
 The [pantry walkthrough](../README.md#try-it) uses restactd. To try the same

@@ -1,0 +1,200 @@
+diff --git a/packages/core/src/club.ts b/packages/core/src/club.ts
+new file mode 100644
+index 0000000..cb51301
+--- /dev/null
++++ b/packages/core/src/club.ts
+@@ -0,0 +1,107 @@
++// Experiment only. The site builds this table into the host.
++import { decide, FAIL, type ObjectsCtx, represent } from "./objects.ts";
++import type { Principal } from "./types.ts";
++
++const all = new Map([
++  ["kites", 45],
++  ["red-moon", 90],
++  ["night-ferry", 25],
++]);
++const publicGames = new Map([...all].slice(0, 2));
++type Rule = {
++  catalog: ReadonlyMap<string, number>;
++  input?: Uint8Array;
++  check?: (minutes: number[]) => boolean;
++};
++
++function fitsEvening(minutes: number[]): boolean {
++  return minutes.reduce((sum, duration) => sum + duration, 0) <= 120;
++}
++
++// Read one local field as the original caller. The site owns this object.
++async function lineup(ctx: ObjectsCtx, invoker: Principal, evening: boolean): Promise<Rule | null> {
++  const path = "/lineup";
++  try {
++    const row = await ctx.dl.gate((signal) => ctx.store.getObject(path, signal));
++    if (
++      row?.owner !== "admin" ||
++      !decide(row, invoker)?.canRead ||
++      !Object.hasOwn(row.members, "games")
++    )
++      return null;
++    const view = await represent(ctx, path, row, invoker, row.owner, "games");
++    if (view === FAIL) return null;
++    const games = view.members.games;
++    if (!Array.isArray(games) || games.length > 32) return null;
++    const catalog = new Map<string, number>();
++    for (const game of games) {
++      const { id, minutes } = game ?? {};
++      if (
++        typeof id !== "string" ||
++        !/^[a-z0-9-]{1,32}$/.test(id) ||
++        catalog.has(id) ||
++        !Number.isInteger(minutes) ||
++        minutes < 1 ||
++        minutes > 1440
++      )
++        return null;
++      catalog.set(id, minutes);
++    }
++    const input = new TextEncoder().encode(
++      JSON.stringify(Array.from(catalog, ([id, minutes]) => ({ id, minutes }))),
++    );
++    return { catalog, input, ...(evening ? { check: fitsEvening } : {}) };
++  } catch {
++    return null;
++  }
++}
++
++// null means a required rule is unavailable. undefined leaves the address alone.
++export function capture(
++  ctx: ObjectsCtx,
++  route: string,
++  invoker: Principal,
++): Rule | null | undefined | Promise<Rule | null> {
++  const catalog = invoker.sub === "member" ? all : publicGames;
++  switch (route) {
++    case "club/rules:live":
++    case "club/rules:plan":
++      return lineup(ctx, invoker, route === "club/rules:plan");
++    case "club/rules:fixed":
++      return { catalog: all };
++    case "club/rules:pick":
++      return { catalog };
++    case "club/rules:tonight":
++      return { catalog, check: fitsEvening };
++    case "club/rules:missing":
++      return null;
++    case "club/rules:failed":
++      return {
++        catalog,
++        check: () => {
++          throw new Error("checker-text");
++        },
++      };
++    default:
++      return undefined;
++  }
++}
++
++export function accepts(rule: Rule, bytes: Uint8Array): boolean {
++  if (bytes.byteLength > 512) return false;
++  try {
++    const ids: unknown = JSON.parse(
++      new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes),
++    );
++    if (!Array.isArray(ids) || ids.length > 5 || new Set(ids).size !== ids.length) return false;
++    const minutes: number[] = [];
++    for (const id of ids) {
++      const duration = rule.catalog.get(id);
++      if (duration === undefined) return false;
++      minutes.push(duration);
++    }
++    return rule.check === undefined || rule.check(minutes) === true;
++  } catch {
++    return false;
++  }
++}
+diff --git a/packages/core/src/invoke.ts b/packages/core/src/invoke.ts
+index ed2ba16..49671ab 100644
+--- a/packages/core/src/invoke.ts
++++ b/packages/core/src/invoke.ts
+@@ -33,6 +33,7 @@ import {
+   utf8,
+   weak,
+ } from "./objects.ts";
++import { accepts, capture } from "./club.ts";
+ import { ACCESSOR_KIND, bestHead, checkedHeaders, concreteRoute, routeKey } from "./path.ts";
+ import { admits, parseVerbStored } from "./policy.ts";
+ import { problem } from "./problem.ts";
+@@ -215,8 +216,8 @@ type Place = {
+   // True when this frame's verb or any ancestor's switched to its owner. Set only by the host from the record's
+   // opt-in, so no verb can set it; a composed child that does not switch itself is checked against it.
+   lent: boolean;
+-  // The request's subject, which no switch changes: the executor context names it at every frame (ADR 0038 section 10).
+-  by: string | null;
++  // The original caller supplies the subject for executor events and the authority for site checks.
++  invoker: Principal;
+   // Store writes started in the tree, and native actions called (ADR 0040 section 6): the root sends a handler's
+   // Retry-After only while it is 0.
+   writes: { n: number };
+@@ -354,7 +355,7 @@ function composeImport(
+           ids: at.ids,
+           own: at.own,
+           lent: at.lent,
+-          by: at.by,
++          invoker: at.invoker,
+           writes: at.writes,
+           ...(at.cell ? { cell: at.cell } : {}),
+           ...(at.tree ? { tree: at.tree } : {}),
+@@ -892,7 +893,7 @@ async function frameBody(
+     ids: new Map(),
+     own: true,
+     lent: false,
+-    by: caller.sub,
++    invoker: caller,
+     writes: { n: 0 },
+     ...(cell ? { cell } : {}),
+   };
+@@ -923,6 +924,21 @@ async function frameBody(
+     return input;
+   }
+   if (input === null) return problem(413, "payload-too-large");
++  const rule = capture(ctx, key, at.invoker);
++  const selection = rule instanceof Promise ? await rule : rule;
++  if (rule instanceof Promise && performance.now() >= until) return treeTimeout(ctx);
++  if (
++    selection !== undefined &&
++    (selection === null ||
++      declaredKind !== "function" ||
++      decls.httpVerb ||
++      nat ||
++      optedIn ||
++      contentTypeOf(rec) !== "application/json")
++  ) {
++    return problem(422, "invalid-selection", {}, { detail: "No suggestions available" });
++  }
++  if (selection?.input) input = selection.input;
+   if (owned && slot) {
+     const r = slot.need(input.length);
+     if (r) {
+@@ -1135,7 +1151,7 @@ async function frameBody(
+       route: frame.route,
+       depth: at.depth,
+       owner: rec.owner,
+-      caller: at.by,
++      caller: at.invoker.sub,
+       ...(asOwner ? { runsAs: "owner" as const } : {}),
+     });
+     // A frame with no uploaded frame above it opens a driver tree: its token is its own call id and its tenant the
+@@ -1244,6 +1260,14 @@ async function frameBody(
+     return problem(500, "invalid-verb-response", {}, { detail: fr.st.refused });
+   }
+   if (out.ok) {
++    if (selection) {
++      const end = Math.min(until, frameEnd);
++      if (performance.now() >= end) return treeTimeout(ctx);
++      const accepted = accepts(selection, out.value);
++      if (performance.now() >= end) return treeTimeout(ctx);
++      if (!accepted)
++        return problem(422, "invalid-selection", {}, { detail: "No suggestions available" });
++    }
+     // An HTTP verb commits only below 400, and a Response drops the buffer (H§http-commit).
+     const h = fr.isHttp ? fr.outcome(out.value.length) : undefined;
+     if (h instanceof Response) return h;
