@@ -315,6 +315,9 @@ object, discovery, generated API documents and routes the embedding
 application adds. An uploader writes some of that text, so control who can
 read it.
 
+These rules apply to what leaves an address. Refusing a save or an action's
+input is [tracked separately](https://github.com/restact/restact/issues/366).
+
 A program that reads an object gets the stored data without a check. Its
 own result is checked only if its address is covered. Use `under: "/"` when
 stored content must not leave through any program.
@@ -508,14 +511,14 @@ discovery.
 
 ### What the site configures
 
-In restact-js, add an optional `resultChecks` list to `createCore`.
+In restact-js, add an optional `siteChecks` list to `createCore`.
 This club masks some words, refuses others anywhere on the site and keeps
 its own rule for the evening plan.
 
 ```js
 createCore({
   ...options,
-  resultChecks: [
+  siteChecks: [
     { under: "/", filter: maskWords },
     { under: "/", check: noBannedWords },
     { route: "club/rules:plan", prepare: clubEvening }
@@ -538,8 +541,8 @@ argument is a revision that the site changes with the rule. An
 
 ```rust
 let builder = HostBuilder::new()
-    .register_result_check(Scope::under("/"), "banned-words-v3", no_banned_words)
-    .register_result_prepare("club/rules:plan", "club-evening-v1", club_evening);
+    .register_site_check(Scope::under("/"), "banned-words-v3", no_banned_words)
+    .register_site_prepare("club/rules:plan", "club-evening-v1", club_evening);
 ```
 
 A `check` receives the result and its context and returns `true` or
