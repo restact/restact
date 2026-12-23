@@ -13,13 +13,15 @@ disposable hosts. Neither run demonstrates a released registration API.
 | Behavior to preserve | Existing evidence | Add in the embedding library |
 |---|---|---|
 | Ordinary calls and schemas | [Wrapper comparison](experiment.mjs) | Repeat with absent and empty registrations. |
-| Exact address and code changes | [Address tests](address.mjs), including fallback to inherited code | Reject duplicate canonical routes, patterns and invalid handlers at startup. Test the first upload after reserving a route. |
-| Result validation | Fixed, reader and duration checks in [addressChecks](address.mjs) | Exercise invalid UTF-8, a checker that returns a non-boolean where possible, a deadline expiring during validation and preservation of accepted bytes. |
+| Exact address and code changes | [Address tests](address.mjs), including fallback to inherited code and an unchecked child address | Reject duplicate canonical routes, patterns and invalid handlers at startup. Test the first upload after reserving a route. |
+| Result validation | Fixed, reader and duration checks in [addressChecks](address.mjs) | Exercise invalid UTF-8, a byte order mark, repeated member names, unpaired surrogates and out-of-range numbers. Add an omitted byte limit, a deadline expiring during validation and preservation of accepted bytes. |
+| Refusal and failure codes | The prototypes answer every refusal with `invalid-selection`. | Expect the statuses in the [contract](../../USAGE-CONSTRAINTS.md#failure-behavior). A preparation or predicate that throws or returns the wrong type gives `500 internal`. A verb that raises `result-refused` itself gets `invalid-input`. A parent can pass on a refusal the host raised. Without registrations a verb may use the code. |
 | Original caller and changing permissions | [Live tests](address.mjs) with the [pause probe](native.rs) | Give the caller access to the object but deny the member. Repeat under an owner-running parent. |
 | Worker agreement | The patched isolated worker runs the same compiled checks. | Exercise stale, missing, extra and malformed rules, an older worker and an unchecked root calling a checked child. Assert zero guest executions on mismatch. |
 
 For a release comparison, replace the patches with the host's registration
-API in the test application. Keep the same callers and expected answers.
+API in the test application. Keep the same callers and the same accepted
+and refused answers, with the [contract's codes](#where-the-contract-differs-from-the-prototypes).
 The runner boots a fresh server for each binding mode. It runs
 `experiment` first to create the admin's shelf, then `addressChecks`
 against that same server. Supply the MCP tool name for the revision
@@ -172,6 +174,20 @@ unchanged. Parsing and the trusted callback run synchronously. The checks
 cannot interrupt an arbitrary host callback. The experiment uses bounded
 local work and does not try to force a timeout.
 
+### Where the contract differs from the prototypes
+
+The patches came first. An implementation follows the
+[shared contract](../../USAGE-CONSTRAINTS.md#shared-contract-for-embedding-applications)
+where the two disagree.
+
+| Case | Prototypes | Contract |
+|---|---|---|
+| Refused answer, incompatible target or unavailable catalog | `422 invalid-selection` | `422 result-refused` |
+| An ordinary function raises the refusal code itself | Passed on to the caller | Answered as `invalid-input` |
+| Checker throws (`club/rules:failed`) | `422 invalid-selection` | `500 internal` |
+| Store failure while reading the catalog | `422 invalid-selection` | `503 unavailable` |
+| Result size | Fixed at 512 bytes | Optional limit, never above the host's output cap |
+
 ### Results at the protected address
 
 **All eight patched configurations passed on 2026-12-22.** Each ran the
@@ -179,6 +195,8 @@ original comparison on unrelated addresses, then the new assertions on
 the club's addresses. The four configurations in the table above each
 ran with strict and implicit binding. Native composition was checked in
 the JS pool and the Rust binary with the registered probe.
+The child address assertion was added after that run. It has run only on
+restact-js, in both binding modes.
 
 - Both implementations let the member request Night Ferry and refuse
   the same input from the reader. Sending the member’s output ETag with
@@ -192,7 +210,9 @@ the JS pool and the Rust binary with the registered probe.
 - The exact address keeps its rule when it inherits code, gains its
   own definition, is edited, restored, redeployed, deleted back to
   inheritance and recreated. Both incompatible media and an action
-  deployed there receive a refusal. The parent address and an unrelated
+  deployed there receive a refusal. A call to `club/rules/unstored:pick`,
+  where no object exists, runs the same code unchecked and returns the
+  hidden game to the reader. The parent address and an unrelated
   sibling can still return the same invented ID.
 - A rejected selection gives `422 invalid-selection` over HTTP without
   echoing the bad value. The MCP tool reports an error. Ordinary guest

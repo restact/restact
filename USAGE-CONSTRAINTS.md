@@ -8,7 +8,7 @@ Callers who can invoke the editable helper directly can still get
 other answers.
 
 **For implementers**, start with the [shared contract](#shared-contract-for-embedding-applications)
-and [acceptance tests](#delivery-and-acceptance-tests). A [local
+and the [test map](interop/usage-constraints/README.md#how-to-test-an-implementation). A [local
 experiment on both servers](interop/usage-constraints/README.md#checking-the-editable-address-itself)
 demonstrated a site-owned check at the editable address. The
 [registration APIs](#what-the-site-configures) are proposals.
@@ -37,6 +37,13 @@ Any protocol support should be optional for servers to implement and
 optional to use on a supporting server. Leave ordinary verbs unchanged.
 Once a site requires a check, a server that cannot perform it must
 refuse to serve the unchecked result.
+
+It also answers a common reason not to host editable programs at all.
+An operator can't vouch for code that someone else will write tomorrow.
+The sandbox, permissions and resource limits bound what that code can
+read, change and consume. A result check adds a bound on what the
+function at one address may answer. The operator reviews the check once
+and does not have to review each new version of the program behind it.
 
 ### Three ways to check the answer
 
@@ -188,11 +195,37 @@ failure and make its own decision.
 | Decision | Behavior |
 |---|---|
 | Who sets the rule? | The embedding application at startup. A verb upload, policy change or source edit cannot add, replace or remove it. |
-| What does the rule follow? | The canonical concrete address being invoked, independent of the [definition selected by resolution](draft-byrd-restact-protocol-00.md#verb-resolution-and-inheritance-resolution). Registering `club/rules:pick` leaves `club:pick`, `club/rules:other` and `club/rules/child:pick` alone. |
+| What does the rule follow? | The canonical concrete address being invoked, independent of the [definition selected by resolution](draft-byrd-restact-protocol-00.md#verb-resolution-and-inheritance-resolution). Registering `club/rules:pick` leaves `club:pick`, `club/rules:other` and `club/rules/child:pick` alone. [Child addresses run the same code unchecked](#the-guarantee-stops-at-the-address). |
 | What if the address has no rule? | Use ordinary invocation. On a server without this facility the application must use a wrapper or decline to expose a route that requires a check. |
-| Whose permissions govern the read? | Use the original request principal, including roles, groups, scopes and claims. A parent switching to its owner cannot expand this read. Ordinary execution and composition permission checks still apply. |
+| Whose identity and permissions count? | The original request principal, including roles, groups, scopes and claims. Preparation can inspect it, and the catalog read uses its permissions. A parent switching to its owner cannot expand this read. When the server starts the call tree, as for a schedule, this is the registrant [limited to its subject](draft-byrd-restact-protocol-00.md#authority-limited-to-a-subject-attenuation). Ordinary execution and composition permission checks still apply. |
+| What happens to the caller's input? | A registered address behaves as a wrapper that the site provides around the uploaded code. The host validates the request as usual. Preparation then either leaves the input alone or replaces all of it. A site that replaces it should tell callers that this function ignores their input. |
 | How long is the decision valid? | One invocation of the registered function. Two calls from the same parent prepare separately. Never cache an approval by route, caller or result. |
 | What can the guest change? | Its own copy of the input and its proposed answer. The saved data and predicate stay with the host. |
+
+### The guarantee stops at the address
+
+**Any caller who may run the function can reach the same code, unchecked,
+at a child address.** Resolution walks up from the address in the request
+and does not need an object to exist there. If `club/rules:pick` is
+registered, a request for `club/rules/anything:pick` runs the member's
+function without the check, unless a closer definition exists.
+
+A page, a parent function or another client that relies on the promise
+must call the registered address exactly. It must treat an answer from
+any other address as unchecked. A list of registrations cannot close this
+gap, because the possible child addresses have no end.
+
+### Reads under someone else's program
+
+The check uses the original caller's permissions even below a parent that
+[runs as its owner](draft-byrd-restact-protocol-00.md#execution-identity-exec-identity).
+That parent receives an answer chosen from the caller's list, so its
+author can learn which games the caller may choose without being able to
+read the list. Register a live catalog only where that is acceptable.
+
+Preparation sees the caller's real identity. Uploaded functions get a
+[pairwise subject by default](draft-byrd-restact-protocol-00.md#caller-identity-caller-identity),
+so keep the caller's subject and claims out of the replacement input.
 
 ### Invocation order
 
@@ -204,21 +237,27 @@ failure and make its own decision.
    an action, custom HTTP verb, native target, owner-running target or
    incompatible media type before running it. A native *parent* may call
    an eligible function.
-2. **Prepare once.** Allow at most one local member read, scoped to
-   preparation. Check the expected owner, object read policy and property
-   access on the same stored record. A failed read ends preparation.
-   Keep write access to this data under site control. The host provides
-   no write, compose or network operations to the hook. It grants no
-   additional capabilities to the guest.
-3. **Run with the prepared input.** Require a positive integer byte limit
-   and an acceptance function. If the replacement input is absent, pass
-   the original bytes through. An explicit JSON `null` replaces the input
-   with the bytes for `null`. Serialize replacement data separately from the
-   saved facts. Enforce the ordinary request and guest input limits.
-4. **Check a successful return.** Apply the smaller of the host output cap
-   and the prepared limit to the raw bytes, including whitespace. Decode
-   strict UTF-8 and parse one JSON value. Call the synchronous predicate
-   once. Only the boolean `true` accepts. Never trim, filter, reorder or
+2. **Prepare once.** Supply a read-only view of the original caller and
+   allow at most one local member read, scoped to preparation. Check the
+   expected owner, object read policy and property access on the same
+   stored record. A failed read decides the outcome, whatever the hook
+   does afterwards. A hook can also refuse the call by returning no
+   preparation. Keep write access to this data under site control. The
+   host provides no write, compose or network operations to the hook. It
+   grants no additional capabilities to the guest.
+3. **Run with the prepared input.** Require an acceptance function. A byte
+   limit is optional and must be a positive integer. If the replacement
+   input is absent, pass the original bytes through. An explicit JSON
+   `null` replaces the input with the bytes for `null`. Serialize
+   replacement data separately from the saved facts. Enforce the ordinary
+   request and guest input limits.
+4. **Check a successful return.** Apply the host output cap, or the
+   prepared limit if that is smaller, to the raw bytes, including
+   whitespace. Decode strict UTF-8 without a byte order mark and parse one
+   JSON value. As for [declared schemas](draft-byrd-restact-protocol-00.md#descriptions-and-schemas-deployment-documentation),
+   reject a repeated member name, an unpaired surrogate or a number outside
+   the binary64 range, so both servers pass the predicate the same value.
+   Call the synchronous predicate once. Only the boolean `true` accepts. Never trim, filter, reorder or
    reserialize the guest's answer. Preparation and checking share the
    invocation deadline. Check time before and after validation. Trusted
    callbacks need bounded work because a deadline check cannot interrupt
@@ -227,34 +266,49 @@ failure and make its own decision.
    frame before a parent, HTTP handler or MCP tool receives the bytes.
    Apply [function caching and preconditions](draft-byrd-restact-protocol-00.md#verb-invocation-the-bare-verb-taxonomy)
    only to accepted output. A rejected answer cannot become a `304` or
-   supply an output ETag. Treat caller-specific results as private.
+   supply an output ETag. Mark every response from a registered address
+   `Cache-Control: private` or stricter.
 
 ### Failure behavior
 
 | Condition | Outcome |
 |---|---|
 | No registration | Follow the existing invocation path. |
-| Invalid registration, or a worker missing a required check | Reject configuration at startup or refuse dispatch before guest execution. Never retry unchecked. |
-| Missing, unreadable or wrong-owner catalog, incompatible target or application refusal during preparation | Stop before guest execution. Use the site's fixed refusal. |
-| Malformed answer, prepared byte limit exceeded or negative decision | Discard the entire answer. Return the same fixed refusal without including rejected data. The host's own limits take precedence. |
-| Malformed hook return, thrown exception or checker failure | Fail closed. Keep exception text private. The club fixture uses its fixed refusal. |
-| Ordinary authorization failure, guest error, host limit, timeout or store fault | Preserve the host's existing failure path. Skip the predicate on guest failure. A deadline that expires during checking overrides acceptance. |
+| Invalid registration | Refuse to start. |
+| A worker missing a required check | `500 internal` before any guest code runs. Never retry unchecked. |
+| Incompatible target, or preparation refuses the call | `422 result-refused` before guest execution. |
+| Missing, unreadable or wrong-owner catalog | `422 result-refused` before guest execution. The answer does not say which. |
+| Malformed answer, prepared byte limit exceeded, or the predicate returns `false` | `422 result-refused`. Discard the entire answer. The host's own output cap takes precedence. |
+| Preparation or predicate throws, or returns a value of the wrong type | `500 internal`. Log the exception and keep its text out of the response. |
+| Store failure during the catalog read | `503 unavailable`. |
+| Deadline passed during preparation, execution or checking | `504 timeout`, even if the predicate accepted. |
+| Ordinary authorization failure, guest error or host limit | Preserve the host's existing failure path. Skip the predicate. |
 
-The club's application refusal is `422 invalid-selection` over HTTP,
-an error to the composing caller and a tool error through MCP.
-This example code is application-specific. A caller cannot use it as
-proof of enforcement. A guest can also return application errors.
-The [experiment](interop/usage-constraints/README.md#results-at-the-protected-address)
-records what the prototypes actually exercised.
+`result-refused` has the same meaning on both servers. It is a `422` over
+HTTP, an error with that code to the composing caller and a tool error
+through MCP. The host writes a fixed detail that names neither the rule
+nor the rejected value. A site has no setting for either.
 
-## Implementation plan
+This is one of the codes that [only the server attests](draft-byrd-restact-protocol-00.md#errors-errors).
+While a host has at least one registration, a verb that raises
+`result-refused` itself gets `invalid-input`, as it does for any other
+such code. A parent may pass on a refusal that the host raised in the same
+call tree. With no registrations the code stays available to verbs. It is
+unregistered, so each host documents it.
+
+The ordinary wrapper recipe keeps its own `invalid-selection` code, which
+any function can raise. The prototypes used that code for both, which
+the [experiment](interop/usage-constraints/README.md#where-the-contract-differs-from-the-prototypes)
+lists among its differences from this contract.
+
+## Proposed registration API
 
 The [pre-release tracker](https://github.com/restact/restact/issues/362)
 coordinates the [JavaScript implementation](https://github.com/restact/restact-js/issues/826),
 [Rust implementation and worker checks](https://github.com/restact/restactd/issues/2373)
 and [public explanation](https://github.com/restact/restact-site/issues/72).
 
-**Proposed API, pending implementation.** Replace the prototype's
+**This API is pending implementation.** Replace the prototype's
 hard-coded club routes with one optional registration per concrete
 function address. Start with sites that embed the server. A site that
 uses the stock binary can keep the ordinary wrapper. Defer a settings
@@ -281,30 +335,38 @@ let builder = HostBuilder::new()
     .register_result_check("club/rules:plan", "club-evening-v1", club_evening);
 ```
 
-The site supplies **one function that prepares one call**. It returns
-a byte limit, an optional replacement JSON input and a synchronous
-predicate over the parsed JSON answer. Omitting the input preserves
-the caller's bytes. The predicate must explicitly accept the answer.
-The server owns parsing, deadlines, refusal and delivery. Changing
-a registration requires restarting the host. Updating the games or
-their read permissions takes effect on the next call.
+The site supplies **one function that prepares one call**. It receives
+the original caller and the scoped `read`. It returns a synchronous
+predicate over the parsed JSON answer, with an optional replacement
+input and an optional byte limit. Omitting the input preserves the
+caller's bytes. Omitting the limit leaves the host's output cap. Returning
+`null` (`None` in Rust) refuses the call. The predicate must explicitly
+accept the answer. The server owns parsing, deadlines, refusal and
+delivery. Changing a registration requires restarting the host. Updating
+the games or their read permissions takes effect on the next call.
+
+`caller` is the host's own principal, with the real subject and claims
+that access policies compare. The site can use it to give two callers
+different lists without storing a list for each.
 
 | Club recipe | Preparation | Predicate |
 |---|---|---|
 | Fixed list | Keep the caller's input. Use the club's three IDs. | Accept up to five distinct IDs from that list. |
+| List by caller | Keep the caller's input. Include Night Ferry only when `caller` is the member. | Apply the same ID check to the chosen list. |
 | Live selection | Read the authorized games once. Supply a copy of the projected rows as input. | Apply the same ID check to the saved list. |
 | Two-hour meeting | Reuse the live selection. | Also sum the saved durations and require at most 120 minutes. |
 
 For example, the club could write the following preparation function.
 `gameRows` is the club's bounded projection from the [catalog experiment](interop/usage-constraints/README.md#changing-the-catalog-during-a-call).
-It rejects malformed rows and duplicate IDs and keeps only IDs and
-durations. Both helpers belong in the example application.
+It keeps only IDs and durations, and returns `null` for malformed rows
+or duplicate IDs. Both helpers belong in the example application.
 
 ```js
 async function clubEvening({ read }) {
   const games = gameRows(await read({
     path: "lineup", member: "games", owner: "admin"
   }))
+  if (games === null) return null
   const minutes = new Map(games.map(g => [g.id, g.minutes]))
   return {
     maxBytes: 512,
@@ -354,31 +416,3 @@ rejects unknown frame types, so a worker at the tested revision will
 refuse the new request. Fail the request on mismatch without retrying in
 process. Keep the existing frame for installations with no checks.
 This change stays inside restactd.
-
-### Delivery and acceptance tests
-
-Use the [test map](interop/usage-constraints/README.md#how-to-test-an-implementation)
-to distinguish the shared outcomes from checks each host still needs.
-
-1. **restact-js first.** Replace the route switch in the disposable
-   patch with registrations supplied by the test app. Start with a
-   fixed list. Test invalid startup options, an empty list of checks,
-   ordinary siblings, an inherited definition and a missing function
-   later created at a reserved address.
-2. **Add the live recipes.** Move all club logic out of core. Reuse
-   the existing grant, revocation, mutation, checker failure and
-   mid-call tests. Add a readable object with a hidden member, a parent
-   running as its owner and an expired deadline. Verify that the
-   original reader's rights still govern the catalog read.
-3. **Port to restactd.** Register the same recipes in an embedding
-   binary. Test in-process and isolated execution. Until the worker
-   check is ready, reject the combination of process isolation and
-   configured checks at startup. Exercise missing, extra and stale
-   registrations and an older worker. Use an unrestricted root that
-   calls a checked child and assert no guest code ran on mismatch.
-4. **Release gate.** Rerun the [eight configurations](interop/usage-constraints/README.md#results-at-the-protected-address)
-   with application registrations replacing the patches. Run the
-   original comparison with checks disabled. Confirm identical public
-   outcomes for valid and rejected answers across both servers and
-   document the two registration examples. Keep the protocol and
-   discovery documents unchanged.
