@@ -528,7 +528,10 @@ request alone, and a server MAY give it before it resolves the verb. A refusal t
 verb, as that of a name the verb did not declare does, comes only after the server has authorized
 the request ({{authz}}), checked the verb's kind against the method and applied the caller's
 quota ({{limits}}). A caller that the verb's `execute` policy does not admit therefore gets the
-answer it would get without the parameter, and learns nothing of what the verb declared.
+answer it would get without the parameter, and learns nothing of what the verb declared. A
+server-provided verb ({{limits}}) whose query parameters an extension fixes ({{extensions}}) is the
+exception: the names it takes are public, so the extension can have the server refuse any other
+name from the request alone, before it authorizes the request.
 
 **Retries.** For retry-safe actions, clients SHOULD send an `Idempotency-Key` header {{IDEMPOTENCY}}; a server
 that honors it MUST return the original result for a repeated key within its retention window. The

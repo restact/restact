@@ -34,6 +34,7 @@ expose as absent, with no error. A server that allows no cross-origin call is no
 | `Prefer` | every | ask for asynchronous handling (`respond-async`) | provisional | draft §Asynchronous Operations |
 | `Restact-Write-Scope` | `invocation-write-scope` | bound what the request may write | provisional | draft §Invocation write scope |
 | `Last-Event-ID` | `event-subscriptions` | resume an event stream after the last event received | provisional | [draft-byrd-restact-events-00](../draft-byrd-restact-events-00.md) §Delivering events to clients |
+| `MCP-Protocol-Version` | `mcp-facet` | name the negotiated MCP revision on a request to `/mcp` | reserved | [draft-byrd-restact-mcp-00](../draft-byrd-restact-mcp-00.md) §Model Context Protocol Facet |
 
 ## Response fields (`Access-Control-Expose-Headers`)
 

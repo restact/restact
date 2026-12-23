@@ -231,18 +231,28 @@ path-scoped sub-token gets what it gets for a write of the path, and a delegated
 `403` (`delegation-bound`) (the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)"
 and "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" sections of {{RESTACT-DELEGATION}}).
 
-**The value is held nowhere.** A server MUST refuse a call of `seal`, before it reads the value into
-any stored record, when the request:
+**The value is held nowhere.** A server MUST refuse a call of `seal` on a mount path, before it reads
+the value into any stored record, when the request:
 
 * asks for an asynchronous answer (the "Asynchronous Operations" section of {{RESTACT}}), with `400`
   (`invalid-input`);
 * carries `Idempotency-Key` (the "Verb invocation (the bare verb)" section of {{RESTACT}}), with
   `400` (`invalid-input`);
-* comes from another verb through composition (the "Composition" section of {{RESTACT}}), or from a
-  lifecycle hook, a schedule or an event trigger (the "Events, Triggers, and Scheduling" section of
-  {{RESTACT-EVENTS}}); or
+* carries a query parameter, whatever its name, with `400` (`invalid-input`);
+* comes from another verb through composition (the "Composition" section of {{RESTACT}}) or from a
+  lifecycle hook (the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}), with `403`
+  (`forbidden`);
+* comes from a schedule or an event trigger (the same section of {{RESTACT-EVENTS}}); or
 * comes through the MCP facet (the "Model Context Protocol Facet (OPTIONAL, feature `mcp-facet`)"
-  section of {{RESTACT-MCP}}).
+  section of {{RESTACT-MCP}}), with a tool error carrying a `403` (`forbidden`) problem.
+
+A composed call that the "Composition" section of {{RESTACT}} refuses as undeclared or as a side
+effect keeps the code that section gives it, and one past that section's bounds MAY keep it.
+
+The server MUST decide the refusal of a query parameter without looking at the reference, so a caller
+who may not read it gets the same `400` whether or not it exists. A refusal that depends only on the
+request and its credential, such as that of an anonymous caller, a delegated token, a path-scoped
+sub-token or a write scope, MAY come first.
 
 The input of `seal` MUST NOT appear in a log, an operation record, the idempotency ledger, an
 event or an audit record.
@@ -250,8 +260,9 @@ event or an audit record.
 **The name is the server's.** While a server advertises `secrets-management`, the verb name `seal`
 means only the verb above, at every path. The server MUST refuse every deployment of a verb named
 `seal`, at a mount pattern or anywhere else. It MUST refuse a call of `seal` on a path that is not a
-mount path with `404` (`not-found`), and MUST NOT give the input to any verb, including one deployed
-under that name before the server advertised the token. The owner of such a verb can still remove it.
+mount path with `404` (`not-found`), before it reads the input into any stored record, and MUST NOT
+give the input to any verb, including one deployed under that name before the server advertised the
+token. The owner of such a verb can still remove it.
 A secret sent to a mistyped path therefore reaches no deployed code. A server that does not advertise
 the token does not reserve the name.
 

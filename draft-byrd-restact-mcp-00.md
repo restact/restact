@@ -212,7 +212,8 @@ The facet neither lists nor calls the `seal` verb that a server provides at a me
 mount (informative: the "The mediated secrets mount (OPTIONAL, feature `secrets-management`)"
 section of {{RESTACT-CONNECTORS}}). `list_verbs` omits its entries, and a server MUST refuse a
 call of `call_function` or `call_action` whose route resolves to it, before the verb runs, with a
-tool error.
+tool error carrying a `403` (`forbidden`) problem. It gives this refusal in place of the one that
+names the other tool and of the one a read-only grant gets ({{mcp-delegated}}).
 
 **Annotations.** `call_function`, `get_operation`, `list_verbs`, `list_objects` and `get_object`
 MUST each carry the tool annotation `readOnlyHint` with the value `true`. `call_action` MUST NOT
@@ -264,7 +265,9 @@ with `get_operation`. The facet has no tool that cancels an operation.
 (the "Security Considerations" section of {{RESTACT}}) unless its origin is one the server names as allowed, or the server allows every
 origin and the request is one a browser sends only after a successful preflight. It SHOULD refuse
 any other cross-origin request to `/mcp` the same way, and SHOULD refuse a request whose `Host` it
-does not recognize.
+does not recognize. A server that lets a cross-origin script call it names `MCP-Protocol-Version`,
+which an MCP client sends on each request after `initialize` ({{MCP}}), among the request fields it
+allows, as the "Cross-origin scripts" section of {{RESTACT}} requires of a registered field.
 
 ## Delegated tokens (OPTIONAL, feature `mcp-delegated-tokens`) {#mcp-delegated}
 
@@ -312,6 +315,10 @@ The security considerations of {{RESTACT}} apply.
 
 # IANA Considerations {#mcp-iana}
 
-This document requests two registrations in a registry that {{RESTACT}} creates: `mcp-facet`
-({{mcp-facet}}) and `mcp-delegated-tokens` ({{mcp-delegated}}) in the "REST:ACT Feature Tokens"
-registry.
+This document requests the following registrations in registries that {{RESTACT}} creates. It
+creates no registry.
+
+* In the "REST:ACT Feature Tokens" registry: `mcp-facet` ({{mcp-facet}}) and
+  `mcp-delegated-tokens` ({{mcp-delegated}}).
+* In the "REST:ACT CORS Header Fields" registry: the request field `MCP-Protocol-Version`
+  ({{mcp-facet}}), for a server that advertises `mcp-facet`.
