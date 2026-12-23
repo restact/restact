@@ -53,8 +53,8 @@ and does not have to review each new version of the program behind it.
 | 2. Selection from data | Every returned ID belongs to a set the site supplies for this call. | Rank games available to this reader tonight. |
 | 3. Trusted validator | A separately controlled function checks a rule that depends on the result as a whole. | The games together must fit into the club’s two hours. |
 
-We tested plain JSON functions. Actions raise a separate question about
-effects that may have happened before a result is rejected.
+We tested plain JSON functions. The contract also covers [actions](#actions),
+whose effects may happen before a result is rejected.
 
 Even a valid choice between two games can reveal a bit of private data.
 Limit what the program can read independently of what it can return.
@@ -127,8 +127,8 @@ A second use case changes the decision. A page, a second verb and an
 independent client all call the member's editable function directly.
 Adding a wrapper only protects callers who use it.
 
-**A site can require every successful result at one function address to
-pass a site-owned check before any caller receives it.**
+**The proposed contract lets a site require every result at an address,
+and below it, to pass its own checks before any caller receives it.**
 
 The [local prototype](interop/usage-constraints/README.md#checking-the-editable-address-itself)
 tries that rule in disposable copies of both servers. The site binds
@@ -147,11 +147,28 @@ original caller to choose an eligible list independently of the input.
 The member gets the game ID. The reader gets a refusal. A parent
 function can catch that refusal and offer a fallback.
 
-A check applies only to successful results at the selected address.
-It does not constrain a parent's own output, other addresses, what the
-program can read, or text in guest-authored errors. Keep the trusted
-card renderer, preview error handling and grant limits. Leave actions
-and custom HTTP responses outside this design.
+The prototype checks successful JSON results at one exact address. The
+[contract](#shared-contract-for-embedding-applications) goes further. It
+covers child addresses, error text, stored objects, custom HTTP responses
+and actions, and lets several checks apply to the same result. That part
+has not been tested yet.
+
+A check does not limit what a program can read. Keep the trusted card
+renderer and the grant limits. Register a check for each function whose
+answer visitors see, since a parent can rework a child's checked answer.
+
+### Broad checks
+
+The club's rule defines valid answers for one function. Other rules list
+forbidden content, so they can cover a whole site. The club
+might refuse any answer that contains a word from a list, or ask a
+moderation model whether an answer looks malicious. Both can sit above
+the ranking rule. An answer then has to satisfy all three.
+
+A model reads text that an attacker may have written to persuade it.
+Use it in addition to rules on shape and permissions, never in place of
+them. It also adds delay and cost to each call and sends the answer to
+whoever runs the model.
 
 ### When the catalog changes
 
@@ -187,43 +204,201 @@ that the new host will enforce the same rule before activating it.
 
 ## Shared contract for embedding applications
 
-**For a registered address, each invocation either returns the complete
-answer approved for that call or returns a failure.** The contract
-applies to the server delivering that answer. A parent can catch a
-failure and make its own decision.
+**A covered address returns a result that every applicable check accepted,
+or it returns a failure.** The contract applies to the server delivering
+that result. A parent can catch a failure and make its own decision.
 
 | Decision | Behavior |
 |---|---|
-| Who sets the rule? | The embedding application at startup. A verb upload, policy change or source edit cannot add, replace or remove it. |
-| What does the rule follow? | The canonical concrete address being invoked, independent of the [definition selected by resolution](draft-byrd-restact-protocol-00.md#verb-resolution-and-inheritance-resolution). Registering `club/rules:pick` leaves `club:pick`, `club/rules:other` and `club/rules/child:pick` alone. [Child addresses run the same code unchecked](#the-guarantee-stops-at-the-address). |
-| What if the address has no rule? | Use ordinary invocation. On a server without this facility the application must use a wrapper or decline to expose a route that requires a check. |
-| Whose identity and permissions count? | The original request principal, including roles, groups, scopes and claims. Preparation can inspect it, and the catalog read uses its permissions. A parent switching to its owner cannot expand this read. When the server starts the call tree, as for a schedule, this is the registrant [limited to its subject](draft-byrd-restact-protocol-00.md#authority-limited-to-a-subject-attenuation). Ordinary execution and composition permission checks still apply. |
-| What happens to the caller's input? | A registered address behaves as a wrapper that the site provides around the uploaded code. The host validates the request as usual. Preparation then either leaves the input alone or replaces all of it. A site that replaces it should tell callers that this function ignores their input. |
-| How long is the decision valid? | One invocation of the registered function. Two calls from the same parent prepare separately. Never cache an approval by route, caller or result. |
-| What can the guest change? | Its own copy of the input and its proposed answer. The saved data and predicate stay with the host. |
+| Who sets the rules? | The embedding application at startup. A verb upload, policy change or source edit cannot add, replace or remove one. |
+| What if nothing covers the address? | Use ordinary invocation. On a server without this facility the application must use a wrapper or decline to expose a route that requires a check. |
+| Whose identity and permissions count? | The original request principal, including roles, groups, scopes and claims. Hooks can inspect it, and a catalog read uses its permissions. A parent switching to its owner cannot expand this read. When the server starts the call tree, as for a schedule, this is the registrant [limited to its subject](draft-byrd-restact-protocol-00.md#authority-limited-to-a-subject-attenuation). Ordinary execution and composition permission checks still apply. |
+| What happens to the caller's input? | A `prepare` hook behaves as a wrapper that the site provides around the uploaded code. The host validates the request as usual. Preparation then either leaves the input alone or replaces all of it. A site that replaces it should tell callers that this function ignores their input. |
+| How long is a decision valid? | One result. Two calls from the same parent are checked separately. The host never caches an approval. A hook whose verdict depends only on the content may remember it. |
+| What can the guest change? | Its own copy of the input and its proposed result. The saved data and the hooks stay with the host. |
 
-### The guarantee stops at the address
+### What a registration covers
 
-**Any caller who may run the function can reach the same code, unchecked,
-at a child address.** Resolution walks up from the address in the request
-and does not need an object to exist there. If `club/rules:pick` is
-registered, a request for `club/rules/anything:pick` runs the member's
-function without the check, unless a closer definition exists.
+| Scope | Covers |
+|---|---|
+| `route: "club/rules:pick"` | `:pick` at `club/rules` and at every address below it. |
+| `under: "club/rules"` | Every function and action, whatever its name, and every stored object and event topic, at `club/rules` and below. |
+| `under: "/"` | The whole site. |
 
-A page, a parent function or another client that relies on the promise
-must call the registered address exactly. It must treat an answer from
-any other address as unchecked. A list of registrations cannot close this
-gap, because the possible child addresses have no end.
+Coverage follows the canonical address in the request, independent of the
+[definition selected by resolution](draft-byrd-restact-protocol-00.md#verb-resolution-and-inheritance-resolution).
+It includes addresses that inherit their code, override it or have no
+stored object. Without that, anyone could reach the code of a checked
+function at `club/rules/anything:pick`, because resolution walks up from
+the address and needs no object there. Paths match by whole segments, so
+`club` does not cover `clubhouse`. The parent `club:pick` and the
+sibling `club/rules:other` stay outside `route: "club/rules:pick"`.
+
+Someone who overrides `:pick` below that point with a function that
+returns something else gets refusals. The site can register the rule
+lower down instead.
+
+### Three kinds of hook
+
+- **`prepare`** runs before the function and returns the rule for its
+  answer. It can read a catalog and replace the input. It applies to plain
+  JSON functions and needs a `route`.
+- **`check`** looks at a result and accepts or refuses it. It works with
+  either scope.
+- **`filter`** looks at a result and may return a changed one. It works
+  with either scope.
+
+A registration has one scope and one hook. Several can cover the same
+result:
+
+1. Every covering `prepare` runs before the guest. If more than one
+   supplies an input, the closest wins.
+2. After the guest returns, the filters run.
+3. Every covering `check`, and the predicate from every `prepare`, judges
+   the filtered result. All of them must accept.
+
+Within a step, the deepest path goes first. At the same path `route` goes
+before `under`, and then registration order applies. The first refusal
+ends the step. A specific shape check therefore refuses a bad answer
+before a site-wide model has to read it. Adding a check can only make a
+site stricter.
+
+### What a check sees
+
+| Kind of result | Includes |
+|---|---|
+| Function | The answer of a direct call, a composed call, an MCP tool or an asynchronous operation, whatever its media type. |
+| Error | The code and message that a verb raised. |
+| Object | The stored representation in a plain read or an MCP object tool, treated as the answer of a built-in `:get`. |
+| Listing | Each object whose stored values a listing returns or compares with a filter. |
+| Response | The body, status and headers of a [custom HTTP verb](draft-byrd-restact-http-verbs-00.md), including its own error responses. |
+| Action | The answer of an action. |
+| Event | The name and payload of each event sent to a client. The host leaves a refused event out of the stream. |
+
+A `check` covers every kind its host serves. If a host serves a kind but
+cannot show it to checks yet, it refuses to start until the registration
+names that kind in `skip`. A site can also skip a kind by choice. The names
+are `errors`, `objects`, `listings`, `responses`, `actions` and `events`.
+Functions cannot be skipped. The answer of a custom HTTP verb is always a
+response, even if the verb is an action. If the verb raises an error
+instead of answering, the result is an error.
+
+The uploader chooses which kind of verb to deploy. Skipping a kind lets
+anyone who can deploy under that scope return unchecked answers with it.
+
+Verbs that the application provides itself are covered like uploaded ones,
+since they may pass on uploaded content. A filter makes no promise, so a
+host only documents the kinds it filters.
+
+Each result has its `kind`, its `bytes` and media type, and a `value` if it
+is JSON. JSON means `application/json`, `text/json` or any `+json` type. An
+error also has its `code` and `message`, and a response its
+`status` and `headers`.
+
+Each result also has `strings`, the list of text it contains. It
+holds decoded JSON strings and member names, an error's code and message,
+or a text body as written. HTML and XML character references are not
+decoded. For a response it adds the headers the verb set, with an
+encoded `filename*` decoded. A search of the raw bytes would miss a word
+written with JSON escapes. `strings` is `null` unless the body is valid
+UTF-8 text and any declared charset is UTF-8, so a hook has to decide what
+to do with other content.
+
+The hook also gets the called `route`, the original `caller` and a `signal`
+for the deadline. A composed call is checked like a direct one. A hook that
+calls a model can remember its verdict for identical content, so a parent
+that relays a child's answer does not pay twice.
+
+These are not results and stay outside this contract: source code,
+descriptions, schemas and other verb metadata, metadata facets of an
+object, discovery, generated API documents and routes the embedding
+application adds. An uploader writes some of that text, so control who can
+read it.
+
+These rules apply to what leaves an address. Refusing a save or an action's
+input is [tracked separately](https://github.com/restact/restact/issues/366).
+
+A program that reads an object gets the stored data without a check. Its
+own result is checked only if its address is covered. Use `under: "/"` when
+stored content must not leave through any program.
+
+### Stored objects
+
+**A plain object read is checked as if a built-in `:get` had answered it.**
+Adding, replacing or deleting a deployed `:get`
+[accessor](draft-byrd-restact-objects-00.md#active-properties-accessor-verbs-active-properties),
+or turning accessor dispatch off, does not change what is covered. A `:get`
+route covers every plain read of those objects, including one that a
+`:list` accessor answers, and their values in a listing. An accessor that
+serves a data method is also covered at its own route. Where a `prepare`
+covers `:get`, refuse any read that storage would answer, so deleting the
+accessor cannot avoid the predicate.
+
+Authorization comes first, so a caller who may not read the object gets
+the usual answer. Checks take no part in access decisions such as a
+`readers:` matcher or the gate on an event stream. A refused read has no
+representation and no entity tag. Conditional writes still compare the
+stored object. When the response to a write would carry a representation
+that a check refuses, the write stands and the host leaves the
+representation out.
+
+Checks apply to every caller, the object's owner included. A hook can
+decide by `caller` if someone needs to read refused content to repair it.
+
+When a listing uses a filter or a field mask, check the whole
+representation the caller may read, not only the selected members. If it is
+refused, leave its values out and let no filter match it. The listing may
+still name the object.
+
+A check does not stop anyone from storing refused content. It stops the
+server from returning it.
+
+### Actions
+
+Check an action's result before the host commits its held writes, stores
+the result or answers. On a refusal the host does not commit, as it would
+not after a conflict or a passed deadline. A server that promises
+[atomic invocations](draft-byrd-restact-protocol-00.md#consistency-consistency-txn)
+then discards everything the action wrote.
+
+Other servers can only discard what they still hold, so an object write
+that took effect at once stays. Below the `transactional` level a refusal
+cannot undo a child action that finished. No server can undo an event
+already published or a call to another service. The answer is
+withheld, but some effects may remain. Follow the host's existing rules
+for retrying a failed action.
+
+### Filters
+
+A filter changes a result in place of refusing it. It might mask a word,
+remove an unexpected member, sanitize HTML or drop one ineligible game.
+It makes no promise. The checks that follow judge what it produced, since
+a cleanup can break a shape or assemble something new. Removing a tag from
+`<scr<script>ipt>` leaves `<script>`.
+
+- A filter can change the `value` of a JSON function, action or response,
+  the `text` of one with any other UTF-8 body, or the `message` of an error.
+  Any other change, such as a status, header or error code, is a hook
+  failure.
+- The filtered result counts as the verb's output, over MCP as well.
+- It never applies to stored objects, listings or events. A client could
+  read a masked object, edit it and save the mask over the original.
+  Publish a cleaned view from a separate function instead.
+- The entity tag covers the filtered result, so a filter should return the
+  same output for the same input.
+- When nothing changes, the host passes the original bytes through. When
+  something does, it serializes the new value and applies its limits again.
+- The host logs which filter changed a result, without the content.
 
 ### Reads under someone else's program
 
-The check uses the original caller's permissions even below a parent that
-[runs as its owner](draft-byrd-restact-protocol-00.md#execution-identity-exec-identity).
+A catalog read uses the original caller's permissions even below a parent
+that [runs as its owner](draft-byrd-restact-protocol-00.md#execution-identity-exec-identity).
 That parent receives an answer chosen from the caller's list, so its
 author can learn which games the caller may choose without being able to
 read the list. Register a live catalog only where that is acceptable.
 
-Preparation sees the caller's real identity. Uploaded functions get a
+Hooks see the caller's real identity. Uploaded functions get a
 [pairwise subject by default](draft-byrd-restact-protocol-00.md#caller-identity-caller-identity),
 so keep the caller's subject and claims out of the replacement input.
 
@@ -231,58 +406,79 @@ so keep the caller's subject and claims out of the replacement input.
 
 1. **Resolve and authorize.** Preserve normal request validation, execution
    permissions, composition rules and admission limits. An absent definition
-   gets the usual missing-verb response. Look up the rule even when the
-   selected code is inherited. For a registered address, require an uploaded
-   function running as its caller with `produces=application/json`. Refuse
-   an action, custom HTTP verb, native target, owner-running target or
-   incompatible media type before running it. A native *parent* may call
-   an eligible function.
+   gets the usual missing-verb response. Find the registrations even when
+   the selected code is inherited. Where a `prepare` applies, require an
+   uploaded function running as its caller with
+   `produces=application/json`. Refuse an action, custom HTTP verb, native
+   target, owner-running target or incompatible media type before running
+   it. A native *parent* may call an eligible function.
 2. **Prepare once.** Supply a read-only view of the original caller and
-   allow at most one local member read, scoped to preparation. Check the
-   expected owner, object read policy and property access on the same
-   stored record. A failed read decides the outcome, whatever the hook
+   allow each hook at most one local member read, scoped to preparation.
+   Check the expected owner, object read policy and property access on the
+   same stored record. A failed read decides the outcome, whatever the hook
    does afterwards. A hook can also refuse the call by returning no
    preparation. Keep write access to this data under site control. The
-   host provides no write, compose or network operations to the hook. It
-   grants no additional capabilities to the guest.
+   host grants no additional capabilities to the guest.
 3. **Run with the prepared input.** Require an acceptance function. A byte
    limit is optional and must be a positive integer. If the replacement
    input is absent, pass the original bytes through. An explicit JSON
    `null` replaces the input with the bytes for `null`. Serialize
    replacement data separately from the saved facts. Enforce the ordinary
    request and guest input limits.
-4. **Check a successful return.** Apply the host output cap, or the
-   prepared limit if that is smaller, to the raw bytes, including
-   whitespace. Decode strict UTF-8 without a byte order mark and parse one
-   JSON value. As for [declared schemas](draft-byrd-restact-protocol-00.md#descriptions-and-schemas-deployment-documentation),
+4. **Read the result.** Apply the host output cap, or the smallest
+   prepared limit if that is lower, to the raw bytes, including whitespace.
+   If the declared type is JSON, decode strict UTF-8 without a byte order
+   mark and parse one JSON value. As for [declared schemas](draft-byrd-restact-protocol-00.md#descriptions-and-schemas-deployment-documentation),
    reject a repeated member name, an unpaired surrogate or a number outside
-   the binary64 range, so both servers pass the predicate the same value.
-   Call the synchronous predicate once. Only the boolean `true` accepts. Never trim, filter, reorder or
-   reserialize the guest's answer. Preparation and checking share the
-   invocation deadline. Check time before and after validation. Trusted
-   callbacks need bounded work because a deadline check cannot interrupt
-   arbitrary synchronous host code.
-5. **Deliver the decision.** Perform the check inside the executing
-   frame before a parent, HTTP handler or MCP tool receives the bytes.
-   Apply [function caching and preconditions](draft-byrd-restact-protocol-00.md#verb-invocation-the-bare-verb-taxonomy)
+   the binary64 range, so both servers pass a hook the same value.
+5. **Filter and check.** Run the filters, then the checks. A hook may
+   finish later, as a call to a model does, but it shares the invocation's
+   deadline. Check the time before and after each one and pass on no result
+   that arrives late. A deadline check cannot interrupt a hook that blocks,
+   so hooks need bounded work. Only the boolean `true` accepts. Apart from
+   a registered filter, never trim, reorder or reserialize the answer.
+6. **Deliver the decision.** Finish all of this before a held write
+   commits, an operation or idempotency record is stored, or a parent,
+   HTTP handler or MCP tool receives the result. Apply [function caching
+   and
+   preconditions](draft-byrd-restact-protocol-00.md#verb-invocation-the-bare-verb-taxonomy)
    only to accepted output. A rejected answer cannot become a `304` or
-   supply an output ETag. Mark every response from a registered address
+   supply an output ETag. Mark every response from a covered address
    `Cache-Control: private` or stricter.
+
+A stored operation result or an idempotent replay repeats an answer that
+was approved when the verb ran. A site that tightens a rule should let
+those records expire or clear them.
 
 ### Failure behavior
 
 | Condition | Outcome |
 |---|---|
-| No registration | Follow the existing invocation path. |
-| Invalid registration | Refuse to start. |
-| A worker missing a required check | `500 internal` before any guest code runs. Never retry unchecked. |
-| Incompatible target, or preparation refuses the call | `422 result-refused` before guest execution. |
+| No registration covers the address | Follow the existing invocation path. |
+| Invalid registration, or a kind the host cannot check and the site did not skip | Refuse to start. |
+| A worker missing a required registration | `500 internal` before any guest code runs. Never retry unchecked. |
+| Target incompatible with a `prepare`, or preparation refuses the call | `422 result-refused` before guest execution. |
 | Missing, unreadable or wrong-owner catalog | `422 result-refused` before guest execution. The answer does not say which. |
-| Malformed answer, prepared byte limit exceeded, or the predicate returns `false` | `422 result-refused`. Discard the entire answer. The host's own output cap takes precedence. |
-| Preparation or predicate throws, or returns a value of the wrong type | `500 internal`. Log the exception and keep its text out of the response. |
+| Malformed answer, prepared byte limit exceeded, or a check returns `false` | `422 result-refused`. Discard the entire result. The host's own output cap takes precedence. |
+| A hook throws, or returns a value of the wrong type | `500 internal`. Log the exception and keep its text out of the response. |
 | Store failure during the catalog read | `503 unavailable`. |
-| Deadline passed during preparation, execution or checking | `504 timeout`, even if the predicate accepted. |
-| Ordinary authorization failure, guest error or host limit | Preserve the host's existing failure path. Skip the predicate. |
+| Deadline passed during preparation, execution, filtering or checking | `504 timeout`, even if a check accepted. |
+| The guest raises an error where a `prepare` applies | First apply the draft's rules for codes that only the server attests. Run the filters and checks. If they accept, keep the code if it is `invalid-input`, `forbidden`, `not-found` or `conflict`, or a refusal the host raised in this call tree. Otherwise answer `invalid-input`. Replace the message with fixed text, which names the raised code only if the server attests that code. |
+| The guest raises an error elsewhere | Run the filters and checks on it. If they accept, use the host's existing failure path. |
+| Ordinary authorization failure or host limit | Preserve the host's existing failure path. Skip the hooks. |
+
+A `prepare` route promises answers from a known set. The guest's own error
+text and code would otherwise be a way to say anything else.
+
+Three kinds of result have no single status to replace. If a hook refuses,
+fails or runs late there, log it and withhold the content: drop the event,
+leave out the values of the listed object and let no filter match it, or
+leave the representation out of a write's response. One bad object then
+cannot break a whole listing. The host documents the deadline it uses for
+reads, listings and events.
+
+The [runtime's message](draft-byrd-restact-protocol-00.md#errors-errors) in `restact_failure` goes
+only to someone who may replace the code, so checks do not apply to it.
 
 `result-refused` has the same meaning on both servers. It is a `422` over
 HTTP, an error with that code to the composing caller and a tool error
@@ -308,46 +504,66 @@ coordinates the [JavaScript implementation](https://github.com/restact/restact-j
 [Rust implementation and worker checks](https://github.com/restact/restactd/issues/2373)
 and [public explanation](https://github.com/restact/restact-site/issues/72).
 
-**This API is pending implementation.** Replace the prototype's
-hard-coded club routes with one optional registration per concrete
-function address. Start with sites that embed the server. A site that
-uses the stock binary can keep the ordinary wrapper. Defer a settings
-file, live reload, editable validators and protocol discovery.
+**This API is pending implementation.** It starts with sites that embed the
+server. A site that uses the stock binary can keep the ordinary wrapper.
+Defer a settings file, live reload, editable validators and protocol
+discovery.
 
 ### What the site configures
 
-In restact-js, add an optional `resultChecks` list to `createCore`.
-Here is the entire registration for a club that already provides
-`clubEvening` in its own application code.
+In restact-js, add an optional `siteChecks` list to `createCore`.
+This club masks some words, refuses others anywhere on the site and keeps
+its own rule for the evening plan.
 
 ```js
 createCore({
   ...options,
-  resultChecks: [{ route: "club/rules:plan", prepare: clubEvening }]
+  siteChecks: [
+    { under: "/", filter: maskWords },
+    { under: "/", check: noBannedWords },
+    { route: "club/rules:plan", prepare: clubEvening }
+  ]
 })
 ```
 
-In restactd, add the equivalent registration to `HostBuilder`.
-An isolated worker compares the registered revision with its parent's.
+A broad check can be short. This one refuses content that is not text.
+
+```js
+function noBannedWords({ strings }) {
+  return strings !== null &&
+    !strings.some(text => banned.test(text.normalize("NFKC")))
+}
+```
+
+In restactd, add the equivalent registrations to `HostBuilder`. The second
+argument is a revision that the site changes with the rule. An
+[isolated worker](#isolated-workers) compares it with its parent's.
 
 ```rust
 let builder = HostBuilder::new()
-    .register_result_check("club/rules:plan", "club-evening-v1", club_evening);
+    .register_site_check(Scope::under("/"), "banned-words-v3", no_banned_words)
+    .register_site_prepare("club/rules:plan", "club-evening-v1", club_evening);
 ```
 
-The site supplies **one function that prepares one call**. It receives
-the original caller and the scoped `read`. It returns a synchronous
-predicate over the parsed JSON answer, with an optional replacement
-input and an optional byte limit. Omitting the input preserves the
-caller's bytes. Omitting the limit leaves the host's output cap. Returning
-`null` (`None` in Rust) refuses the call. The predicate must explicitly
-accept the answer. The server owns parsing, deadlines, refusal and
-delivery. Changing a registration requires restarting the host. Updating
-the games or their read permissions takes effect on the next call.
+A `check` receives the result and its context and returns `true` or
+`false`, or a promise of one. A `filter` receives the same and returns
+nothing to leave the result alone, or an object with the new `value`,
+`text` or `message`. In Rust both are ordinary functions that may block
+until the deadline. One that needs the network says so with
+`Hook::new(looks_safe).needs_network()`. A `check` takes an optional `skip`
+list, such as `skip: ["events"]`. A `prepare` cannot ask for the network.
 
-`caller` is the host's own principal, with the real subject and claims
-that access policies compare. The site can use it to give two callers
-different lists without storing a list for each.
+A **`prepare`** function prepares one call. It receives the original
+caller, the called route and the scoped `read`. It returns a predicate
+over the parsed JSON answer, which may also return a promise, with an
+optional replacement input and an optional byte limit. Omitting the input
+preserves the caller's bytes. Omitting the limit leaves the host's output
+cap. Returning `null` (`None` in Rust) refuses the call.
+
+The server owns parsing, deadlines, refusal and delivery. Changing a
+registration requires restarting the host. Updating the games or their
+read permissions takes effect on the next call. `caller` is the host's own
+principal, with the real subject and claims that access policies compare.
 
 | Club recipe | Preparation | Predicate |
 |---|---|---|
@@ -384,35 +600,45 @@ async function clubEvening({ read }) {
 ### Registration lifetime
 
 Validate and freeze registrations at startup. Use the server’s concrete
-route parser and canonical keys. Reject duplicate keys, patterns,
-invalid revisions where required, and missing callbacks. Empty or absent
-configuration leaves all paths unchanged. A site can reserve an address
-before its function exists.
+route parser and canonical keys. Reject patterns, unknown `skip` names,
+invalid revisions where required, missing callbacks and a registration
+without exactly one scope and one hook. Allow several checks or filters on
+one scope, but only one `prepare` per route. Empty or absent configuration
+leaves all paths unchanged. A site can reserve an address before its
+function exists.
 
 Removing the local definition may expose inherited code. Saving an
 [override](draft-byrd-restact-protocol-00.md#overriding-an-inherited-verb-by-saving-code-code-override)
-can make the definition local again. In either case the check follows
+can make the definition local again. In either case the rules follow
 the called address. Editing, redeploying or restoring a verb cannot
 alter a registration.
 
 ### Isolated workers
 
-Keep preparation and validation together in the worker. The Rust
-[embedding entry point](https://github.com/restact/restactd/blob/2cdbdc0861dff0b060580ef90ca06516360e4dbf/host/src/lib.rs#L404)
-already rebuilds the host on each worker start. Register the same
-checks on that path. Use deterministic registrations and change the
-revision whenever the rule or its static settings change. The revision
-is an operator assertion. It cannot prove that two callbacks do the
-same work.
+Apart from hooks that need the network, keep preparation, filtering and
+checking together in the worker, before it commits. Reads that never enter
+a worker are checked in the parent. The Rust [embedding entry
+point](https://github.com/restact/restactd/blob/2cdbdc0861dff0b060580ef90ca06516360e4dbf/host/src/lib.rs#L404)
+already rebuilds the host on each worker start. Register the same checks
+on that path. Use deterministic registrations and change the revision
+whenever the rule or its static settings change. The revision is an
+operator assertion. It cannot prove that two callbacks do the same work.
 
 When checks are configured, send a distinct internal request frame
-carrying a bounded, sorted list of all registered route and revision
-pairs. Validate the size of this list at startup. Even an unrestricted
-root can call a checked child. A worker must match the whole list
-before running any guest code. A worker with local checks must also
-reject an ordinary request lacking the list.
-The [current frame reader](https://github.com/restact/restactd/blob/2cdbdc0861dff0b060580ef90ca06516360e4dbf/host/src/frames.rs#L78)
+carrying a bounded list of every registration in the order it applies,
+with its scope, hook, `skip` names, network need and revision. Validate
+the size of this list at startup. Even an unrestricted root can call a
+checked child. A worker must match the whole list before running any guest
+code. A worker with local checks must also reject an ordinary request
+lacking the list. The [current frame
+reader](https://github.com/restact/restactd/blob/2cdbdc0861dff0b060580ef90ca06516360e4dbf/host/src/frames.rs#L78)
 rejects unknown frame types, so a worker at the tested revision will
 refuse the new request. Fail the request on mismatch without retrying in
-process. Keep the existing frame for installations with no checks.
-This change stays inside restactd.
+process. Keep the existing frame for installations with no checks. This
+change stays inside restactd.
+
+A confined worker may have no network, so a hook that calls a model cannot
+run there. For a hook that needs the network, the worker sends the result
+to the parent, which runs the hook and answers before the worker commits.
+A host without that exchange refuses to start with both process isolation
+and such a registration.

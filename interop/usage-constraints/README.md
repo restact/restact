@@ -13,7 +13,17 @@ disposable hosts. Neither run demonstrates a released registration API.
 | Behavior to preserve | Existing evidence | Add in the embedding library |
 |---|---|---|
 | Ordinary calls and schemas | [Wrapper comparison](experiment.mjs) | Repeat with absent and empty registrations. |
-| Exact address and code changes | [Address tests](address.mjs), including fallback to inherited code and an unchecked child address | Reject duplicate canonical routes, patterns and invalid handlers at startup. Test the first upload after reserving a route. |
+| Address and code changes | [Address tests](address.mjs), including fallback to inherited code | Reject patterns, invalid hooks, unknown `skip` names and a second `prepare` on one route at startup. Test the first upload after reserving a route. |
+| Coverage | None. The prototype matches exact addresses. | Cover `club/rules/unstored:pick` with no object there, and an override below the route. Leave the parent, a sibling and `clubhouse` alone. |
+| Several rules on one result | None | Combine a shape rule with a word check on `/`. Either one alone refuses. A specific refusal prevents the call to the broad check. Assert the order of filters and checks. |
+| Errors | The [wrapper comparison](experiment.mjs) shows a helper's own error text reaching a direct caller. | A word in a raised message is refused. A `prepare` route replaces the message and any code outside the four allowed ones that the host did not raise, with and without a broad check. A raised `verb-not-deployed` still becomes `not-found`. |
+| Decoded text | None | A word written with JSON escapes, or used as a member name, is found. A binary body has no `strings`. |
+| Stored objects and listings | None | Refuse a plain read, HEAD and an MCP object tool. Repeat after adding and deleting a `:get`, and with accessor dispatch off. Leave its values out of a listing and match no filter, including when the mask selects another member. Let a hook throw on one object and list the rest. Compare a conditional write before and after. |
+| Actions | None | Assert that a held write is discarded and that nothing refused is stored for a retry or an operation. Record which effects remain. |
+| Media types and custom responses | None | Check a `text/plain` function, a JSON body with escapes, a UTF-16 body, a header, an error status and a binary body. |
+| Events, writes and startup | None | Leave out a refused event and continue the stream. Omit a refused representation from a write's response. Refuse to start with an unserved kind that is not in `skip`. Run a network hook from a confined worker, and refuse to start without that exchange. |
+| Filters | None | A changed answer is checked again and has its own ETag. A failing filter gives `500 internal`. Stored reads are never filtered. |
+| Slow hooks | None | A hook that finishes after the deadline gives `504 timeout` and commits nothing. |
 | Result validation | Fixed, reader and duration checks in [addressChecks](address.mjs) | Exercise invalid UTF-8, a byte order mark, repeated member names, unpaired surrogates and out-of-range numbers. Add an omitted byte limit, a deadline expiring during validation and preservation of accepted bytes. |
 | Refusal and failure codes | The prototypes answer every refusal with `invalid-selection`. | Expect the statuses in the [contract](../../USAGE-CONSTRAINTS.md#failure-behavior). A preparation or predicate that throws or returns the wrong type gives `500 internal`. A verb that raises `result-refused` itself gets `invalid-input`. A parent can pass on a refusal the host raised. Without registrations a verb may use the code. |
 | Original caller and changing permissions | [Live tests](address.mjs) with the [pause probe](native.rs) | Give the caller access to the object but deny the member. Repeat under an owner-running parent. |
@@ -187,6 +197,10 @@ where the two disagree.
 | Checker throws (`club/rules:failed`) | `422 invalid-selection` | `500 internal` |
 | Store failure while reading the catalog | `422 invalid-selection` | `503 unavailable` |
 | Result size | Fixed at 512 bytes | Optional limit, never above the host's output cap |
+| Child address such as `club/rules/unstored:pick` | Unchecked | Covered |
+| Raised errors | Passed through unchecked | Checked, and replaced where a `prepare` applies |
+| Stored objects, custom responses, actions and events | Not checked | Checked, or named in `skip` |
+| Rules for one result | One | Any number of checks and filters |
 
 ### Results at the protected address
 
@@ -212,7 +226,8 @@ restact-js, in both binding modes.
   inheritance and recreated. Both incompatible media and an action
   deployed there receive a refusal. A call to `club/rules/unstored:pick`,
   where no object exists, runs the same code unchecked and returns the
-  hidden game to the reader. The parent address and an unrelated
+  hidden game to the reader. The contract covers such addresses because of
+  this result. The parent address and an unrelated
   sibling can still return the same invented ID.
 - A rejected selection gives `422 invalid-selection` over HTTP without
   echoing the bad value. The MCP tool reports an error. Ordinary guest

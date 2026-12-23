@@ -93,7 +93,7 @@ export async function addressChecks(request, tool, native, gate) {
     await expectResult(await call("shelf:catch", ids), expected[1] ?? ["caught"], "parent");
   }
   await expectResult(await call("club/rules:other", ["guest-text"]), ["guest-text"], "sibling");
-  // The same code answers unchecked below the registered address, where no object exists.
+  // This prototype matches exact addresses only. The contract also covers addresses below, where no object exists.
   await checked("reader", "club/rules/unstored", {}, [404]);
   await expectResult(await call("club/rules/unstored:pick", hidden), hidden, "child address");
   for (const name of ["missing", "failed"]) {
