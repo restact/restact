@@ -609,7 +609,9 @@ for this refusal only.
   of {{RESTACT-EVENTS}} requires for a mutation made under delegation; event names are unchanged.
 
 **Secret values stay the user's to type.** On a server that also advertises `secrets-management`
-({{RESTACT-CONNECTORS}}), a delegated call of the `seal` verb of a mount path MUST be refused `403` `delegation-bound`.
+({{RESTACT-CONNECTORS}}), a delegated request that calls the `seal` verb of a mount path over HTTP
+MUST be refused `403` `delegation-bound`. A composed call of it, and a call through an MCP facet that
+admits the token ({{RESTACT-MCP}}), are refused as for any caller.
 Creating the reference (metadata, no value) is allowed.
 
 **Discovery and configuration.** A server MUST advertise `delegated-tokens` only when it can sign

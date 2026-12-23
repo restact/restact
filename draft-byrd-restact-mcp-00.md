@@ -212,7 +212,8 @@ The facet neither lists nor calls the `seal` verb that a server provides at a me
 mount (informative: the "The mediated secrets mount (OPTIONAL, feature `secrets-management`)"
 section of {{RESTACT-CONNECTORS}}). `list_verbs` omits its entries, and a server MUST refuse a
 call of `call_function` or `call_action` whose route resolves to it, before the verb runs, with a
-tool error.
+tool error carrying a `403` (`forbidden`) problem. It gives this refusal in place of the one that
+names the other tool and of the one a read-only grant gets ({{mcp-delegated}}).
 
 **Annotations.** `call_function`, `get_operation`, `list_verbs`, `list_objects` and `get_object`
 MUST each carry the tool annotation `readOnlyHint` with the value `true`. `call_action` MUST NOT
