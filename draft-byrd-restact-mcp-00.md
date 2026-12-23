@@ -265,7 +265,9 @@ with `get_operation`. The facet has no tool that cancels an operation.
 (the "Security Considerations" section of {{RESTACT}}) unless its origin is one the server names as allowed, or the server allows every
 origin and the request is one a browser sends only after a successful preflight. It SHOULD refuse
 any other cross-origin request to `/mcp` the same way, and SHOULD refuse a request whose `Host` it
-does not recognize.
+does not recognize. A server that lets a cross-origin script call it names `MCP-Protocol-Version`,
+which an MCP client sends on each request after `initialize` ({{MCP}}), among the request fields it
+allows, as the "Cross-origin scripts" section of {{RESTACT}} requires of a registered field.
 
 ## Delegated tokens (OPTIONAL, feature `mcp-delegated-tokens`) {#mcp-delegated}
 
@@ -313,6 +315,10 @@ The security considerations of {{RESTACT}} apply.
 
 # IANA Considerations {#mcp-iana}
 
-This document requests two registrations in a registry that {{RESTACT}} creates: `mcp-facet`
-({{mcp-facet}}) and `mcp-delegated-tokens` ({{mcp-delegated}}) in the "REST:ACT Feature Tokens"
-registry.
+This document requests the following registrations in registries that {{RESTACT}} creates. It
+creates no registry.
+
+* In the "REST:ACT Feature Tokens" registry: `mcp-facet` ({{mcp-facet}}) and
+  `mcp-delegated-tokens` ({{mcp-delegated}}).
+* In the "REST:ACT CORS Header Fields" registry: the request field `MCP-Protocol-Version`
+  ({{mcp-facet}}), for a server that advertises `mcp-facet`.
