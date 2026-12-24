@@ -69,10 +69,10 @@ value is not a string.
 
 Either entry point may return a promise, as an `async function` does. The server awaits it: it
 runs the promise jobs the script queues, inside the invocation and under the invocation's limits.
+Unless [Queued jobs](#queued-jobs) says otherwise:
 
 - When the promise is fulfilled, the value it resolved to is the entry point's return value, and
-  is mapped as [above](#return-value), unless the invocation fails as [Queued jobs](#queued-jobs)
-  says.
+  is mapped as [above](#return-value).
 - When the promise is rejected, the invocation ends as if the entry point had thrown the
   rejection's reason ([Errors](#errors)).
 - When the promise never settles, the invocation fails with `422` (`script-error`). A promise
@@ -84,16 +84,19 @@ runs the promise jobs the script queues, inside the invocation and under the inv
 
 The server runs the jobs the script queues until the queue is empty, whether or not the entry
 point returns a promise. It does so after the script's top level is evaluated and before it calls
-the entry point, again after the entry point returns, and again after it reads the return value,
-since a getter or a `toJSON` method can queue a job. After an entry point throws, no queued job
-runs.
+the entry point, again after the entry point returns, and again once it has read the return value
+without an error, since a getter or a `toJSON` method can queue a job. When the entry point throws
+instead of returning, no queued job runs. An `async function` that throws returns a rejected
+promise, so its queued jobs do run.
 
-- When a promise is rejected and has no handler once the queue is empty, the invocation ends as if
-  the entry point had thrown the rejection's reason ([Errors](#errors)), even when the entry point
-  returned a value. A rejection that is handled before then has no effect. A rejection from the
-  top level has to be handled before the entry point is called.
+- When a promise other than the one the entry point returned is rejected and has no handler once
+  the queue is empty, the invocation ends as if the entry point had thrown the rejection's reason
+  ([Errors](#errors)), even when the entry point returned a value. If it is handled before then,
+  the rejection has no effect. A rejection from the top level has to be handled before the entry
+  point is called.
 - When a job throws, the invocation ends in the same way with what it threw, and no later job
-  runs.
+  runs. A promise callback that throws does not make its job throw: it rejects a promise, and the
+  rule above applies.
 
 Where several of these apply at one emptying of the queue, a job that throws counts first, then a
 rejection of the entry point's own promise, then the earliest other rejection, then an entry
@@ -240,23 +243,22 @@ end of the invocation with `trap`.
 
 ## Errors
 
-- **An uncaught throw.** When the entry point throws, its promise is rejected or the invocation
-  fails as [Queued jobs](#queued-jobs) says, and the exception carries no tag (below), the
-  invocation fails with `422` (`script-error`). The server attests that code; a script cannot
-  return it as a code of its own (draft §Errors).
+- **An uncaught throw.** When the entry point throws, or the invocation ends as if it had, and the
+  exception carries no tag (below), the invocation fails with `422` (`script-error`). The server
+  attests that code; a script cannot return it as a code of its own (draft §Errors).
 - **A refusal.** A binding whose interface function returns an `invocation-error` throws an
   `Error` that the script may catch. The `Error` has no property for the code. Its `message` is
   the tag `\u0001restact-host-error\u0001<code>\u0001<message>`, where `\u0001` is the character
   U+0001, `<code>` is the code of the `invocation-error` and `<message>` is its message. The
   code ends at the first U+0001 after it.
-- **The verb's error return.** When the exception that ends the invocation is an `Error` whose
-  `message` begins with a tag, the invocation ends with the verb's error return: an
-  `invocation-error` with the tag's code and message. A script therefore passes a refusal on by
-  rethrowing it, and returns an error with a code of its own by throwing an `Error` whose
-  `message` is a tag it wrote. The server answers that code as it answers the code a component
-  returns, the rule for codes only the server attests included (draft §Errors). A code that is
-  not a lower-kebab-case token of at most 64 bytes is answered as `invalid-input`, with the
-  message kept.
+- **The verb's error return.** When the exception that leaves the entry point, or that ends the
+  invocation as [Queued jobs](#queued-jobs) says, is an `Error` whose `message` begins with a tag,
+  the invocation ends with the verb's error return: an `invocation-error` with the tag's code and
+  message. A script therefore passes a refusal on by rethrowing it, and returns an error with a
+  code of its own by throwing an `Error` whose `message` is a tag it wrote. The server answers
+  that code as it answers the code a component returns, the rule for codes only the server attests
+  included (draft §Errors). A code that is not a lower-kebab-case token of at most 64 bytes is
+  answered as `invalid-input`, with the message kept.
 - **Only one exception counts.** The server reads the exception that leaves the entry point, or
   the one that ends the invocation as [Queued jobs](#queued-jobs) says, and no other. A refusal
   that the script caught and did not rethrow leaves no code in the outcome.
@@ -272,6 +274,7 @@ end of the invocation with `trap`.
   out of its error messages what its caller may not read.
 - How `log` renders a value that is not a string, and how it joins several values.
 - Whether anything a script leaves in its global state is still there at a later invocation.
+- Whether and when a `FinalizationRegistry` callback runs.
 
 ## Not in this contract
 
