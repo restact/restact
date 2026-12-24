@@ -1350,6 +1350,19 @@ already guarantees this). Concurrent writers of a `shared` property MUST NOT los
 MAY serialize them or use the optimistic-concurrency / transactional mechanisms of
 the "Consistency" section of {{RESTACT}}.
 
+**Several declarations of one name.** Definitions on different path patterns can declare the same
+property for one object. The server looks at the object's own level first, then at each ancestor in
+turn, and stops at the first level where the name is declared. Every declaration that matches there
+applies: a read or write MUST be admitted by each of their `acl` lists, and the property is
+write-once if any of them is `final`. Its scope is `instance` if any of them says so; `inherit`,
+`default` and `type` come from the most specific one of that scope. A server MUST refuse with `409`
+(`conflict`), changing nothing, a declaration of a name that another principal's declaration already
+covers for some object at the same level, unless the writer is the one of the two who owns the
+higher object on the literal path both patterns share. It MUST also refuse a `shared` declaration
+where any other declaration of the name overlaps. The refusal MUST NOT disclose the other
+declaration's owner, lists or default. A server SHOULD tell the writer when an accepted declaration
+overlaps another.
+
 How declarations are submitted is server-defined: a server MAY derive them from the object's
 schema, or accept them through a `props` verb property (the "Verb properties (the program itself)"
 section of {{RESTACT}}). A server that exposes `props` serves and accepts it as a JSON object whose
@@ -1508,6 +1521,11 @@ what was written is a server error (`500`).
   route's deepest concrete ancestor may, and at root scope on a server with authentication
   configured only an operator subject may, in every mode (the "Verbs at Root Scope" section of
   {{RESTACT}}).
+  A declaration made earlier by the owner of a nearer object stays in force beside a later, wider
+  one, and can stop an object's own owner from changing the property. An owner whose definitions
+  rely on a property SHOULD declare it at the depth of the objects that carry it, before others can
+  declare below, or keep those objects below an object it owns. A definition SHOULD treat a missing
+  property as the restrictive case, since a read list can hide it.
 * **Existence of unreadable objects.** The limits in the "Security Considerations" section of
   {{RESTACT}} apply here. A caller who may not read an object gets the answer an absent object would
   get from the listing ({{object-listing}}) and from a verb definition refused under `strict`
