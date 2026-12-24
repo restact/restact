@@ -1091,7 +1091,10 @@ A secret reference under the mount carries the routes allowed to verify with it 
 members `route`, the verb's route written as its discovery entry writes it, and `owner`, the
 subject of the principal that deploys it. The reference's owner writes it under the reference's
 own policy, like its `connectors` member. A server compares both members byte for byte, with no
-normalization, and treats a member that does not parse as listing nothing.
+normalization, and treats a member that does not parse as listing nothing. A server MUST take
+the `connectors` and `verifiers` members only from the values the reference itself stores, never
+from an inherited value or a declared default; a member the reference does not store lists nothing,
+and no read of the reference shows a value for it.
 
 Because only the verb's owner deploys or replaces a verify-gated verb ({{http-verify-deploy}}),
 `owner` names the verb's owner. An entry for a route therefore binds the secret to that route only
