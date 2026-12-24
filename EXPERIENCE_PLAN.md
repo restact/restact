@@ -1,0 +1,317 @@
+# REST:ACT experience plan
+
+**Editing what a website does should feel as natural as editing what it says.**
+
+A contributor opens Acorn issue #122, **Give older issues a chance**.
+The dark theme leads with 84 votes after six days. A broken export has waited
+90 days and has 42 votes. Could each day count as a vote? The contributor
+can implement the request in the very tracker where it was filed.
+
+The moment to remember is a second client asking the same server the same
+question and getting a different answer. Then give visitors room to ask
+**“What could I add to a site I use?”**
+
+## The first visit
+
+The website worktree is `../restact-website` (repository `restact-site`, branch
+`experience/game-club`). See [Acorn setup and checks](https://github.com/restact/restact-site/blob/da976ef966ad79ff496a2869bb266aca5f2f770c/TRACKER.md).
+The current live launcher serves the website on loopback. A visitor needs only
+a browser. Public hosting is a separate step.
+
+| Visitor’s question | Where the site answers it |
+|---|---|
+| Can I build this myself? | The homepage pairs two concrete issues with **Implement this feature**. It opens `/issues/?implement=122` directly. |
+| What does this code receive? | See the vote counts and ages beside a sample record, expand the full JSON and compare the two return statements. |
+| What will change? | #123 scores 42 + 90 = 132. #124 scores 84 + 6 = 90. Predict which one will come first before saving. |
+| How can I tell the server ran it? | Open `GET /act/issues:priority` in a separate tab before editing. Save and refresh the same URL. The JSON starts with 123 instead of 124. There is no tracker UI in that tab. |
+| Can I inspect what the page actually does? | In Developer Tools → Network, filter by `/act/`. Inspect the JavaScript in the PUT and the IDs in the next GET. Add #114 and switch to `unanswered` to see the new endpoint in use. |
+| Who sees it? | The project is temporary. Create a read-only link, open it in a second browser profile and refresh it after saving. Revoke it from the editor. |
+| Can I keep the original? | Choose **Add a view** for a second URL. The tracker discovers the new function. Switch between views or try #119 for new contributors and #114 for unanswered issues. |
+| Do I have to use a preset? | On the live server, expand the JavaScript, change the function or create your own. A failed save keeps the draft. Restore the previous source after a bad result. |
+| What else could I build? | After a save, **Where else could this work?** links to a related example. The homepage and main menu also lead to `/examples/`. |
+| When is it worth running uploaded code? | `/compare/` walks through one support inbox request. Decide who should own the rule, who needs to reuse it and whether a setting or an ordinary endpoint would cover it. |
+| Could I use it in my app? | `/issues/build/` traces the HTTP requests and shows where the site owns the data, permissions and presentation. `/club/` and `/club/build/` teach input and data changes in a smaller example. |
+
+The static build and `?guided=1` offer clearly labeled, tab-local presets.
+Keep the guided route available when the playground fills up. The live service
+is the first choice for launch. The website owns the editor and preview links.
+Each local project has a separate runtime and expires after 45 minutes.
+The prototype caps active projects at three. That is a development limit,
+not a capacity estimate.
+
+**For the later recording**, leave the JSON tab and a reader window open
+before saving. Keep the address visible on refresh. Pause long enough for
+someone to predict which issue wins. Follow with the new contributor view
+or show the Network panel with #114 if the first story already feels complete.
+Keep reader credentials and cookies out of the recording. Write and rehearse the script in
+the recording session.
+
+## First five minutes · December 24 review
+
+This was a walkthrough of the site and browser flows. We still need to
+observe people who have never used REST:ACT.
+
+| Visitor | What got in the way | What to check with a newcomer |
+|---|---|---|
+| Curious developer | The homepage left the execution location implicit. On a phone the save confirmation came after the full list. | Can they name where the code runs, spot the changed result and find the request without prompting? |
+| Skeptical architect | The comparison started with a table of technologies. It took several sections to connect the choice to a real decision. | Can they explain when a saved search, an API endpoint or a plug-in makes more sense? |
+| Potential adopter | **Build your own** meant rebuilding Acorn. The visitor had to invent the connection to their own application. | Can they name the data, the author, the allowed result and another client for their own example? |
+
+### From an Acorn edit to another application
+
+Keep Acorn as the live demonstration. The [examples](https://github.com/restact/restact-site/blob/da976ef966ad79ff496a2869bb266aca5f2f770c/src/pages/examples.astro)
+are self-contained walkthroughs with sample records, expected responses and
+copyable commands. They require no setup to read. Run the commands only on a
+fresh local server. Keep the code and results in sync with `pnpm test:examples`.
+
+| Start with | Follow the link to | What changes |
+|---|---|---|
+| #122 · Votes and age | `/examples/#support` | The support lead combines urgency and waiting time for two clients. |
+| #119 · Starter tasks | `/examples/#marketplace` | A buyer shares a filter. Each neighbour supplies their own door width. |
+| #114 · Unanswered issues | `/examples/#community` | A coordinator shares missing volunteer counts without publishing the roster. |
+| A custom rule | `/examples/#project` | A POST changes a task's stage. A later read shows the saved state. |
+| An assistant writing code | `/examples/#assistant` | A maintainer can review the release note check once and run it without another model call. |
+
+## First review with newcomers
+
+Give someone the homepage and ask what they would do about the aging bug.
+Let them drive before explaining the buttons. Ask where they think the code
+runs and what a teammate will see. Afterward ask them to add a list of starter
+tasks without changing the priority list. Watch for confusion between a new
+view, a rule edit, and a change to the underlying records. Give them time to
+choose a related example. Ask what they expect its request to return before
+they open the code.
+
+Finish by asking which page in their own project they would change, what data
+the rule needs and who should be allowed to edit it. If they can only describe
+an issue sort, revisit the transition from the result to the build guide.
+If they expect a preset edit to reach another person, fix the mode label.
+
+At launch, link the project READMEs to the same demo and the build guide.
+Make the shared URL useful to someone arriving without context. Verify the
+link preview, canonical URL, sitemap and indexing switch at launch. Keep
+search indexing off until the owner is ready to publish. Invite people to
+describe a rule they would try in the existing project issue tracker.
+
+## Background
+
+[Documentation PR #346](https://github.com/restact/restact/pull/346)
+merged into `main` at `366b36c`. It set out the principles behind the prototype.
+
+Read [PRINCIPLES.md](PRINCIPLES.md), then try the [local prototype](#the-first-visit).
+Decide separately before spending money or going live.
+
+[Usage constraints](USAGE-CONSTRAINTS.md) are a separate investigation.
+Revisit the demo once we know which approach works.
+
+The sibling checkouts are `../restact-js` and `../restactd`. Check current
+work before editing and use a fresh branch or worktree for the prototype.
+
+## What to preserve
+
+- **Start on a useful page.** Put the edit affordance beside the result.
+  Let people discover the program through the feature they use. Introduce
+  “verb”, HTTP and the sandbox when they help explain what just happened.
+- **Keep three choices distinct.** Change the data, change the rule that
+  uses it, or add a new rule alongside it. Think spreadsheet cells and
+  formulas. Upload belongs in the smallest useful experience.
+- **A source edit preserves how people use the feature.** Keep its URL,
+  invocation method, audience, execution identity and grants. New code can
+  still reveal different information. Make sharing a separate decision.
+- **Make consequences visible and reversible.** Before saving, say which
+  definition will change and who can use it. Admit uncertainty. Restoring
+  code leaves current data and policy alone. Rejoining an inherited rule
+  is a different operation.
+- **Keep the idea bigger than the example.** One example saves setup.
+  Stop when it has done its job. An assistant can help write the program,
+  but nobody should need an agent, a chat transcript or a tutorial to use it.
+
+## Secondary tutorial · Friday Game Club
+
+The following original brief explains the [game shelf](https://github.com/restact/restact-site/blob/da976ef966ad79ff496a2869bb266aca5f2f770c/CLUB.md).
+Acorn is the main experience.
+
+For the first local pass, try **restact-js on Node with Hono** on loopback.
+It already has a [game shelf](https://github.com/restact/restact-js#try-it),
+a [club page and rule edit](https://github.com/restact/restact-js/blob/main/docs/getting-started.md)
+and a [small server](https://github.com/restact/restact-js/blob/main/examples/hono-node/src/server.ts).
+Reuse their data and requests. Keep the first pass in an example app.
+Avoid changes to either runtime or the protocol.
+
+1. **Use it.** Seed the three games, `lastPlayed: "Kites"` and the original
+   `shelf:fits` function. Open “What can we play?” for four players.
+   Show **Kites** and **Red Moon**, plus “We played Kites last week.” Give the
+   result a bookmarkable page URL. Changing the player count changes
+   this request only.
+2. **Edit it.** Choose **Edit rule** beside the suggestions. Show the
+   actual short JavaScript function. Offer “Skip the last game” as an
+   optional one-line edit that adds `&& g.title !== obj.get("lastPlayed")`
+   to the filter. Let the visitor type their own edit too.
+3. **Save and check the shared link.** Explain that everyone using this club’s
+   filter will get the revised suggestions. Save, then fetch the answer
+   again. Reopen the original four-player page in a separate reader session.
+   It now shows **Red Moon**. The shelf, last game and link stayed the same.
+   Offer **Restore previous rule**.
+4. **Add something missing.** “Could one more person join?” Start from
+   the original filter and let the visitor upload a second function that
+   fits both four and five players (`g.min <= n && n + 1 <= g.max`).
+   With the sample data it returns **Kites**. Give it its own link on
+   the page and keep the first link working. Show who will be able to
+   use the new feature before uploading.
+
+If another example makes the effect clearer with less setup, use it.
+The [pantry walkthrough](README.md#try-it)
+is a tested alternative on both servers.
+
+The live page should call the saved server function on every fresh visit.
+The starter returns titles. For the shared preview, give the seeded games
+stable IDs, return those IDs and let the page look up the titles.
+Keep the browser editor small and keyboard accessible. Preserve drafts
+on errors, show recovery beside the edit and render results as text.
+An optional request view can explain the HTTP after the first success.
+
+## What sits behind the buttons
+
+In Acorn the browser sends JavaScript to `PUT /act/issues:priority/code`
+or `POST /act/modules?verb=issues:unanswered…`. The next GET to the
+selected verb supplies the issue IDs. Switching views or opening a reader
+link calls the verb directly through the same website. The website enforces
+project permissions and checks the response before returning it.
+`/_issuetracker` handles project setup, editor metadata, sharing and teardown.
+The guided alternative makes no REST:ACT calls.
+
+The examples here use the club. The tracker uses the same operations with
+`issues:priority` and `issues:firstIssues`. See the [tracker tutorial](https://github.com/restact/restact-site/blob/da976ef966ad79ff496a2869bb266aca5f2f770c/src/pages/issues/build.mdx).
+
+The [restactd playground](https://github.com/restact/restactd/tree/main/examples/playground)
+already distinguishes **Deploy** from **Update verb**. Look at `loadVerb`
+and `authorAndDeploy` in [play.js](https://github.com/restact/restactd/blob/main/examples/playground/play.js).
+Borrow the working request flow. The new idea is to start with the
+visitor’s page, where the effect of an edit is immediately visible.
+
+The Hono example mounts at `/restact`. Keep that prefix in the base URL.
+
+| Intent | Request relative to the base URL |
+|---|---|
+| Check support as the current caller | `GET /.well-known/restact` |
+| Get suggestions | `GET /act/shelf:fits?input=4` |
+| Identify the definition and read its source | `GET /act/shelf:fits/meta`, then `GET /act/shelf:fits/code` with `Accept: text/javascript` |
+| Replace the known local function’s source | `PUT /act/shelf:fits/code` with `Content-Type: text/javascript` |
+| Upload a new function | `POST /act/modules?verb=shelf:roomForOneMore&kind=function&lang=text/javascript&produces=application/json` with `Content-Type: text/javascript` |
+
+- Start with an exact local definition. Writing inherited code at the child
+  can create a new local definition. Check the [override rules](draft-byrd-restact-protocol-00.md#overriding-an-inherited-verb-by-saving-code-code-override)
+  and [identify the definition](interop/README.md#finding-the-rule-behind-a-link) first.
+- Check [upload defaults and create-only support](interop/README.md#before-uploading-javascript).
+  With `verb-conditional-requests`, send the code’s own `ETag` in
+  `If-Match` for edits and restores, and `If-None-Match: *` for creation.
+  On `412`, keep the draft and offer a comparison. Without these protections,
+  use a disposable shelf with one writer and fresh names. A lookup cannot
+  reserve a name. Don’t promise private uploads or conflict protection.
+- Use synthetic data and a scoped editor identity. Keep operator tokens
+  out of the page and shared links. Enforce permissions on the server.
+  See the [session provider](https://github.com/restact/restact-js/tree/main/examples/session-provider-node)
+  and [two-caller example](https://github.com/restact/restact-js/tree/main/examples/two-principal-node).
+  The local starter’s in-memory state lasts until restart. Say so.
+
+## Public playground
+
+Keep the welcome page, original example and documentation available as
+static assets. When someone wants to edit, verify [Turnstile on the server](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)
+and give them a private, disposable project with synthetic data.
+
+- Allow real JavaScript functions and controlled changes to the sample
+  data. Disable arbitrary HTTP endpoints, uploads of other file types,
+  external calls, secrets, LLMs, background work and unrelated data access.
+- Offer an explicit, revocable, read-only preview link. Keep it stable
+  across saves until the workspace expires. Allow 30–60 minutes initially.
+  Show the expiry, offer reset and let the editor download their own work.
+- Validate results on the server and render only trusted catalog cards.
+  Reject the entire invalid result. Give readers a fixed error, keep
+  drafts and diagnostics with the editor, and keep raw endpoints, source,
+  visitor labels and logs out of the preview. No public gallery.
+- Limit workspace creation, saves, code size, storage and execution per
+  visitor and globally. Start small, measure and adjust. Bound queues,
+  logs and disk use. Expire stored work and provide a way to stop
+  uploads and execution. Provide abuse reporting and workspace revocation.
+
+## Hosting and runtime choice
+
+**Aim for under $10/month without sponsorship. Prefer temporary
+unavailability to an unbounded bill.** A one-off $100 bill would be
+manageable. A traffic spike or attack generating $1,000 would not be.
+
+The preferred public setup is Cloudflare Free, static assets, Turnstile
+and [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/) to
+one fixed-price Linux VPS with local storage. Scale manually. Avoid any
+metered service visitors can trigger, including logging and third-party
+APIs. [Workers spending limits](https://developers.cloudflare.com/workers/platform/spend-management/)
+can lag and cover only some charges. Keep the static example available
+when the live playground is full or offline.
+
+On 2026-12-22 [OVHcloud US](https://us.ovhcloud.com/vps/vps-intel/)
+advertised VPS-2 with 4 vCPUs and 8 GB RAM from $8.50/month. Favor that
+headroom over 4 GB. Verify actual price, commitment, renewal, taxes,
+traffic and DDoS terms before ordering. [Project Alexandria](https://www.cloudflare.com/lp/project-alexandria/)
+is possible future support.
+
+**Use restactd for the next hosting trial.** Both servers ran the same
+two-browser exercise. The Rust host advertised private upload defaults and
+conditional writes and ran with required Linux worker confinement. The tested
+TypeScript host supports the embedding story well. It did not advertise either
+upload protection. Its local adapter uses the Node thread pool and a single
+writer. Neither run measures public capacity. Keep both adapters for testing.
+
+**Runtime compatibility on December 23.** The component pinned by
+restact-js at `8c89ca3d` targets an older restactd interface. A fresh build
+of restactd at `7e20bbfde` refused that component at startup. Build the Rust
+host and its QuickJS runner together. Use restact-js’s own pinned component
+for Hono. The launchers select them separately. Recheck this pairing after
+updating either checkout.
+
+**Local verification.** The site check passed for 25 pages. All five application examples returned the expected results on both servers. Chromium
+exercised the tracker on both servers, including a JSON tab, a separate
+reader session, arbitrary edits, stale drafts, invalid results, a second
+view, restore, revocation and project deletion. Guided presets passed at
+phone widths. The Rust test used a local component built from a worktree
+with the same WIT and JS runner sources as the host checkout. The Rust
+binary has build-time optimization overrides. Use release settings for
+capacity measurements.
+
+The initial trial needs no new protocol or runtime features. The website owns
+the page, catalog checks and preview links. Hand off runtime changes separately
+if testing finds gaps. Before choosing a public configuration, run the following
+comparison under the same memory and CPU limits with isolated execution.
+
+- **restact-js** makes it easy to embed the tracker in a TypeScript app.
+  Recheck [the Linux process executor](https://github.com/restact/restact-js/issues/247)
+  and [release evidence for tenant isolation](https://github.com/restact/restact-js/issues/249).
+  Never mark visitor code as trusted. The [current sizing model](https://github.com/restact/restact-js/blob/main/docs/decisions/0024-process-executor.md)
+  exceeds 8 GB at the default maximum of nine processes. Try two execution
+  slots, four processes maximum and a 32 MiB queue under an OS memory cap.
+- **restactd** already offers [process isolation](https://github.com/restact/restactd/blob/main/docs/architecture/security-model.md#process-isolation)
+  and [published measurements](https://github.com/restact/restactd/blob/main/docs/operate/performance.md#sizing).
+  Try a filesystem store, required Linux confinement and bounded concurrency.
+
+Before opening uploads, measure peak memory during startup, validation,
+compilation and execution. Verify that an exhausted workspace leaves the
+host and another visitor working. Test cleanup, overload and shutdown.
+Keep the full experience local until the chosen setup passes.
+
+## How to judge the result
+
+The goal is **faster navigation along with improved comprehension**.
+Review as we go. Can a newcomer see why the change matters, predict
+who it affects and imagine a feature they would add elsewhere? What
+makes them want to try a second edit? People who already know REST:ACT can
+help check the mechanics. Ask newcomers to judge the first visit.
+
+Automate what we can verify. Exercise the real requests in two browser
+sessions. Check that a reader can use the link but cannot save, an edit
+preserves the method and policy, a new upload leaves the original intact,
+and restoring code preserves later data changes. Test a failed save and
+a stale edit where supported. For previews, try an invented ID, an ID
+visible only to the editor, a direct request for raw output and a revoked
+or expired link. Check the page on a phone and with a
+keyboard. Finish with a runnable local example, a short way to try it
+and a clear account of what still stands between it and public hosting.
