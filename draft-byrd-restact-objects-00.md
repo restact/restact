@@ -555,8 +555,8 @@ A server MAY support conditional requests on the verb-property plane (the "Verb 
 deployment profile (the "Verb declaration (deployment profile)" section of {{RESTACT}}), advertised via the `verb-conditional-requests` feature token
 (the "Discovery" section of {{RESTACT}}). It lets a client change a verb without silently overwriting a concurrent change,
 and create a verb without silently replacing one a concurrent deployer created. A server that does
-not advertise the token need not honour these preconditions (the "Verb properties (the program
-itself)" section of {{RESTACT}}). (Informative:
+not advertise the token need not honour these preconditions on the verb-property plane (the "Verb properties (the program
+itself)" section of {{RESTACT}}). On a deployment profile it honours or refuses them (the "Creating a verb" section of {{RESTACT}}). (Informative:
 the reference host honours `If-Match` on `PUT …:verb/code` whether or not it advertises the token.)
 
 **Per-property validators.** A server supporting this profile MUST give each mutable verb property
@@ -1344,10 +1344,12 @@ the following modifiers:
 
 An **undeclared** property is equivalent to `{ scope: instance, final: false, acl: { read:
 [public], write: [public] } }` — i.e. governed by the object's own policy alone, the pre-existing behavior — so adding
-this feature is backward-compatible. A write refused under `final` or `acl` MUST abort the
-invocation, discarding any other state changes it made (an `atomic-invocation` server, the "Consistency" section of {{RESTACT}},
-already guarantees this). Concurrent writers of a `shared` property MUST NOT lose updates; a server
-MAY serialize them or use the optimistic-concurrency / transactional mechanisms of
+this feature is backward-compatible. A write refused under `final` or `acl` MUST end the
+invocation, whether or not the verb catches the error, and the server MUST discard every state
+change of the invocation that it has not yet committed. At the `atomic-invocation` level and above
+(the "Consistency" section of {{RESTACT}}) that is every change the invocation made. Below that
+level, a change to another object that the server committed before the refusal MAY remain.
+Concurrent writers of a `shared` property MUST NOT lose updates; a server MAY serialize them or use the optimistic-concurrency / transactional mechanisms of
 the "Consistency" section of {{RESTACT}}.
 
 How declarations are submitted is server-defined: a server MAY derive them from the object's

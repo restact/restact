@@ -461,6 +461,12 @@ Invoke a verb at its bare address. The method MUST match the declared kind.
   request body. For example, `POST /act/pantry:recount` records a new
   count. Actions are not cacheable.
 
+**Other methods.** A server MUST NOT run a verb for `PUT`, `PATCH` or `DELETE` on a bare verb
+address, or give these methods another meaning there, unless a feature token it advertises defines
+one. It answers `405` (`method-not-allowed`) with `Allow` when the address selects a verb, and
+`404` (`not-found`) when it does not. The detail of a refused `PUT` SHOULD say how the server
+creates a verb ({{verb-create}}) and that `PUT` on `/code` edits one ({{verb-edit}}).
+
 **Function input.** A server MUST accept input in the `?input=` query
 parameter and MUST advertise `query-input` ({{discovery}}). This lets browsers
 supply input because Fetch forbids a body on `GET`. The server MAY also
@@ -619,14 +625,18 @@ names. A server that does not support the profile that defines them MUST NOT def
 any other purpose. (Informative: the profile is the "Deployment history and rollback (OPTIONAL,
 feature `verb-history`)" section of {{RESTACT-OBJECTS}}.)
 
+**One-request management.** `definition` is a further registered property name, reserved for a
+profile not yet defined that reads and writes a verb's code, policy and declarations in one
+request. A server MUST NOT define the name for any purpose until it supports that profile.
+
 **Signatures.** `signature` and `attestation` are further registered property names, reserved for a
 profile not yet defined. A server MUST NOT define either name for any purpose until it supports
 that profile.
 
 **Conditional management.** A server that does not advertise `verb-conditional-requests` MAY
-ignore `If-Match` and `If-None-Match` on the verb-property plane and its deployment profile, and a
-client therefore cannot rely on them there. (Informative: per-property entity tags, `If-Match` on
-every write and create-only deployment are specified in the "Conditional verb management (OPTIONAL,
+ignore `If-Match` and `If-None-Match` on the verb-property plane, and a client therefore cannot
+rely on them there. {{verb-create}} forbids ignoring them on a deployment profile.
+(Informative: per-property entity tags, `If-Match` on every write and create-only deployment are specified in the "Conditional verb management (OPTIONAL,
 feature `verb-conditional-requests`)" section of {{RESTACT-OBJECTS}}.)
 
 ## Cross-origin scripts {#cors}
@@ -763,33 +773,32 @@ has no definition with the same name, even if the object inherits one
 ({{resolution}}). The deployer becomes its owner ({{authz}}). An existing
 definition can be missing from the caller's listing ({{discovery}}).
 
-On a server advertising `verb-conditional-requests`, a client can prevent
-replacement by sending `If-None-Match: *` on the upload. An otherwise
-authorized replacement then gets `412` and changes nothing
+A client can ask that an upload create a verb and never replace one, by
+sending `If-None-Match: *` on it. A server MUST NOT ignore an `If-None-Match`
+or `If-Match` header field on an upload: it honours the precondition, or it
+refuses the upload with `400` (`invalid-input`) and changes nothing. A server
+advertising `verb-conditional-requests` honours `If-None-Match: *`. An
+otherwise authorized replacement then gets `412` and changes nothing. Any
+server that honours it follows the same rules
 (the "Conditional verb management (OPTIONAL, feature `verb-conditional-requests`)"
 section of {{RESTACT-OBJECTS}}).
 
 **Who can use it immediately?** The initial policy (the *born policy*)
 governs invocation, access to properties and visibility in discovery.
-Check `service.features` for `verb-private-default` before uploading.
-These are the defaults for a new verb created through a deployment profile
-({{simple-profile}}).
+A server MUST create a new verb with `execute`, `read` and `write` each
+limited to `owner` ({{simple-profile}}), except where the deployer states
+otherwise or {{code-override}} applies. A server that offers a deployment
+profile MUST advertise `verb-private-default`, so that a client can check for
+this rule in `service.features` before it uploads.
 
-| verb-private-default | execute | read | write |
-|----------------------|---------|------|-------|
-| Advertised | owner | owner | owner |
-| Absent | public | public | owner |
+The reference profile's `exec` parameter sets only `execute`. It MUST accept
+exactly `public` or `owner`. A server MUST refuse any other value, including
+an empty one, with `400` (`invalid-input`), and sets `execute` to that
+single matcher.
 
-The reference profile's `exec` parameter sets only `execute`. On a server
-advertising `verb-private-default`, `exec` MUST accept exactly `public` or
-`owner`, MUST refuse any other value, including an empty one, with `400`
-(`invalid-input`), and sets `execute` to that single matcher.
-
-For example, on a site with sign-in and private defaults, `exec=public`
-lets everyone run the list while only the owner can read or edit the code.
-With public defaults, restricting execution alone leaves the code public.
-Without authentication all visitors share the same anonymous principal
-({{anonymous-requests}}).
+For example, on a site with sign-in, `exec=public` lets everyone run the
+list while only the owner can read or edit the code. Without authentication
+all visitors share the same anonymous principal ({{anonymous-requests}}).
 
 `exec=owner` limits **who can call** the verb. The separate
 `runs_as=owner` option ({{exec-identity}}) changes **whose authority
@@ -886,7 +895,7 @@ policy unless the deployer is separately authorized for `manage`. An interface t
 distinguish those permissions MUST leave the existing policy intact when the deployer
 lacks `manage`.
 
-On a server advertising `verb-private-default`, a replacement through the reference profile
+A replacement through the reference profile
 preserves the existing policy even for a deployer with `manage`, except that an explicit
 `exec` replaces only `execute`. The other declarations are re-declared as usual.
 If the deployer lacks `manage`, the server MUST refuse `exec` on replacement with `400`
@@ -907,7 +916,7 @@ and `produces=text/plain` describes its result.
 | Parameter | Meaning |
 |-----------|---------|
 | `verb` | Route identifying the verb |
-| `kind` | Function or action |
+| `kind` | `function` or `action`; required |
 | `lang` | Source language |
 | `produces` | Media type of the invocation response |
 | `calls` | Routes the verb may call ({{deployment-calls}}) |
@@ -921,6 +930,10 @@ and `produces=text/plain` describes its result.
 A server MAY offer an equivalent manifest form, but MUST document a profile through
 which every declaration above is expressible. For the optional `description`,
 `input_schema` and `output_schema` parameters, see {{deployment-documentation}}.
+
+**Kind.** `kind` has no default. A server MUST refuse an upload that omits it, whether it would
+create a verb or replace one, with `400` (`invalid-input`) and a detail that names the parameter and
+its two values, and deploys nothing.
 
 **Source language.** `lang` is authoritative. A server MAY refuse a `Content-Type` that
 disagrees with it.
@@ -1961,6 +1974,7 @@ extension that defines it, gives it:
 * the verb names `get`, `list`, `create`, `update`, `set` and `delete`, and the verb names that
   {{grammar}} reserves for lifecycle hooks;
 * the verb property names `history` and `rollback` ({{verb-properties}});
+* the verb property name `definition` ({{verb-properties}});
 * the verb property names `signature` and `attestation` ({{verb-properties}});
 * the event names `onCreate`, `onChange`, `onDelete` and `gap` ({{grammar}});
 * route and object-path values that begin with a URI scheme followed by `://` ({{grammar}}), for an
