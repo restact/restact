@@ -72,6 +72,36 @@ fresh local server. Keep the code and results in sync with `pnpm test:examples`.
 | A custom rule | `/examples/#project` | A POST changes a task's stage. A later read shows the saved state. |
 | An assistant writing code | `/examples/#assistant` | A maintainer can review the release note check once and run it without another model call. |
 
+## First integration · December 24 review
+
+Keep the browser demo first. When a developer is ready to try their own
+code, let them choose a starting point at `/start/`. Use the same pair of
+issues throughout the app and client guides so they can focus on what
+changes in their system.
+
+| Starting point | First useful result | What to ask a newcomer |
+|---|---|---|
+| Run restactd at `/start/#server` | Install a function, call it with curl and see a separate action persist two visits. | Can they tell which request installed the code and which one ran it? |
+| Keep an app at `/start/app/` | Mount the TypeScript implementation in Express or Hono. Compare the original issue list with the three fields published per issue. | Can they name what stays in the app, who owns the snapshot and what has to be deployed again? |
+| Write a client at `/start/client/` | Find or install the ranking, edit the source and verify the same GET with curl after the client exits. | Can they explain why curl sees the change and what happens if someone else edits first? |
+
+The local exercises use one writer and public sample data. The embedded
+example takes a snapshot on startup. Show the path to caller-specific database
+queries, persistent storage and real authentication before connecting private
+records. Keep the original route working if the ranking fails.
+
+The largest setup cost in the embedded path is packaging the unpublished
+libraries. The guide pins a tested revision and the website checks the same
+install commands with `pnpm test:start`. Revisit this step when packages ship.
+For shared editing, check discovery for `verb-conditional-requests`. A client
+that compares source before saving can still lose a concurrent update on a
+server without that feature.
+
+The local walkthrough returned `[124,123]` and then `[123,124]` on Express,
+Hono and standalone restactd. We still need to learn how quickly
+a newcomer can follow it. Observe someone starting with an empty directory
+and record where they first leave the guide to look for help.
+
 ## First review with newcomers
 
 Give someone the homepage and ask what they would do about the aging bug.
