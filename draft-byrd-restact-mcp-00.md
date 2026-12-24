@@ -45,6 +45,10 @@ normative:
       Internet-Draft: draft-byrd-restact-delegation-00
     target: https://github.com/restact/restact/blob/main/draft-byrd-restact-delegation-00.md
 informative:
+  MCP-2026-07-28:
+    title: "Model Context Protocol Specification, Revision 2026-07-28"
+    date: 2026-07-28
+    target: https://modelcontextprotocol.io/specification/2026-07-28
   RESTACT-OBJECTS:
     title: "REST:ACT Objects and Data"
     author:
@@ -270,9 +274,11 @@ with `get_operation`. The facet has no tool that cancels an operation.
 (the "Security Considerations" section of {{RESTACT}}) unless its origin is one the server names as allowed, or the server allows every
 origin and the request is one a browser sends only after a successful preflight. It SHOULD refuse
 any other cross-origin request to `/mcp` the same way, and SHOULD refuse a request whose `Host` it
-does not recognize. A server that lets a cross-origin script call it names `MCP-Protocol-Version`,
-which an MCP client sends on each request after `initialize` ({{MCP}}), among the request fields it
-allows, as the "Cross-origin scripts" section of {{RESTACT}} requires of a registered field.
+does not recognize. A server that lets a cross-origin script call it names three fields that an MCP
+client sends among the request fields it allows, as the "Cross-origin scripts" section of {{RESTACT}}
+requires of a registered field: `MCP-Protocol-Version`, which a client sends on each request after
+`initialize` ({{MCP}}), and `Mcp-Method` and `Mcp-Name`, which a client of a later MCP revision
+sends to name the method and the tool it calls ({{MCP-2026-07-28}}).
 
 ## Delegated tokens (OPTIONAL, feature `mcp-delegated-tokens`) {#mcp-delegated}
 
@@ -325,5 +331,5 @@ creates no registry.
 
 * In the "REST:ACT Feature Tokens" registry: `mcp-facet` ({{mcp-facet}}) and
   `mcp-delegated-tokens` ({{mcp-delegated}}).
-* In the "REST:ACT CORS Header Fields" registry: the request field `MCP-Protocol-Version`
-  ({{mcp-facet}}), for a server that advertises `mcp-facet`.
+* In the "REST:ACT CORS Header Fields" registry: the request fields `MCP-Protocol-Version`,
+  `Mcp-Method` and `Mcp-Name` ({{mcp-facet}}), for a server that advertises `mcp-facet`.
