@@ -300,6 +300,15 @@ Its bytes are the message as `text/plain; charset=utf-8`. A response also
 has its `status` and `headers`, which map lower-case names to the values the
 verb set. The content type is only in `mediaType`.
 
+The declared type decides, not the bytes. If a verb declares no type, the
+result's `mediaType` is `application/octet-stream`. It has no `value`, even
+if the body parses as JSON, and `strings` holds a UTF-8 body as written,
+JSON escapes included. The same holds over MCP: the client gets that body as
+text and never as a decoded value, so it receives what the check read. A
+check that needs the decoded words can refuse this type. A type the verb
+sets as it answers counts as declared. So does a default that the server
+shows in the verb's descriptor, such as `application/json` for a script.
+
 An action or a response may have no body. It is then judged without a
 `value`, whatever its declared type. A JSON function with no body is a
 malformed answer.
