@@ -397,7 +397,7 @@ also covers the code and is listed in the row's Covered by cell. REST:ACT HTTP V
 | `egress-connector-ungoverned` | 403 | `mediated-egress`, `llm-connector`, `webhook-connector` | the connector carries no `$policy` of its own, or its `write` or `delete` list is not exactly `["owner"]` |
 | `egress-not-allowed` | 403 | `mediated-egress`, `llm-connector`, `webhook-connector` | the destination is outside what the operator's configuration admits, or the request path is outside the connector's `pathPrefixes` |
 | `egress-blocked-address` | 403 | `mediated-egress`, `llm-connector`, `webhook-connector` | an address the destination's name resolves to is in a range no mediated call may reach |
-| `egress-connector-invalid` | 422 | `mediated-egress`, `llm-connector`, `webhook-connector` | the call names a connector path that is not an object path, or a connector member is absent or malformed, such as an address-literal `host` or a `tls` other than `"required"` |
+| `egress-connector-invalid` | 422 | `mediated-egress`, `llm-connector`, `webhook-connector` | the call names a connector path that is not an object path, or a connector member is absent or malformed, such as an address-literal `host` or a `tls` other than `"required"`, or a member the server needs has a value the principal may not read; the answer does not name that member |
 | `egress-bounds-exceeded` | 413 | `mediated-egress`, `llm-connector`, `webhook-connector` | the request is over a byte or header bound |
 | `egress-redirect-refused` | 502 | `mediated-egress`, `llm-connector`, `webhook-connector` | the destination answered with a redirect (`3xx`), which the server does not follow |
 | `egress-upstream-error` | 502 | `mediated-egress`, `llm-connector`, `webhook-connector` | the destination could not be reached: name resolution, connection or TLS failed, or the wall-clock bound ran out |
@@ -696,7 +696,7 @@ The codes a refusal of `complete` carries, with the HTTP status class of each, a
 | `llm-model-not-allowed` | 403 | the model is outside `models.allowed`, or none was named and the connector has no default |
 | `llm-request-too-large` | 413 | too many messages, or too many request bytes |
 | `llm-calls-exceeded` | 429 | the invocation tree has used its calls |
-| `budget-unconfigured` | 422 | the connector has no budget, or its `state` is absent, malformed or owned by someone else |
+| `budget-unconfigured` | 422 | the connector has no budget, or its `state` is absent, malformed or owned by someone else, or a member of `state` the server needs has a value the budget's owner may not read; the answer does not name that member |
 | `budget-ungoverned` | 403 | the budget's `state` is writable by someone other than its owner, or its ledger refuses the owner's row |
 | `budget-exhausted` | 429 | a root or per-principal ceiling would be exceeded; the detail names which, but not the principal. Transient: the caller backs off, and the server does not retry |
 | `typed-call-unavailable-under-isolation` | 501 | the server runs the frame where no secret may be resolved, a fixed property of its configuration |
