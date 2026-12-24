@@ -14,7 +14,7 @@ question and getting a different answer. Then give visitors room to ask
 ## The first visit
 
 The website worktree is `../restact-website` (repository `restact-site`, branch
-`experience/game-club`). See [Acorn setup and checks](https://github.com/restact/restact-site/blob/da976ef966ad79ff496a2869bb266aca5f2f770c/TRACKER.md).
+`experience/game-club`). See [Acorn setup and checks](https://github.com/restact/restact-site/blob/39ed6309039d4f5508ae23b9db00e36c15c47c75/TRACKER.md).
 The current live launcher serves the website on loopback. A visitor needs only
 a browser. Public hosting is a separate step.
 
@@ -59,7 +59,7 @@ observe people who have never used REST:ACT.
 
 ### From an Acorn edit to another application
 
-Keep Acorn as the live demonstration. The [examples](https://github.com/restact/restact-site/blob/da976ef966ad79ff496a2869bb266aca5f2f770c/src/pages/examples.astro)
+Keep Acorn as the live demonstration. The [examples](https://github.com/restact/restact-site/blob/39ed6309039d4f5508ae23b9db00e36c15c47c75/src/pages/examples.astro)
 are self-contained walkthroughs with sample records, expected responses and
 copyable commands. They require no setup to read. Run the commands only on a
 fresh local server. Keep the code and results in sync with `pnpm test:examples`.
@@ -158,7 +158,7 @@ work before editing and use a fresh branch or worktree for the prototype.
 
 ## Secondary tutorial · Friday Game Club
 
-The following original brief explains the [game shelf](https://github.com/restact/restact-site/blob/da976ef966ad79ff496a2869bb266aca5f2f770c/CLUB.md).
+The following original brief explains the [game shelf](https://github.com/restact/restact-site/blob/39ed6309039d4f5508ae23b9db00e36c15c47c75/CLUB.md).
 Acorn is the main experience.
 
 For the first local pass, try **restact-js on Node with Hono** on loopback.
@@ -211,7 +211,7 @@ project permissions and checks the response before returning it.
 The guided alternative makes no REST:ACT calls.
 
 The examples here use the club. The tracker uses the same operations with
-`issues:priority` and `issues:firstIssues`. See the [tracker tutorial](https://github.com/restact/restact-site/blob/da976ef966ad79ff496a2869bb266aca5f2f770c/src/pages/issues/build.mdx).
+`issues:priority` and `issues:firstIssues`. See the [tracker tutorial](https://github.com/restact/restact-site/blob/39ed6309039d4f5508ae23b9db00e36c15c47c75/src/pages/issues/build.mdx).
 
 The [restactd playground](https://github.com/restact/restactd/tree/main/examples/playground)
 already distinguishes **Deploy** from **Update verb**. Look at `loadVerb`
@@ -285,48 +285,79 @@ headroom over 4 GB. Verify actual price, commitment, renewal, taxes,
 traffic and DDoS terms before ordering. [Project Alexandria](https://www.cloudflare.com/lp/project-alexandria/)
 is possible future support.
 
-**Use restactd for the next hosting trial.** Both servers ran the same
-two-browser exercise. The Rust host advertised private upload defaults and
-conditional writes and ran with required Linux worker confinement. The tested
-TypeScript host supports the embedding story well. It did not advertise either
-upload protection. Its local adapter uses the Node thread pool and a single
-writer. Neither run measures public capacity. Keep both adapters for testing.
+### Local capacity trial · December 24
 
-**Runtime compatibility on December 23.** The component pinned by
-restact-js at `8c89ca3d` targets an older restactd interface. A fresh build
-of restactd at `7e20bbfde` refused that component at startup. Build the Rust
-host and its QuickJS runner together. Use restact-js’s own pinned component
-for Hono. The launchers select them separately. Recheck this pairing after
-updating either checkout.
+**Use restactd for the first private VPS trial.** Start with eight simultaneous
+live projects and a guided fallback. Keep the local preview default at three.
+Eight is a test setting. A 45-minute project can occupy a slot long after a
+visitor closes their tab. Measure idle time and how often visitors are turned
+away before choosing the public limit.
 
-**Local verification.** The site check passed for 25 pages. All five application examples returned the expected results on both servers. Chromium
-exercised the tracker on both servers, including a JSON tab, a separate
-reader session, arbitrary edits, stale drafts, invalid results, a second
-view, restore, revocation and project deletion. Guided presets passed at
-phone widths. The Rust test used a local component built from a worktree
-with the same WIT and JS runner sources as the host checkout. The Rust
-binary has build-time optimization overrides. Use release settings for
-capacity measurements.
+[The website benchmark and measurements](https://github.com/restact/restact-site/blob/39ed6309039d4f5508ae23b9db00e36c15c47c75/TRACKER.md#measure-a-local-hosting-trial)
+cover 27 local runs with four CPUs, 3 GiB of RAM and swap disabled per run.
+The cap covers the launcher, HTTP clients, runtimes and workers together.
+Each visitor opens a separate project, edits the issue ranking, checks an
+independent preview, adds an unanswered view and repeatedly calls the verb.
+The figures below are medians of three runs with the launcher already warm.
+Save time includes the PUT and the GET that shows the result.
 
-The initial trial needs no new protocol or runtime features. The website owns
-the page, catalog checks and preview links. Hand off runtime changes separately
-if testing finds gaps. Before choosing a public configuration, run the following
-comparison under the same memory and CPU limits with isolated execution.
+| Eight active projects | restactd | restact-js |
+|---|---:|---:|
+| Median time to the first ranked list | 481 ms | 470 ms |
+| 95th percentile save time | 181 ms | 72 ms |
+| Reads per second in a burst | 64 | 552 |
+| Active memory after the burst | 272 MiB | 364 MiB |
+| Peak memory during the full run | 353 MiB | 390 MiB |
+| Memory 500 ms after project deletion | 104 MiB | 293 MiB |
 
-- **restact-js** makes it easy to embed the tracker in a TypeScript app.
-  Recheck [the Linux process executor](https://github.com/restact/restact-js/issues/247)
-  and [release evidence for tenant isolation](https://github.com/restact/restact-js/issues/249).
-  Never mark visitor code as trusted. The [current sizing model](https://github.com/restact/restact-js/blob/main/docs/decisions/0024-process-executor.md)
-  exceeds 8 GB at the default maximum of nine processes. Try two execution
-  slots, four processes maximum and a 32 MiB queue under an OS memory cap.
-- **restactd** already offers [process isolation](https://github.com/restact/restactd/blob/main/docs/architecture/security-model.md#process-isolation)
-  and [published measurements](https://github.com/restact/restactd/blob/main/docs/operate/performance.md#sizing).
-  Try a filesystem store, required Linux confinement and bounded concurrency.
+Node handled more requests and responded faster. Rust used less memory with
+the projects active. At 16 projects their peak memory was nearly identical
+and Rust's 95th percentile save time rose to 403 ms. On this workload the
+first reason to limit simultaneous edits is the wait for a response. Under
+heavy background CPU load, an exploratory run at eight projects took 507 ms
+at the 95th percentile on Rust. Rerun on the rented machine before sizing it.
+Loopback measurements omit Cloudflare, network latency and browser rendering.
 
-Before opening uploads, measure peak memory during startup, validation,
-compilation and execution. Verify that an exhausted workspace leaves the
-host and another visitor working. Test cleanup, overload and shutdown.
-Keep the full experience local until the chosen setup passes.
+The Rust launcher uses a filesystem store per project, required Linux worker
+confinement and a private compile cache shared by hosts in the same launcher.
+One host prepares the pinned JavaScript runner. A cold burst of three visitors
+took 1.34 seconds to see their first result. Once warm, three new projects
+took 267 ms. Stores, signing keys and project code remain separate.
+
+The TypeScript implementation is the embedding example. Its available Node
+worker pool shares the app process. Revisit the public choice when the
+[Linux process executor](https://github.com/restact/restact-js/issues/247)
+and [tenant isolation tests](https://github.com/restact/restact-js/issues/249)
+are ready. Matching cgroup limits let us compare the website adapters.
+They do not make the two isolation models equivalent.
+
+Use the same revision for the Rust host and its QuickJS component. The local
+trial built both at `554f97602` in release mode. The Node run used restact-js
+`61c0b4dd` with its own pinned component. A previous Rust build refused the
+component from a different revision. Recheck the pairing after upgrades.
+
+Each measured run checked the full-project response, guided fallback, a
+looping function, recovery, deletion, a replacement project and shutdown.
+Other projects returned correct answers during the overrun test. The suite
+also checks that no child process or project directory survives shutdown.
+The 27-page site check, browser walkthroughs and five runnable examples
+passed on the tested builds.
+
+A separate expiry check ran four waves of eight new projects per adapter
+with a 1.8-second lifetime. After each wave, expired editor cookies and
+preview tokens returned 410, temporary stores were gone and worker counts
+returned to baseline. Four seconds after the last wave, the Rust group held
+87 MiB and Node held 310 MiB. These short runs do not establish a steady
+memory footprint.
+
+### Before opening uploads
+
+Repeat the trial on the chosen VPS, including a cold restart, a sustained
+mix of idle and active visitors, memory pressure, storage limits and recovery
+after a crash. Measure the public path through Cloudflare separately. Keep
+the guided experience independent and finish the public playground controls
+above before exposing the launcher. Hand runtime gaps to the respective
+implementation projects.
 
 ## How to judge the result
 
