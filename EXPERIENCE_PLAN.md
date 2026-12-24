@@ -14,7 +14,7 @@ question and getting a different answer. Then give visitors room to ask
 ## The first visit
 
 The website worktree is `../restact-website` (repository `restact-site`, branch
-`experience/game-club`). See [Acorn setup and checks](https://github.com/restact/restact-site/blob/39ed6309039d4f5508ae23b9db00e36c15c47c75/TRACKER.md).
+`experience/game-club`). See [Acorn setup and checks](https://github.com/restact/restact-site/blob/7d768912d5e015ee5acbdc81ce6190be41b8265c/TRACKER.md).
 The current live launcher serves the website on loopback. A visitor needs only
 a browser. Public hosting is a separate step.
 
@@ -23,7 +23,7 @@ a browser. Public hosting is a separate step.
 | Can I build this myself? | The homepage pairs two concrete issues with **Implement this feature**. It opens `/issues/?implement=122` directly. |
 | What does this code receive? | See the vote counts and ages beside a sample record, expand the full JSON and compare the two return statements. |
 | What will change? | #123 scores 42 + 90 = 132. #124 scores 84 + 6 = 90. Predict which one will come first before saving. |
-| How can I tell the server ran it? | Open `GET /act/issues:priority` in a separate tab before editing. Save and refresh the same URL. The JSON starts with 123 instead of 124. There is no tracker UI in that tab. |
+| How can I tell the server ran it? | Choose **Run the original on the server**, then **Open JSON** to see `GET /act/issues:priority` in another tab. Save and refresh the same URL. The JSON starts with 123 instead of 124. There is no tracker UI in that tab. |
 | Can I inspect what the page actually does? | In Developer Tools → Network, filter by `/act/`. Inspect the JavaScript in the PUT and the IDs in the next GET. Add #114 and switch to `unanswered` to see the new endpoint in use. |
 | Who sees it? | The project is temporary. Create a read-only link, open it in a second browser profile and refresh it after saving. Revoke it from the editor. |
 | Can I keep the original? | Choose **Add a view** for a second URL. The tracker discovers the new function. Switch between views or try #119 for new contributors and #114 for unanswered issues. |
@@ -35,9 +35,18 @@ a browser. Public hosting is a separate step.
 The static build and `?guided=1` offer clearly labeled, tab-local presets.
 Keep the guided route available when the playground fills up. The live service
 is the first choice for launch. The website owns the editor and preview links.
-Each local project has a separate runtime and expires after 45 minutes.
-The prototype caps active projects at three. That is a development limit,
-not a capacity estimate.
+Browsing the issues and drafting code take no live capacity. The first run,
+save or share starts a temporary session. On the shared restactd host the
+first successful save gives the visitor a private copy. Even when every
+editing slot is taken, another visitor can try the original and keep a draft
+open while using the guided example in another tab.
+
+Try five minutes of editor inactivity and a 20-minute maximum. Show the
+deadline and warn one minute before expiry. Typing and **Keep working**
+extend idle time. Reader refreshes do not. **End project** removes the
+copy and its links. Let visitors download saved views as JSON or a draft
+as JavaScript. Keep unsaved code in the open tab through expiry and offer
+a fresh save. Reloading discards the draft.
 
 **For the later recording**, leave the JSON tab and a reader window open
 before saving. Keep the address visible on refresh. Pause long enough for
@@ -59,7 +68,7 @@ observe people who have never used REST:ACT.
 
 ### From an Acorn edit to another application
 
-Keep Acorn as the live demonstration. The [examples](https://github.com/restact/restact-site/blob/39ed6309039d4f5508ae23b9db00e36c15c47c75/src/pages/examples.astro)
+Keep Acorn as the live demonstration. The [examples](https://github.com/restact/restact-site/blob/7d768912d5e015ee5acbdc81ce6190be41b8265c/src/pages/examples.astro)
 are self-contained walkthroughs with sample records, expected responses and
 copyable commands. They require no setup to read. Run the commands only on a
 fresh local server. Keep the code and results in sync with `pnpm test:examples`.
@@ -158,7 +167,7 @@ work before editing and use a fresh branch or worktree for the prototype.
 
 ## Secondary tutorial · Friday Game Club
 
-The following original brief explains the [game shelf](https://github.com/restact/restact-site/blob/39ed6309039d4f5508ae23b9db00e36c15c47c75/CLUB.md).
+The following original brief explains the [game shelf](https://github.com/restact/restact-site/blob/7d768912d5e015ee5acbdc81ce6190be41b8265c/CLUB.md).
 Acorn is the main experience.
 
 For the first local pass, try **restact-js on Node with Hono** on loopback.
@@ -205,13 +214,14 @@ An optional request view can explain the HTTP after the first success.
 In Acorn the browser sends JavaScript to `PUT /act/issues:priority/code`
 or `POST /act/modules?verb=issues:unanswered…`. The next GET to the
 selected verb supplies the issue IDs. Switching views or opening a reader
-link calls the verb directly through the same website. The website enforces
-project permissions and checks the response before returning it.
+link calls the verb directly through the same website. The website maps the
+editor cookie or reader link to a specific object and identity, then checks
+the returned IDs. REST:ACT enforces the object and verb permissions.
 `/_issuetracker` handles project setup, editor metadata, sharing and teardown.
 The guided alternative makes no REST:ACT calls.
 
 The examples here use the club. The tracker uses the same operations with
-`issues:priority` and `issues:firstIssues`. See the [tracker tutorial](https://github.com/restact/restact-site/blob/39ed6309039d4f5508ae23b9db00e36c15c47c75/src/pages/issues/build.mdx).
+`issues:priority` and `issues:firstIssues`. See the [tracker tutorial](https://github.com/restact/restact-site/blob/7d768912d5e015ee5acbdc81ce6190be41b8265c/src/pages/issues/build.mdx).
 
 The [restactd playground](https://github.com/restact/restactd/tree/main/examples/playground)
 already distinguishes **Deploy** from **Update verb**. Look at `loadVerb`
@@ -247,15 +257,15 @@ The Hono example mounts at `/restact`. Keep that prefix in the base URL.
 ## Public playground
 
 Keep the welcome page, original example and documentation available as
-static assets. When someone wants to edit, verify [Turnstile on the server](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)
-and give them a private, disposable project with synthetic data.
+static assets. When someone first needs a live session, verify [Turnstile on the server](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)
+and let them run the public example. Allocate a private object on first save.
 
 - Allow real JavaScript functions and controlled changes to the sample
   data. Disable arbitrary HTTP endpoints, uploads of other file types,
   external calls, secrets, LLMs, background work and unrelated data access.
 - Offer an explicit, revocable, read-only preview link. Keep it stable
-  across saves until the workspace expires. Allow 30–60 minutes initially.
-  Show the expiry, offer reset and let the editor download their own work.
+  across saves until the workspace expires. Measure whether visitors need longer
+  to edit. Show the expiry, offer reset and let the editor download their work.
 - Validate results on the server and render only trusted catalog cards.
   Reject the entire invalid result. Give readers a fixed error, keep
   drafts and diagnostics with the editor, and keep raw endpoints, source,
@@ -287,13 +297,36 @@ is possible future support.
 
 ### Local capacity trial · December 24
 
-**Use restactd for the first private VPS trial.** Start with eight simultaneous
-live projects and a guided fallback. Keep the local preview default at three.
-Eight is a test setting. A 45-minute project can occupy a slot long after a
-visitor closes their tab. Measure idle time and how often visitors are turned
-away before choosing the public limit.
+**Use one shared restactd host for the private VPS trial.** Give the
+original issue object and priority function public read and execution
+permissions. Keep writes owner-only. Use distinct temporary subjects for
+the visitors who run the original, so normal per-caller quotas still work.
 
-[The website benchmark and measurements](https://github.com/restact/restact-site/blob/39ed6309039d4f5508ae23b9db00e36c15c47c75/TRACKER.md#measure-a-local-hosting-trial)
+On first save, seed an object with the original data and rule. Only that
+project's editor may edit or inspect its code. Its reader may read the issue
+data and execute a view. A token issued by the website selects one view.
+The browser URL and existing reader links stay stable across the first save.
+Deleting the object also removes the bound functions under strict binding.
+
+Keep confined worker processes for visitor JavaScript. Shared hosting puts
+several projects in the same store and failure domain. The first local
+settings allow 64 private copies, 320 total sessions, four concurrent host
+operations and 24 waiting. Vary the number of saved copies independently
+of how many people are making requests. Measure queue time, the proportion
+of rejected saves and the rate of idle expiry.
+
+On the same four-CPU, 3 GiB local test setup as below, one shared host
+held 128 saved projects. With eight clients repeatedly editing and reading,
+the group peaked at 218 MiB. The 95th percentile was 1.07 seconds for
+the first save and 972 ms for later saves, including the GET. After deleting
+the projects the group still held 167 MiB at the half-second mark. The
+machine was under heavy CPU pressure. Treat these as feasibility results.
+Rerun the [shared host trial](https://github.com/restact/restact-site/blob/7d768912d5e015ee5acbdc81ce6190be41b8265c/TRACKER.md#shared-host-trial-december-24-2026)
+on the VPS and test sustained arrivals and cleanup before choosing limits.
+
+### Earlier comparison with a separate runtime per project
+
+[The website benchmark and measurements](https://github.com/restact/restact-site/blob/7d768912d5e015ee5acbdc81ce6190be41b8265c/TRACKER.md#measure-a-local-hosting-trial)
 cover 27 local runs with four CPUs, 3 GiB of RAM and swap disabled per run.
 The cap covers the launcher, HTTP clients, runtimes and workers together.
 Each visitor opens a separate project, edits the issue ranking, checks an
@@ -318,7 +351,7 @@ heavy background CPU load, an exploratory run at eight projects took 507 ms
 at the 95th percentile on Rust. Rerun on the rented machine before sizing it.
 Loopback measurements omit Cloudflare, network latency and browser rendering.
 
-The Rust launcher uses a filesystem store per project, required Linux worker
+The dedicated Rust launcher used a filesystem store per project, required Linux worker
 confinement and a private compile cache shared by hosts in the same launcher.
 One host prepares the pinned JavaScript runner. A cold burst of three visitors
 took 1.34 seconds to see their first result. Once warm, three new projects
