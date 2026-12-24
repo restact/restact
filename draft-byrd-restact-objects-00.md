@@ -684,7 +684,9 @@ it runs. The interface provides the following operations.
   as a `set` or a `set-at` of the same property with a string would be, whoever the principal is,
   and a `function` verb that calls either gets `forbidden-side-effect`. Only a call that would
   otherwise succeed depends on the subject: for the anonymous principal, which has none, it fails
-  with `forbidden` and writes nothing. A server MAY also require the principal's consent. Such a
+  with `forbidden` and writes nothing. A principal who may not read the object gets the answer the
+  same call gets at a path that holds no object ({{objects-non-reader}}).
+  A server MAY also require the principal's consent. Such a
   server decides it after the refusals that depend on no stored state (a missing grant of the
   capability and `forbidden-side-effect`) and before any check against stored state, so a call it
   refuses fails with `forbidden`, writes nothing and learns nothing of the object or its policy.
