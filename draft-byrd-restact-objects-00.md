@@ -1344,10 +1344,12 @@ the following modifiers:
 
 An **undeclared** property is equivalent to `{ scope: instance, final: false, acl: { read:
 [public], write: [public] } }` — i.e. governed by the object's own policy alone, the pre-existing behavior — so adding
-this feature is backward-compatible. A write refused under `final` or `acl` MUST abort the
-invocation, discarding any other state changes it made (an `atomic-invocation` server, the "Consistency" section of {{RESTACT}},
-already guarantees this). Concurrent writers of a `shared` property MUST NOT lose updates; a server
-MAY serialize them or use the optimistic-concurrency / transactional mechanisms of
+this feature is backward-compatible. A write refused under `final` or `acl` MUST end the
+invocation, whether or not the verb catches the error, and the server MUST discard every state
+change of the invocation that it has not yet committed. At the `atomic-invocation` level and above
+(the "Consistency" section of {{RESTACT}}) that is every change the invocation made. Below that
+level, a change to another object that the server committed before the refusal MAY remain.
+Concurrent writers of a `shared` property MUST NOT lose updates; a server MAY serialize them or use the optimistic-concurrency / transactional mechanisms of
 the "Consistency" section of {{RESTACT}}.
 
 How declarations are submitted is server-defined: a server MAY derive them from the object's
