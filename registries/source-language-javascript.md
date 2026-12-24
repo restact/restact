@@ -95,8 +95,8 @@ promise, so its queued jobs do run.
   the rejection has no effect. A rejection from the top level has to be handled before the entry
   point is called.
 - When a job throws, the invocation ends in the same way with what it threw, and no later job
-  runs. A promise callback that throws does not make its job throw: it rejects a promise, and the
-  rule above applies.
+  runs. A promise callback that throws does not make its job throw: it rejects a promise
+  instead.
 
 Where several of these apply at one emptying of the queue, a job that throws counts first, then a
 rejection of the entry point's own promise, then the earliest other rejection, then an entry
