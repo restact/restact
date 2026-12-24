@@ -146,7 +146,7 @@ Check both [tokens](../registries/feature-tokens.md) in `service.features`.
 | Goal | What the client checks before sending code |
 |---|---|
 | Keep the first version private | Look for `verb-private-default` on a site with sign-in. Leave `exec` unset. Only the owner starts with permission to run, read or edit the verb. |
-| Create only | Look for `verb-conditional-requests`. Send `If-None-Match: *` on `POST /act/modules`. If an existing definition would be replaced, an otherwise authorized request gets `412` and changes nothing. |
+| Create only | Send `If-None-Match: *` on `POST /act/modules`. A server that advertises `verb-conditional-requests` honours it. Another server may answer `400` and deploy nothing. If an existing definition would be replaced, an otherwise authorized request gets `412` and changes nothing. |
 
 If either protection is missing, keep this draft local. A private verb
 can be absent from the caller’s listing, and a lookup can’t reserve a
@@ -191,7 +191,7 @@ assumption that either service supports private or create-only uploads.
 
     {}
 
-**3. Deploy.** The body is the program. With no `exec` parameter the server’s default policy applies.
+**3. Deploy.** The body is the program. With no `exec` parameter only its owner can run or read it.
 
     POST $BASE/act/modules?verb=interop:greet&kind=function&lang=text/javascript
     Authorization: Bearer $TOKEN

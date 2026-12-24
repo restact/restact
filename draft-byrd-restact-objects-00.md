@@ -555,8 +555,8 @@ A server MAY support conditional requests on the verb-property plane (the "Verb 
 deployment profile (the "Verb declaration (deployment profile)" section of {{RESTACT}}), advertised via the `verb-conditional-requests` feature token
 (the "Discovery" section of {{RESTACT}}). It lets a client change a verb without silently overwriting a concurrent change,
 and create a verb without silently replacing one a concurrent deployer created. A server that does
-not advertise the token need not honour these preconditions (the "Verb properties (the program
-itself)" section of {{RESTACT}}). (Informative:
+not advertise the token need not honour these preconditions on the verb-property plane (the "Verb properties (the program
+itself)" section of {{RESTACT}}). On a deployment profile it honours or refuses them (the "Creating a verb" section of {{RESTACT}}). (Informative:
 the reference host honours `If-Match` on `PUT …:verb/code` whether or not it advertises the token.)
 
 **Per-property validators.** A server supporting this profile MUST give each mutable verb property
