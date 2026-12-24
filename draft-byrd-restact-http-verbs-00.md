@@ -902,7 +902,8 @@ structured content is an object that the server writes, never the verb's body in
 * `status`, the status, as a number, always present;
 * `location`, the `Location` value the server sent, when the response carries one;
 * `body`, the verb's body, unchanged, when it has one and its bytes are valid UTF-8: its JSON value
-  where the content is JSON, and otherwise the content as text.
+  where the content is JSON, as the "Parity" paragraph of {{RESTACT-MCP}} decides it, and otherwise
+  the content as text.
 
 A body whose bytes are not valid UTF-8 is never turned into text, and `body` is then absent. The
 server carries it, base64-encoded, in a content item of its own after the first: an image content

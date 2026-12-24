@@ -224,7 +224,12 @@ reads that annotation at the default {{MCP}} gives it.
 principal: the same policies decide it and the same quotas are charged. The one difference is the
 wait of the "Asynchronous operations" paragraph. A successful result whose
 content is JSON is returned as the tool's structured content where the negotiated revision admits
-that value there, and other content whose bytes are valid UTF-8 as text. Content whose bytes are not
+that value there, and other content whose bytes are valid UTF-8 as text. Content is JSON when the
+media type of the HTTP response is `application/json`, `text/json` or a media type with the
+structured syntax suffix `+json`, and never because of its bytes alone. A verb declares a media type
+when its deployment or its own response gives one, or when its descriptor shows a default. The result
+of a verb that declares none is not JSON, even when its bytes parse as JSON: a server MUST NOT return
+it as structured content, whatever type the HTTP response carries. Content whose bytes are not
 valid UTF-8 is never turned into text: it is returned base64-encoded, as an image content item for an
 `image/*` media type, an audio content item for an `audio/*` media type, and otherwise an embedded
 resource whose `uri` is the URI of the equivalent HTTP request. Its `mimeType` is the response's media
