@@ -14,7 +14,7 @@ question and getting a different answer. Then give visitors room to ask
 ## The first visit
 
 The website worktree is `../restact-website` (repository `restact-site`, branch
-`experience/game-club`). See [Acorn setup and checks](https://github.com/restact/restact-site/blob/2c7bb21e7240bfda275fa18a27e6fb75681ea417/TRACKER.md).
+`experience/game-club`). See [Acorn setup and checks](https://github.com/restact/restact-site/blob/a3a575ed799755c8b430b084e075e97c4cdbd260/TRACKER.md).
 The current live launcher serves the website on loopback. A visitor needs only
 a browser. Public hosting is a separate step.
 
@@ -74,7 +74,7 @@ observe people who have never used REST:ACT.
 
 ### From an Acorn edit to another application
 
-Keep Acorn as the live demonstration. The [examples](https://github.com/restact/restact-site/blob/2c7bb21e7240bfda275fa18a27e6fb75681ea417/src/pages/examples.astro)
+Keep Acorn as the live demonstration. The [examples](https://github.com/restact/restact-site/blob/a3a575ed799755c8b430b084e075e97c4cdbd260/src/pages/examples.astro)
 are self-contained walkthroughs with sample records, expected responses and
 copyable commands. They require no setup to read. Run the commands only on a
 fresh local server. Keep the code and results in sync with `pnpm test:examples`.
@@ -173,7 +173,7 @@ work before editing and use a fresh branch or worktree for the prototype.
 
 ## Secondary tutorial · Friday Game Club
 
-The following original brief explains the [game shelf](https://github.com/restact/restact-site/blob/2c7bb21e7240bfda275fa18a27e6fb75681ea417/CLUB.md).
+The following original brief explains the [game shelf](https://github.com/restact/restact-site/blob/a3a575ed799755c8b430b084e075e97c4cdbd260/CLUB.md).
 Acorn is the main experience.
 
 For the first local pass, try **restact-js on Node with Hono** on loopback.
@@ -227,7 +227,7 @@ the returned IDs. REST:ACT enforces the object and verb permissions.
 The guided alternative makes no REST:ACT calls.
 
 The examples here use the club. The tracker uses the same operations with
-`issues:priority` and `issues:firstIssues`. See the [tracker tutorial](https://github.com/restact/restact-site/blob/2c7bb21e7240bfda275fa18a27e6fb75681ea417/src/pages/issues/build.mdx).
+`issues:priority` and `issues:firstIssues`. See the [tracker tutorial](https://github.com/restact/restact-site/blob/a3a575ed799755c8b430b084e075e97c4cdbd260/src/pages/issues/build.mdx).
 
 The [restactd playground](https://github.com/restact/restactd/tree/main/examples/playground)
 already distinguishes **Deploy** from **Update verb**. Look at `loadVerb`
@@ -281,6 +281,33 @@ and let them run the public example. Allocate a private object on first save.
   logs and disk use. Expire stored work and provide a way to stop
   uploads and execution. Provide abuse reporting and workspace revocation.
 
+### Website safeguards for a private trial
+
+The [Acorn launcher](https://github.com/restact/restact-site/blob/a3a575ed799755c8b430b084e075e97c4cdbd260/TRACKER.md#admission-and-overload)
+checks the configured HTTPS origin and verifies a Turnstile proof before
+opening a hosted session. The first run, save or share triggers the check.
+Browsing the sample, drafting, reading a shared link and using guided mode
+require no challenge. The launcher still binds only to loopback.
+
+Bound new sessions globally, separate reader and editor allowances and
+limit uploads within the editor allowance. Give queued calls four seconds
+to start. Explain when to retry, keep the draft available and offer a
+guided tab. When a save succeeded and only the result request failed,
+let the visitor repeat the GET without uploading code again.
+
+A stopped restactd ends all temporary projects and links. The launcher
+backs off before starting a fresh host on demand. The open editor can
+download its last known saved views and keep editing an unsaved draft.
+The operator can restart in guided-only mode to pause live work.
+
+The local tests simulated verification, including rejection, overload and
+failure. They exercised a real child process exit and checked that a fresh
+save did not revive old reader links. The actual Cloudflare path remains
+untested. Check the public Host header, cookie, challenge, cache rules and
+guided fallback on the private VPS. Set edge and operating system limits,
+supervise the launcher, test cleanup after a launcher crash and finish
+operator revocation and abuse reporting before opening access.
+
 ## Hosting and runtime choice
 
 **Aim for under $10/month without sponsorship. Prefer temporary
@@ -327,10 +354,10 @@ the group peaked at 218 MiB. The 95th percentile was 1.07 seconds for
 the first save and 972 ms for later saves, including the GET. After deleting
 the projects the group still held 167 MiB at the half-second mark. The
 machine was under heavy CPU pressure. Treat these as feasibility results.
-Rerun the [shared host trial](https://github.com/restact/restact-site/blob/2c7bb21e7240bfda275fa18a27e6fb75681ea417/TRACKER.md#shared-host-trial-december-24-2026)
+Rerun the [shared host trial](https://github.com/restact/restact-site/blob/a3a575ed799755c8b430b084e075e97c4cdbd260/TRACKER.md#shared-host-trial-december-24-2026)
 on the VPS and test sustained arrivals and cleanup before choosing limits.
 
-A [repeated expiry test](https://github.com/restact/restact-site/blob/2c7bb21e7240bfda275fa18a27e6fb75681ea417/TRACKER.md#repeated-arrivals-and-expiry)
+A [repeated expiry test](https://github.com/restact/restact-site/blob/a3a575ed799755c8b430b084e075e97c4cdbd260/TRACKER.md#repeated-arrivals-and-expiry)
 kept four editors working through twelve waves of 16 abandoned projects.
 All 192 expired editor sessions and their reader links returned 410.
 Only the original and four active objects remained after each cleanup.
@@ -341,7 +368,7 @@ three-minute test with realistic pauses and monitor disk usage over time.
 
 ### Earlier comparison with a separate runtime per project
 
-[The website benchmark and measurements](https://github.com/restact/restact-site/blob/2c7bb21e7240bfda275fa18a27e6fb75681ea417/TRACKER.md#measure-a-local-hosting-trial)
+[The website benchmark and measurements](https://github.com/restact/restact-site/blob/a3a575ed799755c8b430b084e075e97c4cdbd260/TRACKER.md#measure-a-local-hosting-trial)
 cover 27 local runs with four CPUs, 3 GiB of RAM and swap disabled per run.
 The cap covers the launcher, HTTP clients, runtimes and workers together.
 Each visitor opens a separate project, edits the issue ranking, checks an
