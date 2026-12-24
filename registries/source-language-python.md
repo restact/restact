@@ -260,7 +260,13 @@ end of the invocation with `trap`.
   token of at most 64 bytes is answered as `invalid-input`, with the message kept.
 - **Only the last exception counts.** The server reads the exception that leaves the entry
   point and no other. A refusal that the script caught and did not raise again leaves no code
-  in the outcome.
+  in the outcome, unless the draft that defines the call says that the refusal ends the
+  invocation, as for a write refused under a property's `final` or `acl`
+  ([draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Declared Data Properties)
+  and a refused `response` setter
+  ([draft-byrd-restact-http-verbs-00](../draft-byrd-restact-http-verbs-00.md) §The guest contract).
+  The outcome is then the one that the draft gives that refusal, whatever the script returns or
+  raises after it.
 
 ## Left to the server
 
