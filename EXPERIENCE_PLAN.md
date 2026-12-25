@@ -14,7 +14,7 @@ question and getting a different answer. Then give visitors room to ask
 ## The first visit
 
 The website worktree is `../restact-website` (repository `restact-site`, branch
-`experience/game-club`). See [Acorn setup and checks](https://github.com/restact/restact-site/blob/123c4bdf87a8327ecaa654bdcee24b564f5f6bec/TRACKER.md).
+`experience/game-club`). See [Acorn setup and checks](https://github.com/restact/restact-site/blob/53f8aa5055d7bb38b14878c248cd3160d10f56f8/TRACKER.md).
 The current live launcher serves the website on loopback. A visitor needs only
 a browser. Public hosting is a separate step.
 
@@ -30,7 +30,7 @@ a browser. Public hosting is a separate step.
 | Can I keep the original? | Choose **Save options** and **Add a view** for a second URL. The tracker discovers the new function. Switch between views or try #119 for new contributors and #114 for unanswered issues. |
 | Do I have to use a preset? | On the live server, expand the JavaScript, change the function or create your own. A failed save keeps the draft. Restore the previous source after a bad result. |
 | What else could I build? | After a save, **What’s next?** offers another feature request, the build guide and a related example. The homepage and main menu also lead to `/examples/`. |
-| Where can I get help? | **About this demo** below the tracker answers questions about the current mode, links and expiry. The [project FAQ](https://github.com/restact/restact-site/blob/123c4bdf87a8327ecaa654bdcee24b564f5f6bec/src/pages/faq.mdx) covers the idea, practical use and the open-source project. |
+| Where can I get help? | **About this demo** below the tracker answers questions about the current mode, links and expiry. The [project FAQ](https://github.com/restact/restact-site/blob/53f8aa5055d7bb38b14878c248cd3160d10f56f8/src/pages/faq.mdx) covers the idea, practical use and the open-source project. |
 | When is it worth running uploaded code? | `/compare/` walks through one support inbox request. Decide who should own the rule, who needs to reuse it and whether a setting or an ordinary endpoint would cover it. |
 | Could I use it in my app? | `/issues/build/` traces the HTTP requests and shows where the site owns the data, permissions and presentation. `/club/` and `/club/build/` teach input and data changes in a smaller example. |
 
@@ -125,7 +125,7 @@ the IDs again. Show those two responses together for the same URL. On a
 phone, put the bot, raw JSON and comparison above the list. Adding a view
 gets a separate URL. Guided presets must say that no request was sent.
 
-The [build guide](https://github.com/restact/restact-site/blob/123c4bdf87a8327ecaa654bdcee24b564f5f6bec/src/pages/issues/build.mdx)
+The [build guide](https://github.com/restact/restact-site/blob/53f8aa5055d7bb38b14878c248cd3160d10f56f8/src/pages/issues/build.mdx)
 starts with a browser-only check. For the local exercise, the four downloads
 come from the same sample records and functions as the editor. The commands
 on a fresh Hono example returned `[124,123,…]`, then `[123,124,…]` and
@@ -138,7 +138,7 @@ The tracker shows every issue. A bot preparing a morning message needs
 only the first ID and a title. Neither client has to know the scoring rule.
 
 After a successful live save, **Run the triage bot** opens
-the [app guide](https://github.com/restact/restact-site/blob/123c4bdf87a8327ecaa654bdcee24b564f5f6bec/src/pages/start/app.mdx)
+the [app guide](https://github.com/restact/restact-site/blob/53f8aa5055d7bb38b14878c248cd3160d10f56f8/src/pages/start/app.mdx)
 at the live result. Each run makes its own GET for the selected view in
 the current browser project. No code, results or credentials travel in the
 link. Use the reader link to share a project with another person.
@@ -149,7 +149,7 @@ The initial guide layout put the rerun button 1,058 pixels down a
 413 pixels. Keep the previous headline visible on a successful rerun.
 Check that empty results, errors and ended projects clear the old message.
 
-Keep Acorn as the live demonstration. The [examples](https://github.com/restact/restact-site/blob/123c4bdf87a8327ecaa654bdcee24b564f5f6bec/src/pages/examples.astro)
+Keep Acorn as the live demonstration. The [examples](https://github.com/restact/restact-site/blob/53f8aa5055d7bb38b14878c248cd3160d10f56f8/src/pages/examples.astro)
 let visitors compare two sample outcomes without starting a server. Show
 the consequence first, then the request and response. Each choice includes
 matching records, source and commands for a fresh local server. The tabs
@@ -224,22 +224,65 @@ and record where they first leave the guide to look for help.
 
 ## First review with newcomers
 
-Give someone the homepage and ask what they would do about the aging bug.
-Let them drive before explaining the buttons. Ask where they think the code
-runs and what a teammate will see. Ask how they would check the result
-without trusting the tracker page. Watch whether they find the JSON,
-a reader link or the Network panel. Then ask them to add a list of starter
-tasks without changing the priority list. Watch for confusion between a new
-view, a rule edit, and a change to the underlying records. Give them time to
-choose a related example. Before they switch tabs, ask what they expect to
-change. Does a four-hour deadline affect everyone using the inbox rule?
-Does entering a wider doorway affect the next shopper? Ask them to point
-to the difference in the source or the request.
+### Invitation
 
-Finish by asking which page in their own project they would change, what data
-the rule needs and who should be allowed to edit it. If they can only describe
-an issue sort, revisit the transition from the result to the build guide.
-If they expect a preset edit to reach another person, fix the mode label.
+> Could you spare ten minutes to try an open-source project’s website?
+> No preparation, account or installation needed. I’d like to watch you
+> explore and hear what you expect as you go. It’s fine to get stuck or
+> decide you’d normally leave. That’s useful feedback.
+
+### Before the session
+
+Keep the rest of this guide on your side. Open the homepage at the root
+of the [local launcher](#the-first-visit) in a fresh browser profile.
+For a remote session, let the visitor control that browser in a screen
+share, or use the homepage on a verified private host. A loopback URL
+only works on the machine running the demo. Start at the homepage so they
+can choose a path. An exercise link skips that decision.
+
+In a **separate** profile, try #122. Check that the bot leads with #123
+after saving and #124 after restoring and rerunning. End that project.
+If only the guided demo is available, record that and skip the independent
+server check. A live project expires after five idle minutes or 20 minutes
+total. Do the hands-on part before a long discussion.
+
+### Ten minutes with the visitor
+
+Ask one question at a time. Let them choose their first click in silence.
+If they ask what to do, try “What would you expect to happen?” Write down
+the first point where you needed to help. A visitor who finds their own
+way through the documentation has succeeded without a hint.
+
+| Time | Say aloud | Watch for privately |
+|---|---|---|
+| 0–2 min | “Take a look as you normally would. What do you think this is for?” | First click, first description in their words, where they would leave. |
+| 2–4 min | If they need a goal, “An export bug has waited 90 days. Can you give older issues a better chance?” | Can they find the edit and predict which issue will lead? Record if you supplied the goal. |
+| 4–6 min | “What changed? Who else would see it? How could you check?” | In live mode, can they get evidence outside the list and explain where the rule runs? Listen for the difference between a shared result and a fresh visitor’s project. |
+| 6–8 min | “Can you give a new contributor a short list of starter tasks and keep the current ranking?” | Can they find #119, get #116 and #110, then get back to their ranking? Skip this if time is short. |
+| 8–10 min | “Think of a site you use. What would you change there? Who should be allowed to change it?” | Ask for the page, the data and one other place the result would help. If they draw a blank, let them browse Examples and ask again. Record what prompted the idea. |
+
+Ask permission before recording. Keep notes local and omit names, code,
+credentials and reader links. End the test project after the session.
+
+### Copy for each session
+
+```text
+Device and mode (live or guided)  ______________
+First click and first description  _____________
+First pause or reason to leave  ________________
+Predicted result and actual result  ____________
+What convinced them, if anything  ______________
+Who they think can see the change  _____________
+First hint given and what happened next  _______
+Their own idea before / after Examples  ________
+One thing to change and retest  _________________
+```
+
+Distinguish a missed control from a misunderstood concept. If they can
+find the bot but still think the browser sorted the list, ask what the bot
+received. If they expect a guided preset to affect someone else, review
+where the mode is explained. Keep the first observation separate from
+their answer after a hint.
 
 ## Finding the demo
 
@@ -279,10 +322,10 @@ Give visitors two distinct ways to pass the demo on.
 - **Create read-only link** grants temporary access to the saved result.
   Treat the link as private. Never include it in a public post or preview.
 
-The [homepage preview](https://github.com/restact/restact-site/blob/123c4bdf87a8327ecaa654bdcee24b564f5f6bec/public/og.png)
-introduces the vision. The [repository preview](https://github.com/restact/restact-site/blob/123c4bdf87a8327ecaa654bdcee24b564f5f6bec/scripts/og/github.png)
+The [homepage preview](https://github.com/restact/restact-site/blob/53f8aa5055d7bb38b14878c248cd3160d10f56f8/public/og.png)
+introduces the vision. The [repository preview](https://github.com/restact/restact-site/blob/53f8aa5055d7bb38b14878c248cd3160d10f56f8/scripts/og/github.png)
 pairs it with the change a contributor made to Acorn. The
-[Acorn preview](https://github.com/restact/restact-site/blob/123c4bdf87a8327ecaa654bdcee24b564f5f6bec/public/og-acorn.png)
+[Acorn preview](https://github.com/restact/restact-site/blob/53f8aa5055d7bb38b14878c248cd3160d10f56f8/public/og-acorn.png)
 on the tracker and related guides shows the two responses to the same GET.
 
 At launch, keep the GitHub homepage set to `https://restact.org` and
@@ -354,7 +397,7 @@ work before editing and use a fresh branch or worktree for the prototype.
 
 ## Secondary tutorial · Friday Game Club
 
-The following original brief explains the [game shelf](https://github.com/restact/restact-site/blob/123c4bdf87a8327ecaa654bdcee24b564f5f6bec/CLUB.md).
+The following original brief explains the [game shelf](https://github.com/restact/restact-site/blob/53f8aa5055d7bb38b14878c248cd3160d10f56f8/CLUB.md).
 Acorn is the main experience.
 
 For the first local pass, try **restact-js on Node with Hono** on loopback.
@@ -408,7 +451,7 @@ the returned IDs. REST:ACT enforces the object and verb permissions.
 The guided alternative makes no REST:ACT calls.
 
 The examples here use the club. The tracker uses the same operations with
-`issues:priority` and `issues:firstIssues`. See the [tracker tutorial](https://github.com/restact/restact-site/blob/123c4bdf87a8327ecaa654bdcee24b564f5f6bec/src/pages/issues/build.mdx).
+`issues:priority` and `issues:firstIssues`. See the [tracker tutorial](https://github.com/restact/restact-site/blob/53f8aa5055d7bb38b14878c248cd3160d10f56f8/src/pages/issues/build.mdx).
 
 The [restactd playground](https://github.com/restact/restactd/tree/main/examples/playground)
 already distinguishes **Deploy** from **Update verb**. Look at `loadVerb`
@@ -464,7 +507,7 @@ and let them run the public example. Allocate a private object on first save.
 
 ### Website safeguards for a private trial
 
-The [Acorn launcher](https://github.com/restact/restact-site/blob/123c4bdf87a8327ecaa654bdcee24b564f5f6bec/TRACKER.md#admission-and-overload)
+The [Acorn launcher](https://github.com/restact/restact-site/blob/53f8aa5055d7bb38b14878c248cd3160d10f56f8/TRACKER.md#admission-and-overload)
 checks the configured HTTPS origin and verifies a Turnstile proof before
 opening a hosted session. The first run, save or share triggers the check.
 Browsing the sample, drafting, reading a shared link and using guided mode
@@ -514,7 +557,7 @@ is possible future support.
 
 ### Private rollout
 
-Follow the [hosting guide and launch checklist](https://github.com/restact/restact-site/blob/123c4bdf87a8327ecaa654bdcee24b564f5f6bec/ops/acorn/README.md).
+Follow the [hosting guide and launch checklist](https://github.com/restact/restact-site/blob/53f8aa5055d7bb38b14878c248cd3160d10f56f8/ops/acorn/README.md).
 Use `demo.restact.org` as the proposed origin for the whole live tracker.
 The tunnel points to the website launcher on loopback. The browser sends
 its session requests and `/act/` calls to that same hostname. Leave the
@@ -563,10 +606,10 @@ the group peaked at 218 MiB. The 95th percentile was 1.07 seconds for
 the first save and 972 ms for later saves, including the GET. After deleting
 the projects the group still held 167 MiB at the half-second mark. The
 machine was under heavy CPU pressure. Treat these as feasibility results.
-Rerun the [shared host trial](https://github.com/restact/restact-site/blob/123c4bdf87a8327ecaa654bdcee24b564f5f6bec/TRACKER.md#shared-host-trial-december-24-2026)
+Rerun the [shared host trial](https://github.com/restact/restact-site/blob/53f8aa5055d7bb38b14878c248cd3160d10f56f8/TRACKER.md#shared-host-trial-december-24-2026)
 on the VPS and test sustained arrivals and cleanup before choosing limits.
 
-A [repeated expiry test](https://github.com/restact/restact-site/blob/123c4bdf87a8327ecaa654bdcee24b564f5f6bec/TRACKER.md#repeated-arrivals-and-expiry)
+A [repeated expiry test](https://github.com/restact/restact-site/blob/53f8aa5055d7bb38b14878c248cd3160d10f56f8/TRACKER.md#repeated-arrivals-and-expiry)
 kept four editors working through twelve waves of 16 abandoned projects.
 All 192 expired editor sessions and their reader links returned 410.
 Only the original and four active objects remained after each cleanup.
@@ -577,7 +620,7 @@ three-minute test with realistic pauses and monitor disk usage over time.
 
 ### Earlier comparison with a separate runtime per project
 
-[The website benchmark and measurements](https://github.com/restact/restact-site/blob/123c4bdf87a8327ecaa654bdcee24b564f5f6bec/TRACKER.md#measure-a-local-hosting-trial)
+[The website benchmark and measurements](https://github.com/restact/restact-site/blob/53f8aa5055d7bb38b14878c248cd3160d10f56f8/TRACKER.md#measure-a-local-hosting-trial)
 cover 27 local runs with four CPUs, 3 GiB of RAM and swap disabled per run.
 The cap covers the launcher, HTTP clients, runtimes and workers together.
 Each visitor opens a separate project, edits the issue ranking, checks an
