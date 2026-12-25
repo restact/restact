@@ -23,13 +23,13 @@ disposable hosts. Neither run demonstrates a released registration API.
 | Actions | None | Assert that a held write is discarded and that nothing refused is stored for a retry or an operation. Record which effects remain. |
 | Media types and custom responses | None | Check a `text/plain` function, a JSON body with escapes, a UTF-16 body, a header, an error status and a binary body. Where the host forces a download, the check gets the `Content-Disposition` that is sent. |
 | Type of a prepared function | None | `application/json` and `application/json; charset=UTF-8` run. `application/json; note="any text"` and a second `charset` are `422 result-refused` before the function runs. |
-| Events, writes and startup | None | Leave out a refused event and continue the stream. Omit a refused representation from a write's response. Refuse to start with an unserved kind that is not in `skip`. Run a network hook from a confined worker, and refuse to start without that exchange. |
+| Events, writes and startup | None | Leave out a refused event and continue the stream. Omit a refused representation from a write's response. Refuse to start with an unserved kind that is not in `skip`. Run a hook that uses the network on a host with confined workers. |
 | Filters | None | A changed answer is checked again and has its own ETag. A failing filter gives `500 internal`. Stored reads are never filtered. |
 | Slow hooks | None | A hook that finishes after the deadline gives `504 timeout` and commits nothing. |
 | Result validation | Fixed, reader and duration checks in [addressChecks](address.mjs) | Exercise invalid UTF-8, a byte order mark, repeated member names, unpaired surrogates and out-of-range numbers. Add an omitted byte limit, a deadline expiring during validation and preservation of accepted bytes. |
 | Refusal and failure codes | The prototypes answer every refusal with `invalid-selection`. | Expect the statuses in the [contract](../../USAGE-CONSTRAINTS.md#failure-behavior). A preparation or predicate that throws or returns the wrong type gives `500 internal`. A verb that raises `result-refused` itself gets `invalid-input`. A parent can pass on a refusal the host raised. Without registrations a verb may use the code. |
 | Original caller and changing permissions | [Live tests](address.mjs) with the [pause probe](native.rs) | Give the caller access to the object but deny the member. Repeat under an owner-running parent. |
-| Worker agreement | The patched isolated worker runs the same compiled checks. | Exercise stale, missing, extra and malformed rules, an older worker and an unchecked root calling a checked child. Assert zero guest executions on mismatch. |
+| Worker agreement | The patched isolated worker runs the same compiled checks. | Exercise an older worker, a reply that differs from the approved result and an unchecked root calling a checked child. Assert zero guest executions for the older worker. |
 
 For a release comparison, replace the patches with the host's registration
 API in the test application. Keep the same callers and the same accepted

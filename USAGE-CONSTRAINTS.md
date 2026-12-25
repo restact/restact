@@ -301,7 +301,10 @@ has its `status` and `headers`, which map lower-case names to the values the
 verb set. If the host replaces one of these values, the hook sees what is
 sent, such as a `Content-Disposition` forced to `attachment`. The host need
 not show what it adds itself, such as `private` in `Cache-Control`. The
-content type is only in `mediaType`.
+content type is only in `mediaType`. An event also has its `name`. Its bytes
+are the payload as the client gets it, its type is `application/json`, and
+its `strings` start with the name. Its `route` is the topic's path. Frames
+the host writes about the stream itself are not judged.
 
 The declared type decides, not the bytes. If a verb declares no type, the
 result's `mediaType` is `application/octet-stream`. It has no `value`, even
@@ -378,7 +381,7 @@ decide by `caller` if someone needs to read refused content to repair it.
 When a listing uses a filter or a field mask, check the whole
 representation the caller may read, not only the selected members. If it is
 refused, leave its values out and let no filter match it. The listing may
-still name the object.
+still name the object. Do the same where a `prepare` covers `:get`.
 
 A check does not stop anyone from storing refused content. It stops the
 server from returning it.
@@ -493,7 +496,7 @@ those records expire or clear them.
 |---|---|
 | No registration covers the address | Follow the existing invocation path. |
 | Invalid registration, or a kind the host cannot check and the site did not skip | Refuse to start. |
-| A worker missing a required registration | `500 internal` before any guest code runs. Never retry unchecked. |
+| A worker that cannot ask its parent for a verdict | `500 internal` before any guest code runs. Never retry unchecked. |
 | Target incompatible with a `prepare`, or preparation refuses the call | `422 result-refused` before guest execution. |
 | Missing, unreadable or wrong-owner catalog | `422 result-refused` before guest execution. The answer does not say which. |
 | Malformed answer, prepared byte limit exceeded, or a check returns `false` | `422 result-refused`. Discard the entire result. The host's own output cap takes precedence. |
@@ -576,8 +579,8 @@ function noBannedWords({ strings }) {
 ```
 
 In restactd, add the equivalent registrations to `HostBuilder`. The second
-argument is a revision that the site changes with the rule. An
-[isolated worker](#isolated-workers) compares it with its parent's.
+argument is a revision that the site changes with the rule. It names the
+rule's version in the operator's log.
 
 ```rust
 let builder = HostBuilder::new()
@@ -589,9 +592,8 @@ A `check` receives the result and its context and returns `true` or
 `false`, or a promise of one. A `filter` receives the same and returns
 nothing to leave the result alone, or an object with the new `value`,
 `text` or `message`. In Rust both are ordinary functions that may block
-until the deadline. One that needs the network says so with
-`Hook::new(looks_safe).needs_network()`. A `check` takes an optional `skip`
-list, such as `skip: ["events"]`. A `prepare` cannot ask for the network.
+until the deadline. A `check` takes an optional `skip` list, such as
+`skip: ["events"]`.
 
 A **`prepare`** function prepares one call. It receives the original
 caller, the called route and the scoped `read`. It returns a predicate
@@ -655,30 +657,15 @@ alter a registration.
 
 ### Isolated workers
 
-Apart from hooks that need the network, keep preparation, filtering and
-checking together in the worker, before it commits. Reads that never enter
-a worker are checked in the parent. The Rust [embedding entry
-point](https://github.com/restact/restactd/blob/2cdbdc0861dff0b060580ef90ca06516360e4dbf/host/src/lib.rs#L404)
-already rebuilds the host on each worker start. Register the same checks
-on that path. Use deterministic registrations and change the revision
-whenever the rule or its static settings change. The revision is an
-operator assertion. It cannot prove that two callbacks do the same work.
+Run every hook in the parent. When a covered call runs in a worker, the
+worker sends each covered result to the parent and waits for the verdict
+before it commits. The worker asks for a preparation in the same way. The
+parent parses the result, applies the time the call has left and answers
+accept, refuse, fail or late.
 
-When checks are configured, send a distinct internal request frame
-carrying a bounded list of every registration in the order it applies,
-with its scope, hook, `skip` names, network need and revision. Validate
-the size of this list at startup. Even an unrestricted root can call a
-checked child. A worker must match the whole list before running any guest
-code. A worker with local checks must also reject an ordinary request
-lacking the list. The [current frame
-reader](https://github.com/restact/restactd/blob/2cdbdc0861dff0b060580ef90ca06516360e4dbf/host/src/frames.rs#L78)
-rejects unknown frame types, so a worker at the tested revision will
-refuse the new request. Fail the request on mismatch without retrying in
-process. Keep the existing frame for installations with no checks. This
-change stays inside restactd.
-
-A confined worker may have no network, so a hook that calls a model cannot
-run there. For a hook that needs the network, the worker sends the result
-to the parent, which runs the hook and answers before the worker commits.
-A host without that exchange refuses to start with both process isolation
-and such a registration.
+When checks are configured, send a distinct internal request frame with
+the scopes, so that the worker knows what to ask for. A worker that does
+not know the frame refuses it. Fail that request and do not retry it in
+process. Before the parent passes on an answer from a covered address,
+compare it with the result it approved. Keep the existing frame for
+installations with no checks. This change stays inside restactd.
