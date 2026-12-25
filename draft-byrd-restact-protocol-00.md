@@ -2430,7 +2430,9 @@ the content of an object it may not read.
 
 For a path that holds no object, the answers are:
 
-* a `DELETE`: not-found, which is `404` with `restact_code` `not-found` at HTTP;
+* a `DELETE`: not-found, which is `404` with `restact_code` `not-found` at HTTP, except where an
+  advertised extension or the server's object-binding mode lets it remove verbs still bound at the
+  path;
 * any other write this document defines: the answer the server gives a write that would create the
   object there, under first-writer-owns ({{ownership}}) and any creation rule an advertised
   extension adds;
