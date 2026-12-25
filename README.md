@@ -1,14 +1,15 @@
 # REST:ACT
 
-**REST:ACT is an open, experimental HTTP protocol that lets users add API
-endpoints.** A site can give you permission to upload a function to its
-running server. The server runs it in a sandbox when someone calls its URL.
+**What if you could edit what a website does as naturally as you edit what it says?**
+
+REST:ACT is an open, experimental HTTP protocol for a mutable web.
+With a site’s permission, you can change how a feature works or add one
+of your own. A volunteer could add a shift swap to a shared calendar.
+The next person who needs Saturday off could use it too.
 
 [Predict the triage bot’s next post](#an-issue-tracker-and-a-bot) · [Try the pantry locally](#try-it) · [How it works](concepts.md)
 
 ## A mutable web
-
-What if you could edit what a website does as naturally as you edit what it says?
 
 At the grocery store you open the food pantry’s **“What should I bring?”**
 link. It says “Tomatoes, Beans”. How many cans?
