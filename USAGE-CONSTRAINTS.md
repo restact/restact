@@ -380,6 +380,10 @@ representation the caller may read, not only the selected members. If it is
 refused, leave its values out and let no filter match it. The listing may
 still name the object.
 
+An object that holds a binary value can have JSON members too. A listing
+returns only those members, so check them there, not the binary value. A
+plain read returns the binary value and is checked on that.
+
 A check does not stop anyone from storing refused content. It stops the
 server from returning it.
 
