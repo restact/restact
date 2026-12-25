@@ -14,7 +14,7 @@ With a site’s permission you can change a feature you use or add one
 that’s missing. A calendar could gain a “Free this weekend” link.
 An event page could gain an RSVP button.
 
-[Try the pantry locally](#try-it) · [See an issue tracker example](#an-issue-tracker-and-a-bot) · [How it works](concepts.md) · [Work with an agent](#work-with-an-agent) · [Read the specification](#specification-documents) · [Contribute](#contributing)
+[Predict the triage bot’s next post](#an-issue-tracker-and-a-bot) · [Try the pantry locally](#try-it) · [How it works](concepts.md) · [Work with an agent](#work-with-an-agent) · [Read the specification](#specification-documents) · [Contribute](#contributing)
 
 ## A mutable web
 
@@ -193,8 +193,12 @@ If a request failed, [check the response code](concepts.md#when-a-request-fails)
 
 ## An issue tracker and a bot
 
-Suppose your issue tracker and the bot that posts the morning triage list
-both call `GET /act/issues:priority`. The server ranks issues by votes.
+Every morning a bot posts the top issue in your team’s chat. It asks
+the server for the same list as the issue tracker, `GET /act/issues:priority`.
+The tracker shows every issue. The bot takes the first ID and looks up
+its title.
+
+Today the server ranks issues by votes, so the bot posts **#124 · Add a dark theme**.
 
 | Issue | Votes | Days open |
 |---|---:|---:|
@@ -212,7 +216,8 @@ edit the server function, so they change one line.
 <details>
 <summary>Which issue will the bot post first on its next run?</summary>
 
-The export bug moves ahead with 132 points. The dark theme has 90.
+**#123 · Export fails on large projects** moves ahead with 132 points.
+The dark theme has 90.
 The contributor saved the function with `PUT /act/issues:priority/code`.
 Both clients still make the same request.
 
@@ -220,7 +225,8 @@ Both clients still make the same request.
 |---|---|---|
 | `GET /act/issues:priority` | `[124, 123, 122, …]` | `[123, 124, 114, …]` |
 
-The bot can use the new ranking even if nobody opens the tracker.
+The bot never needed the vote counts, the dates or the scoring formula.
+It gets the new ranking even if nobody opens the tracker.
 To keep the original ranking too, the contributor can publish a second
 function under a new name.
 
