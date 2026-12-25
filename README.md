@@ -14,7 +14,7 @@ With a site’s permission you can change a feature you use or add one
 that’s missing. A calendar could gain a “Free this weekend” link.
 An event page could gain an RSVP button.
 
-[Try it](#try-it) · [How it works](concepts.md) · [Work with an agent](#work-with-an-agent) · [Read the specification](#specification-documents) · [Contribute](#contributing)
+[Try the pantry locally](#try-it) · [See an issue tracker example](#an-issue-tracker-and-a-bot) · [How it works](concepts.md) · [Work with an agent](#work-with-an-agent) · [Read the specification](#specification-documents) · [Contribute](#contributing)
 
 ## A mutable web
 
@@ -190,6 +190,41 @@ or [adapt the program to make a second list](concepts.md#what-can-we-spare).
 
 Ctrl-C stops the server.
 If a request failed, [check the response code](concepts.md#when-a-request-fails).
+
+## An issue tracker and a bot
+
+Suppose your issue tracker and the bot that posts the morning triage list
+both call `GET /act/issues:priority`. The server ranks issues by votes.
+
+| Issue | Votes | Days open |
+|---|---:|---:|
+| #124 · Add a dark theme | 84 | 6 |
+| #123 · Export fails on large projects | 42 | 90 |
+
+A contributor asks for one extra point per day. The project lets them
+edit the server function, so they change one line.
+
+```diff
+- return issue.votes;
++ return issue.votes + issue.daysOpen;
+```
+
+<details>
+<summary>Which issue will the bot post first on its next run?</summary>
+
+The export bug moves ahead with 132 points. The dark theme has 90.
+The contributor saved the function with `PUT /act/issues:priority/code`.
+Both clients still make the same request.
+
+| Request | Before | After |
+|---|---|---|
+| `GET /act/issues:priority` | `[124, 123, 122, …]` | `[123, 124, 114, …]` |
+
+The bot can use the new ranking even if nobody opens the tracker.
+To keep the original ranking too, the contributor can publish a second
+function under a new name.
+
+</details>
 
 ## Work with an agent
 
