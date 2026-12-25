@@ -298,7 +298,10 @@ JSON. The kinds are `function`, `error`, `object`, `response`, `action` and
 `text/json` or any `+json` type. An error also has its `code` and `message`.
 Its bytes are the message as `text/plain; charset=utf-8`. A response also
 has its `status` and `headers`, which map lower-case names to the values the
-verb set. The content type is only in `mediaType`.
+verb set. If the host replaces one of these values, the hook sees what is
+sent, such as a `Content-Disposition` forced to `attachment`. The host need
+not show what it adds itself, such as `private` in `Cache-Control`. The
+content type is only in `mediaType`.
 
 The declared type decides, not the bytes. If a verb declares no type, the
 result's `mediaType` is `application/octet-stream`. It has no `value`, even
@@ -436,7 +439,10 @@ so keep the caller's subject and claims out of the replacement input.
    gets the usual missing-verb response. Find the registrations even when
    the selected code is inherited. Where a `prepare` applies, require an
    uploaded function running as its caller with
-   `produces=application/json`. Refuse an action, custom HTTP verb, native
+   `produces=application/json`. That type may carry one parameter,
+   `charset=utf-8`, unquoted and in any letter case. Any other parameter
+   could hold text that callers receive and the predicate never sees, and
+   makes the type incompatible. Refuse an action, custom HTTP verb, native
    target, owner-running target or incompatible media type before running
    it. A native *parent* may call an eligible function.
 2. **Prepare once.** Supply a read-only view of the original caller and
