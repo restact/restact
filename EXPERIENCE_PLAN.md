@@ -14,7 +14,7 @@ question and getting a different answer. Then give visitors room to ask
 ## The first visit
 
 The website worktree is `../restact-website` (repository `restact-site`, branch
-`experience/game-club`). See [Acorn setup and checks](https://github.com/restact/restact-site/blob/a3a575ed799755c8b430b084e075e97c4cdbd260/TRACKER.md).
+`experience/game-club`). See [Acorn setup and checks](https://github.com/restact/restact-site/blob/4248c2a0269da3b9213a645220c9ac520c60f915/TRACKER.md).
 The current live launcher serves the website on loopback. A visitor needs only
 a browser. Public hosting is a separate step.
 
@@ -23,7 +23,7 @@ a browser. Public hosting is a separate step.
 | Can I build this myself? | The homepage pairs two concrete issues with **Implement this feature**. It opens `/issues/?implement=122` directly. |
 | What does this code receive? | See the vote counts and ages beside a sample record, expand the full JSON and compare the two return statements. |
 | What will change? | #123 scores 42 + 90 = 132. #124 scores 84 + 6 = 90. Predict which one will come first before saving. |
-| How can I tell the server ran it? | Choose **Run the original on the server**, then **Open JSON** to see `GET /act/issues:priority` in another tab. Save and refresh the same URL. The JSON starts with 123 instead of 124. There is no tracker UI in that tab. |
+| How can I tell the server ran it? | Choose **Save to server**. Compare the two responses from `GET /act/issues:priority`. Choose **Open raw JSON**, restore the previous rule in Acorn and refresh the JSON tab. The first ID changes from 123 back to 124. |
 | Can I inspect what the page actually does? | In Developer Tools → Network, filter by `/act/`. Inspect the JavaScript in the PUT and the IDs in the next GET. Add #114 and switch to `unanswered` to see the new endpoint in use. |
 | Who sees it? | Open a read-only link in a second browser profile. Save a change in the editor, then choose **Run again on the server** in the reader. Revoke the link from the editor. |
 | Can I keep the original? | Choose **Add a view** for a second URL. The tracker discovers the new function. Switch between views or try #119 for new contributors and #114 for unanswered issues. |
@@ -54,12 +54,13 @@ filtered or empty results. The reader cannot infer the author's code from
 the IDs. Let them try the original exercise in a new tab. If the link has
 expired, give them a way to try the tracker anyway.
 
-**For the later recording**, leave the JSON tab and a reader window open
-before saving. Keep the address visible on refresh. Pause long enough for
-someone to predict which issue wins. Follow with the new contributor view
-or show the Network panel with #114 if the first story already feels complete.
-Keep reader credentials and cookies out of the recording. Write and rehearse the script in
-the recording session.
+**For the later recording**, choose **Run original first**, then **Open JSON**.
+Leave the JSON tab and a reader window open before saving. Keep the
+address visible on refresh. Pause long enough for someone to predict
+which issue wins. Follow with the new contributor view or show the Network
+panel with #114 if the first story already feels complete. Keep reader
+credentials and cookies out of the recording. Write and rehearse the
+script in the recording session.
 
 ## First five minutes · December 24 review
 
@@ -72,9 +73,39 @@ observe people who have never used REST:ACT.
 | Skeptical architect | The comparison started with a table of technologies. It took several sections to connect the choice to a real decision. | Can they explain when a saved search, an API endpoint or a plug-in makes more sense? |
 | Potential adopter | **Build your own** meant rebuilding Acorn. The visitor had to invent the connection to their own application. | Can they name the data, the author, the allowed result and another client for their own example? |
 
+### First save and independent check
+
+In fresh Chromium sessions, **Save to server** initially fell below the
+viewport on a laptop and a phone. The phone also hid the two issues on the
+homepage and put the raw response below the entire list. Measurements
+below give the bottom edge of the save button in CSS pixels from the top
+of the initial viewport.
+
+| Viewport | Before | After |
+|---|---:|---:|
+| 1366 × 768 | 814 | 660 |
+| 390 × 844 | 963 | 716 |
+
+The homepage, editor and guide fit horizontally at ten sizes from 320 to
+1366 pixels wide. Both primary actions fit in the first screen at 360 × 800.
+At 320 × 740, reaching them still takes a short vertical scroll.
+
+Keep both issues on the homepage and the main action in view. Offer the
+original run and Network instructions without requiring them. A direct
+save requests the original IDs, uploads the new function and requests
+the IDs again. Show those two responses together for the same URL. On a
+phone, put links to the JSON and the comparison above the list. Adding a view
+gets a separate URL. Guided presets must say that no request was sent.
+
+The [build guide](https://github.com/restact/restact-site/blob/4248c2a0269da3b9213a645220c9ac520c60f915/src/pages/issues/build.mdx)
+starts with a browser-only check. For the local exercise, the four downloads
+come from the same sample records and functions as the editor. The commands
+on a fresh Hono example returned `[124,123,…]`, then `[123,124,…]` and
+`[116,110]` for the new contributor view.
+
 ### From an Acorn edit to another application
 
-Keep Acorn as the live demonstration. The [examples](https://github.com/restact/restact-site/blob/a3a575ed799755c8b430b084e075e97c4cdbd260/src/pages/examples.astro)
+Keep Acorn as the live demonstration. The [examples](https://github.com/restact/restact-site/blob/4248c2a0269da3b9213a645220c9ac520c60f915/src/pages/examples.astro)
 are self-contained walkthroughs with sample records, expected responses and
 copyable commands. They require no setup to read. Run the commands only on a
 fresh local server. Keep the code and results in sync with `pnpm test:examples`.
@@ -121,7 +152,9 @@ and record where they first leave the guide to look for help.
 
 Give someone the homepage and ask what they would do about the aging bug.
 Let them drive before explaining the buttons. Ask where they think the code
-runs and what a teammate will see. Afterward ask them to add a list of starter
+runs and what a teammate will see. Ask how they would check the result
+without trusting the tracker page. Watch whether they find the JSON,
+a reader link or the Network panel. Then ask them to add a list of starter
 tasks without changing the priority list. Watch for confusion between a new
 view, a rule edit, and a change to the underlying records. Give them time to
 choose a related example. Ask what they expect its request to return before
@@ -173,7 +206,7 @@ work before editing and use a fresh branch or worktree for the prototype.
 
 ## Secondary tutorial · Friday Game Club
 
-The following original brief explains the [game shelf](https://github.com/restact/restact-site/blob/a3a575ed799755c8b430b084e075e97c4cdbd260/CLUB.md).
+The following original brief explains the [game shelf](https://github.com/restact/restact-site/blob/4248c2a0269da3b9213a645220c9ac520c60f915/CLUB.md).
 Acorn is the main experience.
 
 For the first local pass, try **restact-js on Node with Hono** on loopback.
@@ -227,7 +260,7 @@ the returned IDs. REST:ACT enforces the object and verb permissions.
 The guided alternative makes no REST:ACT calls.
 
 The examples here use the club. The tracker uses the same operations with
-`issues:priority` and `issues:firstIssues`. See the [tracker tutorial](https://github.com/restact/restact-site/blob/a3a575ed799755c8b430b084e075e97c4cdbd260/src/pages/issues/build.mdx).
+`issues:priority` and `issues:firstIssues`. See the [tracker tutorial](https://github.com/restact/restact-site/blob/4248c2a0269da3b9213a645220c9ac520c60f915/src/pages/issues/build.mdx).
 
 The [restactd playground](https://github.com/restact/restactd/tree/main/examples/playground)
 already distinguishes **Deploy** from **Update verb**. Look at `loadVerb`
@@ -283,7 +316,7 @@ and let them run the public example. Allocate a private object on first save.
 
 ### Website safeguards for a private trial
 
-The [Acorn launcher](https://github.com/restact/restact-site/blob/a3a575ed799755c8b430b084e075e97c4cdbd260/TRACKER.md#admission-and-overload)
+The [Acorn launcher](https://github.com/restact/restact-site/blob/4248c2a0269da3b9213a645220c9ac520c60f915/TRACKER.md#admission-and-overload)
 checks the configured HTTPS origin and verifies a Turnstile proof before
 opening a hosted session. The first run, save or share triggers the check.
 Browsing the sample, drafting, reading a shared link and using guided mode
@@ -354,10 +387,10 @@ the group peaked at 218 MiB. The 95th percentile was 1.07 seconds for
 the first save and 972 ms for later saves, including the GET. After deleting
 the projects the group still held 167 MiB at the half-second mark. The
 machine was under heavy CPU pressure. Treat these as feasibility results.
-Rerun the [shared host trial](https://github.com/restact/restact-site/blob/a3a575ed799755c8b430b084e075e97c4cdbd260/TRACKER.md#shared-host-trial-december-24-2026)
+Rerun the [shared host trial](https://github.com/restact/restact-site/blob/4248c2a0269da3b9213a645220c9ac520c60f915/TRACKER.md#shared-host-trial-december-24-2026)
 on the VPS and test sustained arrivals and cleanup before choosing limits.
 
-A [repeated expiry test](https://github.com/restact/restact-site/blob/a3a575ed799755c8b430b084e075e97c4cdbd260/TRACKER.md#repeated-arrivals-and-expiry)
+A [repeated expiry test](https://github.com/restact/restact-site/blob/4248c2a0269da3b9213a645220c9ac520c60f915/TRACKER.md#repeated-arrivals-and-expiry)
 kept four editors working through twelve waves of 16 abandoned projects.
 All 192 expired editor sessions and their reader links returned 410.
 Only the original and four active objects remained after each cleanup.
@@ -368,7 +401,7 @@ three-minute test with realistic pauses and monitor disk usage over time.
 
 ### Earlier comparison with a separate runtime per project
 
-[The website benchmark and measurements](https://github.com/restact/restact-site/blob/a3a575ed799755c8b430b084e075e97c4cdbd260/TRACKER.md#measure-a-local-hosting-trial)
+[The website benchmark and measurements](https://github.com/restact/restact-site/blob/4248c2a0269da3b9213a645220c9ac520c60f915/TRACKER.md#measure-a-local-hosting-trial)
 cover 27 local runs with four CPUs, 3 GiB of RAM and swap disabled per run.
 The cap covers the launcher, HTTP clients, runtimes and workers together.
 Each visitor opens a separate project, edits the issue ranking, checks an
