@@ -620,6 +620,16 @@ own, MUST serve `HEAD` there too, under the same authorization, and the `Allow` 
 its answer to `OPTIONS` on that path ({{discovery}}) MUST name `HEAD` beside `GET`. A property on
 which the server does not serve `GET` is not bound by this.
 
+**Query parameters.** This document defines no query parameter for a verb property. An extension
+whose feature token the server advertises, or the server's own documentation, may define one for a
+property, but not `access_token`, and only this document or an extension may define a name that
+starts with `_` ({{taxonomy}}). A server MUST refuse a request on a verb property that carries any
+other parameter, with `400` (`invalid-input`) and a detail that names the parameter, and change
+nothing; the refusal SHOULD carry an `errors` entry whose `source` has a `parameter` member naming
+it ({{errors}}). It decodes and compares names as it does for a verb's route ({{taxonomy}}). The
+refusal depends on the request alone, so a server MAY give it before it authorizes the request or
+looks up the verb. A server MAY ignore the query of an `OPTIONS` request.
+
 **Deployment history and rollback.** `history` and `rollback` are further registered property
 names. A server that does not support the profile that defines them MUST NOT define either name for
 any other purpose. (Informative: the profile is the "Deployment history and rollback (OPTIONAL,
