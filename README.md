@@ -1,6 +1,14 @@
 # REST:ACT
 
-**What if you could edit what a website does as naturally as you edit what it says?**
+**REST:ACT is an open, experimental HTTP protocol that lets users add API
+endpoints.** A site can give you permission to upload a function to its
+running server. The server runs it in a sandbox when someone calls its URL.
+
+[Predict the triage bot’s next post](#an-issue-tracker-and-a-bot) · [Try the pantry locally](#try-it) · [How it works](concepts.md)
+
+## A mutable web
+
+What if you could edit what a website does as naturally as you edit what it says?
 
 At the grocery store you open the food pantry’s **“What should I bring?”**
 link. It says “Tomatoes, Beans”. How many cans?
@@ -8,15 +16,6 @@ link. It says “Tomatoes, Beans”. How many cans?
 The site lets volunteers edit the rule behind the list. You change it
 to show how many cans are missing. The next person opens **the same link**
 and sees “Tomatoes (4), Beans (2)”.
-
-**REST:ACT is an open, experimental HTTP protocol for a mutable web.**
-With a site’s permission you can change a feature you use or add one
-that’s missing. A calendar could gain a “Free this weekend” link.
-An event page could gain an RSVP button.
-
-[Predict the triage bot’s next post](#an-issue-tracker-and-a-bot) · [Try the pantry locally](#try-it) · [How it works](concepts.md) · [Work with an agent](#work-with-an-agent) · [Read the specification](#specification-documents) · [Contribute](#contributing)
-
-## A mutable web
 
 In a spreadsheet, you can edit a number or the formula that uses it.
 At the pantry, the inventory and the rule that turns it into a list
@@ -44,6 +43,10 @@ The site decides who can do each of these things.
 
 **What if there’s no list yet?** Upload a program to the pantry and it
 gets its own link. REST:ACT calls a program like this a **verb**.
+You could add a “Free this weekend” link to a calendar or an RSVP
+button to an event page.
+
+[Work with an agent](#work-with-an-agent) · [Read the specification](#specification-documents) · [Contribute](#contributing)
 
 ## Try it
 
