@@ -366,7 +366,10 @@ Under `implicit` a `DELETE` removes no verb, so the parameter has no effect ther
 accessor does not receive the parameter.
 
 A server MUST refuse any other value, and a request that carries the parameter with two different
-values, with `400` (`invalid-input`) and a detail that names the parameter. A server that does not
+values, with `400` (`invalid-input`) and a detail that names the parameter. It MUST refuse in the same
+way, changing nothing, a request on a verb property (the "Verb properties (the program itself)"
+section of {{RESTACT}}) that carries the parameter with any value. A `DELETE` of a verb's `code`
+that ignored it would remove a verb for a client that asked for the opposite. A server that does not
 advertise the token refuses the parameter as one it does not recognize (the "Object data (the
 noun)" section of {{RESTACT}}). A client MUST NOT rely on that refusal, since the `DELETE` it guards
 cannot be undone: it checks the token first.
