@@ -324,6 +324,12 @@ Removing a verb (`DELETE /obj:verb/code`) never deletes the object in any mode. 
 server that advertises `object-policy-inheritance`, the `DELETE` of a governing anchor is subject
 to the further rule of {{object-policy-inheritance}}.
 
+Under `strict`, a server MAY let a `DELETE` at a path that holds no object remove the verb
+definitions that the same `DELETE` of an object there would remove, together with the object-scoped
+state those verbs declared. It MUST do so only when the caller is authorized to manage every one of
+them, and MUST otherwise answer not-found, as for a path with no such definition. The rule for verbs
+that lend authority or see the originator applies unchanged.
+
 **Verbs that lend authority or see the originator.** Under `strict`, a `DELETE` on an object MUST
 NOT remove a verb that runs as its owner (the "Execution identity" section of {{RESTACT}}) or a verb
 with the invoker grant where supported (the "Caller Identity" section of {{RESTACT}}), including one
