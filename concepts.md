@@ -88,10 +88,8 @@ Copying a program doesn’t copy its policy. On a site with sign-in,
 
 | New verb | Who can run it? | Who can read its code? |
 |---|---|---|
-| With `verb-private-default` | Owner | Owner |
-| Same, with `exec=public` | Everyone | Owner |
-| Without `verb-private-default` | Everyone | Everyone |
-| Same, with `exec=owner` where supported | Owner | Everyone |
+| With no `exec`, or `exec=owner` | Owner | Owner |
+| With `exec=public` | Everyone | Owner |
 
 Only the owner starts with permission to edit the code. `exec=owner`
 restricts who can call the verb. The separate `runs_as=owner` option changes

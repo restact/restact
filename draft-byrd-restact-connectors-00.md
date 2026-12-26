@@ -332,7 +332,9 @@ reference as well.
 **Destination affinity.** A `${secret:<path>}` placeholder is honored ONLY inside the connector's own
 `splice` templates. It MUST name a reference the connector declares in `secretRefs`, that reference
 MUST list the connector's own path in its `connectors` member (both sides, byte-for-byte), and the
-reference MUST live under the secrets mount ({{secrets-mount}}). The caller's own headers, body and
+reference MUST live under the secrets mount ({{secrets-mount}}). A server MUST take the `connectors`
+member only from the value the reference itself stores, never from an inherited value or a declared
+default, and MUST NOT show such a value for it in any read of the reference. The caller's own headers, body and
 request target are data: no placeholder in them is ever honored, and the literal `${secret:`
 appearing in any of them MUST be refused rather than passed through. A caller header colliding with a
 splice slot, an occupied body slot, and a non-JSON body when body slots are declared MUST each be

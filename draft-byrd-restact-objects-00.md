@@ -276,8 +276,9 @@ authorized to **write** the object before defining, replacing, or removing a ver
 already exists — whether the verb is created by upload or by writing its `code`/`policy` property
 (the "Verb properties (the program itself)" section of {{RESTACT}}). Defining a verb on an object owned by another principal MUST be refused
 (`403`, or, to a caller who may not read the object, the answer an absent object would get,
-{{objects-non-reader}}), and the existence rule above applies equally to these property writes (a `strict` server MUST
-NOT let `PUT …:verb/code` shadow a verb onto a non-existent object). These rules keep every verb on
+{{objects-non-reader}}), and the existence rule above applies equally to these property writes (a `strict`
+server MUST NOT let `PUT …:verb/code` shadow a verb onto a non-existent object); the one exception is the
+`props` write that {{data-properties}} permits, which defines no verb. These rules keep every verb on
 an object within the authority of that object's owner, so the cascading `DELETE` below can never
 remove a verb the caller could not have removed directly.
 
@@ -324,22 +325,35 @@ Removing a verb (`DELETE /obj:verb/code`) never deletes the object in any mode. 
 server that advertises `object-policy-inheritance`, the `DELETE` of a governing anchor is subject
 to the further rule of {{object-policy-inheritance}}.
 
+Under `strict`, a server MAY let a `DELETE` at a path that holds no object remove the verb
+definitions that the same `DELETE` of an object there would remove, together with the object-scoped
+state those verbs declared. It MUST do so only when the caller is authorized to manage every one of
+them, and MUST otherwise answer not-found, as for a path with no such definition. The rules below for verbs that
+lend authority or see the originator and for verbs with a closed declaration apply unchanged.
+
 **Verbs that lend authority or see the originator.** Under `strict`, a `DELETE` on an object MUST
 NOT remove a verb that runs as its owner (the "Execution identity" section of {{RESTACT}}) or a verb
 with the invoker grant where supported (the "Caller Identity" section of {{RESTACT}}), including one
 deployed while the request is processed. While the cascade would remove such a verb, the server MUST
 refuse the `DELETE` with `409` (`object-binding`), removing nothing. Who owns the verb makes no
-difference. A client deletes each such verb first (`DELETE /obj:verb/code`) and then the object, with
-which the remaining verbs are removed as before.
+difference. A client deletes each such verb first (`DELETE /obj:verb/code`) and then the object, with which the
+remaining verbs are removed, subject to the next rule.
 
-The server evaluates this rule after every other check that would refuse the `DELETE`, except the
+**Verbs with a closed declaration.** On a server that implements `data-properties` and accepts declarations
+through `props`, the server MUST refuse a `DELETE` on an object under `strict` in the same way while the cascade
+would remove a verb with a closed declaration ({{data-properties}}) and an object that the declaration might
+govern is stored below the deleted one. The exception of that section for another definition with the same
+`read` list applies here too, but a definition that the same `DELETE` would remove does not count. A client
+opens the declaration as that section describes and then repeats the `DELETE`.
+
+The server evaluates these two rules after every other check that would refuse the `DELETE`, except the
 `governing-anchor` rule of {{object-policy-inheritance}}, so the refusal reaches only a caller
 authorized to remove every verb the cascade would remove. The problem MUST carry the extension member
 `restact_blocking_verbs`, a JSON array of strings: the definition path of each verb that blocks the
 `DELETE`, as the discovery document writes it. A server MAY limit the number of entries to a bound
 that it documents. The bound MUST be at least one, and an array of that length may be incomplete. The
-refusal SHOULD state that resubmitting the request unchanged will not succeed. This document defines
-the member for this refusal and for that of `_cascade=refuse` below only.
+refusal SHOULD state that resubmitting the request unchanged will not succeed. This document defines the member
+for the refusals of these two rules and for that of `_cascade=refuse` below only.
 
 ~~~json
 { "status": 409, "restact_code": "object-binding",
@@ -356,7 +370,7 @@ DELETE /act/notes/42?_cascade=refuse
 A server that advertises the token accepts the query parameter `_cascade` on the `DELETE` of an
 object, with the value `refuse`. While that `DELETE` would remove any verb, including one deployed
 while the request is processed, the server MUST refuse it with `409` (`object-binding`), removing
-nothing. The refusal is evaluated where the rule above is and carries `restact_blocking_verbs` in the
+nothing. The refusal is evaluated where the two rules above are and carries `restact_blocking_verbs` in the
 same way, listing any verb the cascade would remove. The parameter changes no answer that is decided
 before this refusal: a caller whose `DELETE` is refused by an earlier check gets the same refusal with
 it.
@@ -366,7 +380,10 @@ Under `implicit` a `DELETE` removes no verb, so the parameter has no effect ther
 accessor does not receive the parameter.
 
 A server MUST refuse any other value, and a request that carries the parameter with two different
-values, with `400` (`invalid-input`) and a detail that names the parameter. A server that does not
+values, with `400` (`invalid-input`) and a detail that names the parameter. It MUST refuse in the same
+way, changing nothing, a request on a verb property (the "Verb properties (the program itself)"
+section of {{RESTACT}}) that carries the parameter with any value. A `DELETE` of a verb's `code`
+that ignored it would remove a verb for a client that asked for the opposite. A server that does not
 advertise the token refuses the parameter as one it does not recognize (the "Object data (the
 noun)" section of {{RESTACT}}). A client MUST NOT rely on that refusal, since the `DELETE` it guards
 cannot be undone: it checks the token first.
@@ -555,8 +572,8 @@ A server MAY support conditional requests on the verb-property plane (the "Verb 
 deployment profile (the "Verb declaration (deployment profile)" section of {{RESTACT}}), advertised via the `verb-conditional-requests` feature token
 (the "Discovery" section of {{RESTACT}}). It lets a client change a verb without silently overwriting a concurrent change,
 and create a verb without silently replacing one a concurrent deployer created. A server that does
-not advertise the token need not honour these preconditions (the "Verb properties (the program
-itself)" section of {{RESTACT}}). (Informative:
+not advertise the token need not honour these preconditions on the verb-property plane (the "Verb properties (the program
+itself)" section of {{RESTACT}}). On a deployment profile it honours or refuses them (the "Creating a verb" section of {{RESTACT}}). (Informative:
 the reference host honours `If-Match` on `PUT …:verb/code` whether or not it advertises the token.)
 
 **Per-property validators.** A server supporting this profile MUST give each mutable verb property
@@ -574,7 +591,8 @@ tag for an identical value.
 `DELETE …:verb/code`, on `POST …:verb/rollback`, on `PUT …:verb/policy` and on `PUT …:verb/props`,
 as well as on `PUT …:verb/code`. A rollback's precondition is compared against the CURRENT `code`
 tag, the version the rollback would supersede; it is independent of the request's expected echo,
-which names the target. The comparison is strong, and `*` matches any existing verb. On a mismatch
+which names the target. The comparison is strong, and `*` matches any existing verb, except in the `props` write
+for which {{data-properties}} requires the current tag. On a mismatch
 the server MUST respond `412` (`precondition-failed`, the "Errors" section of {{RESTACT}}) and change nothing. Each
 precondition is compared against the property as a `GET` at the request's own path would serve it
 (the "Verb Resolution and Inheritance" section of {{RESTACT}}).
@@ -1344,11 +1362,26 @@ the following modifiers:
 
 An **undeclared** property is equivalent to `{ scope: instance, final: false, acl: { read:
 [public], write: [public] } }` — i.e. governed by the object's own policy alone, the pre-existing behavior — so adding
-this feature is backward-compatible. A write refused under `final` or `acl` MUST abort the
-invocation, discarding any other state changes it made (an `atomic-invocation` server, the "Consistency" section of {{RESTACT}},
-already guarantees this). Concurrent writers of a `shared` property MUST NOT lose updates; a server
-MAY serialize them or use the optimistic-concurrency / transactional mechanisms of
+this feature is backward-compatible. A write refused under `final` or `acl` MUST end the
+invocation, whether or not the verb catches the error, and the server MUST discard every state
+change of the invocation that it has not yet committed. At the `atomic-invocation` level and above
+(the "Consistency" section of {{RESTACT}}) that is every change the invocation made. Below that
+level, a change to another object that the server committed before the refusal MAY remain.
+Concurrent writers of a `shared` property MUST NOT lose updates; a server MAY serialize them or use the optimistic-concurrency / transactional mechanisms of
 the "Consistency" section of {{RESTACT}}.
+
+**Several declarations of one name.** Definitions on different path patterns can declare the same
+property for one object. The server looks at the object's own level first, then at each ancestor in
+turn, and stops at the first level where the name is declared. Every declaration that matches there
+applies: a read or write MUST be admitted by each of their `acl` lists, and the property is
+write-once if any of them is `final`. Its scope is `instance` if any of them says so; `inherit`,
+`default` and `type` come from the most specific one of that scope. A server MUST refuse with `409`
+(`conflict`), changing nothing, a declaration of a name that another principal's declaration already
+covers for some object at the same level, unless the writer is the one of the two who owns the
+higher object on the literal path both patterns share. It MUST also refuse a `shared` declaration
+where any other declaration of the name overlaps. The refusal MUST NOT disclose the other
+declaration's owner, lists or default. A server SHOULD tell the writer when an accepted declaration
+overlaps another.
 
 How declarations are submitted is server-defined: a server MAY derive them from the object's
 schema, or accept them through a `props` verb property (the "Verb properties (the program itself)"
@@ -1361,6 +1394,30 @@ a body with any other member at any of these levels, other than one that a featu
 advertises defines. On a server with authentication configured, a write of `props` on a verb at
 root scope by a caller who is not an operator subject is refused with `403` (`forbidden`), as the
 "Verbs at Root Scope" section of {{RESTACT}} requires.
+
+**Keeping a closed declaration.** A declaration is *closed* when its `scope` is `shared` or its `read` list does not
+contain `public`. On a server that accepts declarations through `props`, a closed declaration is not dropped while an
+object that it might govern is stored. The server MUST then refuse with `409` (`conflict`), changing nothing:
+
+- a `PUT` of `props` that leaves out the declared name; and
+- a `DELETE` of the verb's `code`, which would remove the declaration with the verb.
+
+A `PUT` that keeps the name is not refused under this rule, whatever scope and lists it gives. To drop the
+declaration, a client first writes it with `scope` `instance` and a `read` list of `public` alone, and then repeats
+the request. The server MAY decide from paths alone, counting every object stored at or below the literal segments
+that the path pattern begins with, or every stored object where it begins with a parameter. The server MAY admit the
+request for an `instance` declaration where another definition, which the request does not remove, declares the name
+as `instance` with the same `read` list for every object the first one covers. The server evaluates the rule after
+authorization and after preconditions. The refusal SHOULD name the properties and state that resubmitting the request
+unchanged will not succeed. It MUST NOT identify an object, another definition or a principal. {{object-binding}} applies
+this rule to an object `DELETE` that removes verbs, and says what that refusal lists.
+
+**Opening a closed declaration.** A server MAY accept a `PUT` of `props` from a caller who is authorized to remove
+the verb, where another rule of this document or of {{RESTACT}} would refuse that caller the write, if the `PUT`
+keeps every declaration and only changes the `scope` and `read` of closed ones as described above. It MUST then
+require `If-Match` with the current entity tag of `props`, MUST NOT take `*` for it, and MUST answer with the other
+rule's refusal where the field is missing. It MAY serve that caller a `GET` of `props` for the purpose. A server that
+gives `props` no entity tag does not accept such a `PUT`.
 
 **Removing a property (OPTIONAL, feature `put-null-removes`).** On a server that advertises
 `put-null-removes`, a `PUT` body member whose value is JSON `null` removes that property, the
@@ -1508,6 +1565,11 @@ what was written is a server error (`500`).
   route's deepest concrete ancestor may, and at root scope on a server with authentication
   configured only an operator subject may, in every mode (the "Verbs at Root Scope" section of
   {{RESTACT}}).
+  A declaration made earlier by the owner of a nearer object stays in force beside a later, wider
+  one, and can stop an object's own owner from changing the property. An owner whose definitions
+  rely on a property SHOULD declare it at the depth of the objects that carry it, before others can
+  declare below, or keep those objects below an object it owns. A definition SHOULD treat a missing
+  property as the restrictive case, since a read list can hide it.
 * **Existence of unreadable objects.** The limits in the "Security Considerations" section of
   {{RESTACT}} apply here. A caller who may not read an object gets the answer an absent object would
   get from the listing ({{object-listing}}) and from a verb definition refused under `strict`
@@ -1531,8 +1593,11 @@ what was written is a server error (`500`).
   several verbs. Without a further rule, a guard, a log or a person that watches changes to verbs
   would not see the removal of a verb that runs with its owner's authority. The rule of
   {{object-binding}} makes each such removal a request that names the verb. It gives no protection
-  against a caller who holds the owner's authority and names the verbs. The refusal lists only verbs
-  that caller may remove, and so discloses nothing that discovery would not show.
+  against a caller who holds the owner's authority and names the verbs. The refusal lists only verbs that caller
+  may remove, and so discloses nothing that discovery would not show.
+* **Ending a closed declaration.** The rule of {{data-properties}} makes the end of a `read` list a request that
+  names the property. The refusal tells a caller who is authorized for the request that an object is stored
+  which the declaration might govern, and identifies none. `write` lists and `final` end with their declaration.
 * **Binding under authentication.** Under `implicit`, a principal can bind a verb on an ancestor
   of another principal's objects and act on requests to them. The `strict` object-binding mode ties
   each binding to ownership of the bound object, and the ancestor-creation rule keeps a principal
@@ -1580,7 +1645,7 @@ The error codes this document defines, with the HTTP status of each, are:
 
 | `restact_code` | Status | Meaning |
 |---|---|---|
-| `object-binding` | 409 | the `strict` object-binding mode ({{object-binding}}) refused the deploy/bind: the object is absent, the caller may not read it, or the verb's path begins with a wildcard ({{objects-non-reader}}); or it refused a verb's `delete` or `delete-at` of an object because a `DELETE` of that object would remove a verb ({{object-data}}); or it refused a `DELETE` of an object that would remove a verb that runs as its owner or has the invoker grant ({{object-binding}}); or it refused a `DELETE` that carries `_cascade=refuse` and would remove a verb ({{object-binding}}) |
+| `object-binding` | 409 | the `strict` object-binding mode ({{object-binding}}) refused the deploy/bind: the object is absent, the caller may not read it, or the verb's path begins with a wildcard ({{objects-non-reader}}); or it refused a verb's `delete` or `delete-at` of an object because a `DELETE` of that object would remove a verb ({{object-data}}); or it refused a `DELETE` of an object that would remove a verb that runs as its owner or has the invoker grant, or a verb with a closed declaration while an object is stored below ({{object-binding}}); or it refused a `DELETE` that carries `_cascade=refuse` and would remove a verb ({{object-binding}}) |
 | `invalid-filter` | 400 | a malformed collection/listing `filter` ({{object-listing}}) |
 | `ancestor-claim` | 409 | the object was not created because objects stored below its path might be owned by another principal ({{object-binding}}) |
 | `governing-anchor` | 409 | the object was not deleted because it is a governing anchor and an object below it might take its effective policy from it ({{object-policy-inheritance}}) |
