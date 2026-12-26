@@ -632,26 +632,40 @@ identities could run the shared example. Saving created private copies,
 and deleting one left the other usable. All 11 admission tests passed.
 The active guided site stayed on loopback throughout.
 
-The benchmark used eight saved projects and four active clients on a
-single shared host. The group included the clients, website, restactd and
-workers. It had three CPUs, 3 GiB of RAM, no swap, 256 tasks and 512 MiB
-of temporary storage. One cold session took 2.68 seconds to open and
-return its first result. Once warm, the same operation took 152 ms at
-the median. Peak group memory was 138.5 MiB.
+The [capacity checks](https://github.com/restact/restact-site/blob/6adf87cafed9fc25577228ed54cad6c8691a38ed/ops/acorn/RUNTIME.md#check-capacity-before-inviting-more-testers)
+varied the number of saved projects separately from the number of clients
+sending requests. The group included clients, website, restactd and workers.
+It had three CPUs, 3 GiB of RAM, no swap, 256 tasks and 512 MiB of temporary
+storage. Opening a session and getting the first result took 2.60–2.68 seconds
+on a cold start across three runs. The warm median ranged from 139 to 194 ms.
 
-| Operation | Samples | Median | 95th percentile |
-|---|---:|---:|---:|
-| First save, including the copy and result | 8 | 201 ms | 229 ms |
-| Later save and result | 24 | 175 ms | 245 ms |
-| Independent reader | 24 | 145 ms | 168 ms |
-| Repeated verb GET | 80 | 143 ms | 171 ms |
+| Saved projects | Active clients | First save p95 | Later save median | Later save p95 | Verb GETs/s | Peak memory |
+|---:|---:|---:|---:|---:|---:|---:|
+| 8 | 4 | 229 ms | 175 ms | 245 ms | 27 | 138.5 MiB |
+| 64 | 4 | 237 ms | 168 ms | 190 ms | 26 | 187.8 MiB |
+| 64 | 8 | 454 ms | 354 ms | 427 ms | 27 | 204.8 MiB |
 
-The test deliberately capped copies at eight. A ninth visitor could
-still run the original and received a busy response on save. The read
-loop completed 27 requests per second. It bypassed rate limits and the
-edge. [Test the proposed 64-copy limit and repeated expiry](https://github.com/restact/restact-site/blob/6adf87cafed9fc25577228ed54cad6c8691a38ed/ops/acorn/RUNTIME.md#check-capacity-before-inviting-more-testers)
-and check bursts through the protected hostname before estimating capacity
-or inviting a larger audience.
+Each row is one run. Save times include the GET that returns the new order.
+The first save also creates the private copy. Each active client made six
+later edits and 20 repeated reads. At the copy limit an extra visitor could
+still run the original and received a busy response on save.
+
+**Keep 64 private copies and four concurrent host operations for the private
+trial.** With four active clients, going from eight to 64 copies added 49 MiB
+of peak memory with little change in median save time. Doubling active clients
+at 64 copies roughly doubled median save time while read throughput stayed
+near 27 per second. The test bypassed rate limits and the edge. Check bursts
+through the protected hostname before estimating public capacity.
+
+In a separate run, four editors kept working while 16 abandoned projects
+expired in each of 12 waves. The test shortened idle expiry to ten seconds.
+All 192 expired editor sessions and their reader links returned 410. Each
+wave admitted a replacement and returned to five objects after cleanup.
+Across 384 edits the median save took 166 ms and the 95th percentile was
+203 ms. The group peaked at 237 MiB. After cleanup, restactd resident
+memory rose from 77.7 to 78.8 MiB and the store from 1,520 to 1,544 KiB
+between the first and last waves. Track both in a longer run with normal
+timeouts to see whether they level off.
 
 ### Private rollout
 
@@ -706,8 +720,8 @@ the group peaked at 218 MiB. The 95th percentile was 1.07 seconds for
 the first save and 972 ms for later saves, including the GET. After deleting
 the projects the group still held 167 MiB at the half-second mark. The
 machine was under heavy CPU pressure. Treat these as feasibility results.
-Rerun the [shared host trial](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/TRACKER.md#shared-host-trial-december-24-2026)
-on the VPS and test sustained arrivals and cleanup before choosing limits.
+Repeat the [128-copy trial](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/TRACKER.md#shared-host-trial-december-24-2026)
+on the VPS before raising the private trial limit beyond 64.
 
 A [repeated expiry test](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/TRACKER.md#repeated-arrivals-and-expiry)
 kept four editors working through twelve waves of 16 abandoned projects.
