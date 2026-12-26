@@ -599,9 +599,8 @@ Chromium reached the VPS through a private SSH connection at 390 and
 1440 CSS pixels wide. Applying the #122 preset moved #123 ahead of #124
 in both layouts. The browser made no API calls. The separate origin probe
 received 200 for the tracker and the expected 503 for the paused verb.
-This verifies the guided build at `eb5330a`. Repeat the check on the
-candidate build before inviting testers. The Cloudflare path and live
-browser session through the tunnel still need verification.
+This verified the guided build at `eb5330a`. Repeat the check on the
+candidate build before inviting testers.
 
 ### Live candidate · December 26
 
@@ -674,9 +673,26 @@ both editor and reader access. After the restart delay a fresh session
 returned the original in 432 ms and saved successfully. The launcher
 stayed up. Test a full service restart separately behind Access.
 
+### Protected preview · December 26
+
+On the temporary hostname, signed-out requests to the home page, issue
+tracker, priority verb and session endpoint all redirected to Access.
+The connector required the application's Access token and forwarded all
+paths to the loopback listener. A signed-in tester opened the guided
+exercise, then completed Turnstile and saved a rule after live activation.
+The shared restactd process started and the connector reported no errors.
+
+The private preview also needs the Access cookie when a reader fetches
+the verb. Chromium reproduced a missing cookie on that GET. The website
+fix at `9515978` passed a local test with a simulated Access cookie.
+The launcher checks the reader token independently of any editor cookie.
+For the hosted reader check, sign into Access in a second browser profile
+before opening the link. Verify a saved change appears, revoke the link,
+then confirm that refreshing it no longer returns the result.
+
 ### Private rollout
 
-Follow the [hosting guide and launch checklist](https://github.com/restact/restact-site/blob/35b06649be9b4b2357e66f77113461c96d056de5/ops/acorn/README.md).
+Follow the [hosting guide and launch checklist](https://github.com/restact/restact-site/blob/95159785d60bd49786bcc57d0b3a112aeb7ef7c3/ops/acorn/README.md).
 Use `demo.restact.org` as the proposed origin for the whole live tracker.
 The tunnel points to the website launcher on loopback. The browser sends
 its session requests and `/act/` calls to that same hostname. Leave the
