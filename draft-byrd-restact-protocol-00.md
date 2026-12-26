@@ -1211,8 +1211,13 @@ owner may omit them: a `$policy` that anyone else writes names all three lists. 
 complete policy uses a list for each action, even for a single matcher.
 
 ~~~ json
-{"$policy":{"read":["public"],"write":["owner"],"delete":["owner"]}}
+{"$policy":{"read":["owner","sub:priya"],"write":["owner"],"delete":["owner"]}}
 ~~~
+
+**An object without a policy.** An object that stores no `$policy` is private: only its owner may
+read, write or delete it. Everyone may read one that has no recorded owner, or one that the
+anonymous identity owns, since anybody can be anonymous by sending no credential. An advertised
+extension can supply another policy, or another `read` list, for such an object ({{extensions}}, E6).
 
 **What a server refuses.** A server MUST refuse a policy with `400` (`invalid-input`), and MUST NOT
 store any part of the request that carries it, when:
@@ -1221,7 +1226,8 @@ store any part of the request that carries it, when:
 * an object's `$policy` does not name `read`;
 * the caller is not the object's owner and its `$policy` does not name all of `read`, `write` and
   `delete`; or
-* the policy holds a matcher or a member that the server does not support, except a member that this
+* the policy holds a matcher or a member that the server does not support, or an `inherit` member in a
+  form that the server does not apply ({{representations}}), except a member that this
   document or an extension says the server keeps as an unknown member.
 
 The same holds for the lists of a rule that an advertised extension sets for a single property. The
@@ -1961,9 +1967,8 @@ E5:
   `invalid-input` ({{representations}}).
 
 E6:
-: The policy that governs an object with no `$policy` of its own, which this document otherwise
-  sets to `read: [public]`, `write: [owner]`, `delete: [owner]` ({{representations}},
-  {{non-reader}}); and, where the extension lets one object's policy govern other objects, the
+: The policy that governs an object with no `$policy` of its own, or its `read` list alone, which
+  this document otherwise sets to the defaults of {{representations}} ({{non-reader}}); and, where the extension lets one object's policy govern other objects, the
   owner who may set the `$policy` of each of them, whether or not it stores one, which this
   document otherwise makes the object's own owner.
 
@@ -2368,7 +2373,7 @@ user-data members. The defined system fields are:
 | `$links` | a HATEOAS link object (at minimum a `self` link) |
 | `$verbs` | a map of the object's *effective* (post-resolution) verb names — those for which the caller has `execute` permission — to the URL of each verb's `meta` (the defining object's, when inherited) |
 | `$owner` | the subject recorded as the object's owner (first-writer-owns), backing the `owner` matcher in object and property authorization. Ownership is **fixed** ({{ownership}}): no write changes it. A `PUT` MAY carry `$owner` only to restate the current owner, which only that owner may do and which changes nothing; any other `$owner` member is refused `403` (`forbidden`). Only an operator act that an advertised extension defines at E1 reassigns it ({{extensions}}), such as the ownership recovery of {{RESTACT-DELEGATION}} |
-| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}); `read` is always present, and a `write` or `delete` that the object's owner omits is `[owner]`; anyone else who sets the policy names all three. It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member but `$policy` itself (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`, unless an advertised extension supplies the policy that governs an object with no `$policy` of its own ({{extensions}}, E6). Only the object's owner sets it, as described below (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
+| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}); `read` is always present, and a `write` or `delete` that the object's owner omits is `[owner]`; anyone else who sets the policy names all three. It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member but `$policy` itself (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [owner]`, `write: [owner]`, `delete: [owner]`, with `read: [public]` for an object that has no recorded owner or that the anonymous identity owns, unless an advertised extension supplies the policy, or the `read` list, of an object with no `$policy` of its own ({{extensions}}, E6). Only the object's owner sets it, as described below (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
 
 Writing an object's `$policy` (setting, replacing or removing it) is the `manage` action
 ({{authz}}), and only the object's owner holds it. The `write` policy does not grant it, and no
@@ -2435,8 +2440,12 @@ the path of any policy that governs the object. A client MUST ignore a member it
 Servers MAY additionally convey links via the HTTP `Link` header field {{RFC8288}}. Concurrency metadata (e.g.
 `ETag`) is carried in HTTP headers rather than the body (see {{consistency-txn}}).
 
-A server that does not advertise `object-policy-inheritance` MUST ignore an `inherit` member of
-`$policy` (governance stays per object) and round-trips it as an unknown member.
+An `inherit` member of `$policy` says what the policy does for the objects below. Each form belongs to
+a feature: `inherit: true` to `object-policy-inheritance` and `inherit: ["read"]` to
+`object-read-inheritance` (both {{RESTACT-OBJECTS}}). A server MUST refuse a write whose `$policy`
+carries the member in a form it does not apply, with `400` (`invalid-input`), and store nothing: a
+policy that was stored without effect would leave its author believing that it protects or shares what
+is below. `inherit: false` states the default, and every server accepts it.
 
 The `publish` member of `$policy` decides who may publish events to the object's topic (feature
 `event-publish-policy`, the "Publishing events" section of {{RESTACT-EVENTS}}). A server on which a
