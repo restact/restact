@@ -1378,6 +1378,10 @@ identifier.
 
 **Subject text.** A subject holds no U+0000 and is well-formed Unicode text.
 
+**Refused subjects.** A server MAY let its operator refuse a subject. While a subject is refused,
+the server answers a credential for that subject as it answers one that fails verification, ends
+the event streams opened with such a credential, and starts no code under that subject's authority.
+
 Requests without acceptable credentials for a protected operation MUST receive `401`;
 authenticated requests lacking permission MUST receive `403`, except where this document answers a
 refusal as it would answer for an absent resource, so that it does not reveal whether the resource
