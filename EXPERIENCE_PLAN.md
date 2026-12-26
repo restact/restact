@@ -603,15 +603,38 @@ This verifies the guided build at `eb5330a`. Repeat the check on the
 candidate build before inviting testers. The Cloudflare path and live
 execution on the VPS still need verification.
 
+### Live candidate · December 26
+
+Use the published [restactd RC.2 Linux x86-64 release](https://github.com/restact/restactd/releases/tag/v0.1.0-rc.2)
+and its bundled JavaScript runner for the private trial. The development
+build at `7e20bbfdef83` uses a different runner. Both passed the local
+website tests. RC.2 gives us a downloadable pair with a verified checksum
+and GitHub build attestation. The [packer](https://github.com/restact/restact-site/blob/35b06649be9b4b2357e66f77113461c96d056de5/ops/acorn/pack-runtime.sh)
+also pins the single signing dependency used from the restact-js workspace.
+
+The candidate website at `d16cf01` passed all 11 admission tests, both inputs
+for each of the five examples and the Chromium walkthrough against RC.2.
+The walkthrough included a host restart, recovery of saved work and rejection
+of old reader links. Visitor verification was simulated. Run the
+[isolated VPS rehearsal](https://github.com/restact/restact-site/blob/35b06649be9b4b2357e66f77113461c96d056de5/ops/acorn/RUNTIME.md)
+before enabling live edits. It can run while domain access is pending.
+
+For a local comparison, run `bash scripts/tracker/measure.sh restactd 4 warm 2`
+with each matched pair. Two runs in opposite order on Node 24.22.3 used four
+projects, two active clients, four CPUs, 3 GiB RAM and no swap. Median
+save-to-result times were 195 and 209 ms for RC.2 and 220 and 242 ms for the
+development build. Each run measured only 12 saves under substantial CPU
+pressure. Use this as a regression check. Measure capacity on the VPS.
+
 ### Private rollout
 
-Follow the [hosting guide and launch checklist](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/ops/acorn/README.md).
+Follow the [hosting guide and launch checklist](https://github.com/restact/restact-site/blob/35b06649be9b4b2357e66f77113461c96d056de5/ops/acorn/README.md).
 Use `demo.restact.org` as the proposed origin for the whole live tracker.
 The tunnel points to the website launcher on loopback. The browser sends
 its session requests and `/act/` calls to that same hostname. Leave the
 static site and its guided exercise on `restact.org`.
 
-1. Follow the [private deployment guide](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/ops/acorn/PRIVATE.md).
+1. Follow the [private deployment guide](https://github.com/restact/restact-site/blob/35b06649be9b4b2357e66f77113461c96d056de5/ops/acorn/PRIVATE.md).
    Protect the entire hostname with a tester allowlist and bypass shared
    caching before routing the tunnel. Check that signed-out visitors need
    to authenticate for both the page and the verb. Repeat the guided
