@@ -1303,6 +1303,7 @@ token carries them, and any other mechanism gives them the same names and forms:
 | `claim:<k>=<v>` | a token whose claim `<k>` equals `<v>` | the scalar claim named `<k>` |
 | `prop:<name>` | the subject named by THIS object instance's `<name>` property value (OPTIONAL, feature `prop-matchers`) | the principal's `sub` equals the concrete object's stored value for `<name>` (for a value an advertised extension makes inherited, the stored value on the object that holds it) |
 | `readers:<path>` | any principal that may `read` the object at `<path>` (OPTIONAL, feature `readers-matchers`; verb policy only) | the object-level `read` decision for the concrete object at `<path>`, evaluated per request |
+| `code:owner`, `code:sub:<id>` | a verb whose current code the owner or the named subject wrote (OPTIONAL, feature `event-publish-policy`; the `publish` list of an object's `$policy` only) | the verb definition that makes the call, whatever principal it runs as, as the "Publishing events" section of {{RESTACT-EVENTS}} sets |
 
 The bound claim names are fixed so two implementations evaluate a policy identically; a server MAY
 map a differently-named identity-provider claim onto these at the authentication boundary, but the
@@ -2003,8 +2004,8 @@ extension that defines it, gives it:
 * the object paths `tokens/grants` and `tokens/exchange`, and every path beneath either, each
   under `/act/` (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}});
 * the path `/mcp`, relative to the base URL ({{base-url}}), for the endpoint of {{RESTACT-MCP}};
-* object member names that begin with `$` or `@`, and the `inherit` member of `$policy`
-  ({{representations}});
+* object member names that begin with `$` or `@`, and the `inherit` and `publish` members of
+  `$policy` ({{representations}});
 * the verb names `get`, `list`, `create`, `update`, `set` and `delete`, and the verb names that
   {{grammar}} reserves for lifecycle hooks;
 * the verb property names `history` and `rollback` ({{verb-properties}});
@@ -2375,8 +2376,9 @@ that extension names the owner who holds this authority over each of them ({{ext
 A server that implements object-level policy advertises the `object-policy` feature. Because `$policy`
 is not part of the representation, a server MAY additionally offer a read-back through a metadata channel
 (feature `object-policy-read`): `GET /act/<obj>?meta=policy` returns the object's effective policy as
-`{ owner, read, write, delete }` (subject tokens, {{authz}}), so a manager can inspect it before
-replacing it; `?meta=policy&raw=1` returns instead only the members the object's own `$policy` sets,
+`{ owner, read, write, delete }` (subject tokens, {{authz}}), with `publish` added by a server that
+advertises `event-publish-policy`, so a manager can inspect it before replacing it;
+`?meta=policy&raw=1` returns instead only the members the object's own `$policy` sets,
 and `{}` for an object without one, so a manager can tell a default from a value somebody chose. An
 unset list is left out, never shown as an empty one. The read is gated on **manage
 authority**, held by whoever may set the object's `$policy` (above) and by no one else: any other
@@ -2424,6 +2426,13 @@ Servers MAY additionally convey links via the HTTP `Link` header field {{RFC8288
 
 A server that does not advertise `object-policy-inheritance` MUST ignore an `inherit` member of
 `$policy` (governance stays per object) and round-trips it as an unknown member.
+
+The `publish` member of `$policy` decides who may publish events to the object's topic (feature
+`event-publish-policy`, the "Publishing events" section of {{RESTACT-EVENTS}}). A server on which a
+verb can publish and that does not advertise `event-publish-policy` MUST refuse a `$policy` that
+carries `publish` with `400` (`invalid-input`) and MUST NOT store any of the write, so that no owner
+is told a topic is limited when it is not. A server on which no verb can publish either refuses the
+member in the same way or stores it as an unknown member.
 
 ### Refusing a caller who may not read {#non-reader}
 
