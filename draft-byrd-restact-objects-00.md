@@ -874,6 +874,17 @@ import it does not implement (the "Capability Model" section of {{RESTACT}}). Pr
 semantics (scope `instance`/`shared`, `final`, ACL) are those of {{data-properties}}; a value is a
 `property-value` as above.
 
+**A verb does not change a member list.** A verb runs with its caller's authority, so code that
+somebody else wrote could add a name to a list whenever a person who may write that list calls it, and
+the name would keep its access after the call. Where the object's own `$policy` names a property with
+`prop:<name>` (feature `prop-matchers`), a server MUST therefore refuse, with `forbidden`, every call
+of this interface that writes or removes that property while its stored value or the value written is
+an array, whoever the principal is. The refusal's message SHOULD say that the list is changed with a
+`PUT` of the object. A server decides it after the authority that the write needs, on the state the
+write would apply to, before `final`, and for `set-at-if` after the check of who may read the
+property. Naming one person stays possible: where the property holds one name or none, a call that
+writes one name, such as `set-subject`, is an ordinary write.
+
 The interface is `object` in the WIT package `rest-act:plugin` (the "Guest Contract (WIT package
 `rest-act:plugin`)" appendix of {{RESTACT}}). Its types and functions are the following. Each function is bound to the feature
 token given for it above. Of those for which none is given, `get` and `get-at` are bound to
@@ -1014,7 +1025,8 @@ of the first step that fails. A call that fails removes nothing.
    property's write `acl` ({{data-properties}}), or, for a `shared`-scoped name, that `acl` alone,
    as for `set`. A refused caller who may read the object gets `forbidden`, and one who may not
    gets `not-found` ({{objects-non-reader}}).
-6. A `final` property that is set gives `property-final`.
+6. A property that holds a member list named by the object's own `$policy` gives `forbidden` (above),
+   and a `final` property that is set gives `property-final`.
 7. The removal fits the server's limit on held removals, if it has one; else `object-too-large`. A
    server MAY limit the removals that one invocation holds for one object until it commits, by the
    number of distinct names and by the total size of those names. The limit MUST be large enough to
