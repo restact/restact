@@ -172,7 +172,7 @@ reusing existing constructs:
   the identity out of the input, so a hook MUST NOT take its absence to mean an anonymous writer.
   Firing is **best-effort**: a hook error or trap does not roll back or fail the mutation (the
   mutation is the client's authoritative intent). A hook paused by an operator's ownership recovery
-  is not invoked (the "Operator ownership recovery (OPTIONAL, feature `admin-reown`)" section of {{RESTACT-DELEGATION}}). Nor is a hook whose registrant may not read the object: before
+  is not invoked (the "Operator ownership recovery (OPTIONAL, feature `admin-reown`)" section of {{RESTACT-DELEGATION}}). Nor is a hook whose registrant the operator refuses (the "Authentication" section of {{RESTACT}}). Nor is a hook whose registrant may not read the object: before
   it invokes a hook, on every mutation that fires one, a server MUST evaluate whether the hook's
   registrant, attenuated as for any server-initiated invocation, is authorized to read the object
   (the "Authorization and Identity" section of {{RESTACT}}). For `onCreate` and `onChange` the gate is evaluated against the object as the
