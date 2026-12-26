@@ -269,6 +269,10 @@ and record where they first leave the guide to look for help.
 > explore and hear what you expect as you go. It’s fine to get stuck or
 > decide you’d normally leave. That’s useful feedback.
 
+For a private preview, add “Which email should I invite? You’ll use a
+one-time code to open the site.” Have them sign in before sharing their
+screen. Start timing when the homepage appears.
+
 ### Before the session
 
 Keep the rest of this guide on your side. Open the homepage at the root
@@ -671,7 +675,8 @@ returned the original result in 2,558 ms cold and 115 ms after ending
 the first session. Killing the isolated restactd process invalidated
 both editor and reader access. After the restart delay a fresh session
 returned the original in 432 ms and saved successfully. The launcher
-stayed up. Test a full service restart separately behind Access.
+stayed up. A planned service restart during the website upgrade is
+covered below. Recovery from a launcher crash still needs a separate test.
 
 ### Protected preview · December 26
 
@@ -686,9 +691,15 @@ The private preview also needs the Access cookie when a reader fetches
 the verb. Chromium reproduced a missing cookie on that GET. The website
 fix at `9515978` passed a local test with a simulated Access cookie.
 The launcher checks the reader token independently of any editor cookie.
-For the hosted reader check, sign into Access in a second browser profile
-before opening the link. Verify a saved change appears, revoke the link,
-then confirm that refreshing it no longer returns the result.
+
+After the live upgrade to `9515978`, the service passed its loopback
+probe and all four signed-out requests still redirected to Access.
+In a second browser session signed into Access, a tester opened a fresh
+read-only link and reran the priority verb after saving #122 in the
+editor. The export bug (#123) replaced the dark theme (#124) at the top.
+After the editor revoked the link, the reader could no longer fetch the
+result. This tested link revocation. Revoking an entire project by its
+report reference remains a separate operator check.
 
 ### Private rollout
 
