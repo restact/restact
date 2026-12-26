@@ -1205,13 +1205,26 @@ A different owner string MUST be refused with `403` (`forbidden`), and a non-str
 
 **Complete policies.** In a complete policy, such as one supplied at creation or
 rendered from canonical rules, an omitted action takes its default. A verb takes
-the defaults in {{verb-create}}. For an object the defaults are public read and
-owner-only write and delete. The object's `$policy` member uses a list for each
-action ({{representations}}), even for a single matcher.
+the defaults in {{verb-create}}. An object's `$policy` member ({{representations}})
+always names `read`; an omitted `write` or `delete` is `["owner"]`. It uses a list
+for each action, even for a single matcher.
 
 ~~~ json
 {"$policy":{"read":["public"],"write":["owner"],"delete":["owner"]}}
 ~~~
+
+**What a server refuses.** A server MUST refuse a policy with `400` (`invalid-input`), and MUST NOT
+store any part of the request that carries it, when:
+
+* a list is empty, or holds an empty entry or a matcher without the name it needs, such as `sub:`;
+* an object's `$policy` does not name `read`; or
+* the policy holds a matcher or a member that the server does not support, except a member that this
+  document or an extension says the server keeps as an unknown member.
+
+The same holds for the lists of a rule that an advertised extension sets for a single property. The
+refusal SHOULD name the list or the member at fault. A server MAY limit how many matchers a list
+holds, to no fewer than 64, and refuses a longer list in the same way. An owner who wants to admit
+nobody else writes `["owner"]`.
 
 **Deny rules (OPTIONAL, feature `policy-deny-rules`).** A server that accepts and enforces `deny`
 rules advertises `policy-deny-rules` ({{discovery}}). A client MUST NOT send a canonical policy that
@@ -1378,6 +1391,10 @@ identifier.
 
 **Subject text.** A subject holds no U+0000 and is well-formed Unicode text.
 
+**Refused subjects.** A server MAY let its operator refuse a subject. While a subject is refused,
+the server answers a credential for that subject as it answers one that fails verification, ends
+the event streams opened with such a credential, and starts no code under that subject's authority.
+
 Requests without acceptable credentials for a protected operation MUST receive `401`;
 authenticated requests lacking permission MUST receive `403`, except where this document answers a
 refusal as it would answer for an absent resource, so that it does not reveal whether the resource
@@ -1434,8 +1451,15 @@ owner when they run. If ownership could be reassigned, whoever wrote such code c
 principal as its owner and then trigger it, and that principal's authority would back code it never
 chose. The owner-made opt-in rule forbids exactly that. Sharing is unaffected: an owner lends access
 through policies ({{authz}}) without moving the owner identity. Deleting a resource lets anyone
-create a new one at its path, subject to any creation rule an advertised extension adds, and the
-new resource inherits nothing of the old one's ownership or code.
+who may create resources there create a new one at its path, subject to any creation rule an
+advertised extension adds, and the new resource inherits nothing of the old one's ownership or code.
+
+A server MAY let its operator limit which principals can create an object. It then refuses a creation
+by any other principal with `403` (`forbidden`), which is also what {{non-reader}} makes the answer
+for a write to an object that this principal may neither read nor write. Where an advertised extension
+lets a policy decide who may create at the path, that policy decides alone. The limit applies to
+creation only: it takes nothing from a principal over an object that exists. No feature token announces
+it, since it decides who is admitted and not how a request is made.
 
 Because nothing can change hands, a resource whose owner can no longer authenticate cannot be
 managed by anyone else. A server MAY offer an operator act that an advertised extension defines at
@@ -2332,7 +2356,7 @@ user-data members. The defined system fields are:
 | `$links` | a HATEOAS link object (at minimum a `self` link) |
 | `$verbs` | a map of the object's *effective* (post-resolution) verb names — those for which the caller has `execute` permission — to the URL of each verb's `meta` (the defining object's, when inherited) |
 | `$owner` | the subject recorded as the object's owner (first-writer-owns), backing the `owner` matcher in object and property authorization. Ownership is **fixed** ({{ownership}}): no write changes it. A `PUT` MAY carry `$owner` only to restate the current owner, which only that owner may do and which changes nothing; any other `$owner` member is refused `403` (`forbidden`). Only an operator act that an advertised extension defines at E1 reassigns it ({{extensions}}), such as the ownership recovery of {{RESTACT-DELEGATION}} |
-| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}). It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member but `$policy` itself (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`, unless an advertised extension supplies the policy that governs an object with no `$policy` of its own ({{extensions}}, E6). Only the object's owner sets it, as described below (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
+| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}); `read` is always present, and an omitted `write` or `delete` is `[owner]`. It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member but `$policy` itself (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`, unless an advertised extension supplies the policy that governs an object with no `$policy` of its own ({{extensions}}, E6). Only the object's owner sets it, as described below (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
 
 Writing an object's `$policy` (setting, replacing or removing it) is the `manage` action
 ({{authz}}), and only the object's owner holds it. The `write` policy does not grant it, and no
@@ -2352,8 +2376,9 @@ A server that implements object-level policy advertises the `object-policy` feat
 is not part of the representation, a server MAY additionally offer a read-back through a metadata channel
 (feature `object-policy-read`): `GET /act/<obj>?meta=policy` returns the object's effective policy as
 `{ owner, read, write, delete }` (subject tokens, {{authz}}), so a manager can inspect it before
-replacing it; `?meta=policy&raw=1` returns instead only the dimensions explicitly set (unset stay
-empty), distinguishing a default-by-omission from an explicit default. The read is gated on **manage
+replacing it; `?meta=policy&raw=1` returns instead only the members the object's own `$policy` sets,
+and `{}` for an object without one, so a manager can tell a default from a value somebody chose. An
+unset list is left out, never shown as an empty one. The read is gated on **manage
 authority**, held by whoever may set the object's `$policy` (above) and by no one else: any other
 caller, like a non-existent object, MUST receive a not-found
 response (no existence or authorization oracle), consistent with the object read gate. Note that
@@ -2434,8 +2459,8 @@ For a path that holds no object, the answers are:
   advertised extension or the server's object-binding mode lets it remove verbs still bound at the
   path;
 * any other write this document defines: the answer the server gives a write that would create the
-  object there, under first-writer-owns ({{ownership}}) and any creation rule an advertised
-  extension adds;
+  object there, under first-writer-owns and any limit the operator sets on who may create
+  ({{ownership}}), and any creation rule an advertised extension adds;
 * a request an advertised extension defines: the answer that extension gives it at such a path.
 
 Where the request would succeed at a free path, the server cannot give that answer: it would have to
@@ -2673,12 +2698,35 @@ from these lists as proof that the caller lacks it. {{security}} gives the reaso
 would.
 
 **The frame originator.** A server MAY additionally expose, through this interface, the **frame
-originator** of an authority-switched invocation ({{exec-identity}}), as an OPTIONAL feature (token
-`identity-invoker`). This exposure is NOT ambient: a server that offers it MUST require a grant at
-deploy time on the reading verb, MUST advertise that grant in the verb's descriptor so callers can
-inspect it before invoking, and MUST return none where it has not been granted. The grant decides
-whether the verb learns of the originator at all, not in which form: the value is the originator's
-pairwise subject for the reading verb's owner unless the server discloses the real identity.
+originator**: the principal that the outermost invocation of the composition tree ({{composition}})
+was made as, which a switch of authority ({{exec-identity}}) in the tree does not change. This is an
+OPTIONAL feature (token `identity-invoker`). The exposure is NOT ambient: a server that offers it
+MUST require a grant at deploy time on the reading verb, and MUST advertise that grant in the verb's
+descriptor so callers can inspect it before invoking. The grant decides whether the verb can learn of
+the originator at all, not in which form: the value is the originator's pairwise subject for the
+reading verb's owner unless the server discloses the real identity. `invoker()` returns none when
+the originator is the anonymous identity, and for no other reason.
+
+The `execute` policy of a composed verb admits the principal that the calling verb runs as. Where the
+calling verb runs as another owner, that is this owner, whose code chose the call, and not the
+originator. The server therefore gives the originator to a verb only when, at every call on the way
+from the outermost verb to it, the calling verb runs as one of:
+
+* the originator;
+* the owner of the verb it calls, unless that owner is the anonymous identity; or
+* a principal that the policy of the verb it calls lists in `invokerVia`.
+
+In any other verb of the tree, and in a verb without the grant, a call of `invoker()` MUST end the
+verb, and its invocation fails with `403` (`forbidden`). The server MUST NOT return an error that the
+verb could handle and turn into an answer. The `detail` MUST NOT name the originator or any other
+principal. A verb that called it receives an `invocation-error` with the code `forbidden`. A verb that
+does not call `invoker()` is not affected.
+
+`invokerVia` is an OPTIONAL member of a verb's policy ({{simple-profile}}), defined by this feature. It
+lists principals whose verbs may call this verb on somebody else's behalf. Its value is one `sub:`
+matcher or an array of them. A server MUST refuse any other value with `400` (`invalid-input`), and
+MAY bound the length of the list. An update that omits it keeps its value, and an empty array empties
+it. It admits no one to the verb: that is for `execute` to decide.
 
 Apart from the explicitly granted frame originator and an identity value that an advertised
 extension exposes at E9 ({{extensions}}), such as the delegation actor of {{RESTACT-DELEGATION}}, a

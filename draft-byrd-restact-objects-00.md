@@ -398,7 +398,7 @@ existence, exactly as under `implicit`.
 A server MAY additionally support **prefix inheritance** of object policy, advertised as the
 `object-policy-inheritance` feature. When supported, `$policy` accepts an OPTIONAL boolean member
 `inherit`; a policy with `inherit: true` is a **governing anchor**. The effective policy for an
-object is resolved as: (1) if the object stores its own `$policy` (including an empty `{}`), that
+object is resolved as: (1) if the object stores its own `$policy`, that
 policy governs, with `owner`/`prop:` matchers resolving against the object's own `$owner`/members;
 (2) otherwise, the nearest strict ancestor (by path hierarchy, nearest first) whose stored `$policy`
 is a governing anchor supplies the WHOLE effective policy, with its `owner`/`prop:` matchers
@@ -413,7 +413,7 @@ Two rules protect the tree: **creation** — a first write that would create a n
 governing anchor MUST be admitted by the anchor's `write` policy before first-writer-owns assigns
 `$owner` (a denied create behaves as not-found when the creator also cannot read the location, else
 as forbidden); and **descendant-policy management** — writing a descendant's own `$policy` (including
-the `{}` opt-out, and including a descendant that is itself a governing anchor) under a governing anchor is a **manage** act that MUST require the anchor's owner,
+that of a descendant that is itself a governing anchor) under a governing anchor is a **manage** act that MUST require the anchor's owner,
 in place of the descendant's own (the "Native representation" section of {{RESTACT}}). Creating an object is also subject to the ancestor-creation rule
 ({{object-binding}}). An object's own declared-member ACLs, and the rule that ownership is fixed
 (the "Ownership is fixed" section of {{RESTACT}}), are unchanged by inheritance. When the feature is enabled, `?meta=policy` gains an additive
@@ -1206,7 +1206,9 @@ For a path that holds no object, the answers to these requests are:
   `write` policy refuses the caller and its `read` policy does too, as `forbidden` (`403`) where that
   anchor's `read` policy admits the caller, and, on a server advertising `governed-creation`, with
   that feature's `403` where no anchor reaches the path and the write does not carry a `$policy` of
-  its own. At the verb tier the same refusal is an `invocation-error` with code `not-found` or
+  its own. Where no anchor reaches the path, a server whose operator limits who may create objects
+  (the "Ownership is fixed" section of {{RESTACT}}) refuses any other caller as `forbidden`
+  (`403`). At the verb tier the same refusal is an `invocation-error` with code `not-found` or
   `forbidden`;
 * under `strict`, a verb definition or a write to a verb's `code` or `policy` property gets `409`
   (`object-binding`).

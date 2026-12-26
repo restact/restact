@@ -215,7 +215,7 @@ imports, and the flags of its deployment grant or withhold each (draft §Verb de
 | `caller.subject`, `caller.is_anonymous`, `caller.roles`, `caller.scopes`, `caller.claim` | `identity.subject`, `is-anonymous`, `roles`, `scopes`, `claim` | `caller-identity` | always: the interface is not gated | draft §Caller Identity |
 | `caller.subject_kind` | `identity.subject-kind` | `identity-subject-kind` | always | draft §Caller Identity |
 | `caller.groups` | `identity.groups` | `caller-groups` | always | draft §Caller Identity |
-| `caller.invoker` | `identity.invoker` | `identity-invoker` | always, and it returns `None` unless the deployment grants `invoker` | draft §Caller Identity |
+| `caller.invoker` | `identity.invoker` | `identity-invoker` | always; a call ends the verb with `forbidden` where the verb may not read the originator, as without the `invoker` grant | draft §Caller Identity |
 | `caller.actor` | `identity.actor` | `identity-actor` | always | draft §Caller Identity |
 | `request.method`, `request.header` | `request.method`, `header` | `verb-http-handler` | only an HTTP verb | [draft-byrd-restact-http-verbs-00](../draft-byrd-restact-http-verbs-00.md) §The guest contract |
 | `response.set_status`, `response.set_header`, `response.set_content_type` | `response.set-status`, `set-header`, `set-content-type` | `verb-http-handler` | only an HTTP verb | [draft-byrd-restact-http-verbs-00](../draft-byrd-restact-http-verbs-00.md) §The guest contract |

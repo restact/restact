@@ -171,7 +171,7 @@ reusing existing constructs:
   the identity out of the input, so a hook MUST NOT take its absence to mean an anonymous writer.
   Firing is **best-effort**: a hook error or trap does not roll back or fail the mutation (the
   mutation is the client's authoritative intent). A hook paused by an operator's ownership recovery
-  is not invoked (the "Operator ownership recovery (OPTIONAL, feature `admin-reown`)" section of {{RESTACT-DELEGATION}}). Nor is a hook whose registrant may not read the object: before
+  is not invoked (the "Operator ownership recovery (OPTIONAL, feature `admin-reown`)" section of {{RESTACT-DELEGATION}}). Nor is a hook whose registrant the operator refuses (the "Authentication" section of {{RESTACT}}). Nor is a hook whose registrant may not read the object: before
   it invokes a hook, on every mutation that fires one, a server MUST evaluate whether the hook's
   registrant, attenuated as for any server-initiated invocation, is authorized to read the object
   (the "Authorization and Identity" section of {{RESTACT}}). For `onCreate` and `onChange` the gate is evaluated against the object as the
@@ -692,6 +692,10 @@ with a list body `{"subscriptions":[…]}`. Both collections follow these rules:
   one principal holds, and refuses a create beyond the bound with `429` `quota`. That response
   carries no `Retry-After`: the bound does not lapse with time, only when the principal deletes a
   registration.
+* **Who may create one.** A server MAY let its operator limit which principals can create
+  registrations. It then refuses a create by any other authenticated principal with `403`
+  `forbidden`. The limit applies to the create only: a registration that exists keeps firing, and its
+  owner can still list, read, and delete it. No feature token announces the limit.
 * **Times.** Every time in a representation or a firing's input is an integer number of seconds
   since 1970-01-01T00:00:00Z, leap seconds not counted (Unix time).
 * **The representation.** Every registration's representation carries `id` (string), the last
