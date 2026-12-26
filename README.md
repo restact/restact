@@ -2,21 +2,21 @@
 
 **What if you could edit what a website does as naturally as you edit what it says?**
 
+REST:ACT is an open, experimental HTTP protocol for a mutable web.
+With a site’s permission, you can change how a feature works or add one
+of your own. A volunteer could add a shift swap to a shared calendar.
+The next person who needs Saturday off could use it too.
+
+[Predict the triage bot’s next post](#an-issue-tracker-and-a-bot) · [Try the pantry locally](#try-it) · [How it works](concepts.md)
+
+## A mutable web
+
 At the grocery store you open the food pantry’s **“What should I bring?”**
 link. It says “Tomatoes, Beans”. How many cans?
 
 The site lets volunteers edit the rule behind the list. You change it
 to show how many cans are missing. The next person opens **the same link**
 and sees “Tomatoes (4), Beans (2)”.
-
-**REST:ACT is an open, experimental HTTP protocol for a mutable web.**
-With a site’s permission you can change a feature you use or add one
-that’s missing. A calendar could gain a “Free this weekend” link.
-An event page could gain an RSVP button.
-
-[Try it](#try-it) · [How it works](concepts.md) · [Work with an agent](#work-with-an-agent) · [Read the specification](#specification-documents) · [Contribute](#contributing)
-
-## A mutable web
 
 In a spreadsheet, you can edit a number or the formula that uses it.
 At the pantry, the inventory and the rule that turns it into a list
@@ -44,6 +44,10 @@ The site decides who can do each of these things.
 
 **What if there’s no list yet?** Upload a program to the pantry and it
 gets its own link. REST:ACT calls a program like this a **verb**.
+You could add a “Free this weekend” link to a calendar or an RSVP
+button to an event page.
+
+[Work with an agent](#work-with-an-agent) · [Read the specification](#specification-documents) · [Contribute](#contributing)
 
 ## Try it
 
@@ -190,6 +194,47 @@ or [adapt the program to make a second list](concepts.md#what-can-we-spare).
 
 Ctrl-C stops the server.
 If a request failed, [check the response code](concepts.md#when-a-request-fails).
+
+## An issue tracker and a bot
+
+Every morning a bot posts the top issue in your team’s chat. It asks
+the server for the same list as the issue tracker, `GET /act/issues:priority`.
+The tracker shows every issue. The bot takes the first ID and looks up
+its title.
+
+Today the server ranks issues by votes, so the bot posts **#124 · Add a dark theme**.
+
+| Issue | Votes | Days open |
+|---|---:|---:|
+| #124 · Add a dark theme | 84 | 6 |
+| #123 · Export fails on large projects | 42 | 90 |
+
+A contributor asks for one extra point per day. The project lets them
+edit the server function, so they change one line.
+
+```diff
+- return issue.votes;
++ return issue.votes + issue.daysOpen;
+```
+
+<details>
+<summary>Which issue will the bot post first on its next run?</summary>
+
+**#123 · Export fails on large projects** moves ahead with 132 points.
+The dark theme has 90.
+The contributor saved the function with `PUT /act/issues:priority/code`.
+Both clients still make the same request.
+
+| Request | Before | After |
+|---|---|---|
+| `GET /act/issues:priority` | `[124, 123, 122, …]` | `[123, 124, 114, …]` |
+
+The bot never needed the vote counts, the dates or the scoring formula.
+It gets the new ranking even if nobody opens the tracker.
+To keep the original ranking too, the contributor can publish a second
+function under a new name.
+
+</details>
 
 ## Work with an agent
 
