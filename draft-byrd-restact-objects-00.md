@@ -414,8 +414,10 @@ governing anchor MUST be admitted by the anchor's `write` policy before first-wr
 `$owner` (a denied create behaves as not-found when the creator also cannot read the location, else
 as forbidden); and **descendant-policy management** — writing a descendant's own `$policy` (including
 that of a descendant that is itself a governing anchor) under a governing anchor is a **manage** act that MUST require the anchor's owner,
-in place of the descendant's own (the "Native representation" section of {{RESTACT}}). Creating an object is also subject to the ancestor-creation rule
-({{object-binding}}). An object's own declared-member ACLs, and the rule that ownership is fixed
+in place of the descendant's own (the "Native representation" section of {{RESTACT}}). Where somebody
+else owns the descendant, that `$policy` names `read`, `write` and `delete`, and `owner` in it admits
+the descendant's owner, not the anchor's (the "Authorization policy" section of {{RESTACT}}). Creating
+an object is also subject to the ancestor-creation rule ({{object-binding}}). An object's own declared-member ACLs, and the rule that ownership is fixed
 (the "Ownership is fixed" section of {{RESTACT}}), are unchanged by inheritance. When the feature is enabled, `?meta=policy` gains an additive
 `source` member — `"self"`, `"default"`, or the governing anchor's path — reporting where the
 effective policy came from; the `raw=1` view is unchanged (the object's own stored record, including
