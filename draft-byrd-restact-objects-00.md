@@ -139,7 +139,7 @@ requirements apply.
 | `object-listing`, `object-query`, `object-listing-prefix` | {{object-listing}} |
 | `object-binding`, `ancestor-creation-guard` | {{object-binding}} |
 | `delete-refuse-cascade` | {{object-binding}} |
-| `object-policy-inheritance`, `governed-creation` | {{object-policy-inheritance}} |
+| `object-policy-inheritance`, `inherited-matcher`, `governed-creation` | {{object-policy-inheritance}} |
 | `jsonapi` | {{optional-json-api-representation}} |
 | `verb-history` | {{verb-history}} |
 | `verb-conditional-requests` | {{verb-conditional}} |
@@ -390,7 +390,7 @@ existence, exactly as under `implicit`.
 A server MAY additionally support **prefix inheritance** of object policy, advertised as the
 `object-policy-inheritance` feature. When supported, `$policy` accepts an OPTIONAL boolean member
 `inherit`; a policy with `inherit: true` is a **governing anchor**. The effective policy for an
-object is resolved as: (1) if the object stores its own `$policy` (including an empty `{}`), that
+object is resolved as: (1) if the object stores its own `$policy`, that
 policy governs, with `owner`/`prop:` matchers resolving against the object's own `$owner`/members;
 (2) otherwise, the nearest strict ancestor (by path hierarchy, nearest first) whose stored `$policy`
 is a governing anchor supplies the WHOLE effective policy, with its `owner`/`prop:` matchers
@@ -405,7 +405,7 @@ Two rules protect the tree: **creation** — a first write that would create a n
 governing anchor MUST be admitted by the anchor's `write` policy before first-writer-owns assigns
 `$owner` (a denied create behaves as not-found when the creator also cannot read the location, else
 as forbidden); and **descendant-policy management** — writing a descendant's own `$policy` (including
-the `{}` opt-out, and including a descendant that is itself a governing anchor) under a governing anchor is a **manage** act that MUST require the anchor's owner,
+that of a descendant that is itself a governing anchor) under a governing anchor is a **manage** act that MUST require the anchor's owner,
 in place of the descendant's own (the "Native representation" section of {{RESTACT}}). Creating an object is also subject to the ancestor-creation rule
 ({{object-binding}}). An object's own declared-member ACLs, and the rule that ownership is fixed
 (the "Ownership is fixed" section of {{RESTACT}}), are unchanged by inheritance. When the feature is enabled, `?meta=policy` gains an additive
@@ -416,6 +416,34 @@ an `inherit` marker if present). Under this feature the access read of {{RESTACT
 and not the tags of the descendants it governs, so a client that rewrites a descendant's policy from
 its inherited view cannot make that write conditional on the anchor's.
 
+**Adding to the policy above (OPTIONAL, feature `inherited-matcher`).** An object that stores its own
+`$policy` takes nothing from above. A document that one more person should read would have to repeat
+its folder's list, and would miss every later change to that list. The matcher `inherited` in the
+`read` list of an object's `$policy` adds the readers from above:
+
+~~~ json
+{"$policy":{"read":["inherited","sub:guest"]}}
+~~~
+
+A server that advertises `inherited-matcher` MUST also advertise a feature through which an object
+takes its policy from above, such as `object-policy-inheritance`. It MUST resolve the matcher in this
+way for every decision to read the object, whichever interface makes it:
+
+* It stands for the policy that would come to the object from above if the object stored none. Under
+  this section that is the policy of the nearest governing anchor strictly above it. The matcher
+  admits a principal exactly when the `read` list of that anchor does, with `owner` and `prop:`
+  matchers resolving against the anchor. The object's other entries resolve against the object.
+* The `read` list of that anchor can itself hold `inherited`, which is then resolved in the same way
+  from above the anchor. The search only goes up the path, so it ends.
+* Where nothing above the object supplies a policy, it admits nobody. It never stands for the
+  omitted-policy defaults.
+* A server that cannot read a policy that the answer depends on MUST NOT admit the principal, and
+  SHOULD answer with a server error (`5xx`) rather than as for an absent object.
+
+The object keeps a policy of its own in every other respect. Its `write` and `delete` lists decide
+alone, writing its `$policy` is the manage act described above, and `?meta=policy` reports `source` as
+`"self"` and shows `inherited` as an entry of `read`.
+
 **Deleting a governing anchor.** Deleting a governing anchor removes the policy it supplies, as
 removing its `$policy` does ({{data-properties}}): each descendant that stores no `$policy` of its
 own and has no nearer governing anchor would fall to the next governing anchor above it or to the
@@ -425,9 +453,9 @@ object whose stored `$policy` is a governing anchor. First, the delete needs, in
 without it is refused as a caller the `delete` policy refuses is (`403`, or the non-reader answer
 of {{objects-non-reader}}), whether or not the anchor has descendants. Second, a server MUST refuse
 the delete with `409` (`governing-anchor`), removing nothing, while any object exists below the
-anchor whose effective policy the anchor supplies, that is, one that stores no `$policy` of its own
-and has no nearer governing anchor. A descendant that stores its own `$policy`, or that a nearer
-governing anchor governs, does not block the delete. The server evaluates the second rule after
+anchor whose effective policy the anchor supplies, whole or through an `inherited` matcher, that is,
+one that stores no `$policy` of its own or one whose `read` list holds `inherited`, and that has no
+nearer governing anchor above it. Any other descendant does not block the delete. The server evaluates the second rule after
 every other check that would refuse the delete (authentication, both authorities above, the
 authority over the verbs a cascading delete would remove, and the refusal of a cascade that would
 remove a verb that runs as its owner or has the invoker grant, or any verb where the request carries
@@ -438,7 +466,7 @@ server MAY bound the work it spends on this check. A delete whose check reaches 
 as if such a descendant existed, and the refusal's status, code and detail MUST NOT reveal which of
 the two occurred. A server SHOULD make the check and the removal one step, so that an object created
 below the anchor in between is not left ungoverned. An owner who means to remove the anchor first
-deletes the descendants it governs, gives them policies of their own, or removes the anchor's policy
+deletes the descendants it governs, gives them policies of their own without `inherited`, or removes the anchor's policy
 or its `inherit` marker with a `$policy` write, which the owner's authority already covers; an
 object whose stored `$policy` is no longer a governing anchor is deleted under the `delete` policy
 alone. The rule applies to every interface that can delete an object, including a deletion a verb
@@ -865,6 +893,17 @@ import it does not implement (the "Capability Model" section of {{RESTACT}}). Pr
 semantics (scope `instance`/`shared`, `final`, ACL) are those of {{data-properties}}; a value is a
 `property-value` as above.
 
+**A verb does not change a member list.** A verb runs with its caller's authority, so code that
+somebody else wrote could add a name to a list whenever a person who may write that list calls it, and
+the name would keep its access after the call. Where the object's own `$policy` names a property with
+`prop:<name>` (feature `prop-matchers`), a server MUST therefore refuse, with `forbidden`, every call
+of this interface that writes or removes that property while its stored value or the value written is
+an array, whoever the principal is. The refusal's message SHOULD say that the list is changed with a
+`PUT` of the object. A server decides it after the authority that the write needs, on the state the
+write would apply to, before `final`, and for `set-at-if` after the check of who may read the
+property. Naming one person stays possible: where the property holds one name or none, a call that
+writes one name, such as `set-subject`, is an ordinary write.
+
 The interface is `object` in the WIT package `rest-act:plugin` (the "Guest Contract (WIT package
 `rest-act:plugin`)" appendix of {{RESTACT}}). Its types and functions are the following. Each function is bound to the feature
 token given for it above. Of those for which none is given, `get` and `get-at` are bound to
@@ -1005,7 +1044,8 @@ of the first step that fails. A call that fails removes nothing.
    property's write `acl` ({{data-properties}}), or, for a `shared`-scoped name, that `acl` alone,
    as for `set`. A refused caller who may read the object gets `forbidden`, and one who may not
    gets `not-found` ({{objects-non-reader}}).
-6. A `final` property that is set gives `property-final`.
+6. A property that holds a member list named by the object's own `$policy` gives `forbidden` (above),
+   and a `final` property that is set gives `property-final`.
 7. The removal fits the server's limit on held removals, if it has one; else `object-too-large`. A
    server MAY limit the removals that one invocation holds for one object until it commits, by the
    number of distinct names and by the total size of those names. The limit MUST be large enough to
@@ -1551,7 +1591,7 @@ what was written is a server error (`500`).
   write needs and refuses the delete while the anchor governs any object. The refusal is decided
   after authority, so only a caller who holds that authority learns from it that a governed
   descendant exists, or that the server's check reached its bound. A descendant with its own
-  `$policy` does not block the delete and afterwards stands alone under that policy. The rule does
+  `$policy`, and no `inherited` in it, does not block the delete and afterwards stands alone under that policy. The rule does
   not cover an owner who un-marks the anchor or removes its policy: that is a `$policy` write, it
   changes the effective policy of the same descendants, and the server answers it with an ordinary
   success. A server that cannot make the check and the removal one step can leave an object created

@@ -418,7 +418,10 @@ floor records does not receive an event published before it. The floor is the mo
   deletion that sets, replaces or removes the `$policy`, or reassigns the `$owner`, of an ancestor
   that was the object's governing anchor before the change or is after it, and a write that changes
   a member of the governing anchor that a `prop:` matcher reads in a rule of the anchor's `$policy`
-  that covers `read`.
+  that covers `read`;
+* on a server that advertises `inherited-matcher` ({{RESTACT-OBJECTS}}), the same changes to each
+  anchor whose readers an `inherited` matcher admitted to the object before the change, or admits
+  after it.
 
 "Before" is the topic's own event order: the floor falls after every event the server accepted for
 the topic before the change committed, and before every event it accepts after. The floor applies
@@ -799,7 +802,8 @@ any member the request does not define ({{registrations}}), and no request sets 
   held or deferred publish, a restart's drain. The per-event read gate alone would not stop these,
   because it is evaluated at delivery time. The delivery floor ({{event-sse}}) cuts that history at
   a deletion and at every change the server makes to what governs a read of the object: its own or
-  its governing policy and owner, and a property that a `prop:` matcher in that policy reads. A
+  its governing policy and owner, a policy above it that an `inherited` matcher takes in, and a
+  property that a `prop:` matcher in one of these reads. A
   reader admitted by such a change does not receive an event published before it. The floor cannot
   see a change made elsewhere: a role, group, scope or claim that an identity provider removes from
   a subscriber and later restores, or a change to the server's default policy. Nor does it cover a

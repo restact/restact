@@ -1205,13 +1205,26 @@ A different owner string MUST be refused with `403` (`forbidden`), and a non-str
 
 **Complete policies.** In a complete policy, such as one supplied at creation or
 rendered from canonical rules, an omitted action takes its default. A verb takes
-the defaults in {{verb-create}}. For an object the defaults are public read and
-owner-only write and delete. The object's `$policy` member uses a list for each
-action ({{representations}}), even for a single matcher.
+the defaults in {{verb-create}}. An object's `$policy` member ({{representations}})
+always names `read`; an omitted `write` or `delete` is `["owner"]`. It uses a list
+for each action, even for a single matcher.
 
 ~~~ json
 {"$policy":{"read":["public"],"write":["owner"],"delete":["owner"]}}
 ~~~
+
+**What a server refuses.** A server MUST refuse a policy with `400` (`invalid-input`), and MUST NOT
+store any part of the request that carries it, when:
+
+* a list is empty, or holds an empty entry or a matcher without the name it needs, such as `sub:`;
+* an object's `$policy` does not name `read`; or
+* the policy holds a matcher or a member that the server does not support, except a member that this
+  document or an extension says the server keeps as an unknown member.
+
+The same holds for the lists of a rule that an advertised extension sets for a single property. The
+refusal SHOULD name the list or the member at fault. A server MAY limit how many matchers a list
+holds, to no fewer than 64, and refuses a longer list in the same way. An owner who wants to admit
+nobody else writes `["owner"]`.
 
 **Deny rules (OPTIONAL, feature `policy-deny-rules`).** A server that accepts and enforces `deny`
 rules advertises `policy-deny-rules` ({{discovery}}). A client MUST NOT send a canonical policy that
@@ -1288,7 +1301,8 @@ token carries them, and any other mechanism gives them the same names and forms:
 | `group:<g>` | a group claim | a member of the `groups` claim (a JSON array of strings) |
 | `scope:<s>` | a token bearing OAuth scope `<s>` | a member of the space-delimited `scope` claim ({{RFC6749}}) |
 | `claim:<k>=<v>` | a token whose claim `<k>` equals `<v>` | the scalar claim named `<k>` |
-| `prop:<name>` | the subject named by THIS object instance's `<name>` property value (OPTIONAL, feature `prop-matchers`) | the principal's `sub` equals the concrete object's stored value for `<name>` (for a value an advertised extension makes inherited, the stored value on the object that holds it) |
+| `prop:<name>` | each subject named by THIS object instance's `<name>` property, which holds one name or a list of names (OPTIONAL, feature `prop-matchers`) | the principal's `sub` equals the concrete object's stored value for `<name>`, or an element of that value when it is an array (for a value an advertised extension makes inherited, the stored value on the object that holds it) |
+| `inherited` | any principal that the policy above the object would let `read` it (OPTIONAL, feature `inherited-matcher`; only in the `read` list of an object's `$policy`) | the governing policy that the "Prefix-inherited object policy" section of {{RESTACT-OBJECTS}} finds above the object |
 | `readers:<path>` | any principal that may `read` the object at `<path>` (OPTIONAL, feature `readers-matchers`; verb policy only) | the object-level `read` decision for the concrete object at `<path>`, evaluated per request |
 
 The bound claim names are fixed so two implementations evaluate a policy identically; a server MAY
@@ -1303,7 +1317,12 @@ subject its `for` property names). It is meaningful only where an instance exist
 supporting it MUST evaluate it in object-level policy and in any rule an advertised extension sets for a single
 property, MUST treat a missing
 property, an anonymous principal, or an absent instance context as a non-match (fail closed), and
-MUST reject it in verb policy with `400`. The comparison is an exact, single-value subject match.
+MUST reject it in verb policy with `400`. The comparison is an exact subject match. A string value
+names one subject. An array value names the subject of each of its elements that is a string; any
+other element names nobody, an array inside the array included, and so does a value that is neither
+a string nor an array. A name in the value is never read as a matcher: `group:team` there is a
+subject spelled that way and not a group. Whoever may write the property decides whom the matcher
+admits.
 
 **Object-reader matchers.** `readers:<path>` is OPTIONAL (advertised as the `readers-matchers`
 feature) and lets a verb's audience follow an object's: it admits exactly the principals that may
@@ -1331,6 +1350,15 @@ as {{api-root}} directs. It MUST reject any other path, and a path that is then 
 As with every matcher other than `public`, admission depends on the caller, so a function gated by
 it is never caller-independent in the sense of the caching rule in {{taxonomy}}; unlike the others,
 a `readers:` admission can change with no change to the verb.
+
+**The matcher for the policy above.** `inherited` is OPTIONAL (advertised as the `inherited-matcher`
+feature). An object with a `$policy` of its own takes nothing from a policy above it, so sharing one
+document of a folder with a guest would otherwise mean repeating the folder's list. With
+`"read": ["inherited", "sub:guest"]` the object admits the folder's readers and the guest. The
+"Prefix-inherited object policy" section of {{RESTACT-OBJECTS}} says how a server resolves it. A
+server supporting it MUST accept it only in the `read` list of an object's `$policy`, and MUST reject
+it with `400` (`invalid-input`) in every other list, in verb policy and in a rule an advertised
+extension sets for a single property. One found there, however it came to be stored, is a non-match.
 
 ## Authentication {#authentication}
 
@@ -2332,7 +2360,7 @@ user-data members. The defined system fields are:
 | `$links` | a HATEOAS link object (at minimum a `self` link) |
 | `$verbs` | a map of the object's *effective* (post-resolution) verb names — those for which the caller has `execute` permission — to the URL of each verb's `meta` (the defining object's, when inherited) |
 | `$owner` | the subject recorded as the object's owner (first-writer-owns), backing the `owner` matcher in object and property authorization. Ownership is **fixed** ({{ownership}}): no write changes it. A `PUT` MAY carry `$owner` only to restate the current owner, which only that owner may do and which changes nothing; any other `$owner` member is refused `403` (`forbidden`). Only an operator act that an advertised extension defines at E1 reassigns it ({{extensions}}), such as the ownership recovery of {{RESTACT-DELEGATION}} |
-| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}). It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member but `$policy` itself (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`, unless an advertised extension supplies the policy that governs an object with no `$policy` of its own ({{extensions}}, E6). Only the object's owner sets it, as described below (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
+| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}); `read` is always present, and an omitted `write` or `delete` is `[owner]`. It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member but `$policy` itself (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`, unless an advertised extension supplies the policy that governs an object with no `$policy` of its own ({{extensions}}, E6). Only the object's owner sets it, as described below (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
 
 Writing an object's `$policy` (setting, replacing or removing it) is the `manage` action
 ({{authz}}), and only the object's owner holds it. The `write` policy does not grant it, and no
@@ -2352,8 +2380,9 @@ A server that implements object-level policy advertises the `object-policy` feat
 is not part of the representation, a server MAY additionally offer a read-back through a metadata channel
 (feature `object-policy-read`): `GET /act/<obj>?meta=policy` returns the object's effective policy as
 `{ owner, read, write, delete }` (subject tokens, {{authz}}), so a manager can inspect it before
-replacing it; `?meta=policy&raw=1` returns instead only the dimensions explicitly set (unset stay
-empty), distinguishing a default-by-omission from an explicit default. The read is gated on **manage
+replacing it; `?meta=policy&raw=1` returns instead only the members the object's own `$policy` sets,
+and `{}` for an object without one, so a manager can tell a default from a value somebody chose. An
+unset list is left out, never shown as an empty one. The read is gated on **manage
 authority**, held by whoever may set the object's `$policy` (above) and by no one else: any other
 caller, like a non-existent object, MUST receive a not-found
 response (no existence or authorization oracle), consistent with the object read gate. Note that
