@@ -84,6 +84,7 @@ position, and may pass those of `obj.query` by the keywords the declaration give
 PropertyValue = Union[str, int, float, bool, Sequence[Optional["PropertyValue"]], Mapping[str, Optional["PropertyValue"]]]
 
 def log(message: str, /) -> None: ...
+def api_root() -> str: ...
 def compose(verb: str, input: str = "") -> str: ...
 def publish(topic: str, name: str, data: str = "") -> None: ...
 
@@ -200,6 +201,7 @@ imports, and the flags of its deployment grant or withhold each (draft §Verb de
 | Binding | Interface function | Feature token | The verb holds it | Reference |
 |---|---|---|---|---|
 | `log` | `host.log`, at level `info` | none: every server | always | draft §Capability Model |
+| `api_root` | `host.api-root` | `host-api-root` | always | draft §The API root's path |
 | `compose` | `compose.invoke` | `composition` | unless its deployment says `compose=deny` | draft §Composition |
 | `obj.get`, `obj.get_at`, `obj.set`, `obj.set_at`, `obj.shape`, `obj.shape_at` | `object.get`, `get-at`, `set`, `set-at`, `shape`, `shape-at` | `object-data-access`; for the reads, also `object-data-read` | unless its deployment says `object=deny` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.path` | `object.path` | `object-self-path` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
