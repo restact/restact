@@ -2698,12 +2698,35 @@ from these lists as proof that the caller lacks it. {{security}} gives the reaso
 would.
 
 **The frame originator.** A server MAY additionally expose, through this interface, the **frame
-originator** of an authority-switched invocation ({{exec-identity}}), as an OPTIONAL feature (token
-`identity-invoker`). This exposure is NOT ambient: a server that offers it MUST require a grant at
-deploy time on the reading verb, MUST advertise that grant in the verb's descriptor so callers can
-inspect it before invoking, and MUST return none where it has not been granted. The grant decides
-whether the verb learns of the originator at all, not in which form: the value is the originator's
-pairwise subject for the reading verb's owner unless the server discloses the real identity.
+originator**: the principal that the outermost invocation of the composition tree ({{composition}})
+was made as, which a switch of authority ({{exec-identity}}) in the tree does not change. This is an
+OPTIONAL feature (token `identity-invoker`). The exposure is NOT ambient: a server that offers it
+MUST require a grant at deploy time on the reading verb, and MUST advertise that grant in the verb's
+descriptor so callers can inspect it before invoking. The grant decides whether the verb can learn of
+the originator at all, not in which form: the value is the originator's pairwise subject for the
+reading verb's owner unless the server discloses the real identity. `invoker()` returns none when
+the originator is the anonymous identity, and for no other reason.
+
+The `execute` policy of a composed verb admits the principal that the calling verb runs as. Where the
+calling verb runs as another owner, that is this owner, whose code chose the call, and not the
+originator. The server therefore gives the originator to a verb only when, at every call on the way
+from the outermost verb to it, the calling verb runs as one of:
+
+* the originator;
+* the owner of the verb it calls, unless that owner is the anonymous identity; or
+* a principal that the policy of the verb it calls lists in `invokerVia`.
+
+In any other verb of the tree, and in a verb without the grant, a call of `invoker()` MUST end the
+verb, and its invocation fails with `403` (`forbidden`). The server MUST NOT return an error that the
+verb could handle and turn into an answer. The `detail` MUST NOT name the originator or any other
+principal. A verb that called it receives an `invocation-error` with the code `forbidden`. A verb that
+does not call `invoker()` is not affected.
+
+`invokerVia` is an OPTIONAL member of a verb's policy ({{simple-profile}}), defined by this feature. It
+lists principals whose verbs may call this verb on somebody else's behalf. Its value is one `sub:`
+matcher or an array of them. A server MUST refuse any other value with `400` (`invalid-input`), and
+MAY bound the length of the list. An update that omits it keeps its value, and an empty array empties
+it. It admits no one to the verb: that is for `execute` to decide.
 
 Apart from the explicitly granted frame originator and an identity value that an advertised
 extension exposes at E9 ({{extensions}}), such as the delegation actor of {{RESTACT-DELEGATION}}, a
