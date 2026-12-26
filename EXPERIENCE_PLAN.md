@@ -601,7 +601,7 @@ in both layouts. The browser made no API calls. The separate origin probe
 received 200 for the tracker and the expected 503 for the paused verb.
 This verifies the guided build at `eb5330a`. Repeat the check on the
 candidate build before inviting testers. The Cloudflare path and live
-execution on the VPS still need verification.
+browser session through the tunnel still need verification.
 
 ### Live candidate · December 26
 
@@ -615,16 +615,43 @@ also pins the single signing dependency used from the restact-js workspace.
 The candidate website at `d16cf01` passed all 11 admission tests, both inputs
 for each of the five examples and the Chromium walkthrough against RC.2.
 The walkthrough included a host restart, recovery of saved work and rejection
-of old reader links. Visitor verification was simulated. Run the
-[isolated VPS rehearsal](https://github.com/restact/restact-site/blob/35b06649be9b4b2357e66f77113461c96d056de5/ops/acorn/RUNTIME.md)
-before enabling live edits. It can run while domain access is pending.
+of old reader links. Visitor verification was simulated.
 
 For a local comparison, run `bash scripts/tracker/measure.sh restactd 4 warm 2`
 with each matched pair. Two runs in opposite order on Node 24.22.3 used four
 projects, two active clients, four CPUs, 3 GiB RAM and no swap. Median
 save-to-result times were 195 and 209 ms for RC.2 and 220 and 242 ms for the
 development build. Each run measured only 12 saves under substantial CPU
-pressure. Use this as a regression check. Measure capacity on the VPS.
+pressure. Use this as a regression check.
+
+### Isolated VPS rehearsal · December 26
+
+The [private rehearsal](https://github.com/restact/restact-site/blob/35b06649be9b4b2357e66f77113461c96d056de5/ops/acorn/RUNTIME.md)
+passed on the VPS with the same candidate and Node 24.24.0. Separate
+identities could run the shared example. Saving created private copies,
+and deleting one left the other usable. All 11 admission tests passed.
+The active guided site stayed on loopback throughout.
+
+The benchmark used eight saved projects and four active clients on a
+single shared host. The group included the clients, website, restactd and
+workers. It had three CPUs, 3 GiB of RAM, no swap, 256 tasks and 512 MiB
+of temporary storage. One cold session took 2.68 seconds to open and
+return its first result. Once warm, the same operation took 152 ms at
+the median. Peak group memory was 138.5 MiB.
+
+| Operation | Samples | Median | 95th percentile |
+|---|---:|---:|---:|
+| First save, including the copy and result | 8 | 201 ms | 229 ms |
+| Later save and result | 24 | 175 ms | 245 ms |
+| Independent reader | 24 | 145 ms | 168 ms |
+| Repeated verb GET | 80 | 143 ms | 171 ms |
+
+The test deliberately capped copies at eight. A ninth visitor could
+still run the original and received a busy response on save. The read
+loop completed 27 requests per second. It bypassed rate limits and the
+edge. [Test the proposed 64-copy limit and repeated expiry](https://github.com/restact/restact-site/blob/6adf87cafed9fc25577228ed54cad6c8691a38ed/ops/acorn/RUNTIME.md#check-capacity-before-inviting-more-testers)
+and check bursts through the protected hostname before estimating capacity
+or inviting a larger audience.
 
 ### Private rollout
 
