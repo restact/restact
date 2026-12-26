@@ -111,6 +111,7 @@ which errors it returns. A parameter marked optional is left out, not passed as 
 
 ```ts
 declare function log(...data: unknown[]): void;
+declare function apiRoot(): string;
 declare function compose(verb: string, input?: string): string;
 declare function publish(topic: string, name: string, data?: string): void;
 
@@ -201,6 +202,7 @@ imports, and the flags of its deployment grant or withhold each (draft §Verb de
 | Binding | Interface function | Feature token | The verb holds it | Reference |
 |---|---|---|---|---|
 | `log` | `host.log`, at level `info` | none: every server | always | draft §Capability Model |
+| `apiRoot` | `host.api-root` | `host-api-root` | always | draft §The API root's path |
 | `compose` | `compose.invoke` | `composition` | unless its deployment says `compose=deny` | draft §Composition |
 | `obj.get`, `obj.getAt`, `obj.set`, `obj.setAt`, `obj.shape`, `obj.shapeAt` | `object.get`, `get-at`, `set`, `set-at`, `shape`, `shape-at` | `object-data-access`; for the reads, also `object-data-read` | unless its deployment says `object=deny` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.path` | `object.path` | `object-self-path` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
