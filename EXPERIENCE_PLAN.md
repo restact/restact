@@ -701,6 +701,18 @@ After the editor revoked the link, the reader could no longer fetch the
 result. This tested link revocation. Revoking an entire project by its
 report reference remains a separate operator check.
 
+The hosted triage bot picked the export bug (#123) after the tester
+saved the change proposed in #122. The tester restored the previous rule
+in Acorn and reran the bot in its existing tab. It picked the dark theme
+(#124) again. Only the server rule changed.
+
+When switching from the reader test to the bot test, the tester lost
+their place and restarted from the homepage with step-by-step guidance.
+The cause is still unclear. In the first unprompted session, watch what
+the visitor does after saving and whether they discover the bot on their
+own. If they open it, see whether they know where to restore the rule
+and how to check the new result.
+
 ### Private rollout
 
 Follow the [hosting guide and launch checklist](https://github.com/restact/restact-site/blob/95159785d60bd49786bcc57d0b3a112aeb7ef7c3/ops/acorn/README.md).
