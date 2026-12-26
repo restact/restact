@@ -692,6 +692,10 @@ with a list body `{"subscriptions":[…]}`. Both collections follow these rules:
   one principal holds, and refuses a create beyond the bound with `429` `quota`. That response
   carries no `Retry-After`: the bound does not lapse with time, only when the principal deletes a
   registration.
+* **Who may create one.** A server MAY let its operator limit which principals can create
+  registrations. It then refuses a create by any other authenticated principal with `403`
+  `forbidden`. The limit applies to the create only: a registration that exists keeps firing, and its
+  owner can still list, read, and delete it. No feature token announces the limit.
 * **Times.** Every time in a representation or a firing's input is an integer number of seconds
   since 1970-01-01T00:00:00Z, leap seconds not counted (Unix time).
 * **The representation.** Every registration's representation carries `id` (string), the last

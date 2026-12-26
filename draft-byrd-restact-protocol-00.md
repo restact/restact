@@ -1451,8 +1451,15 @@ owner when they run. If ownership could be reassigned, whoever wrote such code c
 principal as its owner and then trigger it, and that principal's authority would back code it never
 chose. The owner-made opt-in rule forbids exactly that. Sharing is unaffected: an owner lends access
 through policies ({{authz}}) without moving the owner identity. Deleting a resource lets anyone
-create a new one at its path, subject to any creation rule an advertised extension adds, and the
-new resource inherits nothing of the old one's ownership or code.
+who may create resources there create a new one at its path, subject to any creation rule an
+advertised extension adds, and the new resource inherits nothing of the old one's ownership or code.
+
+A server MAY let its operator limit which principals can create an object. It then refuses a creation
+by any other principal with `403` (`forbidden`), which is also what {{non-reader}} makes the answer
+for a write to an object that this principal may neither read nor write. Where an advertised extension
+lets a policy decide who may create at the path, that policy decides alone. The limit applies to
+creation only: it takes nothing from a principal over an object that exists. No feature token announces
+it, since it decides who is admitted and not how a request is made.
 
 Because nothing can change hands, a resource whose owner can no longer authenticate cannot be
 managed by anyone else. A server MAY offer an operator act that an advertised extension defines at
@@ -2452,8 +2459,8 @@ For a path that holds no object, the answers are:
   advertised extension or the server's object-binding mode lets it remove verbs still bound at the
   path;
 * any other write this document defines: the answer the server gives a write that would create the
-  object there, under first-writer-owns ({{ownership}}) and any creation rule an advertised
-  extension adds;
+  object there, under first-writer-owns and any limit the operator sets on who may create
+  ({{ownership}}), and any creation rule an advertised extension adds;
 * a request an advertised extension defines: the answer that extension gives it at such a path.
 
 Where the request would succeed at a free path, the server cannot give that answer: it would have to

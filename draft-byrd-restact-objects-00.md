@@ -1206,7 +1206,9 @@ For a path that holds no object, the answers to these requests are:
   `write` policy refuses the caller and its `read` policy does too, as `forbidden` (`403`) where that
   anchor's `read` policy admits the caller, and, on a server advertising `governed-creation`, with
   that feature's `403` where no anchor reaches the path and the write does not carry a `$policy` of
-  its own. At the verb tier the same refusal is an `invocation-error` with code `not-found` or
+  its own. Where no anchor reaches the path, a server whose operator limits who may create objects
+  (the "Ownership is fixed" section of {{RESTACT}}) refuses any other caller as `forbidden`
+  (`403`). At the verb tier the same refusal is an `invocation-error` with code `not-found` or
   `forbidden`;
 * under `strict`, a verb definition or a write to a verb's `code` or `policy` property gets `409`
   (`object-binding`).
