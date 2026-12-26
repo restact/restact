@@ -1312,7 +1312,7 @@ token carries them, and any other mechanism gives them the same names and forms:
 | `group:<g>` | a group claim | a member of the `groups` claim (a JSON array of strings) |
 | `scope:<s>` | a token bearing OAuth scope `<s>` | a member of the space-delimited `scope` claim ({{RFC6749}}) |
 | `claim:<k>=<v>` | a token whose claim `<k>` equals `<v>` | the scalar claim named `<k>` |
-| `prop:<name>` | the subject named by THIS object instance's `<name>` property value (OPTIONAL, feature `prop-matchers`) | the principal's `sub` equals the concrete object's stored value for `<name>` (for a value an advertised extension makes inherited, the stored value on the object that holds it) |
+| `prop:<name>` | each subject named by THIS object instance's `<name>` property, which holds one name or a list of names (OPTIONAL, feature `prop-matchers`) | the principal's `sub` equals the concrete object's stored value for `<name>`, or an element of that value when it is an array (for a value an advertised extension makes inherited, the stored value on the object that holds it) |
 | `readers:<path>` | any principal that may `read` the object at `<path>` (OPTIONAL, feature `readers-matchers`; verb policy only) | the object-level `read` decision for the concrete object at `<path>`, evaluated per request |
 | `code:owner`, `code:sub:<id>` | a verb whose current code the owner or the named subject wrote (OPTIONAL, feature `event-publish-policy`; the `publish` list of an object's `$policy` only) | the verb definition that makes the call, whatever principal it runs as, as the "Publishing events" section of {{RESTACT-EVENTS}} sets |
 
@@ -1328,7 +1328,12 @@ subject its `for` property names). It is meaningful only where an instance exist
 supporting it MUST evaluate it in object-level policy and in any rule an advertised extension sets for a single
 property, MUST treat a missing
 property, an anonymous principal, or an absent instance context as a non-match (fail closed), and
-MUST reject it in verb policy with `400`. The comparison is an exact, single-value subject match.
+MUST reject it in verb policy with `400`. The comparison is an exact subject match. A string value
+names one subject. An array value names the subject of each of its elements that is a string; any
+other element names nobody, an array inside the array included, and so does a value that is neither
+a string nor an array. A name in the value is never read as a matcher: `group:team` there is a
+subject spelled that way and not a group. Whoever may write the property decides whom the matcher
+admits.
 
 **Object-reader matchers.** `readers:<path>` is OPTIONAL (advertised as the `readers-matchers`
 feature) and lets a verb's audience follow an object's: it admits exactly the principals that may
