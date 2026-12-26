@@ -881,8 +881,8 @@ the name would keep its access after the call. Where the object's own `$policy` 
 of this interface that writes or removes that property while its stored value or the value written is
 an array, whoever the principal is. The refusal's message SHOULD say that the list is changed with a
 `PUT` of the object. A server decides it after the authority that the write needs, on the state the
-write would apply to, before `final`, and for `set-at-if` after the check of who may read the
-property. Naming one person stays possible: where the property holds one name or none, a call that
+write would apply to, at the call before `final`, and for `set-at-if` after the check of who may read
+the property. Naming one person stays possible: where the property holds one name or none, a call that
 writes one name, such as `set-subject`, is an ordinary write.
 
 The interface is `object` in the WIT package `rest-act:plugin` (the "Guest Contract (WIT package
