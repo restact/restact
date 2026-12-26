@@ -1206,8 +1206,9 @@ A different owner string MUST be refused with `403` (`forbidden`), and a non-str
 **Complete policies.** In a complete policy, such as one supplied at creation or
 rendered from canonical rules, an omitted action takes its default. A verb takes
 the defaults in {{verb-create}}. An object's `$policy` member ({{representations}})
-always names `read`; an omitted `write` or `delete` is `["owner"]`. It uses a list
-for each action, even for a single matcher.
+always names `read`; an omitted `write` or `delete` is `["owner"]`. Only the object's
+owner may omit them: a `$policy` that anyone else writes names all three lists. A
+complete policy uses a list for each action, even for a single matcher.
 
 ~~~ json
 {"$policy":{"read":["public"],"write":["owner"],"delete":["owner"]}}
@@ -1217,7 +1218,9 @@ for each action, even for a single matcher.
 store any part of the request that carries it, when:
 
 * a list is empty, or holds an empty entry or a matcher without the name it needs, such as `sub:`;
-* an object's `$policy` does not name `read`; or
+* an object's `$policy` does not name `read`;
+* the caller is not the object's owner and its `$policy` does not name all of `read`, `write` and
+  `delete`; or
 * the policy holds a matcher or a member that the server does not support, except a member that this
   document or an extension says the server keeps as an unknown member.
 
@@ -1225,6 +1228,14 @@ The same holds for the lists of a rule that an advertised extension sets for a s
 refusal SHOULD name the list or the member at fault. A server MAY limit how many matchers a list
 holds, to no fewer than 64, and refuses a longer list in the same way. An owner who wants to admit
 nobody else writes `["owner"]`.
+
+**A policy on somebody else's object.** Whether the caller is the object's owner is judged as the
+object stands after the write: a write that creates the object makes its caller the owner, and an
+object with no recorded owner is owned by the anonymous identity ({{ownership}}). A server MUST NOT
+refuse a policy for a missing `write` or `delete` unless the caller may set the object's `$policy`
+({{representations}}); any other caller gets the refusal it would get if the policy were complete. The
+matcher `owner` in such a policy admits the object's owner and not the caller who wrote it, so an
+omitted list would give the object's owner an access that nobody stated.
 
 **Deny rules (OPTIONAL, feature `policy-deny-rules`).** A server that accepts and enforces `deny`
 rules advertises `policy-deny-rules` ({{discovery}}). A client MUST NOT send a canonical policy that
@@ -2357,7 +2368,7 @@ user-data members. The defined system fields are:
 | `$links` | a HATEOAS link object (at minimum a `self` link) |
 | `$verbs` | a map of the object's *effective* (post-resolution) verb names — those for which the caller has `execute` permission — to the URL of each verb's `meta` (the defining object's, when inherited) |
 | `$owner` | the subject recorded as the object's owner (first-writer-owns), backing the `owner` matcher in object and property authorization. Ownership is **fixed** ({{ownership}}): no write changes it. A `PUT` MAY carry `$owner` only to restate the current owner, which only that owner may do and which changes nothing; any other `$owner` member is refused `403` (`forbidden`). Only an operator act that an advertised extension defines at E1 reassigns it ({{extensions}}), such as the ownership recovery of {{RESTACT-DELEGATION}} |
-| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}); `read` is always present, and an omitted `write` or `delete` is `[owner]`. It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member but `$policy` itself (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`, unless an advertised extension supplies the policy that governs an object with no `$policy` of its own ({{extensions}}, E6). Only the object's owner sets it, as described below (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
+| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}); `read` is always present, and a `write` or `delete` that the object's owner omits is `[owner]`; anyone else who sets the policy names all three. It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member but `$policy` itself (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`, unless an advertised extension supplies the policy that governs an object with no `$policy` of its own ({{extensions}}, E6). Only the object's owner sets it, as described below (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
 
 Writing an object's `$policy` (setting, replacing or removing it) is the `manage` action
 ({{authz}}), and only the object's owner holds it. The `write` policy does not grant it, and no
