@@ -927,7 +927,7 @@ and `produces=text/plain` describes its result.
 |-----------|---------|
 | `verb` | Route identifying the verb |
 | `kind` | `function` or `action`; required |
-| `lang` | Source language |
+| `lang` | Source language; when absent, the `Content-Type` declares it |
 | `produces` | Media type of the invocation response |
 | `calls` | Routes the verb may call ({{deployment-calls}}) |
 | `requires` | Required feature tokens ({{deployment-calls}}) |
@@ -946,7 +946,9 @@ create a verb or replace one, with `400` (`invalid-input`) and a detail that nam
 its two values, and deploys nothing.
 
 **Source language.** `lang` is authoritative. A server MAY refuse a `Content-Type` that
-disagrees with it.
+disagrees with it. When `lang` is absent, the `Content-Type` declares the source language
+({{languages}}). When both are absent, the server MUST refuse the upload with `415`
+(`unsupported-language`).
 
 **Discovery (OPTIONAL).** A server MAY serve the reference profile. Servers can also
 accept code through verb properties ({{verb-properties}}) or install it out of band.
