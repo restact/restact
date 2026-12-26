@@ -667,6 +667,13 @@ memory rose from 77.7 to 78.8 MiB and the store from 1,520 to 1,544 KiB
 between the first and last waves. Track both in a longer run with normal
 timeouts to see whether they level off.
 
+The [engine recovery rehearsal](https://github.com/restact/restact-site/blob/4ebea1ab0ad3d3f26673b8bbb2eeb95435aec9e2/ops/acorn/RUNTIME.md#check-cold-start-and-engine-recovery)
+returned the original result in 2,558 ms cold and 115 ms after ending
+the first session. Killing the isolated restactd process invalidated
+both editor and reader access. After the restart delay a fresh session
+returned the original in 432 ms and saved successfully. The launcher
+stayed up. Test a full service restart separately behind Access.
+
 ### Private rollout
 
 Follow the [hosting guide and launch checklist](https://github.com/restact/restact-site/blob/35b06649be9b4b2357e66f77113461c96d056de5/ops/acorn/README.md).
@@ -674,6 +681,12 @@ Use `demo.restact.org` as the proposed origin for the whole live tracker.
 The tunnel points to the website launcher on loopback. The browser sends
 its session requests and `/act/` calls to that same hostname. Leave the
 static site and its guided exercise on `restact.org`.
+
+For a [temporary test hostname](https://github.com/restact/restact-site/blob/4ebea1ab0ad3d3f26673b8bbb2eeb95435aec9e2/ops/acorn/PRIVATE.md#optional-temporary-hostname),
+reuse the VPS and accept only the trial origin. Keep the permanent website
+links unchanged. After each live service restart, have an operator sign
+in, run the original once and end the project before inviting testers.
+This checks real visitor verification and warms the shared engine.
 
 1. Follow the [private deployment guide](https://github.com/restact/restact-site/blob/35b06649be9b4b2357e66f77113461c96d056de5/ops/acorn/PRIVATE.md).
    Protect the entire hostname with a tester allowlist and bypass shared
