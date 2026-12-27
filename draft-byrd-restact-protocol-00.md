@@ -1321,6 +1321,7 @@ token carries them, and any other mechanism gives them the same names and forms:
 | `scope:<s>` | a token bearing OAuth scope `<s>` | a member of the space-delimited `scope` claim ({{RFC6749}}) |
 | `claim:<k>=<v>` | a token whose claim `<k>` equals `<v>` | the scalar claim named `<k>` |
 | `prop:<name>` | each subject named by THIS object instance's `<name>` property, which holds one name or a list of names (OPTIONAL, feature `prop-matchers`) | the principal's `sub` equals the concrete object's stored value for `<name>`, or an element of that value when it is an array (for a value an advertised extension makes inherited, the stored value on the object that holds it) |
+| `inherited` | any principal that the policy above the object would let `read` it (OPTIONAL, feature `inherited-matcher`; only in the `read` list of an object's `$policy`) | the governing policy that the "Prefix-inherited object policy" section of {{RESTACT-OBJECTS}} finds above the object |
 | `readers:<path>` | any principal that may `read` the object at `<path>` (OPTIONAL, feature `readers-matchers`; verb policy only) | the object-level `read` decision for the concrete object at `<path>`, evaluated per request |
 | `code:owner`, `code:sub:<id>` | a verb whose current code the owner or the named subject wrote (OPTIONAL, feature `event-publish-policy`; the `publish` list of an object's `$policy` only) | the verb definition that makes the call, whatever principal it runs as, as the "Publishing events" section of {{RESTACT-EVENTS}} sets |
 
@@ -1369,6 +1370,15 @@ as {{api-root}} directs. It MUST reject any other path, and a path that is then 
 As with every matcher other than `public`, admission depends on the caller, so a function gated by
 it is never caller-independent in the sense of the caching rule in {{taxonomy}}; unlike the others,
 a `readers:` admission can change with no change to the verb.
+
+**The matcher for the policy above.** `inherited` is OPTIONAL (advertised as the `inherited-matcher`
+feature). An object with a `$policy` of its own takes nothing from a policy above it, so sharing one
+document of a folder with a guest would otherwise mean repeating the folder's list. With
+`"read": ["inherited", "sub:guest"]` the object admits the folder's readers and the guest. The
+"Prefix-inherited object policy" section of {{RESTACT-OBJECTS}} says how a server resolves it. A
+server supporting it MUST accept it only in the `read` list of an object's `$policy`, and MUST reject
+it with `400` (`invalid-input`) in every other list, in verb policy and in a rule an advertised
+extension sets for a single property. One found there, however it came to be stored, is a non-match.
 
 ## Authentication {#authentication}
 

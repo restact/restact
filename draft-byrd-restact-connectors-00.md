@@ -188,7 +188,8 @@ This applies to every creating write at a mount path: a `PUT`, a `seal`, or a wr
 from a verb. When the creating write carries no `$policy`, the server MUST give the reference an
 owner-only one. When it carries a `$policy` broader than owner-only, the server MUST refuse it with
 `400` (`invalid-input`) and create nothing. A `$policy` is owner-only when each of `read`, `write`
-and `delete` admits only the owner, an omitted action taking its default from {{RESTACT}}. The owner
+and `delete` admits only the owner, an omitted action taking its default from {{RESTACT}}; a `read`
+list that holds `inherited` is broader, whatever lies above the path. The owner
 shares a reference after birth with an ordinary `$policy` write.
 
 **The `seal` verb.** A server MUST provide the verb `seal` at every mount pattern. It is an action
@@ -312,7 +313,8 @@ paths), `splice` (required exactly when `secretRefs` is non-empty: JSON `{"heade
 {…}}` whose values are owner-written templates), optional `pathPrefixes`, and optional `limits`. A
 connector is a **capability**: holding `read` on one means the server will splice its owner's
 credential on the reader's behalf. A server MUST therefore refuse a call through a connector that
-does not carry its own `$policy` — an inherited one is never a use-grant — or whose `write` and
+does not carry its own `$policy` — an inherited one is never a use-grant, and neither is an
+`inherited` matcher in its own `read` list ({{RESTACT-OBJECTS}}) — or whose `write` and
 `delete` matcher lists are not each exactly `["owner"]`, since those members ARE the capability. A
 server MAY additionally declare a prefix under which connectors are created and refuse a creating
 write there that is not born so governed.
@@ -327,7 +329,8 @@ the inbound request; the embedder's handler MUST NOT be able to name a principal
 principal and a path-scoped sub-token (the "Path-scoped sub-tokens (OPTIONAL, feature `path-scoped-tokens`)" section of {{RESTACT-DELEGATION}}) MUST both be refused. The use-grant
 is `read` on the connector's own policy — evaluated by the server's one policy engine, with a
 refusal indistinguishable from "no such connector" — and, for each spliced reference, `read` on that
-reference as well.
+reference as well. Both are decided without the `inherited` matcher: a principal that only it admits
+may see the connector or the reference, and may not use it.
 
 **Destination affinity.** A `${secret:<path>}` placeholder is honored ONLY inside the connector's own
 `splice` templates. It MUST name a reference the connector declares in `secretRefs`, that reference
