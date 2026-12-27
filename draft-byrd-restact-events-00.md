@@ -530,7 +530,8 @@ are **not** subject to the replay guarantee above — that guarantee covers only
 delivered on its own subscription. Delivery of a subtree event is gated exactly as an ordinary
 subscription would gate a direct subscription to the mutated object — the same read-authorization
 rule stated above, evaluated per delivered object, not merely once at subscribe time against the
-topic. For a deletion, a server MUST evaluate that gate against the authorization the deleted object
+topic. Where the policy of the object has a `list` member (feature `object-list-policy`), the subscriber
+must also be one that list admits. For a deletion, a server MUST evaluate that gate against the authorization the deleted object
 would have had **immediately before** its removal (the object's own policy if it had one, else its
 governing context, precisely as a `GET` issued an instant earlier would have been gated) rather than
 refusing outright merely because the object no longer exists — the event describes a past state, and
@@ -570,7 +571,7 @@ matches it, at registration and at every delivery.
 
 **At registration.** A server MUST refuse to create a subscription whose topic object the requesting
 principal is not authorized to read (the "Authorization and Identity" section of {{RESTACT}}), and MUST give an absent topic and an unreadable
-topic the same refusal: `404` `not-found`, the refusal a `GET` of the topic gives the same principal
+topic the same refusal: `404` `not-found`, the refusal a `GET` of an absent topic gives the same principal
 (the "Refusing a caller who may not read" section of {{RESTACT}}). A subscription to a topic that does not exist yet is therefore refused; the topic object
 is created first. When the requester is authorized to read the topic but the attenuated registrant
 authority is not, the server MUST refuse the registration, and SHOULD do so with `403` `forbidden`,

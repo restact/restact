@@ -2028,6 +2028,12 @@ E13:
   authority the invocation runs with, and the principal its `execute` policy is evaluated against,
   stay as {{exec-identity}} sets them.
 
+E14:
+: Who may learn that an object exists, apart from who may read it: a member of `$policy` that names
+  those callers, the entry of such an object in a listing, and `403` (`forbidden`) in place of
+  not-found as the answer to a `GET` or `HEAD` of the object from a caller it names who may not read
+  the object ({{representations}}). Every refusal {{non-reader}} covers stays as that section sets it.
+
 The labels E3 and E8 are not assigned.
 
 This document reserves the following names, each for the meaning that this document, or the
@@ -2037,7 +2043,7 @@ extension that defines it, gives it:
 * the object paths `tokens/grants` and `tokens/exchange`, and every path beneath either, each
   under `/act/` (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}});
 * the path `/mcp`, relative to the base URL ({{base-url}}), for the endpoint of {{RESTACT-MCP}};
-* object member names that begin with `$` or `@`, and the `inherit` and `publish` members of
+* object member names that begin with `$` or `@`, and the `inherit`, `list` and `publish` members of
   `$policy` ({{representations}});
 * the verb names `get`, `list`, `create`, `update`, `set` and `delete`, and the verb names that
   {{grammar}} reserves for lifecycle hooks;
@@ -2390,7 +2396,7 @@ user-data members. The defined system fields are:
 | `$links` | a HATEOAS link object (at minimum a `self` link) |
 | `$verbs` | a map of the object's *effective* (post-resolution) verb names — those for which the caller has `execute` permission — to the URL of each verb's `meta` (the defining object's, when inherited) |
 | `$owner` | the subject recorded as the object's owner (first-writer-owns), backing the `owner` matcher in object and property authorization. Ownership is **fixed** ({{ownership}}): no write changes it. A `PUT` MAY carry `$owner` only to restate the current owner, which only that owner may do and which changes nothing; any other `$owner` member is refused `403` (`forbidden`). Only an operator act that an advertised extension defines at E1 reassigns it ({{extensions}}), such as the ownership recovery of {{RESTACT-DELEGATION}} |
-| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}); `read` is always present, and a `write` or `delete` that the object's owner omits is `[owner]`; anyone else who sets the policy names all three. It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member but `$policy` itself (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [owner]`, `write: [owner]`, `delete: [owner]`, with `read: [public]` for an object that has no recorded owner or that the anonymous identity owns, unless an advertised extension supplies the policy, or the `read` list, of an object with no `$policy` of its own ({{extensions}}, E6). Only the object's owner sets it, as described below (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
+| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}); `read` is always present, and a `write` or `delete` that the object's owner omits is `[owner]`; anyone else who sets the policy names all three. It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found, unless an advertised extension lets the caller learn that the object exists ({{extensions}}, E14)), `write` gates writes to every member but `$policy` itself (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [owner]`, `write: [owner]`, `delete: [owner]`, with `read: [public]` for an object that has no recorded owner or that the anonymous identity owns, unless an advertised extension supplies the policy, or the `read` list, of an object with no `$policy` of its own ({{extensions}}, E6). Only the object's owner sets it, as described below (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
 
 Writing an object's `$policy` (setting, replacing or removing it) is the `manage` action
 ({{authz}}), and only the object's owner holds it. The `write` policy does not grant it, and no
@@ -3118,7 +3124,7 @@ below. The defined `restact_code` values and their HTTP status codes are:
 | `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed, or the expected value of a compare-and-swap did not match (the `object-cas` feature of {{RESTACT-OBJECTS}}) |
 | `object-too-large` | 413 | object data exceeds a per-object size/key cap, or the objects one invocation writes, or the property removals it holds for one object, exceed a per-invocation cap |
 | `payload-too-large` | 413 | the request content, or the stored state the request would produce (such as a verb's policy after a partial update merges into it), exceeds a server size cap |
-| `not-found` | 404 | no such verb, object, or operation, or an object the caller may not read ({{representations}}, {{non-reader}}). On a server that advertises `verb-not-deployed`, an invocation or composed call of a route that resolves to no verb is answered with that code instead ({{composition}}) |
+| `not-found` | 404 | no such verb, object, or operation, or an object the caller may not read ({{representations}}, {{non-reader}}; {{extensions}}, E14). On a server that advertises `verb-not-deployed`, an invocation or composed call of a route that resolves to no verb is answered with that code instead ({{composition}}) |
 | `verb-not-deployed` | 404 | the invoked route, or a composed call's target, resolves to no verb definition ({{resolution}}); no verb ran for that route. Answered only by a server that advertises the `verb-not-deployed` feature, and never passed up from a verb that ran ({{composition}}) |
 | `method-not-allowed` | 405 | the method does not match the verb kind, or is unsupported on a bare object |
 | `invalid-component` | 400 | the uploaded bytes are not a valid Wasm component |
@@ -3398,7 +3404,8 @@ part of the trusted computing base and adopt defense in depth.
   refusal fails closed), and a calling verb that builds a target route
   from input must validate that input, because a well-formed but wrong route is truthfully answered
   as absent.
-* **Existence of unreadable objects.** A caller who may not read an object gets the answer an
+* **Existence of unreadable objects.** A caller who may not read an object, and whom no policy lets
+  learn that it exists ({{extensions}}, E14), gets the answer an
   absent object would get from a read ({{representations}}), the policy read-back, and a refused
   write or delete ({{non-reader}}). Three limits remain. Where a request would succeed at a free
   path, the server refuses it as not-found instead, so a caller that may create at a path learns
