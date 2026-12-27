@@ -773,8 +773,15 @@ requests to the demo homepage, tracker, priority verb, session endpoint and
 readiness check all redirected to Access. The public site stayed guided.
 The first scheduled monitor check after activation passed. A signed-in
 tester saved #122 and confirmed that the export bug (#123) moved to the
-top. One restactd process was running after the save. Readiness still
-returned 204, with no launcher restarts or tunnel request errors.
+top. A fresh read-only link opened in a separate private window also
+showed #123 first. One restactd process was running after the save.
+Readiness still returned 204, with no launcher restarts or tunnel
+request errors.
+
+To check creation through the tunnel, open #114 in the editor and choose
+**Add view on server**. Look for the POST to `/act/modules` followed by
+`GET /act/issues:unanswered`. Expect `[114,116,110]`. The existing
+`priority` reader link should still show #123 first.
 
 Once public access is approved, verify readiness from the public site.
 Follow the
