@@ -366,7 +366,7 @@ races one gets `412` (`precondition-failed`), and the client reads the secret ag
    content;
 2. the caller's authority ({{secret-access}}), and then, for a creating `PUT`, a `$policy` that is broader
    than owner-only;
-3. the precondition, and then the `409` (`conflict`) that an unfinished `DELETE` allows ("Deleting", below);
+3. the precondition;
 4. a limit on the size of the record (`413`, `object-too-large`) or a quota;
 5. the ancestor-creation rule (`409`, `ancestor-claim`);
 6. the backend.
@@ -402,7 +402,7 @@ outside this document.
 
 After a `DELETE` that did not finish, another `DELETE` completes it, and a `PUT` with a `value` puts the
 secret back in service. Until one of them succeeds, a server MAY refuse a `PUT` without a `value` with `409`
-(`conflict`). A `DELETE` MUST NOT remove a write that the server answered with success while the `DELETE`
+(`conflict`), at any point after the caller's authority and the precondition. A `DELETE` MUST NOT remove a write that the server answered with success while the `DELETE`
 ran.
 
 A server MUST NOT return the text of a backend's error, and SHOULD log only what kind of failure it was.
