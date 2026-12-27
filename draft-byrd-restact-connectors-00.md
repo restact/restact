@@ -231,8 +231,10 @@ offer `secrets-management`.
 
 **Every use asks again.** A server MUST make the lookup for every mediated call and every delivery, so
 that withdrawing a permission or a binding stops the next use. It MUST NOT keep a value or a decision
-of its application's code for a later use. It MAY keep a value from its own backend for a short time,
-if it still decides the first two steps above at each use.
+of its application's code for a later use. It MAY keep a value from its own backend for a short time. It
+MUST still decide the first two steps above at each use, and MUST use a kept value only for the same
+record and the `version` that the record names at that use. A value kept by name alone could serve one
+owner's old value to the next owner of the name.
 
 **The value.** Only the server process makes a lookup. A server MUST NOT give the value to a verb, or
 to a worker process that runs one. The value, whichever source it came from, MUST NOT appear in an
@@ -278,8 +280,9 @@ or deleting an object ignores the secrets above, at and below its path.
 | `$owner` | only the owner restating it, as on an object (the "Ownership is fixed" section of {{RESTACT}}) | never present |
 
 **`version` is opaque.** The server gives the secret a new `version` each time a `PUT` sets a value. A
-client MUST compare it only for equality and MUST NOT read an order or a count from it. A server MAY
-count up.
+client MUST compare it only for equality and MUST NOT read an order or a count from it. A server MUST NOT
+give a secret a `version` that an earlier value under the same name had, a deleted or reset secret
+included. A random `version` meets this without a record of the old ones.
 
 **The two lists.** `connectors` and `verifiers` bind the secret to its uses. Each is a JSON array: a
 server MUST refuse a string that holds the JSON text of one. A server removes one leading `/` from each
@@ -374,7 +377,9 @@ first step.
 **Setting a value.** The server MUST write the value to the backend first and then the record with its
 new `version`. When the backend fails, the server MUST answer `503` (`unavailable`), leave the record as
 it was and keep the value nowhere else. When a creating `PUT` fails after the backend took the value,
-the server MUST try to remove that value again.
+the server MUST try to remove that value again. A failed write, a crash or a reset can leave a value in the
+backend that no record names. A server MUST NOT use a value for a `version` other than the one it was
+stored for, so a backend that keeps one value for each name needs the `version` stored with the value.
 
 **Deleting.** `DELETE` removes the value as well as the record. The server MUST remove the value from the
 backend first and then the record. When the backend fails, it MUST answer `503` (`unavailable`) and keep
@@ -448,7 +453,7 @@ anything stored, so the answer is alike for every name:
 ~~~
 GET /secrets?prefix=ws/w1/&pageSize=50
 
-{"secrets":[{"name":"ws/w1/stripe","version":"3",
+{"secrets":[{"name":"ws/w1/stripe","version":"k7Qm2x",
              "connectors":["ws/w1/conn/pay"],"verifiers":[]}],
  "nextPageToken":"…"}
 ~~~
@@ -485,8 +490,8 @@ towards a limit on how many objects its owner may store.
 
 **Operator acts.** A reset (the "Operator Reset (OPTIONAL, feature `admin-reset`)" section of {{RESTACT}})
 discards the records with the other state that clients created. The server SHOULD also remove the values
-from the backend. A value it leaves there serves no later secret of the same name, since a secret without a
-`version` has no value and setting one replaces it ({{secret-lookup}}). The ownership recovery of
+from the backend. A value it leaves there serves no later secret of the same name, since a `version` never
+repeats and a value serves only its own ({{secret-members}}, {{secret-requests}}). The ownership recovery of
 {{RESTACT-DELEGATION}} never moves a secret.
 
 **Audit.** A server SHOULD record each request on a secret, refusals included, with the operation, the name,
