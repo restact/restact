@@ -296,6 +296,7 @@ nothing:
 * content that is not a JSON object, or that names a member twice;
 * a member that the table does not list, and `version`;
 * a member of another type than the table gives;
+* an entry of `connectors` that is not a well-formed object path once one leading `/` is removed;
 * `null` as the value of any member, also on a server that advertises `put-null-removes`
   ({{RESTACT-OBJECTS}}).
 
@@ -312,14 +313,15 @@ it, and no default fills it.
 **Paths.** The path of a secret is `/secrets/` followed by its name ({{secret-lookup}}), percent-encoded
 where a URI path requires it. The server decodes it once. It MUST answer a request with any method on
 a path beneath `/secrets` whose decoded name is malformed with `400` (`invalid-input`), before it reads
-anything stored.
+anything stored. A preflight is the exception: the server answers it as the "Cross-origin scripts" section
+of {{RESTACT}} requires, whatever the name.
 
 **Methods.** A secret has `GET`, `HEAD`, `PUT`, `DELETE` and `OPTIONS`, and `/secrets` itself has `GET`,
 `HEAD` and `OPTIONS` ({{secret-listing}}). A server MUST answer any other method with `405`
 (`method-not-allowed`) and an `Allow` header field that lists these. It answers `OPTIONS` as it does on
 an object path.
 
-**Query parameters.** A `GET` of a secret takes `meta`, with the values `policy` and `access`, and `raw`
+**Query parameters.** A `GET` or a `HEAD` of a secret takes `meta`, with the values `policy` and `access`, and `raw`
 with `meta=policy`, each on a server that advertises the feature that offers it on an object
 (`object-policy-read` or `object-access-read`, the "Native representation" section of {{RESTACT}}). The
 answers are those for an object with the secret's owner and policy. {{secret-listing}} gives the
@@ -359,10 +361,12 @@ races one gets `412` (`precondition-failed`), and the client reads the secret ag
 
 1. what depends on the request alone: its credential, path, method, parameters, header fields and
    content;
-2. the caller's authority ({{secret-access}});
+2. the caller's authority ({{secret-access}}), and then, for a creating `PUT`, a `$policy` that is broader
+   than owner-only;
 3. the precondition;
 4. a limit on the size of the record (`413`, `object-too-large`) or a quota;
-5. the backend.
+5. the ancestor-creation rule (`409`, `ancestor-claim`);
+6. the backend.
 
 A refused write MUST have sent nothing to the backend. The order does not rank the refusals within the
 first step.
@@ -412,7 +416,9 @@ it, are:
 **Owner-only from birth.** When the creating `PUT` carries no `$policy`, the server MUST store
 `{"read":["owner"],"write":["owner"],"delete":["owner"]}`. When it carries one that admits anyone but
 the owner to `read`, `write` or `delete`, the server MUST refuse it with `400` (`invalid-input`) and create
-nothing. A `read` list that holds `inherited` is such a policy, whatever lies above the path. The owner
+nothing. A `read` list that holds `inherited` is such a policy, whatever lies above the path. A caller who
+may not read an existing secret, and whose `PUT` with such a policy is refused, gets the answer that the same
+`PUT` would get at a free name. The owner
 shares the secret with a later `PUT`, so nobody else can use it for an instant before the owner decides.
 
 **What the policy may say.** The `$policy` of a secret takes `read`, `write` and `delete`, and `inherit` with
@@ -455,8 +461,10 @@ otherwise.
 
 `prefix`, `pageSize`, `pageToken` and `nextPageToken` follow the rules of the object listing and of its
 `object-listing-prefix` feature (the "Object collection listing" section of {{RESTACT-OBJECTS}}), with the
-default and the maximum page size that the server has for that listing. A server MUST support all of them
-here, whichever tokens it advertises for objects. It refuses `filter`, `readMask` and any other parameter
+default and the maximum page size that the server has for that listing. A server without that listing sets
+and documents its own two figures. A server MUST support all of these parameters
+here, whichever tokens it advertises for objects. It MUST refuse a `pageSize` that is not a positive decimal
+integer with `400` (`invalid-input`), and MUST treat one above the maximum as the maximum. It refuses `filter`, `readMask` and any other parameter
 as {{secret-requests}} sets.
 
 ## What cannot reach a secret {#secret-reach}
@@ -561,7 +569,7 @@ granularity or encoding list can catch every re-encoding an upstream might apply
 enough that scrubbing it would also redact ordinary text of the same length cannot be protected by a
 scrub at all. A server SHOULD refuse to splice a value shorter than whatever floor its own scrub can
 protect, rather than send one it could not recover if echoed. Every call, including every refusal,
-SHOULD be audited by reference PATH — never by value, and never by value length.
+SHOULD be audited by the secret's name — never by value, and never by value length.
 
 On a server that also advertises `llm-connector` or `webhook-connector`, a mediated call through a
 typed connector, one whose `kind` is `llm` ({{llm}}) or `webhook` ({{webhook}}), is refused
@@ -1072,8 +1080,11 @@ and the owner of a connector or a secret.
   client sends one only in the content of a `PUT`.
 * A secret's name is not secret. It appears in connectors, in deployments, in audit records and in the
   listing of whoever may read the secret. A caller who may not read a secret and tries to create one of
-  the same name learns that the name is taken, as in the object tree. Principals SHOULD choose names that
-  say nothing they would not publish.
+  the same name learns that the name is taken, as in the object tree. A name should therefore say
+  nothing that its owner would not publish.
+* A connector and a verb with `verify` name a secret by its name alone. After a `DELETE`, whoever may create
+  a secret of that name can put a value of their own there and bind it to the same use. An owner therefore
+  changes or removes what names a secret before deleting it.
 * An application that supplies secrets makes the decisions that this document makes for a secret under
   `/secrets` ({{secret-lookup}}). A lookup that ignores the use lets every connector and every webhook route
   whose author can name a secret spend it.
