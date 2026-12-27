@@ -765,8 +765,17 @@ An operator can also pause live execution by switching to guided-only mode.
 
 Local Chromium checks covered all three exercises with simulated outages,
 capacity errors, a login redirect, a late success and a fresh live retry.
-The private deployment is unchanged. Before launch, deploy the updated
-launcher and verify the check from the public site. Follow the
+The private VPS now runs website revision `41491a6` with the same restactd
+RC.2 and JavaScript runner. All 13 admission tests passed. Before the first
+visitor, `GET /_issuetracker/ready` on loopback returned 204, allowed
+`https://restact.org` and set no cookie. The engine stayed idle. Signed-out
+requests to the demo homepage, tracker, priority verb, session endpoint and
+readiness check all redirected to Access. The public site stayed guided.
+The first scheduled monitor check after activation passed. The launcher
+had no automatic restarts and the tunnel reported zero request errors.
+
+Once public access is approved, verify readiness from the public site.
+Follow the
 [bookmark instructions](https://github.com/restact/restact-site/blob/41491a6f7fc00ea1b9bc726e0d76828cffec2746/ops/acorn/README.md#bookmarks-on-the-demo-hostname)
 for first visits directly to the demo hostname. Test the actual Cloudflare
 rule with a fresh browser and the tunnel offline. A successful check cannot
@@ -774,7 +783,7 @@ guarantee that the server will stay up through the next page load.
 
 ### Private rollout
 
-Follow the [hosting guide and launch checklist](https://github.com/restact/restact-site/blob/95159785d60bd49786bcc57d0b3a112aeb7ef7c3/ops/acorn/README.md).
+Follow the [hosting guide and launch checklist](https://github.com/restact/restact-site/blob/41491a6f7fc00ea1b9bc726e0d76828cffec2746/ops/acorn/README.md).
 Use `demo.restact.org` as the origin for the whole live tracker.
 The tunnel points to the website launcher on loopback. The browser sends
 its session requests and `/act/` calls to that same hostname. Leave the
