@@ -1,8 +1,9 @@
 # How REST:ACT works
 
-Start with a feature you use. If the site lets you, you can follow
-its link to the program behind it, read the code and save an edit.
-The next person uses the same link.
+A food pantry needs to update two things on its website. Volunteers
+count the cans on the shelf. They also decide what the donation list
+should show. REST:ACT gives them a way to change either one, with
+the site’s permission, while donors keep using the same link.
 
 [Try the examples](#try-it-on-the-local-pantry) ·
 [Check permissions](#whose-permissions-count) ·
@@ -28,7 +29,10 @@ under a different name.
 
 ### Should this be a function or an action?
 
-A browser may preview a link before anyone clicks. A **function** runs
+A browser may preview a link before anyone clicks. On an event site,
+a preview can check for available seats. It shouldn’t book one.
+
+A **function** runs
 on `GET` and the server blocks writes throughout the call. An **action**
 runs on `POST` and can make changes.
 
@@ -215,8 +219,8 @@ permissions separately. A property supporting `GET` also supports `HEAD`.
 
 With **strict binding**, create the object first. To define a verb there you
 need to own the object and have write permission. For a route pattern, the
-server checks the concrete path before the first wildcard. Deleting the object
-also removes the verbs tied to it. A shared site can give each user an object
+server checks the concrete path before the first wildcard. Deleting the object can also remove the verbs tied
+to it. If a bound verb blocks deletion, the server refuses the request. A shared site can give each user an object
 they own, such as their own collection, to customize.
 
 With **implicit binding**, the verb can exist independently of stored data.
@@ -239,8 +243,12 @@ on the `PUT`. On `412`, read the latest version and reconcile the edits.
 | A program | `verb-conditional-requests` | Its `/code` |
 | Its audience | `verb-conditional-requests` | Its `/policy` |
 
-A tag on a function’s result describes the answer. That can change
-even when the code stays the same.
+Use the tag from the resource you’re editing. The shopping list gets
+a different answer after a delivery even when its program hasn’t changed.
+The tag on that answer can’t tell you whether someone edited the code.
+
+Check the server’s consistency level to see when other readers will see your
+change and what happens if one write in a series fails.
 
 | `service.consistency` | What a client can count on |
 |---|---|
@@ -330,6 +338,7 @@ operation a server with `async-operations` can return `202 Accepted` and a
 
 These examples continue the [README walkthrough](README.md#try-it).
 Keep the server local and use the terminal where you set `BASE`.
+If you’re using a different server, check its feature list first.
 The stock array uses `data-plane` and `typed-values`. Reading it needs
 `object-data-read` and updating it from a verb needs `object-data-access`.
 [Check upload support](interop/README.md#before-uploading-javascript) on other sites.
@@ -368,8 +377,9 @@ The current access policy stays in place.
 
 ### Record a delivery
 
-On the [local pantry](README.md#try-it), let volunteers enter one count.
-This action checks the item and total, then saves the updated array.
+In the [local pantry](README.md#try-it) you replaced the whole inventory
+to record two cans of beans. Give volunteers a simpler way to update it.
+This action takes an item name and the new total, checks both and saves the array.
 On a busy site, consider [concurrent edits](#what-if-two-volunteers-count-at-once).
 
 ```sh

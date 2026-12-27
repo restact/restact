@@ -10,8 +10,8 @@ to prepare or score a run.
 ## Replay the saved scores
 
 Read the [findings and limitations](results.md). To verify the totals
-locally, run these commands from this directory. The saved response tables
-and both judges’ grades suffice.
+locally, run these commands from this directory. You only need the saved response
+tables and both judges’ grades.
 
 ```sh
 python3 score.py report pilot
@@ -91,7 +91,7 @@ evidence, including tool latency. It verifies the lines were shown. A
 reader can cite irrelevant text or reuse a previous lookup, so inspect
 citations alongside correctness. Lookups count search and read commands.
 Characters count the text returned by those commands and the starting
-registry view. They exclude questions and are a proxy for reading effort.
+registry view. The count excludes questions and gives a rough estimate of how much text a reader saw.
 Sessions use separate document sets and instructions in a shared workspace.
 They rely on the readers following those instructions.
 

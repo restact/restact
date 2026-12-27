@@ -1,17 +1,20 @@
 # REST:ACT usage constraints
 
-*What promises can a site keep when someone else can replace a program?*
+A game club wants members to choose how to rank games. The club still needs
+to make sure each reader sees only games they’re allowed to play. Where
+should that check run if a member can replace the ranking code at any time?
 
-**Today**, both servers let a club validate recommendations in a
-[function the club controls](#a-working-recipe-with-existing-verbs).
-Callers who can invoke the editable helper directly can still get
-other answers.
+**For a preview the club controls**, both servers can validate the answer
+in a [separate function](#a-working-recipe-with-existing-verbs). That protects
+the preview. Anyone who can call the editable function directly can still
+get a different answer.
 
 **For implementers**, start with the [shared contract](#shared-contract-for-embedding-applications)
 and the [test map](interop/usage-constraints/README.md#how-to-test-an-implementation). A [local
 experiment on both servers](interop/usage-constraints/README.md#checking-the-editable-address-itself)
 demonstrated a site-owned check at the editable address. The
-[registration APIs](#what-the-site-configures) are proposals.
+[registration examples](#what-the-site-configures) describe the proposed
+contract. The two libraries implement parts of it today.
 
 This document specifies the behavior the two embedding libraries aim
 to share. It adds no REST:ACT protocol requirement, discovery token,
@@ -38,8 +41,7 @@ optional to use on a supporting server. Leave ordinary verbs unchanged.
 Once a site requires a check, a server that cannot perform it must
 refuse to serve the unchecked result.
 
-It also answers a common reason not to host editable programs at all.
-An operator can't vouch for code that someone else will write tomorrow.
+A site operator can’t review tomorrow’s edits in advance.
 The sandbox, permissions and resource limits bound what that code can
 read, change and consume. A result check adds a bound on what the
 function at one address may answer. The operator reviews the check once
@@ -551,14 +553,17 @@ coordinates the [JavaScript implementation](https://github.com/restact/restact-j
 [Rust implementation and worker checks](https://github.com/restact/restactd/issues/2373)
 and [public explanation](https://github.com/restact/restact-site/issues/72).
 
-**This API is pending implementation.** It starts with sites that embed the
-server. A site that uses the stock binary can keep the ordinary wrapper.
-Defer a settings file, live reload, editable validators and protocol
-discovery.
+**These examples illustrate the design.** The embedding libraries now support
+checks and preparation, with different limits. For example, restact-js rejects
+filter registrations. Check the implementation’s guide before using these
+examples. A site using the stock binary can keep the ordinary wrapper.
+
+A settings file, live reload, editable validators and protocol discovery are
+outside this proposal.
 
 ### What the site configures
 
-In restact-js, add an optional `siteChecks` list to `createCore`.
+The proposed restact-js API adds an optional `siteChecks` list to `createCore`.
 This club masks some words, refuses others anywhere on the site and keeps
 its own rule for the evening plan.
 
@@ -582,7 +587,7 @@ function noBannedWords({ strings }) {
 }
 ```
 
-In restactd, add the equivalent registrations to `HostBuilder`. The second
+The Rust sketch shows the equivalent registrations on `HostBuilder`. The second
 argument is a revision that the site changes with the rule. It names the
 rule's version in the operator's log.
 
