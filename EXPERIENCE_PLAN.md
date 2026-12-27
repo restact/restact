@@ -342,7 +342,7 @@ Leave indexing off until the owner is ready to publish.
 | Homepage | **Implement this feature** opens #122. Under **How it works**, the unanswered issues link opens #114 to create a new endpoint. **Browse all issues** opens the list. |
 | Site navigation, FAQ or project README | **Try the demo** opens the proposed edit at `/issues/?implement=122`. |
 | Shared project | The reader can rerun the saved view or start their own edit. A revoked or expired link still offers the original exercise. |
-| Search result | The canonical `/issues/` page starts at the static tracker. Once live links are enabled, its header offers #122 on the demo server. The homepage still offers an independent guided exercise. |
+| Search result | The canonical `/issues/` page starts at the static tracker. At launch it checks whether the live server can take a new project. The homepage also offers an independent guided exercise. |
 
 ### Discovery review · December 24
 
@@ -756,12 +756,21 @@ custom draft in place. Acorn offered **Open the guided demo**. Following
 that link opened the same feature request (#122) in a new tab. Applying
 the preset moved #123 to the top without making another API call.
 
-This recovery path needs the editor to have loaded. If the VPS or tunnel
-is down before a visit, a direct link to the live demo can lead to an
-error page. There is no automatic redirect to the independent exercise
-on `restact.org`. Test that first visit separately before promoting live
-links. Switching a working VPS to guided-only mode is a manual way to
-pause execution while keeping the demo hostname available.
+For first visits, [website draft #82](https://github.com/restact/restact-site/pull/82)
+keeps the entry page on `restact.org`. With the launch flag enabled, a
+credential-free check waits up to 2.5 seconds for the launcher to accept
+new visitors. On failure the selected exercise opens in guided mode.
+**Try live again** opens another tab and leaves the preset result intact.
+An operator can also pause live execution by switching to guided-only mode.
+
+Local Chromium checks covered all three exercises with simulated outages,
+capacity errors, a login redirect, a late success and a fresh live retry.
+The private deployment is unchanged. Before launch, deploy the updated
+launcher and verify the check from the public site. Follow the
+[bookmark instructions](https://github.com/restact/restact-site/blob/41491a6f7fc00ea1b9bc726e0d76828cffec2746/ops/acorn/README.md#bookmarks-on-the-demo-hostname)
+for first visits directly to the demo hostname. Test the actual Cloudflare
+rule with a fresh browser and the tunnel offline. A successful check cannot
+guarantee that the server will stay up through the next page load.
 
 ### Private rollout
 
