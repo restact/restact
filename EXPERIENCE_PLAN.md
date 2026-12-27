@@ -332,8 +332,9 @@ The [issue tracker and bot](README.md#an-issue-tracker-and-a-bot) example
 works inside GitHub. It gives readers a prediction to make before they
 install anything. The pantry remains the hands-on local walkthrough.
 
-The public demo and build guide both returned 404 on December 24.
-Keep the links below as launch copy until the routes are available.
+The public [guided exercise](https://restact.org/issues/?implement=122)
+and [build guide](https://restact.org/issues/build/) both returned 200 on
+December 27. Keep live demo links private until public access is approved.
 Leave indexing off until the owner is ready to publish.
 
 | Entry point | First action |
@@ -698,8 +699,7 @@ In a second browser session signed into Access, a tester opened a fresh
 read-only link and reran the priority verb after saving #122 in the
 editor. The export bug (#123) replaced the dark theme (#124) at the top.
 After the editor revoked the link, the reader could no longer fetch the
-result. This tested link revocation. Revoking an entire project by its
-report reference remains a separate operator check.
+result. This tested revoking one link. The next trial covered a whole project.
 
 The hosted triage bot picked the export bug (#123) after the tester
 saved the change proposed in #122. The tester restored the previous rule
@@ -713,10 +713,37 @@ the visitor does after saving and whether they discover the bot on their
 own. If they open it, see whether they know where to restore the rule
 and how to check the new result.
 
+### Permanent hostname · December 27
+
+The private live demo moved to `demo.restact.org`. Signed-out requests
+to the homepage, tracker, priority verb and session endpoint redirected
+to the expected Access login. The connector required Access and the
+launcher rejected the old hostname.
+
+With two independent browser sessions, each with a saved rule, the
+operator revoked one project using its **Report abuse** reference.
+The session and private copy counts both fell from two to one. The
+affected editor reported expiry and its reader could no longer refresh.
+The other editor restored the previous rule successfully. The runtime
+stayed up. Delivery to the private report contact still needs a check.
+
+In a signed-out test alternating between `/act/issues:priority` and
+`/_issuetracker`, the first 60 requests redirected to Access. Request
+61 and a check on the other path returned 429. Both paths redirected
+again 12 seconds later. The public homepage stayed available and the
+connector request count did not increase. Test shared networks and
+authenticated traffic separately before drawing capacity conclusions.
+
+The first scheduled [live monitor](https://github.com/restact/restact-site/blob/4831b3d829582ca432c2da9927e687e53317001d/ops/host/README.md#monitor-the-live-demo)
+check passed. It expects private access. For a guided fallback rehearsal,
+move the live check aside while keeping the host and tunnel checks active.
+Restore it afterward. Review the route fingerprint again when opening
+the demo to the public.
+
 ### Private rollout
 
 Follow the [hosting guide and launch checklist](https://github.com/restact/restact-site/blob/95159785d60bd49786bcc57d0b3a112aeb7ef7c3/ops/acorn/README.md).
-Use `demo.restact.org` as the proposed origin for the whole live tracker.
+Use `demo.restact.org` as the origin for the whole live tracker.
 The tunnel points to the website launcher on loopback. The browser sends
 its session requests and `/act/` calls to that same hostname. Leave the
 static site and its guided exercise on `restact.org`.
