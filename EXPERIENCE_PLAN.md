@@ -676,8 +676,8 @@ returned the original result in 2,558 ms cold and 115 ms after ending
 the first session. Killing the isolated restactd process invalidated
 both editor and reader access. After the restart delay a fresh session
 returned the original in 432 ms and saved successfully. The launcher
-stayed up. A planned service restart during the website upgrade is
-covered below. Recovery from a launcher crash still needs a separate test.
+stayed up. The [permanent hostname trial](#permanent-hostname--december-27)
+covered a separate launcher crash.
 
 ### Protected preview · December 26
 
@@ -739,6 +739,15 @@ check passed. It expects private access. For a guided fallback rehearsal,
 move the live check aside while keeping the host and tunnel checks active.
 Restore it afterward. Review the route fingerprint again when opening
 the demo to the public.
+
+The operator deliberately killed the live launcher. systemd cleaned up
+the old restactd process and started a new launcher about four seconds
+later. The next scheduled monitor check passed. In the same browser
+window, the tester refreshed the tracker and saved #122 again. The new
+launcher started one restactd process on demand. The restart count
+remained at one and the tunnel recorded no request errors. The four
+seconds measure launcher restart time only. A visitor still needs to
+start a new project and wait for the engine to load.
 
 ### Private rollout
 
