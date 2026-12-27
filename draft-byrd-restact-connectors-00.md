@@ -305,9 +305,10 @@ nothing:
 
 It MUST refuse with `415` (`invalid-input`) content whose `Content-Type` is not one of the JSON types that
 the "Object data (the noun)" section of {{RESTACT}} lists, and with `413` (`payload-too-large`) content
-over its size cap. A server MUST document the largest `value` that it takes, which MUST be one that its
-backend can give back, and MUST refuse a longer one with the same `413`. No refusal quotes the content. The
-message of a JSON parser can hold part of it, so a server MUST NOT pass that message on.
+over its size cap. A server MUST document the largest `value` that it takes, in bytes of its UTF-8 form. Its
+backend MUST be able to give a `value` of that size back, and the server MUST refuse a longer one with the
+same `413`. No refusal quotes the content. The message of a JSON parser can hold part of it, so a server
+MUST NOT pass that message on.
 
 Nothing else supplies a member. A secret inherits nothing, no property that a verb declares applies to
 it, and no default fills it.
@@ -389,6 +390,10 @@ SHOULD remove the new value. A server MUST NOT remove a value in a clean-up whil
 `version` or may yet come to name it. A write that failed without a clear answer can have taken effect, or
 can still do so later, so a read that shows the earlier record is not enough. A crash, a failed clean-up or
 a reset can therefore leave a value in the backend that no record names, and no lookup ever uses it.
+
+A client that gets `503` for a `PUT` with a `value` cannot tell whether the new value is in service. It can
+read the `version`, which shows only the state at that moment, or repeat the `PUT`, which settles the matter
+once it succeeds.
 
 **Writes at the same time.** The writes of one secret, `DELETE` included, MUST take effect as if they had run
 one after another, over the record and the backend together. Two rotations that both succeed therefore
