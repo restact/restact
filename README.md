@@ -1,18 +1,19 @@
 # REST:ACT
 
-**What if you could edit what a website does as naturally as you edit what it says?**
+**REST:ACT is an open, experimental HTTP protocol that lets people add
+features to web apps while they’re running.** The site decides who can
+change a feature and who can use it. This repository contains the
+protocol drafts and examples for people building clients and servers.
 
-At the grocery store you open the food pantry’s **“What should I bring?”**
-link. It says “Tomatoes, Beans”. How many cans?
+Imagine you’re at the grocery store. You open the food pantry’s
+**“What should I bring?”** link and see “Tomatoes, Beans”. How many cans?
 
-The site lets volunteers edit the rule behind the list. You change it
-to show how many cans are missing. The next person opens **the same link**
-and sees “Tomatoes (4), Beans (2)”.
+The pantry lets volunteers edit the rule behind the list. You change
+one line on the server to show how many cans are missing. The next
+person opens **the same link** and sees “Tomatoes (4), Beans (2)”.
 
-**REST:ACT is an open, experimental HTTP protocol for a mutable web.**
-With a site’s permission you can change a feature you use or add one
-that’s missing. A calendar could gain a “Free this weekend” link.
-An event page could gain an RSVP button.
+You can also add a feature from scratch. A calendar could gain a
+“Free this weekend” link or an event page an RSVP button.
 
 [Try it](#try-it) · [How it works](concepts.md) · [Work with an agent](#work-with-an-agent) · [Read the specification](#specification-documents) · [Contribute](#contributing)
 
@@ -42,13 +43,15 @@ The pantry wants ten cans of tomatoes and has six. That’s where the
 
 The site decides who can do each of these things.
 
-**What if there’s no list yet?** Upload a program to the pantry and it
-gets its own link. REST:ACT calls a program like this a **verb**.
+REST:ACT calls a program like the one behind the list a **verb**.
+If the pantry has no list yet, you can upload the program and give
+volunteers a link to it.
 
 ## Try it
 
-Start with an empty pantry. You’ll upload the first version of the
-list, edit its rule and record a delivery.
+You’ll build the list on your machine. First you’ll add the inventory
+and upload the program. Then you’ll see how the same link responds to
+two different changes, a new rule and a delivery of beans.
 
 Use a fresh local [**restactd**](https://github.com/restact/restactd#quick-start)
 server with the JavaScript runner and the `/act` API. If you prefer Node,
@@ -204,7 +207,7 @@ function, both the agent and the link get the new results.
 If the feature is missing, ask the agent to draft a function using sample
 data. You can try it locally without giving the agent site access.
 [Check before uploading](interop/README.md#before-uploading-javascript).
-A private program can be missing from search results.
+A search can miss a private program that already uses the name you picked.
 
 The optional [Model Context Protocol (MCP) endpoint](draft-byrd-restact-mcp-00.md#introduction-mcp-introduction)
 lets an agent discover and call verbs and read objects. [Choose its access](concepts.md#what-an-agent-needs)

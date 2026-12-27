@@ -18,9 +18,9 @@ JavaScript and TypeScript applications. You can [try the pantry on both](interop
 In the [December 2026 interoperability run](interop/results.md), one client
 published and called the same JavaScript function on both servers. Both also
 passed the core checks in the configurations tested. They used different
-versions of the same JavaScript runner. The results cover the HTTP requests
-and access checks in that test. They leave room for other implementations,
-languages and deployment environments to uncover different problems.
+versions of the same JavaScript runner. The run covered specific HTTP requests
+and access checks. We still need results from other implementations,
+languages and deployment environments.
 
 A repeat of that run is planned for the release candidate. If you’re building
 another implementation, try the [HTTP workflow](interop/README.md#the-workflow-as-http)
@@ -78,8 +78,8 @@ version and feature token.
 
 ## Project trackers
 
-The original plan grouped work into five areas. They overlap, and the links
-include the reasoning behind completed decisions as well as open work.
+The original plan grouped work into five areas. The table also covers the
+later work on editable functions. Each row links to decisions or open work.
 
 | Area | Where to follow it |
 |---|---|
