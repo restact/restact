@@ -141,6 +141,7 @@ requirements apply.
 | `delete-refuse-cascade` | {{object-binding}} |
 | `object-policy-inheritance`, `inherited-matcher`, `governed-creation` | {{object-policy-inheritance}} |
 | `object-read-inheritance` | {{object-read-inheritance}} |
+| `object-list-policy` | {{object-list-policy}} |
 | `jsonapi` | {{optional-json-api-representation}} |
 | `verb-history` | {{verb-history}} |
 | `verb-conditional-requests` | {{verb-conditional}} |
@@ -151,7 +152,7 @@ requirements apply.
 | `binary-values` | {{binary-values}} |
 | `object-set-invoker` | Registered and reserved. No server advertises it yet. |
 
-Most of these features only add requirements. Five of their tokens change a rule of {{RESTACT}},
+Most of these features only add requirements. Six of their tokens change a rule of {{RESTACT}},
 each at the extension point that the "Extension specifications" section of {{RESTACT}} names for it, and
 only while the token is advertised:
 
@@ -161,6 +162,8 @@ only while the token is advertised:
 * `object-read-inheritance` supplies the `read` list of an object that stores no `$policy` of its own
   and has no governing anchor: that of the nearest object above it that stores a `$policy`, when that
   policy hands reading down (E6).
+* `object-list-policy` lets a `$policy` name who may learn that the object exists, apart from who may
+  read it (E14).
 * `active-properties` and `bare-path-accessor-dispatch` serve data-plane methods through accessor
   verbs, whose `execute` policy then governs the method (E7).
 
@@ -176,7 +179,9 @@ A server MAY support enumerating the objects that have stored data. When it does
 `object-listing` token (distinct from the `data-plane` token for the object data plane itself) and
 answers `GET` at the API root (`/act`, the "API root" section of {{RESTACT}}) with a JSON object whose `objects` member lists each
 client-addressable object the caller may read, as `{ "path", "properties" }` entries (`properties`
-is the count of caller-readable members). The listing MUST be filtered by the same per-property read
+is the count of caller-readable members). Where the policy of an object has a `list` member,
+{{object-list-policy}} decides whether the listing has an entry for the object and what the entry holds; the rest of
+this paragraph covers every other object. The listing MUST be filtered by the same per-property read
 authorization as `GET` on the object itself, so it never reveals an object — or a property count —
 the caller could not already read directly. An object the caller can read but that has zero
 caller-readable members MAY be listed with `properties: 0` ONLY when the caller could read the object
@@ -186,8 +191,8 @@ none of whose members are readable by the caller MUST be omitted entirely (no ex
 
 A server SHOULD paginate the listing ({{AIP158}}): it MAY accept a `pageSize` and a `pageToken` and
 return a `nextPageToken` when more results remain, and MAY impose a maximum page size, so a single
-request cannot force unbounded work. Because the listing reflects only what the caller may already
-read, on an anonymous, public-read deployment it is anonymously enumerable (as the data plane itself
+request cannot force unbounded work. Because the listing shows what the caller may
+read or may list, on an anonymous, public-read deployment it is anonymously enumerable (as the data plane itself
 is); a server exposing it to untrusted callers SHOULD require authentication and apply rate limiting.
 
 A server that advertises the `object-query` token MAY further accept a `filter` parameter
@@ -569,6 +574,77 @@ rule: the objects below are then left to their own owners.
 **Reading the policy back.** For an object whose readers come from above under this section,
 `?meta=policy` returns the `read` list of that ancestor and a member `readFrom`, the path of that
 ancestor. `owner` in that list is the ancestor's owner. The `raw=1` view is unchanged.
+
+# A separate list permission (OPTIONAL, feature `object-list-policy`) {#object-list-policy}
+
+Whoever may read an object finds it in listings, and nobody else learns that it exists. With this
+feature the `$policy` of an object can say who finds it, apart from who reads it.
+
+A server that advertises `object-list-policy` MUST also advertise `object-policy` and
+`object-listing`, and accepts an optional member `list` in `$policy`. It is a list of authorization
+subjects with the rules of the `read` list, except that a server MUST refuse `inherited` in it with
+`400` (`invalid-input`). A caller **may list** the object when that list admits the caller. The list is
+exact: an owner it leaves out does not find the object in a listing.
+
+~~~ json
+{"$policy":{"read":["role:staff"],"list":["public"]}}
+~~~
+
+~~~ json
+{"$policy":{"read":["public"],"list":["owner"]}}
+~~~
+
+Everyone may learn that the first object exists, and only staff may read it. Everyone may read the
+second object, and only its owner finds it in a listing.
+
+Where the policy that governs an object has no `list`, a caller may list the object when
+{{object-listing}} gives that caller an entry for it, and no answer changes.
+
+**What `list` decides.** Where the policy has a `list`:
+
+* The object listing has an entry for the object when the caller may list it, and none otherwise. For a
+  caller who may also read the object it is the entry {{object-listing}} describes, with
+  `properties: 0` when the caller may read none of the members. For a caller who may not read the object
+  the entry holds `path` and no other member, and no `filter` matches it.
+* The rows of `query`, and the `children` of `shape` and `shape-at` ({{object-data}}), leave the object
+  out unless the principal may both read it and list it.
+* A subtree subscription (the "Delivering events to clients (SSE)" section of {{RESTACT-EVENTS}}) receives an event of
+  the object only when the subscriber may both read it and list it. For a deletion the server decides both
+  on the policy that held immediately before the removal.
+* A `GET` or `HEAD` that asks for the object's representation, from a caller who may list the object and
+  may not read it, is answered with `403` (`forbidden`) in place of not-found. The answer MUST NOT carry
+  an entity tag or anything else stored with the object. `?meta=access`, which answers such a caller as a
+  `GET` does, answers the same. Where an accessor verb serves the `GET` ({{active-properties}}), the
+  `execute` policy of that verb governs it and `list` does not.
+
+**What it does not decide.** Every other request is decided and answered as it is without a `list`. To
+the rule on callers who may not read ({{objects-non-reader}}) a caller who may only list the object is one
+of them: a refused write or delete, `?meta=policy`, a subscription and every call of the `object`
+interface answer as they do at a path that holds no object. A caller who may read the object and not list
+it reads it at its path, subscribes to its events there, and is admitted by a `readers:` matcher that names
+it.
+
+**Handing a list down.** On a server that also advertises `object-read-inheritance`
+({{object-read-inheritance}}), the array in `inherit` holds `"read"`, `"list"` or both, each at most once.
+One ancestor decides for both: the nearest strict ancestor that stores a `$policy`.
+
+* A policy that hands down `"list"` lets the principals its own `list` admits, or its `read` list where it has no `list`, list
+  an object below it that stores no `$policy`. That object's own owner may list it too, unless the owner is
+  the anonymous identity.
+* A policy that hands down only `"read"` leaves such an object listed to those who may read it.
+* A policy that hands down only `"list"` leaves the `read` list of such an object to the omitted-policy
+  defaults.
+
+So `{"read":["public"],"inherit":["list"]}` shows everyone the names of the objects below, and each
+object stays private to its owner. A governing anchor, whose `inherit` is `true`
+({{object-policy-inheritance}}), governs with its `list` as with its other lists.
+
+A server refuses an array with `"list"` in it below a governing anchor as it refuses `["read"]` there. The
+rule on deleting a policy that decides who reads below covers `list` in the same way: the server MUST
+refuse the `DELETE` while it would let a principal list an object below who could not list it before.
+
+**Reading it back.** `?meta=policy` returns `list` when the policy that applies has one, and a member
+`listFrom`, the path of the ancestor, when that list was handed down.
 
 # Optional JSON:API representation {#optional-json-api-representation}
 
@@ -1682,11 +1758,22 @@ what was written is a server error (`500`).
   property as the restrictive case, since a read list can hide it.
 * **Existence of unreadable objects.** The limits in the "Security Considerations" section of
   {{RESTACT}} apply here. A caller who may not read an object gets the answer an absent object would
-  get from the listing ({{object-listing}}) and from a verb definition refused under `strict`
+  get from the listing ({{object-listing}}), unless the object's policy lets that caller list it
+  ({{object-list-policy}}), and from a verb definition refused under `strict`
   ({{objects-non-reader}}). A request that succeeds at a free path includes a write the creation
   rules admit ({{object-policy-inheritance}}). Under `strict` the discovery document lists the
   definition path of each verb the caller may see, so an object with such a verb bound to it is
   known to that caller to exist.
+* **A path can say too much.** Where a policy lets more principals list an object than read it
+  ({{object-list-policy}}), they learn its path and whether it exists now, and a path often holds a
+  name, a customer or a date. The owner of a folder that hands its `list` down decides this for objects
+  that others put there without a `$policy`. Such principals SHOULD choose paths that say nothing, or
+  state a `$policy`.
+* **An unlisted object is not a secret.** Where a policy lets more principals read an object than list
+  it, whoever `read` admits opens the object once the path is known. The path can reach them through a value
+  in another object, a route in the discovery document, the read set of an invocation, the event of a
+  lifecycle hook or a log, and the time a listing takes grows with what it leaves out. Only `read`
+  keeps the content from somebody.
 * **Deleting a governing anchor.** A governing anchor's `delete` list can name a principal who is
   not its owner, and deleting the anchor would otherwise do what only a `$policy` write may do:
   move every object the anchor governs to the next anchor's policy or out of the control of any anchor.

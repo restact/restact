@@ -188,7 +188,7 @@ This applies to every creating write at a mount path: a `PUT`, a `seal`, or a wr
 from a verb. When the creating write carries no `$policy`, the server MUST give the reference an
 owner-only one. When it carries a `$policy` broader than owner-only, the server MUST refuse it with
 `400` (`invalid-input`) and create nothing. A `$policy` is owner-only when each of `read`, `write`
-and `delete` admits only the owner, an omitted action taking its default from {{RESTACT}}; a `read`
+and `delete`, and `list` where it has one, admits only the owner, an omitted action taking its default from {{RESTACT}}; a `read`
 list that holds `inherited` is broader, whatever lies above the path. The owner
 shares a reference after birth with an ordinary `$policy` write.
 
