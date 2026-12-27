@@ -472,7 +472,13 @@ floor records does not receive an event published before it. The floor is the mo
   deletion that sets, replaces or removes the `$policy`, or reassigns the `$owner`, of an ancestor
   that was the object's governing anchor before the change or is after it, and a write that changes
   a member of the governing anchor that a `prop:` matcher reads in a rule of the anchor's `$policy`
-  that covers `read`.
+  that covers `read`;
+* on a server that advertises `object-read-inheritance` ({{RESTACT-OBJECTS}}), the same changes to an
+  ancestor whose `$policy` handed its readers to the object before the change or does so after it, and
+  to an ancestor whose `$policy` kept a farther one from doing so;
+* on a server that advertises `inherited-matcher` ({{RESTACT-OBJECTS}}), the same changes to each
+  anchor whose readers an `inherited` matcher admitted to the object before the change, or admits
+  after it.
 
 "Before" is the topic's own event order: the floor falls after every event the server accepted for
 the topic before the change committed, and before every event it accepts after. The floor applies
@@ -524,7 +530,8 @@ are **not** subject to the replay guarantee above — that guarantee covers only
 delivered on its own subscription. Delivery of a subtree event is gated exactly as an ordinary
 subscription would gate a direct subscription to the mutated object — the same read-authorization
 rule stated above, evaluated per delivered object, not merely once at subscribe time against the
-topic. For a deletion, a server MUST evaluate that gate against the authorization the deleted object
+topic. Where the policy of the object has a `list` member (feature `object-list-policy`), the subscriber
+must also be one that list admits. For a deletion, a server MUST evaluate that gate against the authorization the deleted object
 would have had **immediately before** its removal (the object's own policy if it had one, else its
 governing context, precisely as a `GET` issued an instant earlier would have been gated) rather than
 refusing outright merely because the object no longer exists — the event describes a past state, and
@@ -564,7 +571,7 @@ matches it, at registration and at every delivery.
 
 **At registration.** A server MUST refuse to create a subscription whose topic object the requesting
 principal is not authorized to read (the "Authorization and Identity" section of {{RESTACT}}), and MUST give an absent topic and an unreadable
-topic the same refusal: `404` `not-found`, the refusal a `GET` of the topic gives the same principal
+topic the same refusal: `404` `not-found`, the refusal a `GET` of an absent topic gives the same principal
 (the "Refusing a caller who may not read" section of {{RESTACT}}). A subscription to a topic that does not exist yet is therefore refused; the topic object
 is created first. When the requester is authorized to read the topic but the attenuated registrant
 authority is not, the server MUST refuse the registration, and SHOULD do so with `403` `forbidden`,
@@ -857,7 +864,9 @@ any member the request does not define ({{registrations}}), and no request sets 
   held or deferred publish, a restart's drain. The per-event read gate alone would not stop these,
   because it is evaluated at delivery time. The delivery floor ({{event-sse}}) cuts that history at
   a deletion and at every change the server makes to what governs a read of the object: its own or
-  its governing policy and owner, and a property that a `prop:` matcher in that policy reads. A
+  its governing policy and owner, a policy above it that hands it readers, itself or through an
+  `inherited` matcher, and a
+  property that a `prop:` matcher in one of these reads. A
   reader admitted by such a change does not receive an event published before it. The floor cannot
   see a change made elsewhere: a role, group, scope or claim that an identity provider removes from
   a subscriber and later restores, or a change to the server's default policy. Nor does it cover a

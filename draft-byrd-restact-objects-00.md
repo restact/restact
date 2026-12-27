@@ -139,7 +139,9 @@ requirements apply.
 | `object-listing`, `object-query`, `object-listing-prefix` | {{object-listing}} |
 | `object-binding`, `ancestor-creation-guard` | {{object-binding}} |
 | `delete-refuse-cascade` | {{object-binding}} |
-| `object-policy-inheritance`, `governed-creation` | {{object-policy-inheritance}} |
+| `object-policy-inheritance`, `inherited-matcher`, `governed-creation` | {{object-policy-inheritance}} |
+| `object-read-inheritance` | {{object-read-inheritance}} |
+| `object-list-policy` | {{object-list-policy}} |
 | `jsonapi` | {{optional-json-api-representation}} |
 | `verb-history` | {{verb-history}} |
 | `verb-conditional-requests` | {{verb-conditional}} |
@@ -150,13 +152,18 @@ requirements apply.
 | `binary-values` | {{binary-values}} |
 | `object-set-invoker` | Registered and reserved. No server advertises it yet. |
 
-Most of these features only add requirements. Four of their tokens change a rule of {{RESTACT}},
+Most of these features only add requirements. Six of their tokens change a rule of {{RESTACT}},
 each at the extension point that the "Extension specifications" section of {{RESTACT}} names for it, and
 only while the token is advertised:
 
 * `put-null-removes` gives a `null` member of a `PUT` a meaning: it removes the property (E5).
 * `object-policy-inheritance` supplies the policy of an object that stores no `$policy` of its own:
   that of its nearest governing anchor (E6).
+* `object-read-inheritance` supplies the `read` list of an object that stores no `$policy` of its own
+  and has no governing anchor: that of the nearest object above it that stores a `$policy`, when that
+  policy hands reading down (E6).
+* `object-list-policy` lets a `$policy` name who may learn that the object exists, apart from who may
+  read it (E14).
 * `active-properties` and `bare-path-accessor-dispatch` serve data-plane methods through accessor
   verbs, whose `execute` policy then governs the method (E7).
 
@@ -172,7 +179,9 @@ A server MAY support enumerating the objects that have stored data. When it does
 `object-listing` token (distinct from the `data-plane` token for the object data plane itself) and
 answers `GET` at the API root (`/act`, the "API root" section of {{RESTACT}}) with a JSON object whose `objects` member lists each
 client-addressable object the caller may read, as `{ "path", "properties" }` entries (`properties`
-is the count of caller-readable members). The listing MUST be filtered by the same per-property read
+is the count of caller-readable members). Where the policy of an object has a `list` member,
+{{object-list-policy}} decides whether the listing has an entry for the object and what the entry holds; the rest of
+this paragraph covers every other object. The listing MUST be filtered by the same per-property read
 authorization as `GET` on the object itself, so it never reveals an object — or a property count —
 the caller could not already read directly. An object the caller can read but that has zero
 caller-readable members MAY be listed with `properties: 0` ONLY when the caller could read the object
@@ -182,8 +191,8 @@ none of whose members are readable by the caller MUST be omitted entirely (no ex
 
 A server SHOULD paginate the listing ({{AIP158}}): it MAY accept a `pageSize` and a `pageToken` and
 return a `nextPageToken` when more results remain, and MAY impose a maximum page size, so a single
-request cannot force unbounded work. Because the listing reflects only what the caller may already
-read, on an anonymous, public-read deployment it is anonymously enumerable (as the data plane itself
+request cannot force unbounded work. Because the listing shows what the caller may
+read or may list, on an anonymous, public-read deployment it is anonymously enumerable (as the data plane itself
 is); a server exposing it to untrusted callers SHOULD require authentication and apply rate limiting.
 
 A server that advertises the `object-query` token MAY further accept a `filter` parameter
@@ -283,9 +292,10 @@ an object within the authority of that object's owner, so the cascading `DELETE`
 remove a verb the caller could not have removed directly.
 
 **Ancestor creation.** Under `strict`, or on a server that advertises
-`object-policy-inheritance`, an object's ancestors carry authority over it: definitions bound on
+`object-policy-inheritance` or `object-read-inheritance`, an object's ancestors carry authority over it: definitions bound on
 an ancestor resolve for it (the "Verb Resolution and Inheritance" section of {{RESTACT}}), lifecycle hooks bound there observe its writes
-(the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}), and a governing anchor governs its policy ({{object-policy-inheritance}}). Such a
+(the "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}), a governing anchor governs its policy ({{object-policy-inheritance}}), and a policy that hands reading
+down decides who may read it ({{object-read-inheritance}}). Such a
 server, when it has authentication configured, MUST refuse a write that would create an object
 while any object stored below the new object's path is owned by a principal other than the
 principal the write would record as the new object's owner, with `409` (`ancestor-claim`). For
@@ -310,7 +320,7 @@ verb or hook. The rule governs creation only: it does not remove, re-own or refu
 verbs that already exist, and does not restrict creating an object below an existing one. A server
 with authentication configured that enforces it advertises the `ancestor-creation-guard` feature
 token, and MUST do so whenever its advertised object-binding mode is `strict` or it advertises
-`object-policy-inheritance`.
+`object-policy-inheritance` or `object-read-inheritance`.
 
 Object **deletion** is symmetric with the mode. Under `strict`, `DELETE` on an object removes
 the object together with the verbs bound *exactly* to it (not those merely inherited from an ancestor
@@ -403,9 +413,10 @@ policy governs, with `owner`/`prop:` matchers resolving against the object's own
 (2) otherwise, the nearest strict ancestor (by path hierarchy, nearest first) whose stored `$policy`
 is a governing anchor supplies the WHOLE effective policy, with its `owner`/`prop:` matchers
 resolving against the ANCHOR's `$owner`/members — an unmarked ancestor policy governs only its own
-object and is skipped in this walk; (3) otherwise the omitted-policy defaults apply. A server that
-does not advertise the feature ignores the `inherit` member, as the "Native representation" section
-of {{RESTACT}} requires.
+object and is skipped in this walk; (3) otherwise {{object-read-inheritance}} applies where the server
+advertises it, and the omitted-policy defaults decide what it leaves open. A server that does not
+advertise the feature refuses `inherit: true`, as the "Native representation" section of {{RESTACT}}
+requires.
 
 Under a governing anchor the effective policy governs descendants **absolutely**: a descendant's own
 `$owner` receives no exemption (so revoking a subject at the anchor revokes it everywhere beneath).
@@ -426,18 +437,46 @@ an `inherit` marker if present). Under this feature the access read of {{RESTACT
 and not the tags of the descendants it governs, so a client that rewrites a descendant's policy from
 its inherited view cannot make that write conditional on the anchor's.
 
+**Adding to the policy above (OPTIONAL, feature `inherited-matcher`).** An object that stores its own
+`$policy` takes nothing from above. A document that one more person should read would have to repeat
+its folder's list, and would miss every later change to that list. The matcher `inherited` in the
+`read` list of an object's `$policy` adds the readers from above:
+
+~~~ json
+{"$policy":{"read":["inherited","sub:guest"]}}
+~~~
+
+A server that advertises `inherited-matcher` MUST also advertise a feature through which an object
+takes its policy from above, such as `object-policy-inheritance`. It MUST resolve the matcher in this
+way for every decision to read the object, whichever interface makes it:
+
+* It stands for the policy that would come to the object from above if the object stored none. Under
+  this section that is the policy of the nearest governing anchor strictly above it. The matcher
+  admits a principal exactly when the `read` list of that anchor does, with `owner` and `prop:`
+  matchers resolving against the anchor. The object's other entries resolve against the object.
+* The `read` list of that anchor can itself hold `inherited`, which is then resolved in the same way
+  from above the anchor. The search only goes up the path, so it ends.
+* Where nothing above the object supplies a policy, it admits nobody. It never stands for the
+  omitted-policy defaults.
+* A server that cannot read a policy that the answer depends on MUST NOT admit the principal, and
+  SHOULD answer with a server error (`5xx`) rather than as for an absent object.
+
+The object keeps a policy of its own in every other respect. Its `write` and `delete` lists decide
+alone, writing its `$policy` is the manage act described above, and `?meta=policy` reports `source` as
+`"self"` and shows `inherited` as an entry of `read`.
+
 **Deleting a governing anchor.** Deleting a governing anchor removes the policy it supplies, as
 removing its `$policy` does ({{data-properties}}): each descendant that stores no `$policy` of its
-own and has no nearer governing anchor would fall to the next governing anchor above it or to the
-omitted-policy defaults, which are `read: [public]`. Two rules therefore govern a `DELETE` of an
+own and has no nearer governing anchor would fall to the next governing anchor above it, or would have
+none and leave the control of the anchor's owner. Two rules therefore govern a `DELETE` of an
 object whose stored `$policy` is a governing anchor. First, the delete needs, in addition to the
 `delete` policy, exactly the authority that writing that object's `$policy` needs there; a caller
 without it is refused as a caller the `delete` policy refuses is (`403`, or the non-reader answer
 of {{objects-non-reader}}), whether or not the anchor has descendants. Second, a server MUST refuse
 the delete with `409` (`governing-anchor`), removing nothing, while any object exists below the
-anchor whose effective policy the anchor supplies, that is, one that stores no `$policy` of its own
-and has no nearer governing anchor. A descendant that stores its own `$policy`, or that a nearer
-governing anchor governs, does not block the delete. The server evaluates the second rule after
+anchor whose effective policy the anchor supplies, whole or through an `inherited` matcher, that is,
+one that stores no `$policy` of its own or one whose `read` list holds `inherited`, and that has no
+nearer governing anchor above it. Any other descendant does not block the delete. The server evaluates the second rule after
 every other check that would refuse the delete (authentication, both authorities above, the
 authority over the verbs a cascading delete would remove, and the refusal of a cascade that would
 remove a verb that runs as its owner or has the invoker grant, or any verb where the request carries
@@ -448,7 +487,7 @@ server MAY bound the work it spends on this check. A delete whose check reaches 
 as if such a descendant existed, and the refusal's status, code and detail MUST NOT reveal which of
 the two occurred. A server SHOULD make the check and the removal one step, so that an object created
 below the anchor in between is not left ungoverned. An owner who means to remove the anchor first
-deletes the descendants it governs, gives them policies of their own, or removes the anchor's policy
+deletes the descendants it governs, gives them policies of their own without `inherited`, or removes the anchor's policy
 or its `inherit` marker with a `$policy` write, which the owner's authority already covers; an
 object whose stored `$policy` is no longer a governing anchor is deleted under the `delete` policy
 alone. The rule applies to every interface that can delete an object, including a deletion a verb
@@ -458,8 +497,8 @@ the `DELETE` ({{active-properties}}), the accessor's policy governs the method, 
 the object that follows is subject to this rule.
 
 **Governed creation (OPTIONAL, feature `governed-creation`).** The creation rule above governs only
-paths a governing anchor reaches; where none does, first-writer-owns applies and the omitted-policy
-defaults (the "Native representation" section of {{RESTACT}}) make the new object world-readable and owned by whoever wrote first. On a
+paths a governing anchor reaches; where none does, first-writer-owns applies and the new object belongs
+to whoever wrote first. On a
 multi-principal deployment that is a squatting surface at every never-yet-written path. A server MAY
 therefore support a stricter regime, advertised as the `governed-creation` feature and available
 only on a server that also supports prefix inheritance. Under it, a write that would create an
@@ -477,6 +516,135 @@ token rather than being a silent operator setting: a client that creates an obje
 its `$policy` as a second request MUST merge them into a single creating write when the token is
 advertised. The feature governs creation only — it applies no retroactive requirement to objects
 that already exist, and does not change reads, deletes, ownership (the "Ownership is fixed" section of {{RESTACT}}), or policy management.
+
+# Handing reading down (OPTIONAL, feature `object-read-inheritance`) {#object-read-inheritance}
+
+An object without a `$policy` is private to its owner (the "Authorization policy" section of
+{{RESTACT}}), so what one person adds to a shared folder is hidden from everybody else who uses the
+folder. A folder whose `$policy` carries `inherit: ["read"]` lets the people who may read the folder
+read what is below it as well. Nothing else about those objects changes hands.
+
+~~~ json
+{"$policy":{"read":["public"],"inherit":["read"]}}
+~~~
+
+On a server that advertises `object-read-inheritance`, the `inherit` member of `$policy` also accepts
+the value `["read"]`. A policy that carries it **hands reading down**. For every decision to read an
+object that stores no `$policy` of its own and that no governing anchor governs
+({{object-policy-inheritance}}), whichever interface makes the decision, the server takes the nearest
+strict ancestor that stores a `$policy`:
+
+* If that policy hands reading down, a principal may read the object when the `read` list of that
+  ancestor admits the principal, with `owner` and `prop:` matchers resolving against the ancestor's
+  `$owner` and members. The object's own owner may read the object too, unless that owner is the
+  anonymous identity.
+* If that policy does not hand reading down, or if no ancestor stores a `$policy`, the omitted-policy
+  defaults apply. The server MUST NOT look past the nearest ancestor that stores a `$policy`.
+* Where the decision depends on an ancestor or a policy that the server cannot read, the server MUST
+  NOT decide by the defaults or by an ancestor farther up. It answers as it does when it cannot read
+  the object's own policy.
+
+An `inherited` matcher ({{object-policy-inheritance}}) in the `read` list of an object that has no
+governing anchor above it stands for the list that this section would hand to the object if it stored no
+`$policy`, and admits nobody where none is handed down.
+
+Handing reading down grants reading alone. Who may write, delete or create the object, and who may set
+its `$policy`, stay as they are without it.
+
+A server MUST refuse a write that would store `inherit: ["read"]` on an object below a governing
+anchor, with `400` (`invalid-input`): the anchor's whole policy decides there. Where an anchor comes to
+govern the path later, the anchor's policy applies.
+
+**Deleting a policy that decides who reads below.** Deleting an object removes its `$policy`. An object
+below it that took its readers from there, or was shielded by it, could then be read by others: by the
+readers of an ancestor farther up that hands reading down, or by everyone, where the object has no
+recorded owner or the anonymous identity owns it. A server MUST refuse the `DELETE` of an object that
+stores a `$policy` with `409` (`governing-anchor`), removing nothing, while an object below it takes its
+`read` list from above (it stores no `$policy`, or one whose `read` list holds `inherited`), has the
+deleted object as its nearest ancestor that stores a `$policy`, and would after the deletion
+
+* be read under the `read` list of an ancestor farther up, or
+* be readable by everyone by default, where the deleted policy handed reading down.
+
+A policy that hands down a `read` list with `public` in it is exempt, since nobody can be a new reader.
+The order of the checks, the bound on the work, the rule on what the refusal may reveal and the
+interfaces it covers are those of {{object-policy-inheritance}}. No other deletion is refused under this
+rule: the objects below are then left to their own owners.
+
+**Reading the policy back.** For an object whose readers come from above under this section,
+`?meta=policy` returns the `read` list of that ancestor and a member `readFrom`, the path of that
+ancestor. `owner` in that list is the ancestor's owner. The `raw=1` view is unchanged.
+
+# A separate list permission (OPTIONAL, feature `object-list-policy`) {#object-list-policy}
+
+Whoever may read an object finds it in listings, and nobody else learns that it exists. With this
+feature the `$policy` of an object can say who finds it, apart from who reads it.
+
+A server that advertises `object-list-policy` MUST also advertise `object-policy` and
+`object-listing`, and accepts an optional member `list` in `$policy`. It is a list of authorization
+subjects with the rules of the `read` list, except that a server MUST refuse `inherited` in it with
+`400` (`invalid-input`). A caller **may list** the object when that list admits the caller. The list is
+exact: an owner it leaves out does not find the object in a listing.
+
+~~~ json
+{"$policy":{"read":["role:staff"],"list":["public"]}}
+~~~
+
+~~~ json
+{"$policy":{"read":["public"],"list":["owner"]}}
+~~~
+
+Everyone may learn that the first object exists, and only staff may read it. Everyone may read the
+second object, and only its owner finds it in a listing.
+
+Where the policy that governs an object has no `list`, a caller may list the object when
+{{object-listing}} gives that caller an entry for it, and no answer changes.
+
+**What `list` decides.** Where the policy has a `list`:
+
+* The object listing has an entry for the object when the caller may list it, and none otherwise. For a
+  caller who may also read the object it is the entry {{object-listing}} describes, with
+  `properties: 0` when the caller may read none of the members. For a caller who may not read the object
+  the entry holds `path` and no other member, and no `filter` matches it.
+* The rows of `query`, and the `children` of `shape` and `shape-at` ({{object-data}}), leave the object
+  out unless the principal may both read it and list it.
+* A subtree subscription (the "Delivering events to clients (SSE)" section of {{RESTACT-EVENTS}}) receives an event of
+  the object only when the subscriber may both read it and list it. For a deletion the server decides both
+  on the policy that held immediately before the removal.
+* A `GET` or `HEAD` that asks for the object's representation, from a caller who may list the object and
+  may not read it, is answered with `403` (`forbidden`) in place of not-found. The answer MUST NOT carry
+  an entity tag or anything else stored with the object. `?meta=access`, which answers such a caller as a
+  `GET` does, answers the same. Where an accessor verb serves the `GET` ({{active-properties}}), the
+  `execute` policy of that verb governs it and `list` does not.
+
+**What it does not decide.** Every other request is decided and answered as it is without a `list`. To
+the rule on callers who may not read ({{objects-non-reader}}) a caller who may only list the object is one
+of them: a refused write or delete, `?meta=policy`, a subscription and every call of the `object`
+interface answer as they do at a path that holds no object. A caller who may read the object and not list
+it reads it at its path, subscribes to its events there, and is admitted by a `readers:` matcher that names
+it.
+
+**Handing a list down.** On a server that also advertises `object-read-inheritance`
+({{object-read-inheritance}}), the array in `inherit` holds `"read"`, `"list"` or both, each at most once.
+One ancestor decides for both: the nearest strict ancestor that stores a `$policy`.
+
+* A policy that hands down `"list"` lets the principals its own `list` admits, or its `read` list where it has no `list`, list
+  an object below it that stores no `$policy`. That object's own owner may list it too, unless the owner is
+  the anonymous identity.
+* A policy that hands down only `"read"` leaves such an object listed to those who may read it.
+* A policy that hands down only `"list"` leaves the `read` list of such an object to the omitted-policy
+  defaults.
+
+So `{"read":["public"],"inherit":["list"]}` shows everyone the names of the objects below, and each
+object stays private to its owner. A governing anchor, whose `inherit` is `true`
+({{object-policy-inheritance}}), governs with its `list` as with its other lists.
+
+A server refuses an array with `"list"` in it below a governing anchor as it refuses `["read"]` there. The
+rule on deleting a policy that decides who reads below covers `list` in the same way: the server MUST
+refuse the `DELETE` while it would let a principal list an object below who could not list it before.
+
+**Reading it back.** `?meta=policy` returns `list` when the policy that applies has one, and a member
+`listFrom`, the path of the ancestor, when that list was handed down.
 
 # Optional JSON:API representation {#optional-json-api-representation}
 
@@ -1459,10 +1627,12 @@ refuses every `null` member, as the "Native representation" section of {{RESTACT
 
 **A `null` system field (feature `put-null-removes`).** On a server that advertises
 `put-null-removes`, `"$policy": null` in a `PUT` removes the object's own policy, and the object
-falls back to its governing anchor's policy ({{object-policy-inheritance}}) or to the
-omitted-policy defaults of the "Native representation" section of {{RESTACT}}. Since that can widen access, the removal needs exactly the authority that writing `$policy`
-needs there. Removing a governing anchor's own policy changes, in the same way, the effective policy
-of every descendant that stores no policy of its own. A server MUST refuse the removal where it
+falls back to its governing anchor's policy ({{object-policy-inheritance}}), to a `read` list handed
+down ({{object-read-inheritance}}) or to the omitted-policy defaults of the "Native representation"
+section of {{RESTACT}}. Since that can widen access, the removal needs exactly the authority that
+writing `$policy` needs there. Removing the policy of a governing anchor, or one that hands reading down
+or shields the objects below from one that does, changes in the same way the effective policy of every
+descendant that stores no policy of its own. A server MUST refuse the removal where it
 requires an object to carry a policy of its own, since the removal would leave an object the server
 would not let anyone create. On a server advertising `governed-creation`, that requirement covers a
 path no governing anchor reaches, and the refusal there is that feature's `403`. (Informative:
@@ -1588,23 +1758,42 @@ what was written is a server error (`500`).
   property as the restrictive case, since a read list can hide it.
 * **Existence of unreadable objects.** The limits in the "Security Considerations" section of
   {{RESTACT}} apply here. A caller who may not read an object gets the answer an absent object would
-  get from the listing ({{object-listing}}) and from a verb definition refused under `strict`
+  get from the listing ({{object-listing}}), unless the object's policy lets that caller list it
+  ({{object-list-policy}}), and from a verb definition refused under `strict`
   ({{objects-non-reader}}). A request that succeeds at a free path includes a write the creation
   rules admit ({{object-policy-inheritance}}). Under `strict` the discovery document lists the
   definition path of each verb the caller may see, so an object with such a verb bound to it is
   known to that caller to exist.
+* **A path can say too much.** Where a policy lets more principals list an object than read it
+  ({{object-list-policy}}), they learn its path and whether it exists now, and a path often holds a
+  name, a customer or a date. The owner of a folder that hands its `list` down decides this for objects
+  that others put there without a `$policy`. Such principals SHOULD choose paths that say nothing, or
+  state a `$policy`.
+* **An unlisted object is not a secret.** Where a policy lets more principals read an object than list
+  it, whoever `read` admits opens the object once the path is known. The path can reach them through a value
+  in another object, a route in the discovery document, the read set of an invocation, the event of a
+  lifecycle hook or a log, and the time a listing takes grows with what it leaves out. Only `read`
+  keeps the content from somebody.
 * **Deleting a governing anchor.** A governing anchor's `delete` list can name a principal who is
   not its owner, and deleting the anchor would otherwise do what only a `$policy` write may do:
-  move every object the anchor governs to the next anchor's policy or to the public-read defaults.
+  move every object the anchor governs to the next anchor's policy or out of the control of any anchor.
   The deletion rule of {{object-policy-inheritance}} therefore asks for the authority a `$policy`
   write needs and refuses the delete while the anchor governs any object. The refusal is decided
   after authority, so only a caller who holds that authority learns from it that a governed
   descendant exists, or that the server's check reached its bound. A descendant with its own
-  `$policy` does not block the delete and afterwards stands alone under that policy. The rule does
+  `$policy`, and no `inherited` in it, does not block the delete and afterwards stands alone under that policy. The rule does
   not cover an owner who un-marks the anchor or removes its policy: that is a `$policy` write, it
   changes the effective policy of the same descendants, and the server answers it with an ordinary
   success. A server that cannot make the check and the removal one step can leave an object created
   below the anchor in between on the defaults.
+* **Readers chosen by the owner of a folder.** Where an object stores no `$policy`, the owner of the
+  folder that hands reading down ({{object-read-inheritance}}) decides who may read it, now and later,
+  and can open it to everyone. Whoever is the first to create a free name near the root becomes the
+  owner of that folder. A principal who does not want this states a `$policy` in the creating write, and
+  finds the folder's path in the `readFrom` member of `?meta=policy`. On a server with more than one
+  principal, the operator SHOULD create the objects near the root before others can. The ancestor-creation
+  rule ({{object-binding}}) keeps a principal from placing such a folder above objects that already belong
+  to somebody else. A verb never gains this power: no capability writes `$policy`.
 * **Deleting an object with elevated verbs.** A cascading `DELETE` names one object and can remove
   several verbs. Without a further rule, a guard, a log or a person that watches changes to verbs
   would not see the removal of a verb that runs with its owner's authority. The rule of
@@ -1664,5 +1853,5 @@ The error codes this document defines, with the HTTP status of each, are:
 | `object-binding` | 409 | the `strict` object-binding mode ({{object-binding}}) refused the deploy/bind: the object is absent, the caller may not read it, or the verb's path begins with a wildcard ({{objects-non-reader}}); or it refused a verb's `delete` or `delete-at` of an object because a `DELETE` of that object would remove a verb ({{object-data}}); or it refused a `DELETE` of an object that would remove a verb that runs as its owner or has the invoker grant, or a verb with a closed declaration while an object is stored below ({{object-binding}}); or it refused a `DELETE` that carries `_cascade=refuse` and would remove a verb ({{object-binding}}) |
 | `invalid-filter` | 400 | a malformed collection/listing `filter` ({{object-listing}}) |
 | `ancestor-claim` | 409 | the object was not created because objects stored below its path might be owned by another principal ({{object-binding}}) |
-| `governing-anchor` | 409 | the object was not deleted because it is a governing anchor and an object below it might take its effective policy from it ({{object-policy-inheritance}}) |
+| `governing-anchor` | 409 | the object was not deleted because it is a governing anchor and an object below it might take its effective policy from it ({{object-policy-inheritance}}), or because an object below it would get new readers ({{object-read-inheritance}}) |
 | `property-final` | 409 | write to a write-once (`final`) data property, or removal of one that is set |

@@ -11,27 +11,45 @@ The moment to remember is a second client asking the same server the same
 question and getting a different answer. Then give visitors room to ask
 **“What could I add to a site I use?”**
 
+## What visitors can try · December 27, 2026
+
+| Where to start | What the visitor can verify |
+|---|---|
+| [Public sample app](https://restact.org/issues/?implement=122) | Choose **Apply in this tab**. The preset moves #123 above #124. The browser shows a sample result without running the displayed JavaScript. |
+| [Private live demo](https://demo.restact.org/issues/?implement=122) | Invited testers can save JavaScript to the server, rerun the triage bot and check the result in another browser. Cloudflare Access protects the whole hostname. |
+| [Run it locally](https://restact.org/issues/build/#run-it-locally) | Anyone can run the same rule on their own server and check the HTTP responses with curl. |
+
+The [public website](https://github.com/restact/restact-site/tree/b4af87610cf51d67f125c414bc61704908294375)
+deploys from `restact-site/main`. Its documentation covers restactd RC.3.
+The [private trial](#permanent-hostname--december-27) runs website
+`41491a6` with restactd RC.2 and its matching runner. Deployments to the VPS
+are manual. See [Acorn setup and checks](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/TRACKER.md).
+
+**Next checks.** Observe a [first visit with a newcomer](#first-review-with-newcomers),
+confirm that an operator received the test report and [rehearse a complete tunnel outage](#when-the-live-demo-is-unavailable).
+Keep the public site guided through the [private checks](#before-opening-uploads).
+Only enable live links after public access is approved and verified.
+
 ## The first visit
 
-The website worktree is `../restact-website` (repository `restact-site`, branch
-`experience/game-club`). See [Acorn setup and checks](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/TRACKER.md).
-The public homepage currently links to the [guided exercise](https://restact.org/issues/?implement=122).
-It runs presets in the browser. Approved testers can follow the server-side
-walkthrough on the [private live demo](https://demo.restact.org/issues/?implement=122).
+Start with **Sample app** in the navigation or **Change a ranking rule**
+on the homepage. The steps below describe the live tracker. On the public
+site, use the preset to test the prediction and the local guide to try
+your own code.
 
 | Visitor’s question | Where the site answers it |
 |---|---|
-| Can I build this myself? | The homepage pairs two concrete issues with **Implement this feature**. It opens `/issues/?implement=122` directly. |
+| Can I build this myself? | The sample app opens #122 with the suggested edit. Compare the votes and ages of #124 and #123 before changing the rule. |
 | What does this code receive? | Compare the two return statements. Open **Edit full JavaScript** to see a sample record beside the function and expand the full JSON. |
 | What will change? | #123 scores 42 + 90 = 132. #124 scores 84 + 6 = 90. Predict which one will come first before saving. |
-| How can I tell the server ran it? | Choose **Save to server**. Compare the two responses from `GET /act/issues:priority`. Choose **Open raw JSON**, restore the previous rule in Acorn and refresh the JSON tab. The first ID changes from 123 back to 124. |
+| How can I tell the server ran it? | Choose **Save change to server**. Compare the two responses from `GET /act/issues:priority`. Choose **Open raw JSON**, restore the previous rule in Acorn and refresh the JSON tab. The first ID changes from 123 back to 124. |
 | Can I inspect what the page actually does? | Expand **Under the hood**. In Developer Tools → Network, filter by `/act/`. Inspect the JavaScript in the PUT and the IDs in the next GET. Add #114 and switch to `unanswered` to see the new endpoint in use. |
-| Who sees it? | Expand **Try it in another browser** and open a read-only link in a second browser profile. Save a change in the editor, then choose **Run again on the server** in the reader. Revoke the link from the editor. |
+| Who sees it? | Expand **Share a read-only link** and open the link in a second browser profile. Save a change in the editor, then choose **Run again on the server** in the reader. Revoke the link from the editor. |
 | What could another app do with my rule? | Run the triage bot beside the JSON link. Restore the rule in Acorn and run the bot again. The server changes the order and the bot picks a new headline. |
 | Can I keep the original? | Choose **Save options** and **Add a view** for a second URL. The tracker discovers the new function. Switch between views or try #119 for new contributors and #114 for unanswered issues. |
 | Do I have to use a preset? | On the live server, expand the JavaScript, change the function or create your own. A failed save keeps the draft. Restore the previous source after a bad result. |
 | What else could I build? | After a save, **What’s next?** offers another feature request, the build guide and a related example. The homepage and main menu also lead to `/examples/`. |
-| Where can I get help? | **About this demo** below the tracker answers questions about the current mode, links and expiry. The [project FAQ](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/src/pages/faq.mdx) covers the idea, practical use and the open-source project. |
+| Where can I get help? | **About this demo** in the tracker header answers questions about the current mode, links and expiry. The [project FAQ](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/src/pages/faq.mdx) covers the idea, practical use and the open-source project. |
 | When is it worth running uploaded code? | `/compare/` walks through one support inbox request. Decide who should own the rule, who needs to reuse it and whether a setting or an ordinary endpoint would cover it. |
 | Could I use it in my app? | `/issues/build/` traces the HTTP requests and shows where the site owns the data, permissions and presentation. `/club/` and `/club/build/` teach input and data changes in a smaller example. |
 
@@ -44,7 +62,7 @@ first successful save gives the visitor a private copy. Even when every
 editing slot is taken, another visitor can try the original and keep a draft
 open while using the guided example in another tab.
 
-Try five minutes of editor inactivity and a 20-minute maximum. Show the
+Projects expire after five idle minutes or 20 minutes total. Show the
 deadline and warn one minute before expiry. Typing and **Keep working**
 extend idle time. Reader refreshes do not. **End project** removes the
 copy and its links. Let visitors download saved views as JSON or a draft
@@ -95,7 +113,7 @@ Let the request choose a sensible default. Update the priority rule for
 available for either choice and warn the editor when a reader link already
 exists for the view they are changing.
 
-Keep progress where the visitor pressed **Save to server**. Opening a
+Keep progress where the visitor pressed **Save change to server**. Opening a
 project includes reading the original rule's result. Show the write next,
 then **Saved. Running on the server…** only after the server accepts the
 code. Let fast requests finish immediately. If the write fails, keep the
@@ -103,7 +121,7 @@ draft and bring the error into view. If only the result fails, offer to
 repeat the GET without resending the JavaScript.
 
 Keep the Network instructions in one place. Opening **Under the hood**
-or **Try it in another browser** closes the other section. Neither is
+or **Share a read-only link** closes the other section. Neither is
 required for a first save. On success, use the green callout to suggest
 an independent check. Leave further exercises below the result. Reserve
 amber for time limits and recovery. A failed request needs a way forward
@@ -111,7 +129,7 @@ beside the draft.
 
 ### First save and independent check
 
-In fresh Chromium sessions, **Save to server** initially fell below the
+In fresh Chromium sessions, the save button initially fell below the
 viewport on a laptop and a phone. The phone also hid the two issues on the
 homepage and put the raw response below the entire list. Measurements
 below give the bottom edge of the save button in CSS pixels from the top
@@ -139,7 +157,7 @@ the IDs again. Show those two responses together for the same URL. On a
 phone, put the bot, raw JSON and comparison above the list. Adding a view
 gets a separate URL. Guided presets must say that no request was sent.
 
-The [build guide](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/src/pages/issues/build.mdx)
+The [build guide](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/src/pages/issues/build.mdx)
 starts with a browser-only check. For the local exercise, the four downloads
 come from the same sample records and functions as the editor. The commands
 on a fresh Hono example returned `[124,123,…]`, then `[123,124,…]` and
@@ -152,7 +170,7 @@ The tracker shows every issue. A bot preparing a morning message needs
 only the first ID and a title. Neither client has to know the scoring rule.
 
 After a successful live save, **Run the triage bot** opens
-the [app guide](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/src/pages/start/app.mdx)
+the [app guide](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/src/pages/start/app.mdx)
 at the live result. Each run makes its own GET for the selected view in
 the current browser project. No code, results or credentials travel in the
 link. Use the reader link to share a project with another person.
@@ -163,7 +181,7 @@ The initial guide layout put the rerun button 1,058 pixels down a
 413 pixels. Keep the previous headline visible on a successful rerun.
 Check that empty results, errors and ended projects clear the old message.
 
-Keep Acorn as the live demonstration. The [examples](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/src/pages/examples.astro)
+Keep Acorn as the live demonstration. The [examples](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/src/pages/examples.astro)
 let visitors compare two sample outcomes without starting a server. Show
 the consequence first, then the request and response. Each choice includes
 matching records, source and commands for a fresh local server. The tabs
@@ -275,12 +293,11 @@ screen. Start timing when the homepage appears.
 
 ### Before the session
 
-Keep the rest of this guide on your side. Open the homepage at the root
-of the [local launcher](#the-first-visit) in a fresh browser profile.
-For a remote session, let the visitor control that browser in a screen
-share, or use the homepage on a verified private host. A loopback URL
-only works on the machine running the demo. Start at the homepage so they
-can choose a path. An exercise link skips that decision.
+Keep the rest of this guide on your side. In a fresh browser profile, start
+at the [private homepage](https://demo.restact.org/) for a live test or
+the [public homepage](https://restact.org/) for a guided test. Record which
+one you used. Starting at the homepage lets the visitor choose a path.
+An exercise link skips that decision.
 
 In a **separate** profile, try #122. Check that the bot leads with #123
 after saving and #124 after restoring and rerunning. End that project.
@@ -332,15 +349,17 @@ The [issue tracker and bot](README.md#an-issue-tracker-and-a-bot) example
 works inside GitHub. It gives readers a prediction to make before they
 install anything. The pantry remains the hands-on local walkthrough.
 
-The public [guided exercise](https://restact.org/issues/?implement=122)
-and [build guide](https://restact.org/issues/build/) both returned 200 on
-December 27. Keep live demo links private until public access is approved.
-Leave indexing off until the owner is ready to publish.
+On December 27, a fresh Chromium session opened the public [guided exercise](https://restact.org/issues/?implement=122).
+Choosing **Apply in this tab** moved #123 from second to first without an
+`/act/` request. The [local walkthrough](https://restact.org/issues/build/#run-it-locally)
+opened at **Run it locally**. The public site allows indexing. The live
+hostname still requires an invitation.
 
 | Entry point | First action |
 |---|---|
-| Homepage | **Implement this feature** opens #122. Under **How it works**, the unanswered issues link opens #114 to create a new endpoint. **Browse all issues** opens the list. |
-| Site navigation, FAQ or project README | **Try the demo** opens the proposed edit at `/issues/?implement=122`. |
+| Homepage | **Try a guided sample app** jumps to **Change a ranking rule**. The issue card opens #122. The unanswered issues link opens #114. |
+| Site navigation or FAQ | **Sample app** in the menu and the FAQ’s **issue tracker** link open `/issues/?implement=122`. |
+| Project README | Predict the bot’s next post, then try the guided exercise or run it locally. |
 | Shared project | The reader can rerun the saved view or start their own edit. A revoked or expired link still offers the original exercise. |
 | Search result | The canonical `/issues/` page starts at the static tracker. At launch it checks whether the live server can take a new project. The homepage also offers an independent guided exercise. |
 
@@ -365,10 +384,10 @@ Give visitors two distinct ways to pass the demo on.
 - **Create read-only link** grants temporary access to the saved result.
   Treat the link as private. Never include it in a public post or preview.
 
-The [homepage preview](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/public/og.png)
-introduces the vision. The [repository preview](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/scripts/og/github.png)
+The [homepage preview](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/public/og.png)
+introduces the vision. The [repository preview](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/scripts/og/github.png)
 pairs it with the change a contributor made to Acorn. The
-[Acorn preview](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/public/og-acorn.png)
+[Acorn preview](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/public/og-acorn.png)
 on the tracker and related guides shows the two responses to the same GET.
 
 At launch, keep the GitHub homepage set to `https://restact.org` and
@@ -388,17 +407,18 @@ Actual search snippets and cached social cards need a public check.
 
 ### README links for launch
 
-Use the short link beside the pantry walkthrough in the protocol README.
-In restactd, place it after the book shortlist. In restact-js, place it
-after the game filter. Pair it with the build guide for people ready to
-try the HTTP requests locally.
+Keep the public exercise URL stable when the live demo opens. It starts
+on the static site so a visitor can still try the preset if the VPS is
+offline. Refresh the guided wording in the protocol README at launch.
+In restactd, consider placing the links after the book shortlist. In
+restact-js, place them after the game filter.
 
 ```md
-[Try the issue tracker in your browser](https://demo.restact.org/issues/?implement=122)
+[Try the issue tracker in your browser](https://restact.org/issues/?implement=122)
 · [Build it with HTTP requests](https://restact.org/issues/build/)
 ```
 
-Before adding the links, follow them in a clean browser. Check that the
+Before advertising live editing, follow the links in a clean browser. Check that the
 live editor sends JavaScript and receives the changed IDs, and that the
 guide's downloads work. A static preset alone does not demonstrate a server
 edit. Share the exercise URL, never an editor session or a reader link.
@@ -410,14 +430,11 @@ after deployment. Ask readers which rule they would change in their own app.
 [Documentation PR #346](https://github.com/restact/restact/pull/346)
 merged into `main` at `366b36c`. It set out the principles behind the prototype.
 
-Read [PRINCIPLES.md](PRINCIPLES.md), then try the [local prototype](#the-first-visit).
-Decide separately before spending money or going live.
-
-[Usage constraints](USAGE-CONSTRAINTS.md) are a separate investigation.
-Revisit the demo once we know which approach works.
-
-The sibling checkouts are `../restact-js` and `../restactd`. Check current
-work before editing and use a fresh branch or worktree for the prototype.
+Read [PRINCIPLES.md](PRINCIPLES.md), then try the [first visit](#the-first-visit).
+Acorn checks the returned issue IDs in the launcher and displays titles
+from its own catalog. The [security guide](https://restact.org/security/#checking-what-an-editable-function-returns)
+explains this pattern and the separate [site checks](USAGE-CONSTRAINTS.md#shared-contract-for-embedding-applications)
+available to applications embedding a server.
 
 ## What to preserve
 
@@ -440,7 +457,7 @@ work before editing and use a fresh branch or worktree for the prototype.
 
 ## Secondary tutorial · Friday Game Club
 
-The following original brief explains the [game shelf](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/CLUB.md).
+The following original brief explains the [game shelf](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/CLUB.md).
 Acorn is the main experience.
 
 For the first local pass, try **restact-js on Node with Hono** on loopback.
@@ -494,7 +511,7 @@ the returned IDs. REST:ACT enforces the object and verb permissions.
 The guided alternative makes no REST:ACT calls.
 
 The examples here use the club. The tracker uses the same operations with
-`issues:priority` and `issues:firstIssues`. See the [tracker tutorial](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/src/pages/issues/build.mdx).
+`issues:priority` and `issues:firstIssues`. See the [tracker tutorial](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/src/pages/issues/build.mdx).
 
 The [restactd playground](https://github.com/restact/restactd/tree/main/examples/playground)
 already distinguishes **Deploy** from **Update verb**. Look at `loadVerb`
@@ -533,8 +550,8 @@ Keep the welcome page, original example and documentation available as
 static assets. When someone first needs a live session, verify [Turnstile on the server](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)
 and let them run the public example. Allocate a private object on first save.
 
-- Allow real JavaScript functions and controlled changes to the sample
-  data. Disable arbitrary HTTP endpoints, uploads of other file types,
+- Let visitors edit JavaScript functions over the seven fixed sample
+  issues. Disable arbitrary HTTP endpoints, uploads of other file types,
   external calls, secrets, LLMs, background work and unrelated data access.
 - Offer an explicit, revocable, read-only preview link. Keep it stable
   across saves until the workspace expires. Measure whether visitors need longer
@@ -550,7 +567,7 @@ and let them run the public example. Allocate a private object on first save.
 
 ### Website safeguards for a private trial
 
-The [Acorn launcher](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/TRACKER.md#admission-and-overload)
+The [Acorn launcher](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/TRACKER.md#admission-and-overload)
 checks the configured HTTPS origin and verifies a Turnstile proof before
 opening a hosted session. The first run, save or share triggers the check.
 Browsing the sample, drafting, reading a shared link and using guided mode
@@ -756,7 +773,7 @@ custom draft in place. Acorn offered **Open the guided demo**. Following
 that link opened the same feature request (#122) in a new tab. Applying
 the preset moved #123 to the top without making another API call.
 
-For first visits, [website draft #82](https://github.com/restact/restact-site/pull/82)
+For first visits, [website PR #82](https://github.com/restact/restact-site/pull/82)
 keeps the entry page on `restact.org`. With the launch flag enabled, a
 credential-free check waits up to 2.5 seconds for the launcher to accept
 new visitors. On failure the selected exercise opens in guided mode.
@@ -787,30 +804,34 @@ A local copy of the launch build received a real signed-out 302 from
 Cloudflare Access on the readiness check. Chromium stayed on the guided
 exercise for #122. Applying the preset put #123 first without another
 API request. This covered the sign-in redirect. A complete tunnel outage
-still needs an end-to-end check.
+still needs an end-to-end check. During the private rehearsal, verify
+the connector is offline, the public preset still works and the protected
+demo recovers after the tunnel reconnects. A signed-out browser can still
+see the Access login during an outage. Check the live origin from an
+authorized browser after recovery.
 
 Once public access is approved, verify readiness from the public site.
 Follow the
-[bookmark instructions](https://github.com/restact/restact-site/blob/41491a6f7fc00ea1b9bc726e0d76828cffec2746/ops/acorn/README.md#bookmarks-on-the-demo-hostname)
+[bookmark instructions](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/ops/acorn/README.md#bookmarks-on-the-demo-hostname)
 for first visits directly to the demo hostname. Test the actual Cloudflare
 rule with a fresh browser and the tunnel offline. A successful check cannot
 guarantee that the server will stay up through the next page load.
 
 ### Private rollout
 
-Follow the [hosting guide and launch checklist](https://github.com/restact/restact-site/blob/41491a6f7fc00ea1b9bc726e0d76828cffec2746/ops/acorn/README.md).
+Follow the [hosting guide and launch checklist](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/ops/acorn/README.md).
 Use `demo.restact.org` as the origin for the whole live tracker.
 The tunnel points to the website launcher on loopback. The browser sends
 its session requests and `/act/` calls to that same hostname. Leave the
 static site and its guided exercise on `restact.org`.
 
-For a [temporary test hostname](https://github.com/restact/restact-site/blob/4ebea1ab0ad3d3f26673b8bbb2eeb95435aec9e2/ops/acorn/PRIVATE.md#optional-temporary-hostname),
+For a [temporary test hostname](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/ops/acorn/PRIVATE.md#optional-temporary-hostname),
 reuse the VPS and accept only the trial origin. Keep the permanent website
 links unchanged. After each live service restart, have an operator sign
 in, run the original once and end the project before inviting testers.
 This checks real visitor verification and warms the shared engine.
 
-1. Follow the [private deployment guide](https://github.com/restact/restact-site/blob/35b06649be9b4b2357e66f77113461c96d056de5/ops/acorn/PRIVATE.md).
+1. Follow the [private deployment guide](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/ops/acorn/PRIVATE.md).
    Protect the entire hostname with a tester allowlist and bypass shared
    caching before routing the tunnel. Check that signed-out visitors need
    to authenticate for both the page and the verb. Repeat the guided
@@ -820,7 +841,8 @@ This checks real visitor verification and warms the shared engine.
    reader links, including a project revocation. Rehearse returning to
    guided mode and losing the entire demo host.
 3. Check live access from outside before setting `PUBLIC_ACORN_LIVE=1`
-   on the static website build. Until then, its demo links stay local.
+   on the static website build. Leave it unset on the VPS. Until launch,
+   visitors to the public site stay in the guided exercise.
    Remove the setting and rebuild to send visitors back to the static
    exercise during a prolonged outage. Keep indexing a separate decision.
 
@@ -928,10 +950,12 @@ memory footprint.
 
 ### Before opening uploads
 
-Pin the website revision, the restactd release and matching JavaScript
-runner digest, and the restact-js revision used by the launcher. Check the
-release pair locally before installing it on the VPS. Record the versions
-and limits with each result so later changes can be compared.
+Use the [launch checklist](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/ops/acorn/README.md#launch-checklist).
+For the next [website upgrade](https://github.com/restact/restact-site/blob/b4af87610cf51d67f125c414bc61704908294375/ops/acorn/RUNTIME.md#upgrade-an-active-live-trial),
+pin the merged site revision and keep the tested engine and runner pair.
+Schedule the restart between tests because it ends temporary projects and
+reader links. Verify a fresh save, a reader refresh and the monitor afterward.
+Test any engine upgrade separately with its matching JavaScript runner.
 
 Repeat the trial on the chosen VPS, including a cold restart, a sustained
 mix of idle and active visitors, memory pressure, storage limits and recovery

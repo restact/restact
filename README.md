@@ -235,6 +235,10 @@ function under a new name.
 
 </details>
 
+[Try the guided exercise](https://restact.org/issues/?implement=122)
+to see the preset result in your tab. To edit the JavaScript and check
+the server’s answer with curl, [run it locally](https://restact.org/issues/build/#run-it-locally).
+
 ## Work with an agent
 
 An assistant can use the same feature you use in a browser.
