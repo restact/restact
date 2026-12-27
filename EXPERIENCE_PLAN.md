@@ -15,9 +15,9 @@ question and getting a different answer. Then give visitors room to ask
 
 The website worktree is `../restact-website` (repository `restact-site`, branch
 `experience/game-club`). See [Acorn setup and checks](https://github.com/restact/restact-site/blob/d16cf0110a679d2b1a650b4ca8583f1da994e88a/TRACKER.md).
-The private VPS serves the guided exercise on loopback. Visitors can try
-presets in their browser. The server-side walkthrough below requires live
-mode, which still runs in local testing.
+The public homepage currently links to the [guided exercise](https://restact.org/issues/?implement=122).
+It runs presets in the browser. Approved testers can follow the server-side
+walkthrough on the [private live demo](https://demo.restact.org/issues/?implement=122).
 
 | Visitor’s question | Where the site answers it |
 |---|---|
@@ -748,6 +748,20 @@ launcher started one restactd process on demand. The restart count
 remained at one and the tunnel recorded no request errors. The four
 seconds measure launcher restart time only. A visitor still needs to
 start a new project and wait for the engine to load.
+
+### When the live demo is unavailable
+
+In a local Chromium test, a simulated 503 on the first save left the
+custom draft in place. Acorn offered **Open the guided demo**. Following
+that link opened the same feature request (#122) in a new tab. Applying
+the preset moved #123 to the top without making another API call.
+
+This recovery path needs the editor to have loaded. If the VPS or tunnel
+is down before a visit, a direct link to the live demo can lead to an
+error page. There is no automatic redirect to the independent exercise
+on `restact.org`. Test that first visit separately before promoting live
+links. Switching a working VPS to guided-only mode is a manual way to
+pause execution while keeping the demo hostname available.
 
 ### Private rollout
 
