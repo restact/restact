@@ -402,8 +402,9 @@ outside this document.
 
 After a `DELETE` that did not finish, another `DELETE` completes it, and a `PUT` with a `value` puts the
 secret back in service. Until one of them succeeds, a server MAY refuse a `PUT` without a `value` with `409`
-(`conflict`), at any point after the caller's authority and the precondition. A `DELETE` MUST NOT remove a write that the server answered with success while the `DELETE`
-ran.
+(`conflict`), at any point after the caller's authority and the precondition. A `DELETE` MUST NOT remove a
+write that succeeded after the `DELETE` was decided, unless the server decides the `DELETE` again, authority
+and precondition included, on the record as that write left it.
 
 A server MUST NOT return the text of a backend's error, and SHOULD log only what kind of failure it was.
 
