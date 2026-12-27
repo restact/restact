@@ -555,9 +555,8 @@ and [public explanation](https://github.com/restact/restact-site/issues/72).
 
 **These examples illustrate the design.** The embedding libraries now support
 checks and preparation, with different limits. For example, restact-js rejects
-filter registrations, and restactd can’t run site checks with process isolation.
-Check the implementation’s guide before using these examples. A site using
-the stock binary can keep the ordinary wrapper.
+filter registrations. Check the implementation’s guide before using these
+examples. A site using the stock binary can keep the ordinary wrapper.
 
 A settings file, live reload, editable validators and protocol discovery are
 outside this proposal.
