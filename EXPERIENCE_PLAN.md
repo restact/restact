@@ -778,10 +778,16 @@ showed #123 first. One restactd process was running after the save.
 Readiness still returned 204, with no launcher restarts or tunnel
 request errors.
 
-To check creation through the tunnel, open #114 in the editor and choose
-**Add view on server**. Look for the POST to `/act/modules` followed by
-`GET /act/issues:unanswered`. Expect `[114,116,110]`. The existing
-`priority` reader link should still show #123 first.
+The tester then added the `unanswered` view from #114 through the
+protected hostname. It returned `[114,116,110]`. Refreshing the original
+`priority` reader link still showed #123 first. The two views kept
+independent rules.
+
+A local copy of the launch build received a real signed-out 302 from
+Cloudflare Access on the readiness check. Chromium stayed on the guided
+exercise for #122. Applying the preset put #123 first without another
+API request. This covered the sign-in redirect. A complete tunnel outage
+still needs an end-to-end check.
 
 Once public access is approved, verify readiness from the public site.
 Follow the
