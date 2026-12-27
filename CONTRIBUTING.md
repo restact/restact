@@ -1,6 +1,6 @@
 # Contributing to the REST:ACT specification
 
-A good place to start is a change you’d like to make to a site you use. Who
+Start with a feature you’d like to change on a site you use. Who
 should be able to add it? What should happen when someone else tries it?
 An example like that helps us see where the protocol needs work. The
 [design principles](PRINCIPLES.md) give you questions to try against it.
@@ -49,16 +49,16 @@ records the ruling on the issue or pull request so others can cite it.
 
 ### A clarification
 
-The text is unclear, or two readers take different meanings from it, and the intended behavior is
-not changing.
+Ask for a clarification when a passage admits more than one reading and the intended
+behavior stays the same.
 
 1. Open an issue in this repository. Label it `question`. Quote the sentence, say what each reading
    would make a host do, and say how you read it. If you have run into the question while
    implementing, say what your host does today.
-2. A maintainer rules on the reading, or on the choice among the options in the issue.
+2. A maintainer decides which interpretation applies.
 3. A pull request here changes the text and closes the issue. Its description should say what the
-   text now guarantees and what it does not. The rationale is the issue and the pull request; no
-   ADR is needed unless the answer involved a design decision about the reference host.
+   text now guarantees and what it does not. The issue and pull request record the reasoning.
+   Add an ADR only if the answer involves a design decision about the reference host.
 4. Existing checks usually stay the same. Note on the issue whether a new test could
    distinguish the two readings over HTTP. Add any such test in `restact/restactd`.
 

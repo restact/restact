@@ -1,9 +1,12 @@
 # Give an existing action a form
 
-A site already accepts stock counts. To let people count on a phone,
-add a **presentation verb**, a function that returns a description
-of the screen. A compatible client draws the form. Opening the URL
-directly in a browser gives you JSON.
+The pantry already has an action for updating stock. Volunteers at the
+shelf need a way to enter a count on a phone. You can give them a form
+without changing the action.
+
+A **presentation verb** is a function that describes a screen. A compatible
+client reads that description and draws the form. If you open the URL
+directly in a browser, you’ll see JSON.
 
 Here’s how the [local pantry](README.md#try-it) might look.
 
@@ -24,7 +27,7 @@ and the action can change independently.
 
 ## Add a view
 
-Continue after [adding `recount`](concepts.md#record-a-delivery).
+First [add `recount`](concepts.md#record-a-delivery) and leave the beans at their target count.
 In the terminal where you set `BASE`, check that `service.features`
 includes `presentation-verbs`.
 

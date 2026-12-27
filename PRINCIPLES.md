@@ -61,7 +61,7 @@ Read each change from the perspective of someone who’s never heard of
 REST:ACT. How soon can they picture something they’d like to change on
 a site they use? What makes them curious enough to keep reading?
 
-Aim for **faster navigation along with improved comprehension**. Let the
+Can readers find the next step and explain what it will do? Let the
 reader’s next question guide the order. Reuse an example while it
 saves the reader work. Can they recognize the same opportunity on
 a site they already use?

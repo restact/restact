@@ -398,7 +398,7 @@ existence, exactly as under `implicit`.
 A server MAY additionally support **prefix inheritance** of object policy, advertised as the
 `object-policy-inheritance` feature. When supported, `$policy` accepts an OPTIONAL boolean member
 `inherit`; a policy with `inherit: true` is a **governing anchor**. The effective policy for an
-object is resolved as: (1) if the object stores its own `$policy` (including an empty `{}`), that
+object is resolved as: (1) if the object stores its own `$policy`, that
 policy governs, with `owner`/`prop:` matchers resolving against the object's own `$owner`/members;
 (2) otherwise, the nearest strict ancestor (by path hierarchy, nearest first) whose stored `$policy`
 is a governing anchor supplies the WHOLE effective policy, with its `owner`/`prop:` matchers
@@ -413,9 +413,11 @@ Two rules protect the tree: **creation** — a first write that would create a n
 governing anchor MUST be admitted by the anchor's `write` policy before first-writer-owns assigns
 `$owner` (a denied create behaves as not-found when the creator also cannot read the location, else
 as forbidden); and **descendant-policy management** — writing a descendant's own `$policy` (including
-the `{}` opt-out, and including a descendant that is itself a governing anchor) under a governing anchor is a **manage** act that MUST require the anchor's owner,
-in place of the descendant's own (the "Native representation" section of {{RESTACT}}). Creating an object is also subject to the ancestor-creation rule
-({{object-binding}}). An object's own declared-member ACLs, and the rule that ownership is fixed
+that of a descendant that is itself a governing anchor) under a governing anchor is a **manage** act that MUST require the anchor's owner,
+in place of the descendant's own (the "Native representation" section of {{RESTACT}}). Where somebody
+else owns the descendant, that `$policy` names `read`, `write` and `delete`, and `owner` in it admits
+the descendant's owner, not the anchor's (the "Authorization policy" section of {{RESTACT}}). Creating
+an object is also subject to the ancestor-creation rule ({{object-binding}}). An object's own declared-member ACLs, and the rule that ownership is fixed
 (the "Ownership is fixed" section of {{RESTACT}}), are unchanged by inheritance. When the feature is enabled, `?meta=policy` gains an additive
 `source` member — `"self"`, `"default"`, or the governing anchor's path — reporting where the
 effective policy came from; the `raw=1` view is unchanged (the object's own stored record, including
@@ -874,6 +876,17 @@ import it does not implement (the "Capability Model" section of {{RESTACT}}). Pr
 semantics (scope `instance`/`shared`, `final`, ACL) are those of {{data-properties}}; a value is a
 `property-value` as above.
 
+**A verb does not change a member list.** A verb runs with its caller's authority, so code that
+somebody else wrote could add a name to a list whenever a person who may write that list calls it, and
+the name would keep its access after the call. Where the object's own `$policy` names a property with
+`prop:<name>` (feature `prop-matchers`), a server MUST therefore refuse, with `forbidden`, every call
+of this interface that writes or removes that property while its stored value or the value written is
+an array, whoever the principal is. The refusal's message SHOULD say that the list is changed with a
+`PUT` of the object. A server decides it after the authority that the write needs, on the state the
+write would apply to, at the call before `final`, and for `set-at-if` after the check of who may read
+the property. Naming one person stays possible: where the property holds one name or none, a call that
+writes one name, such as `set-subject`, is an ordinary write.
+
 The interface is `object` in the WIT package `rest-act:plugin` (the "Guest Contract (WIT package
 `rest-act:plugin`)" appendix of {{RESTACT}}). Its types and functions are the following. Each function is bound to the feature
 token given for it above. Of those for which none is given, `get` and `get-at` are bound to
@@ -1014,7 +1027,8 @@ of the first step that fails. A call that fails removes nothing.
    property's write `acl` ({{data-properties}}), or, for a `shared`-scoped name, that `acl` alone,
    as for `set`. A refused caller who may read the object gets `forbidden`, and one who may not
    gets `not-found` ({{objects-non-reader}}).
-6. A `final` property that is set gives `property-final`.
+6. A property that holds a member list named by the object's own `$policy` gives `forbidden` (above),
+   and a `final` property that is set gives `property-final`.
 7. The removal fits the server's limit on held removals, if it has one; else `object-too-large`. A
    server MAY limit the removals that one invocation holds for one object until it commits, by the
    number of distinct names and by the total size of those names. The limit MUST be large enough to
@@ -1206,7 +1220,9 @@ For a path that holds no object, the answers to these requests are:
   `write` policy refuses the caller and its `read` policy does too, as `forbidden` (`403`) where that
   anchor's `read` policy admits the caller, and, on a server advertising `governed-creation`, with
   that feature's `403` where no anchor reaches the path and the write does not carry a `$policy` of
-  its own. At the verb tier the same refusal is an `invocation-error` with code `not-found` or
+  its own. Where no anchor reaches the path, a server whose operator limits who may create objects
+  (the "Ownership is fixed" section of {{RESTACT}}) refuses any other caller as `forbidden`
+  (`403`). At the verb tier the same refusal is an `invocation-error` with code `not-found` or
   `forbidden`;
 * under `strict`, a verb definition or a write to a verb's `code` or `policy` property gets `409`
   (`object-binding`).

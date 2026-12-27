@@ -927,7 +927,7 @@ and `produces=text/plain` describes its result.
 |-----------|---------|
 | `verb` | Route identifying the verb |
 | `kind` | `function` or `action`; required |
-| `lang` | Source language |
+| `lang` | Source language; when absent, the `Content-Type` declares it |
 | `produces` | Media type of the invocation response |
 | `calls` | Routes the verb may call ({{deployment-calls}}) |
 | `requires` | Required feature tokens ({{deployment-calls}}) |
@@ -946,7 +946,9 @@ create a verb or replace one, with `400` (`invalid-input`) and a detail that nam
 its two values, and deploys nothing.
 
 **Source language.** `lang` is authoritative. A server MAY refuse a `Content-Type` that
-disagrees with it.
+disagrees with it. When `lang` is absent, the `Content-Type` declares the source language
+({{languages}}). When both are absent, the server MUST refuse the upload with `415`
+(`unsupported-language`).
 
 **Discovery (OPTIONAL).** A server MAY serve the reference profile. Servers can also
 accept code through verb properties ({{verb-properties}}) or install it out of band.
@@ -1205,13 +1207,37 @@ A different owner string MUST be refused with `403` (`forbidden`), and a non-str
 
 **Complete policies.** In a complete policy, such as one supplied at creation or
 rendered from canonical rules, an omitted action takes its default. A verb takes
-the defaults in {{verb-create}}. For an object the defaults are public read and
-owner-only write and delete. The object's `$policy` member uses a list for each
-action ({{representations}}), even for a single matcher.
+the defaults in {{verb-create}}. An object's `$policy` member ({{representations}})
+always names `read`; an omitted `write` or `delete` is `["owner"]`. Only the object's
+owner may omit them: a `$policy` that anyone else writes names all three lists. A
+complete policy uses a list for each action, even for a single matcher.
 
 ~~~ json
 {"$policy":{"read":["public"],"write":["owner"],"delete":["owner"]}}
 ~~~
+
+**What a server refuses.** A server MUST refuse a policy with `400` (`invalid-input`), and MUST NOT
+store any part of the request that carries it, when:
+
+* a list is empty, or holds an empty entry or a matcher without the name it needs, such as `sub:`;
+* an object's `$policy` does not name `read`;
+* the caller is not the object's owner and its `$policy` does not name all of `read`, `write` and
+  `delete`; or
+* the policy holds a matcher or a member that the server does not support, except a member that this
+  document or an extension says the server keeps as an unknown member.
+
+The same holds for the lists of a rule that an advertised extension sets for a single property. The
+refusal SHOULD name the list or the member at fault. A server MAY limit how many matchers a list
+holds, to no fewer than 64, and refuses a longer list in the same way. An owner who wants to admit
+nobody else writes `["owner"]`.
+
+**A policy on somebody else's object.** Whether the caller is the object's owner is judged as the
+object stands after the write: a write that creates the object makes its caller the owner, and an
+object with no recorded owner is owned by the anonymous identity ({{ownership}}). A server MUST NOT
+refuse a policy for a missing `write` or `delete` unless the caller may set the object's `$policy`
+({{representations}}); any other caller gets the refusal it would get if the policy were complete. The
+matcher `owner` in such a policy admits the object's owner and not the caller who wrote it, so an
+omitted list would give the object's owner an access that nobody stated.
 
 **Deny rules (OPTIONAL, feature `policy-deny-rules`).** A server that accepts and enforces `deny`
 rules advertises `policy-deny-rules` ({{discovery}}). A client MUST NOT send a canonical policy that
@@ -1288,8 +1314,9 @@ token carries them, and any other mechanism gives them the same names and forms:
 | `group:<g>` | a group claim | a member of the `groups` claim (a JSON array of strings) |
 | `scope:<s>` | a token bearing OAuth scope `<s>` | a member of the space-delimited `scope` claim ({{RFC6749}}) |
 | `claim:<k>=<v>` | a token whose claim `<k>` equals `<v>` | the scalar claim named `<k>` |
-| `prop:<name>` | the subject named by THIS object instance's `<name>` property value (OPTIONAL, feature `prop-matchers`) | the principal's `sub` equals the concrete object's stored value for `<name>` (for a value an advertised extension makes inherited, the stored value on the object that holds it) |
+| `prop:<name>` | each subject named by THIS object instance's `<name>` property, which holds one name or a list of names (OPTIONAL, feature `prop-matchers`) | the principal's `sub` equals the concrete object's stored value for `<name>`, or an element of that value when it is an array (for a value an advertised extension makes inherited, the stored value on the object that holds it) |
 | `readers:<path>` | any principal that may `read` the object at `<path>` (OPTIONAL, feature `readers-matchers`; verb policy only) | the object-level `read` decision for the concrete object at `<path>`, evaluated per request |
+| `code:owner`, `code:sub:<id>` | a verb whose current code the owner or the named subject wrote (OPTIONAL, feature `event-publish-policy`; the `publish` list of an object's `$policy` only) | the verb definition that makes the call, whatever principal it runs as, as the "Publishing events" section of {{RESTACT-EVENTS}} sets |
 
 The bound claim names are fixed so two implementations evaluate a policy identically; a server MAY
 map a differently-named identity-provider claim onto these at the authentication boundary, but the
@@ -1303,7 +1330,12 @@ subject its `for` property names). It is meaningful only where an instance exist
 supporting it MUST evaluate it in object-level policy and in any rule an advertised extension sets for a single
 property, MUST treat a missing
 property, an anonymous principal, or an absent instance context as a non-match (fail closed), and
-MUST reject it in verb policy with `400`. The comparison is an exact, single-value subject match.
+MUST reject it in verb policy with `400`. The comparison is an exact subject match. A string value
+names one subject. An array value names the subject of each of its elements that is a string; any
+other element names nobody, an array inside the array included, and so does a value that is neither
+a string nor an array. A name in the value is never read as a matcher: `group:team` there is a
+subject spelled that way and not a group. Whoever may write the property decides whom the matcher
+admits.
 
 **Object-reader matchers.** `readers:<path>` is OPTIONAL (advertised as the `readers-matchers`
 feature) and lets a verb's audience follow an object's: it admits exactly the principals that may
@@ -1378,6 +1410,10 @@ identifier.
 
 **Subject text.** A subject holds no U+0000 and is well-formed Unicode text.
 
+**Refused subjects.** A server MAY let its operator refuse a subject. While a subject is refused,
+the server answers a credential for that subject as it answers one that fails verification, ends
+the event streams opened with such a credential, and starts no code under that subject's authority.
+
 Requests without acceptable credentials for a protected operation MUST receive `401`;
 authenticated requests lacking permission MUST receive `403`, except where this document answers a
 refusal as it would answer for an absent resource, so that it does not reveal whether the resource
@@ -1434,8 +1470,15 @@ owner when they run. If ownership could be reassigned, whoever wrote such code c
 principal as its owner and then trigger it, and that principal's authority would back code it never
 chose. The owner-made opt-in rule forbids exactly that. Sharing is unaffected: an owner lends access
 through policies ({{authz}}) without moving the owner identity. Deleting a resource lets anyone
-create a new one at its path, subject to any creation rule an advertised extension adds, and the
-new resource inherits nothing of the old one's ownership or code.
+who may create resources there create a new one at its path, subject to any creation rule an
+advertised extension adds, and the new resource inherits nothing of the old one's ownership or code.
+
+A server MAY let its operator limit which principals can create an object. It then refuses a creation
+by any other principal with `403` (`forbidden`), which is also what {{non-reader}} makes the answer
+for a write to an object that this principal may neither read nor write. Where an advertised extension
+lets a policy decide who may create at the path, that policy decides alone. The limit applies to
+creation only: it takes nothing from a principal over an object that exists. No feature token announces
+it, since it decides who is admitted and not how a request is made.
 
 Because nothing can change hands, a resource whose owner can no longer authenticate cannot be
 managed by anyone else. A server MAY offer an operator act that an advertised extension defines at
@@ -1979,8 +2022,8 @@ extension that defines it, gives it:
 * the object paths `tokens/grants` and `tokens/exchange`, and every path beneath either, each
   under `/act/` (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" section of {{RESTACT-DELEGATION}});
 * the path `/mcp`, relative to the base URL ({{base-url}}), for the endpoint of {{RESTACT-MCP}};
-* object member names that begin with `$` or `@`, and the `inherit` member of `$policy`
-  ({{representations}});
+* object member names that begin with `$` or `@`, and the `inherit` and `publish` members of
+  `$policy` ({{representations}});
 * the verb names `get`, `list`, `create`, `update`, `set` and `delete`, and the verb names that
   {{grammar}} reserves for lifecycle hooks;
 * the verb property names `history` and `rollback` ({{verb-properties}});
@@ -2332,7 +2375,7 @@ user-data members. The defined system fields are:
 | `$links` | a HATEOAS link object (at minimum a `self` link) |
 | `$verbs` | a map of the object's *effective* (post-resolution) verb names — those for which the caller has `execute` permission — to the URL of each verb's `meta` (the defining object's, when inherited) |
 | `$owner` | the subject recorded as the object's owner (first-writer-owns), backing the `owner` matcher in object and property authorization. Ownership is **fixed** ({{ownership}}): no write changes it. A `PUT` MAY carry `$owner` only to restate the current owner, which only that owner may do and which changes nothing; any other `$owner` member is refused `403` (`forbidden`). Only an operator act that an advertised extension defines at E1 reassigns it ({{extensions}}), such as the ownership recovery of {{RESTACT-DELEGATION}} |
-| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}). It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member but `$policy` itself (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`, unless an advertised extension supplies the policy that governs an object with no `$policy` of its own ({{extensions}}, E6). Only the object's owner sets it, as described below (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
+| `$policy` | OPTIONAL object-level authorization policy (feature `object-policy`): `{ read, write, delete }`, each a list of authorization subjects ({{authz}}); `read` is always present, and a `write` or `delete` that the object's owner omits is `[owner]`; anyone else who sets the policy names all three. It gates the object as a whole — `read` gates retrieval (a denied read behaves as not-found), `write` gates writes to every member but `$policy` itself (a condition an advertised extension adds for a single member can only narrow it, never widen it), `delete` gates removal (a write or delete refused to a caller who may not read the object is answered as for an absent object, {{non-reader}}). An omitted policy defaults to `read: [public]`, `write: [owner]`, `delete: [owner]`, unless an advertised extension supplies the policy that governs an object with no `$policy` of its own ({{extensions}}, E6). Only the object's owner sets it, as described below (the reference host accepts it as a writable `$`-member on `PUT`); it is not returned in the representation |
 
 Writing an object's `$policy` (setting, replacing or removing it) is the `manage` action
 ({{authz}}), and only the object's owner holds it. The `write` policy does not grant it, and no
@@ -2351,9 +2394,11 @@ that extension names the owner who holds this authority over each of them ({{ext
 A server that implements object-level policy advertises the `object-policy` feature. Because `$policy`
 is not part of the representation, a server MAY additionally offer a read-back through a metadata channel
 (feature `object-policy-read`): `GET /act/<obj>?meta=policy` returns the object's effective policy as
-`{ owner, read, write, delete }` (subject tokens, {{authz}}), so a manager can inspect it before
-replacing it; `?meta=policy&raw=1` returns instead only the dimensions explicitly set (unset stay
-empty), distinguishing a default-by-omission from an explicit default. The read is gated on **manage
+`{ owner, read, write, delete }` (subject tokens, {{authz}}), with `publish` added by a server that
+advertises `event-publish-policy`, so a manager can inspect it before replacing it;
+`?meta=policy&raw=1` returns instead only the members the object's own `$policy` sets,
+and `{}` for an object without one, so a manager can tell a default from a value somebody chose. An
+unset list is left out, never shown as an empty one. The read is gated on **manage
 authority**, held by whoever may set the object's `$policy` (above) and by no one else: any other
 caller, like a non-existent object, MUST receive a not-found
 response (no existence or authorization oracle), consistent with the object read gate. Note that
@@ -2400,6 +2445,13 @@ Servers MAY additionally convey links via the HTTP `Link` header field {{RFC8288
 A server that does not advertise `object-policy-inheritance` MUST ignore an `inherit` member of
 `$policy` (governance stays per object) and round-trips it as an unknown member.
 
+The `publish` member of `$policy` decides who may publish events to the object's topic (feature
+`event-publish-policy`, the "Publishing events" section of {{RESTACT-EVENTS}}). A server on which a
+verb can publish and that does not advertise `event-publish-policy` MUST refuse a `$policy` that
+carries `publish` with `400` (`invalid-input`) and MUST NOT store any of the write, so that no owner
+is told a topic is limited when it is not. A server on which no verb can publish either refuses the
+member in the same way or stores it as an unknown member.
+
 ### Refusing a caller who may not read {#non-reader}
 
 A caller **may read** an object when the object-level `read` decision admits it: the object's own
@@ -2434,8 +2486,8 @@ For a path that holds no object, the answers are:
   advertised extension or the server's object-binding mode lets it remove verbs still bound at the
   path;
 * any other write this document defines: the answer the server gives a write that would create the
-  object there, under first-writer-owns ({{ownership}}) and any creation rule an advertised
-  extension adds;
+  object there, under first-writer-owns and any limit the operator sets on who may create
+  ({{ownership}}), and any creation rule an advertised extension adds;
 * a request an advertised extension defines: the answer that extension gives it at such a path.
 
 Where the request would succeed at a free path, the server cannot give that answer: it would have to
@@ -2521,8 +2573,8 @@ interfaces it imports. A verb has **no ambient authority**: any host interface i
 is unreachable. Host capabilities are organized as **layered interfaces** that an implementation
 grants per policy:
 
-* a minimal interface (e.g. structured logging, and a read-only view of the caller's identity —
-  {{caller-identity}}) suitable for most verbs;
+* a minimal interface (e.g. structured logging, the path of the API root — {{host-api-root}} — and
+  a read-only view of the caller's identity — {{caller-identity}}) suitable for most verbs;
 * a "world" interface providing object-graph access (reading and writing the bound object's data,
   traversing ancestors, listing children, and invoking other verbs) for environment-grade use;
 * domain-specific interfaces (e.g. scoped key-value storage, or a typed call the server makes
@@ -2673,17 +2725,68 @@ from these lists as proof that the caller lacks it. {{security}} gives the reaso
 would.
 
 **The frame originator.** A server MAY additionally expose, through this interface, the **frame
-originator** of an authority-switched invocation ({{exec-identity}}), as an OPTIONAL feature (token
-`identity-invoker`). This exposure is NOT ambient: a server that offers it MUST require a grant at
-deploy time on the reading verb, MUST advertise that grant in the verb's descriptor so callers can
-inspect it before invoking, and MUST return none where it has not been granted. The grant decides
-whether the verb learns of the originator at all, not in which form: the value is the originator's
-pairwise subject for the reading verb's owner unless the server discloses the real identity.
+originator**: the principal that the outermost invocation of the composition tree ({{composition}})
+was made as, which a switch of authority ({{exec-identity}}) in the tree does not change. This is an
+OPTIONAL feature (token `identity-invoker`). The exposure is NOT ambient: a server that offers it
+MUST require a grant at deploy time on the reading verb, and MUST advertise that grant in the verb's
+descriptor so callers can inspect it before invoking. The grant decides whether the verb can learn of
+the originator at all, not in which form: the value is the originator's pairwise subject for the
+reading verb's owner unless the server discloses the real identity. `invoker()` returns none when
+the originator is the anonymous identity, and for no other reason.
+
+The `execute` policy of a composed verb admits the principal that the calling verb runs as. Where the
+calling verb runs as another owner, that is this owner, whose code chose the call, and not the
+originator. The server therefore gives the originator to a verb only when, at every call on the way
+from the outermost verb to it, the calling verb runs as one of:
+
+* the originator;
+* the owner of the verb it calls, unless that owner is the anonymous identity; or
+* a principal that the policy of the verb it calls lists in `invokerVia`.
+
+In any other verb of the tree, and in a verb without the grant, a call of `invoker()` MUST end the
+verb, and its invocation fails with `403` (`forbidden`). The server MUST NOT return an error that the
+verb could handle and turn into an answer. The `detail` MUST NOT name the originator or any other
+principal. A verb that called it receives an `invocation-error` with the code `forbidden`. A verb that
+does not call `invoker()` is not affected.
+
+`invokerVia` is an OPTIONAL member of a verb's policy ({{simple-profile}}), defined by this feature. It
+lists principals whose verbs may call this verb on somebody else's behalf. Its value is one `sub:`
+matcher or an array of them. A server MUST refuse any other value with `400` (`invalid-input`), and
+MAY bound the length of the list. An update that omits it keeps its value, and an empty array empties
+it. It admits no one to the verb: that is for `execute` to decide.
 
 Apart from the explicitly granted frame originator and an identity value that an advertised
 extension exposes at E9 ({{extensions}}), such as the delegation actor of {{RESTACT-DELEGATION}}, a
 server that implements this interface MUST NOT expose through it any identity other than the request's runs-as-caller principal. A verb still imports
 the interface to use it, so it remains visible in the verb's capability manifest.
+
+## The API root's path (OPTIONAL, feature `host-api-root`) {#host-api-root}
+
+A server MAY offer the `api-root` function of the `host` interface ({{appendix-wit}}), for the links
+a verb writes into its output:
+
+* `api-root() -> string` — the path of the API root as a client reaches it: the path prefix of the
+  server's base URL followed by `/act` ({{base-url}}, {{api-root}}). It is `/restact/act` on a
+  server whose base URL is `https://h.example/restact`, and `/act` on a server with the empty
+  prefix.
+
+The value begins with `/`, does not end with `/`, and carries no scheme and no authority. The
+prefix in it is the one the server writes into its own URI references, which {{base-url}} says how a
+server learns. The value followed by an `act-path` ({{grammar}}), joined as text, is a reference that
+names that object or verb on this server, as `/restact/act/orders/17` names the object `/orders/17`.
+
+The value is the server's, not the request's. Every verb may call the function, a function or an
+action, and every frame reads the same value: one a request started, a composed call, or an
+invocation the server started itself. Like `log`, it is **ambient**: a server links it without a
+grant, because it names a path that every client of the server already uses and conveys no
+authority.
+
+A server that offers the function MUST advertise the feature token `host-api-root`, which depends on
+no other feature. While a server does not advertise it, a component that imports the function is
+refused at upload as {{capabilities}} sets. A call made there all the same, as by a verb in a
+source-only language ({{languages}}), does not return: it ends the verb's own invocation with the
+outcome `trap` ({{errors}}). A verb that cannot work without the function names the token in
+`requires` ({{deployment-calls}}) and is then refused at deployment.
 
 # Resource Limits {#limits}
 
@@ -2981,7 +3084,7 @@ below. The defined `restact_code` values and their HTTP status codes are:
 | `quota` | 429 | per-tenant quota or rate exceeded |
 | `memory-limit` | 507 | memory limit exceeded |
 | `composition-cycle` | 508 | composition cycle, or a call tree past the server's depth or per-invocation fan-out bound ({{composition}}) |
-| `trap` | 500 | the verb's code faulted while it ran (a WebAssembly trap not caused by one of the limits above, or a call of the HTTP verb interfaces by a verb that does not hold them, {{RESTACT-HTTP-VERBS}}); the server ended the invocation |
+| `trap` | 500 | the verb's code faulted while it ran (a WebAssembly trap not caused by one of the limits above, a call of the HTTP verb interfaces by a verb that does not hold them, {{RESTACT-HTTP-VERBS}}, or a call of `api-root` on a server that does not offer it, {{host-api-root}}); the server ended the invocation |
 | `application-error` | none | a registration's target failed in a way that arose in the verb and that no registered code names, such as an error code of the verb's own choosing. It appears only in a firing outcome (the "Firing outcomes (OPTIONAL, feature `registration-outcomes`)" section of {{RESTACT-EVENTS}}), never as the code of a response |
 | `disallowed-import` | 403 | the component imports a capability the server does not permit or does not implement |
 | `not-declared` | 403 | undeclared composition target |
@@ -3559,6 +3662,11 @@ interface host {
 
     /// Emit a log record to the host.
     log: func(level: log-level, message: string);
+
+    /// The path of the API root as a client reaches it: the path
+    /// prefix of the server's base URL, then `/act`. For example
+    /// `/restact/act`. Feature `host-api-root`.
+    api-root: func() -> string;
 }
 
 /// The minimal contract every verb implements.
@@ -3592,7 +3700,8 @@ The package comprises:
 
 * `types` — shared types (`payload = list<u8>`, the structured `invocation-error`, `log-level`),
   given above. It has no functions and grants no authority.
-* `host` — the ambient minimal interface: `log(level, message)`, given above. Always granted.
+* `host` — the ambient minimal interface: `log(level, message)`, given above, plus the separately
+  advertised `api-root` (feature `host-api-root`, {{host-api-root}}). Always granted.
 * `identity` — the ambient read-only caller view (feature `caller-identity`):
   `subject`/`is-anonymous`/`roles`/`scopes`/`claim`, plus the separately-advertised `subject-kind`
   (feature `identity-subject-kind`, advertised wherever `caller-identity` is), `groups`
@@ -3616,9 +3725,8 @@ The package comprises:
   world that imports it, until a release adds them as an addition ({{wit-contract}}).
 * `request` and `response` — the request that started the frame, and the verb's own HTTP response
   (feature `verb-http-handler`, gated), defined in the "The guest contract" section of
-  {{RESTACT-HTTP-VERBS}}. The `api-root` function of `request` has a feature token of its own,
-  `request-api-root`, and so have its `query` and `query-all` functions, `verb-http-query`
-  ({{wit-contract}}).
+  {{RESTACT-HTTP-VERBS}}. The `query` and `query-all` functions of `request` have a feature token of
+  their own, `verb-http-query` ({{wit-contract}}).
 
 ## The worlds {#wit-worlds}
 

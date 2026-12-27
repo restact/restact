@@ -7,8 +7,8 @@ how do you keep the action from changing stock at the south branch?
 **Check support before you call.** Read `GET $BASE/.well-known/restact` with
 the caller’s credential. Include any mount prefix in `$BASE`. Look for
 `invocation-write-scope` in `service.features`. If you need that limit and
-discovery fails or the token is missing, stop. A server without the token
-ignores the header.
+discovery fails or the feature is missing, stop. A server that doesn’t
+support write scope ignores the header.
 
 ## Send the narrowest scope you need
 
