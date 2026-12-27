@@ -376,17 +376,29 @@ first step.
 
 **Setting a value.** The server MUST write the value to the backend first and then the record with its
 new `version`. When the backend fails, the server MUST answer `503` (`unavailable`), leave the record as
-it was and keep the value nowhere else. When a creating `PUT` fails after the backend took the value,
-the server MUST try to remove that value again. A failed write, a crash or a reset can leave a value in the
-backend that no record names. A server MUST NOT use a value for a `version` other than the one it was
-stored for, so a backend that keeps one value for each name needs the `version` stored with the value.
+it was and keep the value nowhere else. A server MUST NOT use a value for a `version` other than the one
+it was stored for, so a backend that keeps one value for each name needs the `version` stored with the
+value.
 
-**Deleting.** `DELETE` removes the value as well as the record. The server MUST remove the value from the
-backend first and then the record. When the backend fails, it MUST answer `503` (`unavailable`) and keep
-the record, so that a repeated `DELETE` can complete. A value that the backend does not hold counts as
-removed. When the server cannot read the record, it MUST answer `503` (`unavailable`), remove nothing
-and not call the backend. A `204` therefore says that the backend confirmed the removal. What a backend
-keeps in its own backups is outside this document.
+**Cleaning up.** Once the record names a new `version`, the server SHOULD remove the value of the earlier
+one. A failure to do so does not fail the `PUT`. A later `DELETE` MUST still remove that value, also after a
+crash between the two steps. How a server remembers the earlier versions is its own affair, but they
+appear in no answer and do not change the entity tag. When the write of the record fails, the server
+SHOULD remove the new value. A server MUST NOT remove a value in a clean-up while the record may name its
+`version`: a write that timed out can have taken effect. A crash, a failed clean-up or a reset can
+therefore leave a value in the backend that no record names, and no lookup ever uses it.
+
+**Writes at the same time.** The writes of one secret, `DELETE` included, MUST take effect as if they had run
+one after another, over the record and the backend together. Two rotations that both succeed therefore
+leave a record that names the `version` whose value the backend holds.
+
+**Deleting.** `DELETE` removes the value as well as the record. The server MUST first remove from the
+backend the value of every `version` that the record has named, and then the record. When the backend
+fails, it MUST answer `503` (`unavailable`) and keep the record, so that a repeated `DELETE` can complete. A
+value that the backend does not hold counts as removed. When the server cannot read the record, it MUST
+answer `503` (`unavailable`), remove nothing and not call the backend. A `204` therefore says that the
+backend holds no value that this secret ever had in use. What a backend keeps in its own backups is
+outside this document.
 
 A server MUST NOT return the text of a backend's error, and SHOULD log only what kind of failure it was.
 
@@ -402,8 +414,8 @@ invocation nor one on an object's data. The request runs no code that a scope co
 **The rule.** The authority over `/secrets/P` is the authority the same principal would have over an
 object at `P` that carries the secret's own `$policy` and owner. A server MUST decide it as it decides
 that authority (the "Authorization policy" and "Native representation" sections of {{RESTACT}}, and the
-features of {{RESTACT-OBJECTS}} it advertises). What follows from the rule, and the few additions to
-it, are:
+features of {{RESTACT-OBJECTS}} it advertises). What follows from the rule, the few additions to
+it and its one exception, for `$policy`, are:
 
 * **Create.** The first `PUT` of a name creates the secret, and the caller becomes its owner. The server
   decides it as the creation of an object at `P` by a write that carries a `$policy`, whether or not the
@@ -413,9 +425,13 @@ it, are:
   too: it looks at the objects stored below `P`. An object stored at `P` itself is not consulted.
 * **Read.** The `read` list admits a `GET` and an entry in the listing. It also admits the use of the
   secret, except through `inherited` ({{secret-lookup}}).
-* **Write.** The `write` list admits a change of `value`, `connectors` and `verifiers`. A `PUT` that carries
-  `$policy` needs the authority that a write of `$policy` needs on an object at `P`: that of the anchor's
-  owner under a governing anchor, and otherwise that of the secret's owner.
+* **Write.** The `write` list admits a change of `value`, `connectors` and `verifiers`.
+* **Change the policy: the exception.** Only the secret's own owner may write its `$policy`, whatever
+  governs the path. A server MUST refuse such a write from anyone else, the owner of a governing anchor
+  above `P` included. This differs from an object only when the anchor was created, or changed hands, after the secret.
+  An anchor gives its owner no authority over the secret: `?meta=policy` answers them as any other caller,
+  and `manage` in `?meta=access` is `false` for them. Otherwise whoever can create an object above a secret
+  could take over a credential that somebody else supplied.
 * **Delete.** The `delete` list admits a `DELETE`.
 
 **Owner-only from birth.** When the creating `PUT` carries no `$policy`, the server MUST store
@@ -574,7 +590,7 @@ granularity or encoding list can catch every re-encoding an upstream might apply
 enough that scrubbing it would also redact ordinary text of the same length cannot be protected by a
 scrub at all. A server SHOULD refuse to splice a value shorter than whatever floor its own scrub can
 protect, rather than send one it could not recover if echoed. Every call, including every refusal,
-SHOULD be audited by the secret's name — never by value, and never by value length.
+SHOULD be audited by the connector's path and the names of its secrets — never by value, and never by value length.
 
 On a server that also advertises `llm-connector` or `webhook-connector`, a mediated call through a
 typed connector, one whose `kind` is `llm` ({{llm}}) or `webhook` ({{webhook}}), is refused
