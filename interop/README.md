@@ -1,8 +1,9 @@
 # Calling and publishing a verb across servers
 
-Suppose a client opens a report at `/act/team:report`. The same link
-leads to the code and the policy. Before saving, check where the
-program is defined.
+Use this guide to build a client that works with different REST:ACT servers.
+Suppose someone opens a team report at `/act/team:report` and wants to
+change the calculation. The URL tells you where to run the report.
+Before saving an edit, check whether other teams share the program behind it.
 
 | Goal | Request | What to check |
 |---|---|---|
@@ -18,8 +19,10 @@ in `Allow` tells you the site supports it. The caller still needs permission.
 Before saving, [find the rule behind the link](#finding-the-rule-behind-a-link).
 
 **[Edit code or redeploy?](../draft-byrd-restact-protocol-00.md#editing-an-existing-verb-verb-edit)**
-Repeating the upload can replace an existing verb and reset options you
-omit. A code edit keeps the existing grants. The new code can still use them differently.
+If you’re only changing the program, edit its code. A new upload can
+replace the verb and reset options such as its execution identity.
+Both operations preserve recorded capability decisions unless you explicitly
+change them during deployment. New code can still use those grants differently.
 If you only want to add a missing feature, use a [create-only upload](#before-uploading-javascript).
 
 [Try the pantry](#try-the-pantry-on-both-servers) or [follow the eight
@@ -78,7 +81,8 @@ the pantry again.
 
 ## Finding the rule behind a link
 
-Reading code follows inheritance. Writing code targets the exact path
+Consider two offices that share a holiday calendar. The Paris team wants
+its own date format. Reading code follows inheritance. Writing code targets the exact path
 you name. To [choose where to save](../concepts.md#which-branches-will-see-my-edit),
 check `route` in the response to `GET /act/offices/paris:holidays/meta`.
 
@@ -191,7 +195,7 @@ assumption that either service supports private or create-only uploads.
 
     {}
 
-**3. Deploy.** The body is the program. With no `exec` parameter only its owner can run or read it.
+**3. Deploy.** The body is the program. On a signed-in service with private defaults, omit `exec` to keep the new verb’s execution and source private to its owner.
 
     POST $BASE/act/modules?verb=interop:greet&kind=function&lang=text/javascript
     Authorization: Bearer $TOKEN

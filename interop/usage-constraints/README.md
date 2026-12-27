@@ -1,14 +1,14 @@
 # Checking the result of an editable function
 
-**2026-12-22 · Local experiment.** A game club wants members to change how
-games are ranked. The club promises to show only games this reader may
-choose. See the [shared contract](../../USAGE-CONSTRAINTS.md#shared-contract-for-embedding-applications).
+**2026-12-22 · Local experiment.** Members of a game club can edit the rule
+that ranks games. What happens if the rule recommends a game the reader
+isn’t allowed to choose? The club needs to check each result before showing it. See the [shared contract](../../USAGE-CONSTRAINTS.md#shared-contract-for-embedding-applications).
 
 ## How to test an implementation
 
-These are application tests. The ordinary run needs no new API. The
-patched run shows what happened with the club rules compiled into
-disposable hosts. Neither run demonstrates a released registration API.
+The baseline tests use the existing API. The second set uses disposable
+servers with the club’s rules compiled in. Both test the application.
+The registration API described below is still a proposal.
 
 | Behavior to preserve | Existing evidence | Add in the embedding library |
 |---|---|---|

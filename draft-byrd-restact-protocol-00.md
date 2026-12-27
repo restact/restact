@@ -927,7 +927,7 @@ and `produces=text/plain` describes its result.
 |-----------|---------|
 | `verb` | Route identifying the verb |
 | `kind` | `function` or `action`; required |
-| `lang` | Source language |
+| `lang` | Source language; when absent, the `Content-Type` declares it |
 | `produces` | Media type of the invocation response |
 | `calls` | Routes the verb may call ({{deployment-calls}}) |
 | `requires` | Required feature tokens ({{deployment-calls}}) |
@@ -946,7 +946,9 @@ create a verb or replace one, with `400` (`invalid-input`) and a detail that nam
 its two values, and deploys nothing.
 
 **Source language.** `lang` is authoritative. A server MAY refuse a `Content-Type` that
-disagrees with it.
+disagrees with it. When `lang` is absent, the `Content-Type` declares the source language
+({{languages}}). When both are absent, the server MUST refuse the upload with `415`
+(`unsupported-language`).
 
 **Discovery (OPTIONAL).** A server MAY serve the reference profile. Servers can also
 accept code through verb properties ({{verb-properties}}) or install it out of band.
@@ -1318,7 +1320,7 @@ token carries them, and any other mechanism gives them the same names and forms:
 | `group:<g>` | a group claim | a member of the `groups` claim (a JSON array of strings) |
 | `scope:<s>` | a token bearing OAuth scope `<s>` | a member of the space-delimited `scope` claim ({{RFC6749}}) |
 | `claim:<k>=<v>` | a token whose claim `<k>` equals `<v>` | the scalar claim named `<k>` |
-| `prop:<name>` | the subject named by THIS object instance's `<name>` property value (OPTIONAL, feature `prop-matchers`) | the principal's `sub` equals the concrete object's stored value for `<name>` (for a value an advertised extension makes inherited, the stored value on the object that holds it) |
+| `prop:<name>` | each subject named by THIS object instance's `<name>` property, which holds one name or a list of names (OPTIONAL, feature `prop-matchers`) | the principal's `sub` equals the concrete object's stored value for `<name>`, or an element of that value when it is an array (for a value an advertised extension makes inherited, the stored value on the object that holds it) |
 | `inherited` | any principal that the policy above the object would let `read` it (OPTIONAL, feature `inherited-matcher`; only in the `read` list of an object's `$policy`) | the governing policy that the "Prefix-inherited object policy" section of {{RESTACT-OBJECTS}} finds above the object |
 | `readers:<path>` | any principal that may `read` the object at `<path>` (OPTIONAL, feature `readers-matchers`; verb policy only) | the object-level `read` decision for the concrete object at `<path>`, evaluated per request |
 | `code:owner`, `code:sub:<id>` | a verb whose current code the owner or the named subject wrote (OPTIONAL, feature `event-publish-policy`; the `publish` list of an object's `$policy` only) | the verb definition that makes the call, whatever principal it runs as, as the "Publishing events" section of {{RESTACT-EVENTS}} sets |
@@ -1335,7 +1337,12 @@ subject its `for` property names). It is meaningful only where an instance exist
 supporting it MUST evaluate it in object-level policy and in any rule an advertised extension sets for a single
 property, MUST treat a missing
 property, an anonymous principal, or an absent instance context as a non-match (fail closed), and
-MUST reject it in verb policy with `400`. The comparison is an exact, single-value subject match.
+MUST reject it in verb policy with `400`. The comparison is an exact subject match. A string value
+names one subject. An array value names the subject of each of its elements that is a string; any
+other element names nobody, an array inside the array included, and so does a value that is neither
+a string nor an array. A name in the value is never read as a matcher: `group:team` there is a
+subject spelled that way and not a group. Whoever may write the property decides whom the matcher
+admits.
 
 **Object-reader matchers.** `readers:<path>` is OPTIONAL (advertised as the `readers-matchers`
 feature) and lets a verb's audience follow an object's: it admits exactly the principals that may
@@ -2585,8 +2592,8 @@ interfaces it imports. A verb has **no ambient authority**: any host interface i
 is unreachable. Host capabilities are organized as **layered interfaces** that an implementation
 grants per policy:
 
-* a minimal interface (e.g. structured logging, and a read-only view of the caller's identity —
-  {{caller-identity}}) suitable for most verbs;
+* a minimal interface (e.g. structured logging, the path of the API root — {{host-api-root}} — and
+  a read-only view of the caller's identity — {{caller-identity}}) suitable for most verbs;
 * a "world" interface providing object-graph access (reading and writing the bound object's data,
   traversing ancestors, listing children, and invoking other verbs) for environment-grade use;
 * domain-specific interfaces (e.g. scoped key-value storage, or a typed call the server makes
@@ -2771,6 +2778,34 @@ Apart from the explicitly granted frame originator and an identity value that an
 extension exposes at E9 ({{extensions}}), such as the delegation actor of {{RESTACT-DELEGATION}}, a
 server that implements this interface MUST NOT expose through it any identity other than the request's runs-as-caller principal. A verb still imports
 the interface to use it, so it remains visible in the verb's capability manifest.
+
+## The API root's path (OPTIONAL, feature `host-api-root`) {#host-api-root}
+
+A server MAY offer the `api-root` function of the `host` interface ({{appendix-wit}}), for the links
+a verb writes into its output:
+
+* `api-root() -> string` — the path of the API root as a client reaches it: the path prefix of the
+  server's base URL followed by `/act` ({{base-url}}, {{api-root}}). It is `/restact/act` on a
+  server whose base URL is `https://h.example/restact`, and `/act` on a server with the empty
+  prefix.
+
+The value begins with `/`, does not end with `/`, and carries no scheme and no authority. The
+prefix in it is the one the server writes into its own URI references, which {{base-url}} says how a
+server learns. The value followed by an `act-path` ({{grammar}}), joined as text, is a reference that
+names that object or verb on this server, as `/restact/act/orders/17` names the object `/orders/17`.
+
+The value is the server's, not the request's. Every verb may call the function, a function or an
+action, and every frame reads the same value: one a request started, a composed call, or an
+invocation the server started itself. Like `log`, it is **ambient**: a server links it without a
+grant, because it names a path that every client of the server already uses and conveys no
+authority.
+
+A server that offers the function MUST advertise the feature token `host-api-root`, which depends on
+no other feature. While a server does not advertise it, a component that imports the function is
+refused at upload as {{capabilities}} sets. A call made there all the same, as by a verb in a
+source-only language ({{languages}}), does not return: it ends the verb's own invocation with the
+outcome `trap` ({{errors}}). A verb that cannot work without the function names the token in
+`requires` ({{deployment-calls}}) and is then refused at deployment.
 
 # Resource Limits {#limits}
 
@@ -3068,7 +3103,7 @@ below. The defined `restact_code` values and their HTTP status codes are:
 | `quota` | 429 | per-tenant quota or rate exceeded |
 | `memory-limit` | 507 | memory limit exceeded |
 | `composition-cycle` | 508 | composition cycle, or a call tree past the server's depth or per-invocation fan-out bound ({{composition}}) |
-| `trap` | 500 | the verb's code faulted while it ran (a WebAssembly trap not caused by one of the limits above, or a call of the HTTP verb interfaces by a verb that does not hold them, {{RESTACT-HTTP-VERBS}}); the server ended the invocation |
+| `trap` | 500 | the verb's code faulted while it ran (a WebAssembly trap not caused by one of the limits above, a call of the HTTP verb interfaces by a verb that does not hold them, {{RESTACT-HTTP-VERBS}}, or a call of `api-root` on a server that does not offer it, {{host-api-root}}); the server ended the invocation |
 | `application-error` | none | a registration's target failed in a way that arose in the verb and that no registered code names, such as an error code of the verb's own choosing. It appears only in a firing outcome (the "Firing outcomes (OPTIONAL, feature `registration-outcomes`)" section of {{RESTACT-EVENTS}}), never as the code of a response |
 | `disallowed-import` | 403 | the component imports a capability the server does not permit or does not implement |
 | `not-declared` | 403 | undeclared composition target |
@@ -3646,6 +3681,11 @@ interface host {
 
     /// Emit a log record to the host.
     log: func(level: log-level, message: string);
+
+    /// The path of the API root as a client reaches it: the path
+    /// prefix of the server's base URL, then `/act`. For example
+    /// `/restact/act`. Feature `host-api-root`.
+    api-root: func() -> string;
 }
 
 /// The minimal contract every verb implements.
@@ -3679,7 +3719,8 @@ The package comprises:
 
 * `types` — shared types (`payload = list<u8>`, the structured `invocation-error`, `log-level`),
   given above. It has no functions and grants no authority.
-* `host` — the ambient minimal interface: `log(level, message)`, given above. Always granted.
+* `host` — the ambient minimal interface: `log(level, message)`, given above, plus the separately
+  advertised `api-root` (feature `host-api-root`, {{host-api-root}}). Always granted.
 * `identity` — the ambient read-only caller view (feature `caller-identity`):
   `subject`/`is-anonymous`/`roles`/`scopes`/`claim`, plus the separately-advertised `subject-kind`
   (feature `identity-subject-kind`, advertised wherever `caller-identity` is), `groups`
@@ -3703,9 +3744,8 @@ The package comprises:
   world that imports it, until a release adds them as an addition ({{wit-contract}}).
 * `request` and `response` — the request that started the frame, and the verb's own HTTP response
   (feature `verb-http-handler`, gated), defined in the "The guest contract" section of
-  {{RESTACT-HTTP-VERBS}}. The `api-root` function of `request` has a feature token of its own,
-  `request-api-root`, and so have its `query` and `query-all` functions, `verb-http-query`
-  ({{wit-contract}}).
+  {{RESTACT-HTTP-VERBS}}. The `query` and `query-all` functions of `request` have a feature token of
+  their own, `verb-http-query` ({{wit-contract}}).
 
 ## The worlds {#wit-worlds}
 
