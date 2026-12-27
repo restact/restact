@@ -194,7 +194,7 @@ OPTIONS /restact/act/team:report/code
 ```
 
 Object paths, verb routes and verb properties go under `/act`.
-Discovery, `/mcp` and `/operations` sit directly under the base URL.
+Discovery, `/mcp`, `/operations` and `/secrets` sit directly under the base URL.
 
 Discovery’s `verbs` array lists routes visible to the caller. Look at
 `route` and `verb.kind`. With `verb-schemas` you may also find a
