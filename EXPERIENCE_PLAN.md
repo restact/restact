@@ -771,8 +771,10 @@ visitor, `GET /_issuetracker/ready` on loopback returned 204, allowed
 `https://restact.org` and set no cookie. The engine stayed idle. Signed-out
 requests to the demo homepage, tracker, priority verb, session endpoint and
 readiness check all redirected to Access. The public site stayed guided.
-The first scheduled monitor check after activation passed. The launcher
-had no automatic restarts and the tunnel reported zero request errors.
+The first scheduled monitor check after activation passed. A signed-in
+tester saved #122 and confirmed that the export bug (#123) moved to the
+top. One restactd process was running after the save. Readiness still
+returned 204, with no launcher restarts or tunnel request errors.
 
 Once public access is approved, verify readiness from the public site.
 Follow the
