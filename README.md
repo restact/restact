@@ -15,7 +15,7 @@ person opens **the same link** and sees “Tomatoes (4), Beans (2)”.
 You can also add a feature from scratch. A calendar could gain a
 “Free this weekend” link or an event page an RSVP button.
 
-[Try it](#try-it) · [How it works](concepts.md) · [Work with an agent](#work-with-an-agent) · [Read the specification](#specification-documents) · [Contribute](#contributing)
+[Try it](#try-it) · [Predict the triage bot’s next post](#an-issue-tracker-and-a-bot) · [How it works](concepts.md) · [Work with an agent](#work-with-an-agent) · [Read the specification](#specification-documents) · [Contribute](#contributing)
 
 ## A mutable web
 
@@ -193,6 +193,51 @@ or [adapt the program to make a second list](concepts.md#what-can-we-spare).
 
 Ctrl-C stops the server.
 If a request failed, [check the response code](concepts.md#when-a-request-fails).
+
+## An issue tracker and a bot
+
+Every morning a bot posts the top issue in your team’s chat. It asks
+the server for the same list as the issue tracker, `GET /act/issues:priority`.
+The tracker shows every issue. The bot takes the first ID and looks up
+its title.
+
+Today the server ranks issues by votes, so the bot posts **#124 · Add a dark theme**.
+
+| Issue | Votes | Days open |
+|---|---:|---:|
+| #124 · Add a dark theme | 84 | 6 |
+| #123 · Export fails on large projects | 42 | 90 |
+
+A contributor asks for one extra point per day. The project lets them
+edit the server function, so they change one line.
+
+```diff
+- return issue.votes;
++ return issue.votes + issue.daysOpen;
+```
+
+<details>
+<summary>Which issue will the bot post first on its next run?</summary>
+
+**#123 · Export fails on large projects** moves ahead with 132 points.
+The dark theme has 90.
+The contributor saved the function with `PUT /act/issues:priority/code`.
+Both clients still make the same request.
+
+| Request | Before | After |
+|---|---|---|
+| `GET /act/issues:priority` | `[124, 123, 122, …]` | `[123, 124, 114, …]` |
+
+The bot never needed the vote counts, the dates or the scoring formula.
+It gets the new ranking even if nobody opens the tracker.
+To keep the original ranking too, the contributor can publish a second
+function under a new name.
+
+</details>
+
+[Try the guided exercise](https://restact.org/issues/?implement=122)
+to see the preset result in your tab. To edit the JavaScript and check
+the server’s answer with curl, [run it locally](https://restact.org/issues/build/#run-it-locally).
 
 ## Work with an agent
 
