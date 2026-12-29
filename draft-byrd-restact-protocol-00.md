@@ -2947,8 +2947,8 @@ never with `call-limit`. A call that gives no limit, or a limit of zero, fails w
 before the called verb runs. A server that keeps no compute budget for the tree (rule 3) MUST refuse
 a compute limit with `unsupported-feature` before the called verb runs. `call-limit` describes only
 the call that the calling verb limited. When a verb that ran returns `call-limit`, the server MUST
-answer in its place `cpu-budget` if a compute limit had ended a call that verb made, `timeout` if a
-time limit had, and otherwise as it answers any code that only the server attests ({{errors}}).
+answer in its place `cpu-budget` or `timeout`, by whether the last `call-limit` it answered to that
+verb was for a compute limit or a time limit, and when it had answered none, as it answers any code that only the server attests ({{errors}}).
 
 **Failure detail.** {{errors}} sets what a server tells a caller about a failure in a called verb,
 the runtime's message and the source position, and that the `invocation-error` the composed call
@@ -3147,7 +3147,7 @@ below. The defined `restact_code` values and their HTTP status codes are:
 | `unsupported-consistency` | 501 | operation not admitted at the server's consistency level (e.g. `object-cas` under `atomic-invocation`), or a conditional write that the server cannot include in the commit of an HTTP verb's frame ({{RESTACT-HTTP-VERBS}}) |
 | `conflict` | 409 | unresolved write conflict, or another operator act in progress ({{admin-reset}}). It does not name a duplicate of a request still in flight, which is `request-in-flight` |
 | `request-in-flight` | 409 | a duplicate of a request that the server is still running and runs at most once (single-flight), such as a retry under the same `Idempotency-Key` ({{taxonomy}}). The response carries `Retry-After` |
-| `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed, or the expected value of a compare-and-swap did not match (the `object-cas` feature of {{RESTACT-OBJECTS}}) |
+| `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed, or the expected value of a compare-and-swap did not match (the `object-cas` and `object-update` features of {{RESTACT-OBJECTS}}) |
 | `object-too-large` | 413 | object data exceeds a per-object size/key cap, or the objects one invocation writes, or the property removals it holds for one object, exceed a per-invocation cap |
 | `payload-too-large` | 413 | the request content, or the stored state the request would produce (such as a verb's policy after a partial update merges into it), exceeds a server size cap |
 | `not-found` | 404 | no such verb, object, or operation, or an object the caller may not read ({{representations}}, {{non-reader}}; {{extensions}}, E14). On a server that advertises `verb-not-deployed`, an invocation or composed call of a route that resolves to no verb is answered with that code instead ({{composition}}) |

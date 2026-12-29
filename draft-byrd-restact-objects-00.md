@@ -822,8 +822,9 @@ it runs. The interface provides the following operations.
   carries any other JSON value as JSON text in the RFC 8785 canonical form {{RFC8785}} (feature
   `typed-values`; top-level `null` is not a value). A write of `json` whose text is invalid, breaks
   the number rule (the "Representations" section of {{RESTACT}}) or is `null` fails with `invalid-input`, and a `json` that
-  parses to a string is stored as that string. The same type is used by `set`, `get-at`, `set-at`
-  and `set-at-if` (including its `expected`), and in the `query` row.
+  parses to a string is stored as that string. The same type is used by `set`, `get-at`, `set-at`,
+  `set-at-if`, `update-at` and `update-at-if` (including the `expected` of both conditional writes), and
+  in the rows of `query` and `query-select`.
 * `set(name, value) -> result<_, invocation-error>` writes a property of the bound object. A write the caller
   is not permitted to make returns `forbidden`; when the caller may not read the object it returns
   what a write to an absent object would (`not-found`, or the creation refusal, {{objects-non-reader}}). A
@@ -872,13 +873,15 @@ it runs. The interface provides the following operations.
 * `update-at-if(path, name, value, expected, compare) -> result<_, invocation-error>` writes `name`
   as `update-at` does, and only if the property that `compare` names, or `name` where `compare` is
   none, equals `expected`. It fails with `not-found` where no object is stored at `path`, whatever
-  `expected` is, and with `precondition-failed` where one is and the value differs. An `expected` of
-  none matches a property that is not set on an object that is stored. Every rule this document
+  `expected` is, and with `precondition-failed` where one is and the value differs. Whether an
+  object is stored is decided on committed state, except that an object the invocation has deleted is
+  absent. An `expected` of none matches a property that is not set on an object that is stored. Every rule this document
   gives for `set-at-if` holds for it, with the compared property in the place of the written one
   where the rule is about the comparison: equality by stored form, no comparison for a principal who
   may not read the property, one atomic step, the commit at the call, and the refusal at the
   `atomic-invocation` level and in the frame of an HTTP verb. A `compare` in the reserved
-  namespaces, or of a `shared`-scoped property, is refused as `forbidden`.
+  namespaces, or of a `shared`-scoped property, is refused as `forbidden`. A server that does not
+  advertise `object-cas` MUST refuse the call with `unsupported-consistency`.
 * `set-subject(name) -> result<_, invocation-error>` and `set-subject-at(path, name) -> result<_, invocation-error>`
   write, as the value of a property of the bound object or of the object at `path`, the subject of
   the frame's **runs-as-caller** principal (OPTIONAL feature, token `object-set-subject`). The
@@ -966,7 +969,8 @@ it runs. The interface provides the following operations.
   there by then, or the principal may neither read nor delete it, the server MUST refuse the commit
   with `conflict`, with the same detail in both cases. A later read of the object in the same
   invocation sees it absent ("What a read sees", below), and a later write of the object, other than
-  a removal, a delete or a write of a `shared`-scoped property, fails with `conflict`. A committed
+  a removal, a delete, an `update-at`, an `update-at-if` or a write of a `shared`-scoped property,
+  fails with `conflict`. An `update-at` or `update-at-if` of it fails with `not-found`. A committed
   delete is a
   `DELETE` of the object to everything that observes one: the server fires the lifecycle hook and
   publishes the lifecycle event that a data-plane `DELETE` of the object would (`onDelete`, the
@@ -1315,7 +1319,8 @@ interface outside its read tier. Such a server:
   before any other check and writes nothing, as a `remove` by a verb without the capability does
   (step 1 of the order above). `shape` and `shape-at` return an `object-shape` whose three lists
   are empty. Where the server does not advertise their tokens, `path`, `get-bytes` and
-  `get-bytes-at` return none, and `query` returns a `query-page` with no rows and no cursor. The
+  `get-bytes-at` return none, and `query` and `query-select` return a `query-page` with no rows and no
+  cursor. The
   result is the same for every argument, so it tells the verb nothing about any object.
 
 A server that advertises `object-data-read` and not `object-data-access`, and still runs a component
