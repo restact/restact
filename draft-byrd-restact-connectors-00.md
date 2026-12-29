@@ -537,7 +537,8 @@ MUST NOT assume any such route behind it performs a credentialed call.
 
 **The connector.** The destination is named by an ordinary governed object — a **connector** — whose
 server-read members are: `destination` (JSON `{"host", "port", "tls": "required"}`, where `host` is a
-DNS name and MUST NOT be an address literal), optional `secretRefs` (JSON array of the names of
+DNS name and MUST NOT be an address literal, and `port` is a string that holds a decimal number from
+1 to 65535), optional `secretRefs` (JSON array of the names of
 secrets, {{secret-lookup}}), `splice` (required exactly when `secretRefs` is non-empty: JSON `{"headers": {…}, "body":
 {…}}` whose values are owner-written templates), optional `pathPrefixes`, and optional `limits`. A
 connector is a **capability**: holding `read` on one means the server will splice its owner's
