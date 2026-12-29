@@ -941,8 +941,13 @@ it runs. The interface provides the following operations.
   places after every other check.
   The delete is recorded with the invocation's writes (the "Consistency" section of {{RESTACT}}): a
   `delete` with the bound object's buffered writes, and a `delete-at` at the call, as a `set-at`
-  commits. A `delete-at` of the bound object is equivalent to `delete`. A later read of the object
-  in the same invocation sees it absent ("What a read sees", below). A committed delete is a
+  commits. A `delete-at` of the bound object is equivalent to `delete`. A delete of a stored object
+  that is held until the invocation commits is decided again at the commit. If no object is stored
+  there by then, or the principal may neither read nor delete it, the server MUST refuse the commit
+  with `conflict`, with the same detail in both cases. A later read of the object in the same
+  invocation sees it absent ("What a read sees", below), and a later write of the object, other than
+  a removal, a delete or a write of a `shared`-scoped property, fails with `conflict`. A committed
+  delete is a
   `DELETE` of the object to everything that observes one: the server fires the lifecycle hook and
   publishes the lifecycle event that a data-plane `DELETE` of the object would (`onDelete`, the
   "Events, Triggers, and Scheduling" section of {{RESTACT-EVENTS}}), under the same gates. A server
