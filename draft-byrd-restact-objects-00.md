@@ -970,7 +970,8 @@ it runs. The interface provides the following operations.
   with `conflict`, with the same detail in both cases. A later read of the object in the same
   invocation sees it absent ("What a read sees", below), and a later write of the object, other than
   a removal, a delete, an `update-at`, an `update-at-if` or a write of a `shared`-scoped property,
-  fails with `conflict`. An `update-at` or `update-at-if` of it fails with `not-found`. A committed
+  fails with `conflict`. An `update-at` or `update-at-if` of an `instance`-scoped name of it
+  fails with `not-found`. A committed
   delete is a
   `DELETE` of the object to everything that observes one: the server fires the lifecycle hook and
   publishes the lifecycle event that a data-plane `DELETE` of the object would (`onDelete`, the

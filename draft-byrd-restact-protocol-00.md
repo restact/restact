@@ -2948,7 +2948,8 @@ before the called verb runs. A server that keeps no compute budget for the tree 
 a compute limit with `unsupported-feature` before the called verb runs. `call-limit` describes only
 the call that the calling verb limited. When a verb that ran returns `call-limit`, the server MUST
 answer in its place `cpu-budget` or `timeout`, by whether the last `call-limit` it answered to that
-verb was for a compute limit or a time limit, and when it had answered none, as it answers any code that only the server attests ({{errors}}).
+verb was for a compute limit or a time limit, and when it had answered none, it MUST
+answer as it answers a verb that returns `invalid-input`, with a detail that names `call-limit` ({{errors}}).
 
 **Failure detail.** {{errors}} sets what a server tells a caller about a failure in a called verb,
 the runtime's message and the source position, and that the `invocation-error` the composed call
