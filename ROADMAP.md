@@ -28,6 +28,37 @@ and the [conformance suite](https://github.com/restact/restactd/blob/main/confor
 [Report a disagreement](CONTRIBUTING.md#when-implementations-disagree) even if
 both servers pass the tests. That’s often where the drafts need clearer wording.
 
+## Proposed release order for 0.1.0
+
+The two implementations can prepare in parallel. The first npm packages
+need the runners from the final restactd release, so we release restactd
+first. Both implementations target 0.1.0. The [protocol documents](README.md#specification-documents)
+remain drafts.
+
+1. **Before either tag**, review the [restactd release checklist](https://github.com/restact/restactd/issues/628)
+   and the [JavaScript release work](https://github.com/restact/restact-js/issues?q=is%3Aissue+is%3Aopen+label%3Aoss%3Apre-release).
+   Confirm which host configurations the tests cover and prepare
+   [npm publishing](https://github.com/restact/restact-js/issues/3).
+2. **Release restactd and the Rust SDK.** Check the host against the
+   specification revision named in the release notes. Prepare the
+   [WIT freeze](https://github.com/restact/restactd/issues/798) and follow
+   the [release runbook](https://github.com/restact/restactd/blob/main/docs/project/releasing.md)
+   to rehearse and tag the same commit. The final tag freezes the WIT
+   package. Once the release is available,
+   publish the crates and record the tag and each WIT file’s digest in the
+   [capability interfaces registry](registries/capability-interfaces.md#the-text-of-the-package).
+3. **Release restact-js.** [Update the runners and conformance suite](https://github.com/restact/restact-js/issues/1121)
+   from the published restactd archives. Repeat the conformance and
+   isolation checks, record the revisions and limits of those tests,
+   and [test the packed JavaScript packages](https://github.com/restact/restact-js/blob/main/CONTRIBUTING.md#releasing)
+   before publishing all five packages together.
+4. **Verify what people can install.** Start from clean installs, run the
+   [same HTTP workflow](interop/README.md#the-workflow-as-http) and core
+   conformance checks on both servers, and publish the versions, results
+   and skips alongside the [earlier run](interop/results.md). Check the
+   published guides and the [live example](https://restact.org/) before
+   announcing both implementations together.
+
 ## Decisions behind the release
 
 ### Keep the core small
@@ -85,7 +116,7 @@ later work on editable functions. Each row links to decisions or open work.
 |---|---|
 | Release preparation | [Release checklist](https://github.com/restact/restactd/issues/628) for licensing, downloads, container images and the first release. |
 | Website and tools | [Public documentation, playground and agent tools](https://github.com/restact/restactd/issues/809). |
-| JavaScript implementation | [Original package proposal](https://github.com/restact/restact/issues/39) and [restact-js issues](https://github.com/restact/restact-js/issues) for the runner and framework adapters. |
+| JavaScript implementation | [Package tracker](https://github.com/restact/restact-js/issues/1) and [restact-js issues](https://github.com/restact/restact-js/issues) for the runner and framework adapters. |
 | Protocol and conformance | [Splitting the drafts](https://github.com/restact/restact/issues/40), [core decisions](https://github.com/restact/restact/issues/45) and [the question of IETF submission](https://github.com/restact/restact/issues/16). |
 | Optional server features | [Reference server extensions](https://github.com/restact/restactd/issues/810) and [current restactd work](https://github.com/restact/restactd/issues). |
 | Editable functions | [Usage constraints](USAGE-CONSTRAINTS.md) and the [pre-release comparison](https://github.com/restact/restact/issues/362) explore how a site can check the answers an editable function returns. |
