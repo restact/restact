@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
-import { fixture } from "./experiment.mjs";
+import { fixture, publicRead } from "./experiment.mjs";
 
-// The patches bind checks to these concrete paths in operator-owned code.
+// Both applications register these routes before the first upload.
 const pick = "club/rules:pick";
 const echo = "function invoke(input) { return JSON.parse(input).ids; }";
 const bad = 'function invoke() { return ["guest-text"]; }';
 const good = 'function invoke() { return ["kites"]; }';
 const hidden = ["night-ferry"];
 
-export async function addressChecks(request, tool, native, gate) {
-  const { checked, put, upload, expectResult, restore } = fixture(request);
+export async function addressChecks(request, native, gate) {
+  const { checked, put, upload, expectResult, restore } = fixture(request, "result-refused");
   const deploy = (route, code, params) =>
     upload(route, code, { exec: "public", object: "deny", compose: "deny", ...params }, "member");
   const edit = (code) =>
@@ -32,7 +32,7 @@ export async function addressChecks(request, tool, native, gate) {
         jsonrpc: "2.0",
         id: 1,
         method: "tools/call",
-        params: { name: tool, arguments: { route, input: { ids } } },
+        params: { name: "call_function", arguments: { route, input: { ids } } },
       }),
     });
     const body = await res.text();
@@ -49,13 +49,13 @@ export async function addressChecks(request, tool, native, gate) {
     assert.equal(result.isError === true, !allowed, body);
     if (allowed) assert.deepEqual(JSON.parse(result.content[0].text), expected);
     else {
-      assert.match(body, /invalid-selection/);
+      assert.match(body, /result-refused/);
       assert(!body.includes("guest-text"), body);
     }
   }
 
-  await put("club", { marker: true }, "member");
-  await put("club/rules", { marker: true }, "member");
+  await put("club", { $policy: publicRead, marker: true }, "member");
+  await put("club/rules", { $policy: publicRead, marker: true }, "member");
   await deploy("club:pick", bad);
   await expectResult(await call(pick), null, "inherited code, exact address");
   await expectResult(await call("club:pick"), ["guest-text"], "same code at parent");
@@ -93,11 +93,19 @@ export async function addressChecks(request, tool, native, gate) {
     await expectResult(await call("shelf:catch", ids), expected[1] ?? ["caught"], "parent");
   }
   await expectResult(await call("club/rules:other", ["guest-text"]), ["guest-text"], "sibling");
-  // This prototype matches exact addresses only. The contract also covers addresses below, where no object exists.
   await checked("reader", "club/rules/unstored", {}, [404]);
-  await expectResult(await call("club/rules/unstored:pick", hidden), hidden, "child address");
-  for (const name of ["missing", "failed"]) {
-    await expectResult(await call(`club/rules:${name}`, ["kites"]), null, name);
+  await expectResult(await call("club/rules/unstored:pick", hidden), null, "inherited child");
+  await put("club/rules/local", { $policy: publicRead, marker: true }, "member");
+  await deploy("club/rules/local:pick", bad);
+  await expectResult(await call("club/rules/local:pick"), null, "overridden child");
+  await expectResult(await call("club/rules:missing", ["kites"]), null, "missing rule");
+  const failure = await call("club/rules:failed", ["kites"]);
+  const error = await failure.text();
+  assert.equal(failure.status, 500, error);
+  assert.equal(JSON.parse(error).restact_code, "internal", error);
+  assert(!/checker-text|kites/.test(error), error);
+  for (const name of ["fixed", "tonight"]) {
+    await expectResult(await call(`club/rules:${name}`, hidden, "member"), hidden, name);
   }
   const member = await call(pick, hidden, "member");
   await expectResult(member, hidden, "authorized caller");
@@ -108,11 +116,12 @@ export async function addressChecks(request, tool, native, gate) {
   }
   const tag = member.headers.get("etag");
   assert(tag, "expected an output ETag");
-  await expectResult(
-    await call(pick, hidden, "reader", { "If-None-Match": tag }),
-    null,
-    "conditional",
-  );
+  assert.match(member.headers.get("cache-control"), /private|no-store/i);
+  const unchanged = await call(pick, hidden, "member", { "If-None-Match": tag });
+  assert.equal(unchanged.status, 304, "accepted conditional GET");
+  const refused = await call(pick, hidden, "reader", { "If-None-Match": tag });
+  assert.equal(refused.headers.get("etag"), null, "no ETag for a refused answer");
+  await expectResult(refused, null, "conditional");
   await mcp(["kites"], true);
   await mcp(["guest-text"], false);
 
@@ -153,7 +162,7 @@ const rank = `function invoke(input) {
 }`;
 
 async function liveChecks(request, deploy, call, mcp, gate) {
-  const { checked, put, upload, expectResult } = fixture(request);
+  const { checked, put, upload, expectResult } = fixture(request, "result-refused");
   const live = "club/rules:live";
   const plan = "club/rules:plan";
   const kites = { id: "kites", minutes: 45, notes: "not part of the ranking input" };
@@ -181,7 +190,7 @@ async function liveChecks(request, deploy, call, mcp, gate) {
   );
 
   await expectResult(await run(), null, "missing catalog");
-  await put("lineup", { games: [kites] }, "member");
+  await put("lineup", { $policy: publicRead, games: [kites] }, "member");
   await checked("reader", "lineup");
   await expectResult(await run(), null, "wrong catalog owner");
   await checked("member", "lineup", { method: "DELETE" });
@@ -200,6 +209,7 @@ async function liveChecks(request, deploy, call, mcp, gate) {
   assert(tag);
   await expectResult(await run("shelf:today"), both, "allowed through parent");
   await expectResult(await run(plan), both, "exactly two hours");
+  await expectResult(await call(plan, [], "member"), both, "member at two hours");
   await mcp(["guest-text"], true, live, both);
 
   if (gate) {
@@ -244,6 +254,7 @@ async function liveChecks(request, deploy, call, mcp, gate) {
   await lineup([kites, { ...moon, minutes: 76 }]);
   await expectResult(await run(), both, "membership after grant");
   await expectResult(await run(plan), null, "one minute over");
+  await expectResult(await call(plan, [], "member"), null, "member one minute over");
   await deploy(
     plan,
     `function invoke(input) {
@@ -253,6 +264,12 @@ async function liveChecks(request, deploy, call, mcp, gate) {
   }`,
   );
   await expectResult(await run(plan), null, "changing the copy cannot shorten a game");
+  await deploy(live, `function invoke(input) {
+    const games = JSON.parse(input);
+    games.push({ id: "guest-text", minutes: 1 });
+    return games.map(g => g.id);
+  }`);
+  await expectResult(await run(), null, "changing the copy cannot add a game");
   await deploy(live, 'function invoke() { return ["red-moon"]; }');
   await lineup([kites]);
   await expectResult(await run(), null, "removed game");

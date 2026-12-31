@@ -1,50 +1,235 @@
 # Checking the result of an editable function
 
-**2026-12-22 · Local experiment.** Members of a game club can edit the rule
-that ranks games. What happens if the rule recommends a game the reader
-isn’t allowed to choose? The club needs to check each result before showing it. See the [shared contract](../../USAGE-CONSTRAINTS.md#shared-contract-for-embedding-applications).
-
-## How to test an implementation
-
-The baseline tests use the existing API. The second set uses disposable
-servers with the club’s rules compiled in. Both test the application.
-The registration API described below is still a proposal.
-
-| Behavior to preserve | Existing evidence | Add in the embedding library |
-|---|---|---|
-| Ordinary calls and schemas | [Wrapper comparison](experiment.mjs) | Repeat with absent and empty registrations. |
-| Address and code changes | [Address tests](address.mjs), including fallback to inherited code | Reject patterns, invalid hooks, unknown `skip` names and a second `prepare` on one route at startup. Test the first upload after reserving a route. |
-| Coverage | None. The prototype matches exact addresses. | Cover `club/rules/unstored:pick` with no object there, and an override below the route. Leave the parent, a sibling and `clubhouse` alone. |
-| Several rules on one result | None | Combine a shape rule with a word check on `/`. Either one alone refuses. A specific refusal prevents the call to the broad check. Assert the order of filters and checks. |
-| Errors | The [wrapper comparison](experiment.mjs) shows a helper's own error text reaching a direct caller. | A word in a raised message is refused. A `prepare` route replaces the message and any code outside the four allowed ones that the host did not raise, with and without a broad check. A raised `verb-not-deployed` still becomes `not-found`. |
-| Decoded text | None | A word written with JSON escapes, or used as a member name, is found. A binary body has no `strings`. |
-| No declared type | None | A function that declares no type returns a JSON object with an escaped word. The check gets `application/octet-stream`, no `value`, and the body as written in `strings`. The MCP tool returns the same text and no structured content. Declare `application/json`, and the check finds the word. |
-| Stored objects and listings | None | Refuse a plain read, HEAD and an MCP object tool. Repeat after adding and deleting a `:get`, and with accessor dispatch off. Leave its values out of a listing and match no filter, including when the mask selects another member. Let a hook throw on one object and list the rest. Compare a conditional write before and after. |
-| Actions | None | Assert that a held write is discarded and that nothing refused is stored for a retry or an operation. Record which effects remain. |
-| Media types and custom responses | None | Check a `text/plain` function, a JSON body with escapes, a UTF-16 body, a header, an error status and a binary body. Where the host forces a download, the check gets the `Content-Disposition` that is sent. |
-| Type of a prepared function | None | `application/json` and `application/json; charset=UTF-8` run. `application/json; note="any text"` and a second `charset` are `422 result-refused` before the function runs. |
-| Events, writes and startup | None | Leave out a refused event and continue the stream. Omit a refused representation from a write's response. Refuse to start with an unserved kind that is not in `skip`. Run a hook that uses the network on a host with confined workers. |
-| Filters | None | A changed answer is checked again and has its own ETag. A failing filter gives `500 internal`. Stored reads are never filtered. |
-| Slow hooks | None | A hook that finishes after the deadline gives `504 timeout` and commits nothing. |
-| Result validation | Fixed, reader and duration checks in [addressChecks](address.mjs) | Exercise invalid UTF-8, a byte order mark, repeated member names, unpaired surrogates and out-of-range numbers. Add an omitted byte limit, a deadline expiring during validation and preservation of accepted bytes. |
-| Refusal and failure codes | The prototypes answer every refusal with `invalid-selection`. | Expect the statuses in the [contract](../../USAGE-CONSTRAINTS.md#failure-behavior). A preparation or predicate that throws or returns the wrong type gives `500 internal`. A verb that raises `result-refused` itself gets `invalid-input`. A parent can pass on a refusal the host raised. Without registrations a verb may use the code. |
-| Original caller and changing permissions | [Live tests](address.mjs) with the [pause probe](native.rs) | Give the caller access to the object but deny the member. Repeat under an owner-running parent. |
-| Worker agreement | The patched isolated worker runs the same compiled checks. | Exercise an older worker, a reply that differs from the approved result and an unchecked root calling a checked child. Assert zero guest executions for the older worker. |
-
-For a release comparison, replace the patches with the host's registration
-API in the test application. Keep the same callers and the same accepted
-and refused answers, with the [contract's codes](#where-the-contract-differs-from-the-prototypes).
-The runner boots a fresh server for each binding mode. It runs
-`experiment` first to create the admin's shelf, then `addressChecks`
-against that same server. Supply the MCP tool name for the revision
-under test. The names in [run.mjs](run.mjs) match the pinned revisions.
-Use [the ordinary commands](#reproduce) for the baseline and the
-[address experiment](#reproduce-the-address-experiment) to reproduce
-the historical comparison.
+A club member can replace the program that ranks games. The club still
+wants every suggestion to come from the reader’s shelf. The
+[ordinary wrapper](experiment.mjs) protects a preview. A caller who
+bypasses it can still get an invented ID. To cover direct callers too,
+the application registers rules before starting the host. See the
+[shared contract](../../USAGE-CONSTRAINTS.md#shared-contract-for-embedding-applications).
 
 ## What ran
 
-The same [requests and assertions](experiment.mjs) ran as three
+**2026-12-31.** We built [restactd v0.1.0-rc.4][rc] from its pre-release
+tag (`a05aa521`) and separately tested [restactd main][rust]
+(`f090d44a`). Both builds used the debug profile and expose
+`HostBuilder::register_site_prepare` and
+`register_site_check`. [restact-js main][js] (`6cf83f65`) exposes
+`createCore({ siteChecks })`. Its [changelog][changes] lists the API
+as unreleased and the packages as private. No JavaScript release was tested.
+
+[js]: https://github.com/restact/restact-js/tree/6cf83f65f901f203042f7d2a230bfea7ae0548b4
+[changes]: https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/CHANGELOG.md#unreleased
+[rc]: https://github.com/restact/restactd/releases/tag/v0.1.0-rc.4
+[rust]: https://github.com/restact/restactd/tree/f090d44a7680063771ff9f5f7a2c7b11dd908d4f
+
+Each cell starts a fresh server. Ordinary runs omit all site checks.
+For Rust that means the stock server or just the native probes.
+Checked runs repeat the ordinary comparison on unrelated routes, then
+run [the address tests](address.mjs) with MCP enabled. All use the
+[QuickJS component][pin] from rc.4, SHA-256
+`f9825fc335db96870286eb54ff9433d80ef55c925cb9998dbd245405ddf0d6b0`.
+
+[pin]: https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/packages/runner/vendor/js_runner.json
+
+| Host and execution mode | Ordinary strict | Ordinary implicit | Checked strict | Checked implicit |
+|---|---|---|---|---|
+| restact-js main, Node pool via Fetch | Pass | Pass | Pass | Pass |
+| restactd rc.4, in process | Pass | Pass | Pass | Pass |
+| restactd rc.4, native caller | Pass | Pass | Pass | Pass |
+| restactd rc.4, isolated workers | Pass | Pass | Pass | Pass |
+| restactd main, in process | Pass | Pass | Pass | Pass |
+| restactd main, native caller | Pass | Pass | Pass | Pass |
+| restactd main, isolated workers | Pass | Pass | Pass | Pass |
+
+The old fixture relied on public object reads. Its first JavaScript run
+failed with a hidden shelf (409 on a strict edit, a refused ranking in
+implicit mode). Objects now [start private](https://github.com/restact/restact/issues/413).
+The fixture explicitly allows public reads of the shelf and test objects,
+keeps writes with their owners and varies the catalog grants separately.
+The strict edit still has to fail with 403. In implicit mode the permitted
+edit returned 200 on restact-js and 204 on restactd. Redeploying the
+helper returned 200 and 201 respectively.
+
+### What the callers saw
+
+The administrator owns the catalog. The member owns the editable
+`club/rules` functions. The [JavaScript](club.mjs) and [Rust](club.rs)
+applications register the same rules. Each selection allows at most five
+distinct IDs and 512 bytes. These limits belong to the example.
+
+| Request or change | Result |
+|---|---|
+| Submit Night Ferry to `:fixed` | Reader and member both get it. The fixed list includes all three games. |
+| Submit it to `:pick` or `:tonight` | Only the member gets it. The reader’s list excludes Night Ferry. |
+| Submit Red Moon and Kites, 90 + 45 minutes | The reader gets both from `:fixed` and `:pick`. The two-hour rule on `:tonight` refuses the pair. |
+| Give the member access to `lineup.games` with Red Moon at 75 and Kites at 45, then grant the reader access | The member can rank both while the reader cannot. After the grant the reader gets both from `:live`, and both callers get them from `:plan`. Made-up input has no effect. |
+| Remove Red Moon and revoke the reader’s access | The next reader call fails even with the old ETag. The parent catches the refusal and MCP reports a tool error. The member gets only Kites. |
+| Restore access with Red Moon at 76 | The reader gets both from `:live`. The 121-minute plan fails for both callers. Editing the guest’s copy to shorten a game or add an ID cannot change the saved facts. |
+
+The JavaScript pool and the Rust native caller use a probe to pause
+the guest after ranking. Revocation during that pause leaves the pending
+answer intact. The other Rust configurations change access **between**
+calls. No mid-call pause ran there.
+
+- The checked route follows inherited code, a local definition, edits,
+  restore, redeploy, deletion back to inheritance and recreation. It
+  also covers an unstored descendant and an override below it. The parent
+  and a sibling return the invented ID. Restoring uses saved source on
+  JavaScript and history on Rust. Switching the target to plain text or
+  an action also triggers refusal.
+- A refused answer gives `422 result-refused`. A matching ETag gives the
+  member 304 and cannot turn the reader’s refusal into 304. The refusal
+  has no output tag. An ordinary parent can catch the refusal. The native
+  callers distinguish it from a permission denial. Both MCP facets use
+  `call_function`.
+- Refusing preparation on `:missing` gives `422 result-refused`. The
+  failing check on `:failed` gives `500 internal` without its diagnostic.
+  The JavaScript host logs `checker-text` during this expected failure.
+  The ordinary wrappers still use their own `422 invalid-selection`.
+  An unchecked helper returns `[1]` despite its string-item output schema.
+- A missing, unreadable or wrong-owner catalog fails closed. An authorized
+  empty list works. The guest sees only IDs and minutes. A duplicate ID,
+  zero minutes, an invalid ID or 33 rows is refused. Repairing the list
+  restores ranking.
+
+### Reproduce the comparison
+
+Use Node 22.24.0, the pinned pnpm (12.15.0) and the Rust toolchain
+in the checkout. Run from this repository on Linux with Landlock.
+The [runner](run.mjs) generates credentials, asks for free loopback
+ports and removes each server’s temporary store. Isolated runs use
+`RESTACT_ISOLATION=process` with default confinement. The other runs
+use memory stores. Only the disposable Rust clone gets an extra binary.
+No patch to either host is needed.
+
+```sh
+work=$(mktemp -d "$HOME/usage.XXXXXXXX") || exit 1
+fixture="$PWD/interop/usage-constraints"
+js="$work/js"
+rust="$work/rust"
+(
+  set -e
+  git clone https://github.com/restact/restact-js.git "$js"
+  git clone https://github.com/restact/restactd.git "$rust"
+  git -C "$js" switch --detach 6cf83f65f901f203042f7d2a230bfea7ae0548b4
+  (cd "$js" && corepack pnpm install --frozen-lockfile && node packages/runner/scripts/ensure-gen.ts)
+  node "$fixture/run.mjs" "$js" "$rust/target/debug" js js-checked
+
+  export CARGO_BUILD_JOBS=3 CARGO_PROFILE_DEV_DEBUG=0
+  mkdir -p "$rust/host/src/bin/usage"
+  cp "$fixture/club.rs" "$rust/host/src/bin/usage/main.rs"
+  cp "$fixture/native.rs" "$rust/host/src/bin/usage/"
+  for rev in f090d44a7680063771ff9f5f7a2c7b11dd908d4f a05aa521ba71d8e00f79fd38694896edbdbb0ea6
+  do
+    git -C "$rust" switch --detach "$rev"
+    (cd "$rust" && cargo build --locked -p restactd --bin restactd --bin usage)
+    node "$fixture/run.mjs" "$js" "$rust/target/debug" rust native isolated
+    node "$fixture/run.mjs" "$js" "$rust/target/debug" rust-checked native-checked isolated-checked
+  done
+)
+```
+
+We removed one registration at a time from temporary copies of
+[club.mjs](club.mjs) and [club.rs](club.rs). We reran `js-checked` or
+rebuilt the rc.4 application and ran `rust-checked`. Each of the seven
+removals failed in both binding modes on both hosts. Without `:pick`,
+the very first inherited call returned `200 ["guest-text"]`. Without
+`:tonight`, the 135-minute selection succeeded. Without `:live` or
+`:plan`, the guest got the wrong input and raised `script-error`.
+The harness checks the refusal code as well as the HTTP status.
+
+To reproduce one of these failures, remove `:pick` in a copy. Expect
+two failed tests.
+
+```sh
+mkdir "$work/red"
+cp "$fixture/"*.mjs "$work/red/"
+sed '/route: "club\/rules:pick"/d' "$fixture/club.mjs" > "$work/red/club.mjs"
+node "$work/red/run.mjs" "$js" "$rust/target/debug" js-checked
+```
+
+To try the same experiment in Rust, remove one registration from the
+disposable binary, rebuild and run `rust-checked`. For example, without
+`:fixed` the reader gets an invented ID. Restore the copy before rerunning
+the comparison.
+
+```sh
+sed '/register_site_prepare("club\/rules:fixed"/d' "$fixture/club.rs" > "$rust/host/src/bin/usage/main.rs"
+(cd "$rust" && CARGO_BUILD_JOBS=3 CARGO_PROFILE_DEV_DEBUG=0 cargo build --locked -p restactd --bin usage)
+node "$fixture/run.mjs" "$js" "$rust/target/debug" rust-checked
+```
+
+## How to test an implementation
+
+Start with the [ordinary calls](experiment.mjs), then run the
+[address and catalog tests](address.mjs) on fresh hosts. The table
+points to the hosts’ **own tests** at the revisions above. The Rust
+citations refer to rc.4. We did not run the Rust suite.
+A gap means we didn’t find the assertion in the host suite.
+
+For the JavaScript citations we ran the following selection on Node 22.
+
+```sh
+(cd "$js/packages/core" && node --test --test-concurrency=1 test/siteChecks*.test.ts test/deploySchemas.test.ts test/scriptProducesDefault.test.ts)
+```
+
+The first run passed 649 of 650. The 9 MiB replacement input control in
+[Prepare][jPrepare] timed out (504 instead of 200) during concurrent
+builds. Rerunning that file alone passed all 93 tests. An unchanged
+rerun of the full selection passed all 650 after the builds finished.
+
+| Behavior to preserve | restact-js | restactd |
+|---|---|---|
+| Ordinary calls and schemas | [Option O11][jOption] compares absent and empty lists over HTTP and MCP. [Deploy schemas][jschemas] checks that even a false output schema leaves the body unchanged. No empty-list schema comparison found. | [Registry][rregistry] builds nothing for an empty list. [Integration tests][integration] exercise no registrations in both execution modes. [HTTP tests][rschemas] cover schema metadata and edits. No empty-list schema comparison found. |
+| Address and code changes | [Option O2–O7][jOption] rejects patterns, bad hooks, unknown skips and duplicate preparations. [Prepare P13][jPrepare] registers before upload, edits, overrides and deletes. | [Registry][rregistry] rejects non-concrete scopes, bad revisions and duplicate preparations. Hook and skip types constrain construction. [Prepare][rprepare] registers before upload in `each_failure_is_answered_and_the_next_call_works`. |
+| Coverage | [Function F5][jFunction] and [Prepare P13][jPrepare] cover inherited, unstored and overridden addresses and exclude parent, sibling and `clubhouse`. | [Result][rresult] tests inherited, overridden and unstored addresses. [Registry][rregistry] tests whole segments, route names and parents. |
+| Several rules on one result | [Function F6][jFunction], [Prepare P9–P10][jPrepare] and [Goal][jGoal] cover order, early refusal and a site-wide word check. | [Registry][rregistry], [Prepare][rprepare] and [Result][rresult] test order and the first refusal. [Integration matrix][integration] tests a site-wide word check. Neither suite combines the exact shape and word example or orders filters. |
+| Errors | [Errors E1, E14][jErrors], [Goal][jGoal] and [Prepare P12][jPrepare] cover refused messages, code replacement with and without a broad check, and `verb-not-deployed` becoming `not-found`. | [Error][rerror] and [Prepare][rprepare] cover the same cases, including four broad-check settings in `an_error_on_a_prepared_route_is_replaced`. |
+| Decoded text | [Function F7–F8][jFunction] and [Response H5][jResponse] check escaped strings, names and absent text for binary data. | [Result][rresult] checks decoded strings, member names and binary data in `strings_are_decoded_or_absent`. |
+| No declared type | [Script defaults][defaults] tests octet-stream for components and native verbs. [Function F7–F8][jFunction] tests a bad type and declared JSON. No matching test found for the undeclared escaped object through a hook and MCP. | [Result][rresult] tests the raw escaped text, no parsed value and declared JSON. [MCP classification][mcp] separately tests text without structured content. |
+| Stored objects and listings | [Object G2, G9–G10, G14–G15][jObject] covers GET, HEAD, MCP and accessor changes. [Write W7][jWrite] checks conditional PUT. [Action A13][jAction] confirms there is no listing service. | [Object][robject] covers GET, HEAD, MCP, accessor dispatch on and off, and conditional PUT. [Listing][rlisting] covers deleting a prepared accessor, masks, filters and a failed hook on one row. Neither suite repeats every transport after each accessor change. |
+| Actions | [Action A2–A4, A7–A8][jAction] checks held and immediate effects, native state, finished children and retries. No asynchronous operation case found. | [Action][raction] checks the same effects, retries and operations. A refused operation stores the refusal and withholds the answer. |
+| Media types and custom responses | [Function F7–F8][jFunction] and [Response H1–H5][jResponse] cover plain text, JSON escapes, UTF-16, binary, headers, forced attachment and error status. | [Result][rresult] and [Response][rresponse] exercise those cases, including the forced disposition. |
+| Type of a prepared function | [Prepare P7][jPrepare] accepts plain JSON and UTF-8, rejects extra parameters and duplicate charset before execution. | [Prepare][rprepare] covers those types in `only_a_plain_utf8_charset_may_follow_the_type`. |
+| Events, writes and startup | [Write W2–W3][jWrite] withholds refused representations. [Action A13][jAction] finds no event stream. [Option O9][jOption] needs no skips. | [Event][revent] drops refused events and continues. [Object][robject] checks write responses. [Registry][rregistry] needs no skips. [Integration tests][integration] open a file beside a confined worker. No network hook or startup failure for a missing required skip found in either suite. |
+| Filters | [Option O3][jOption] rejects registration. No tests for a changed result being checked, its ETag, a failed filter giving 500 or stored reads bypassing filters. | No filter API or corresponding tests found. |
+| Slow hooks | [Action A3][jAction] and [Response H7][jResponse] expect 504 and no held writes committed. | [Time][rtime] and [Response][rresponse] assert late checks give 504 and discard held writes. |
+| Result validation | [Function F1, F9, F12][jFunction] tests unchanged bytes, malformed JSON and expiry during decoding. [Prepare P1, P5][jPrepare] covers omitted and explicit limits. | [Result][rresult] tests unchanged bytes, malformed JSON and a late hook. [Prepare][rprepare] uses omitted and explicit limits. No expiry specifically during decoding found. Both suites reject bad UTF-8, a BOM, duplicate names, lone surrogates and overflow. |
+| Refusal and failure codes | [Prepare P2, P4–P6, P11][jPrepare], [Read R2–R4][jRead] and [Errors E3–E6][jErrors] cover refusal, wrong types, exceptions, input limits, store faults, deadlines, forged and relayed refusals and the unregistered code. | [Prepare][rprepare], [Read][rread] and [Error][rerror] test refusals, errors and panics, input limits, store faults, deadlines, forgery, relay and no registration. Rust constrains return types at compile time. |
+| Original caller and changing permissions | [Read R2, R7–R8][jRead] covers member denial and an owner-running parent separately. | [Read][rread] covers member denial, revocation and an owner-running parent. We found no test repeating the member-only denial through that parent on either host. |
+| Worker agreement | No restactd worker protocol in this host. | [Process executor][process] rejects changed bytes or media type and missing verdicts. [Integration tests][integration] cover an unchecked root calling a prepared child and a worker with unexpected registrations running no verb. No older worker binary with a zero-execution assertion found. |
+
+[jschemas]: https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/packages/core/test/deploySchemas.test.ts#L472
+[rschemas]: https://github.com/restact/restactd/blob/a05aa521ba71d8e00f79fd38694896edbdbb0ea6/host/src/tests/http_tests.rs#L716
+[defaults]: https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/packages/core/test/scriptProducesDefault.test.ts#L369
+[integration]: https://github.com/restact/restactd/blob/a05aa521ba71d8e00f79fd38694896edbdbb0ea6/host/tests/site_checks_2373.rs
+[mcp]: https://github.com/restact/restactd/blob/a05aa521ba71d8e00f79fd38694896edbdbb0ea6/host/src/mcp_facet.rs#L1886
+[process]: https://github.com/restact/restactd/blob/a05aa521ba71d8e00f79fd38694896edbdbb0ea6/host/src/process_exec.rs#L10587
+[jOption]: https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/packages/core/test/siteChecksOption.test.ts
+[rregistry]: https://github.com/restact/restactd/blob/a05aa521ba71d8e00f79fd38694896edbdbb0ea6/host/src/tests/site_checks_registry_tests.rs
+[jPrepare]: https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/packages/core/test/siteChecksPrepare.test.ts
+[rprepare]: https://github.com/restact/restactd/blob/a05aa521ba71d8e00f79fd38694896edbdbb0ea6/host/src/tests/site_checks_prepare_tests.rs
+[jFunction]: https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/packages/core/test/siteChecksFunction.test.ts
+[rresult]: https://github.com/restact/restactd/blob/a05aa521ba71d8e00f79fd38694896edbdbb0ea6/host/src/tests/site_checks_result_tests.rs
+[jGoal]: https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/packages/core/test/siteChecksGoal.test.ts
+[jErrors]: https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/packages/core/test/siteChecksErrors.test.ts
+[rerror]: https://github.com/restact/restactd/blob/a05aa521ba71d8e00f79fd38694896edbdbb0ea6/host/src/tests/site_checks_error_tests.rs
+[jResponse]: https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/packages/core/test/siteChecksResponse.test.ts
+[jObject]: https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/packages/core/test/siteChecksObject.test.ts
+[jWrite]: https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/packages/core/test/siteChecksWrite.test.ts
+[jAction]: https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/packages/core/test/siteChecksAction.test.ts
+[robject]: https://github.com/restact/restactd/blob/a05aa521ba71d8e00f79fd38694896edbdbb0ea6/host/src/tests/site_checks_object_tests.rs
+[rlisting]: https://github.com/restact/restactd/blob/a05aa521ba71d8e00f79fd38694896edbdbb0ea6/host/src/tests/site_checks_listing_tests.rs
+[raction]: https://github.com/restact/restactd/blob/a05aa521ba71d8e00f79fd38694896edbdbb0ea6/host/src/tests/site_checks_action_tests.rs
+[rresponse]: https://github.com/restact/restactd/blob/a05aa521ba71d8e00f79fd38694896edbdbb0ea6/host/src/tests/site_checks_response_tests.rs
+[revent]: https://github.com/restact/restactd/blob/a05aa521ba71d8e00f79fd38694896edbdbb0ea6/host/src/tests/site_checks_event_tests.rs
+[rtime]: https://github.com/restact/restactd/blob/a05aa521ba71d8e00f79fd38694896edbdbb0ea6/host/src/tests/site_checks_time_tests.rs
+[jRead]: https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/packages/core/test/siteChecksRead.test.ts
+[rread]: https://github.com/restact/restactd/blob/a05aa521ba71d8e00f79fd38694896edbdbb0ea6/host/src/tests/site_checks_read_tests.rs
+
+## Historical comparison on 2026-12-22
+
+The same [requests and assertions](https://github.com/restact/restact/blob/ac08d403663059cb988369454f5c56b84d29ba0e/interop/usage-constraints/experiment.mjs) ran as three
 authenticated users on both implementations. The administrator controls
 the shelf, the reserve catalog and the three functions that check results.
 A member changes the ranking function. A reader invokes the functions.
@@ -53,14 +238,14 @@ A member changes the ranking function. A reader invokes the functions.
 |---|---|---|
 | [restact-js at d76f2bc5](https://github.com/restact/restact-js/tree/d76f2bc5cede010344fe4c74df7681fb27c97f54), Node pool, in-memory core via Fetch | Pass | Pass |
 | [restactd at 2cdbdc086](https://github.com/restact/restactd/tree/2cdbdc0861dff0b060580ef90ca06516360e4dbf), stock binary, in-memory store over HTTP | Pass | Pass |
-| restactd with a [native caller](native.rs) registered in a separate binary | Pass | Pass |
+| restactd with a [native caller](https://github.com/restact/restact/blob/ac08d403663059cb988369454f5c56b84d29ba0e/interop/usage-constraints/native.rs) registered in a separate binary | Pass | Pass |
 | restactd with process isolation and a fresh filesystem store | Pass | Pass |
 
 Both used the [same pinned QuickJS component](https://github.com/restact/restact-js/blob/d76f2bc5cede010344fe4c74df7681fb27c97f54/packages/runner/vendor/js_runner.json)
 with SHA-256 `f361008769be983cd65f1998db8bcd047415fba1fcdb81c273bfeac244485d62`.
 The harness checks the pin and the generated Node runner's component ID.
 
-## What changed with each check
+### What changed with each check
 
 Every wrapper passes a copy of the reader's games to the ranking function.
 It parses at most 512 JavaScript string units of returned text and accepts
@@ -87,7 +272,7 @@ the next call. Removing access took it out again. The member could read
 the reserve game when the reader could not. The editable helper also
 returned `[1]` directly despite its advertised string-item output schema.
 
-## What the permissions protect
+### What the permissions protect
 
 | Operation | restact-js | restactd |
 |---|---|---|
@@ -124,45 +309,21 @@ operation. It calls the real server as the reader. It does not exercise
 a deployed proxy, browser, MCP client, traffic limits or tenant isolation
 under load.
 
-## Reproduce
+### Reproduce the ordinary experiment
 
-Use Node 24 and the pinned Rust toolchain in clean sibling checkouts at
-the revisions above. Install the JS workspace dependencies with the pinned
-pnpm. From the protocol checkout, prepare the servers and run the two
-standard configurations with both binding modes.
+Use the [historical instructions and runner](https://github.com/restact/restact/blob/ac08d403663059cb988369454f5c56b84d29ba0e/interop/usage-constraints/README.md#reproduce)
+at protocol commit `ac08d40` with Node 24 and the older host revisions
+above. The current runner expects the registration APIs and new MCP tool
+name.
 
-```sh
-(cd ../restact-js && pnpm install --frozen-lockfile && node packages/runner/scripts/ensure-gen.ts)
-(cd ../restactd && cargo build --locked -p restactd --bin restactd)
-node interop/usage-constraints/run.mjs
-```
-
-For all eight cases use a disposable restactd source tree for the additional
-binary. The isolated case needs a Linux host supporting the required worker
-confinement. The second argument names the directory containing both binaries.
-
-```sh
-work=$(mktemp -d)
-git -C ../restactd archive 2cdbdc0861dff0b060580ef90ca06516360e4dbf | tar -x -C "$work"
-mkdir -p "$work/host/src/bin"
-cp interop/usage-constraints/native.rs "$work/host/src/bin/usage.rs"
-(cd "$work" && cargo build --locked -p restactd --bin restactd --bin usage)
-node interop/usage-constraints/run.mjs ../restact-js "$work/target/debug" js rust native isolated
-```
-
-The [runner](run.mjs) generates short-lived test credentials, binds each
-Rust server to a random loopback port and removes its temporary state at
-teardown. Build artifacts remain in the disposable source tree. Pass just
-`js` after the two paths to run only the in-process Fetch tests.
-
-## Checking the editable address itself
+### Checking the editable address itself
 
 The [restact-js patch](restact-js.patch) and [restactd patch](restactd.patch)
 are small experiments for disposable copies at the revisions above.
 They compile the club's table into the host, including the isolated Rust
 worker. There is no deployment flag, upload field or discovery token.
 The `-checked` suffix tells the harness to enable MCP and run the
-[additional assertions](address.mjs). Applying the patches installs the rules.
+[additional assertions](https://github.com/restact/restact/blob/ac08d403663059cb988369454f5c56b84d29ba0e/interop/usage-constraints/address.mjs). Applying the patches installs the rules.
 
 The member owns `club/rules`. The first three functions deliberately echo
 whatever IDs the caller submits, so passing in a fabricated list tests
@@ -186,7 +347,7 @@ unchanged. Parsing and the trusted callback run synchronously. The checks
 cannot interrupt an arbitrary host callback. The experiment uses bounded
 local work and does not try to force a timeout.
 
-### Where the contract differs from the prototypes
+#### Where the contract differs from the prototypes
 
 The patches came first. An implementation follows the
 [shared contract](../../USAGE-CONSTRAINTS.md#shared-contract-for-embedding-applications)
@@ -204,7 +365,7 @@ where the two disagree.
 | Stored objects, custom responses, actions and events | Not checked | Checked, or named in `skip` |
 | Rules for one result | One | Any number of checks and filters |
 
-### Results at the protected address
+#### Results at the protected address
 
 **All eight patched configurations passed on 2026-12-22.** Each ran the
 original comparison on unrelated addresses, then the new assertions on
@@ -236,7 +397,7 @@ restact-js, in both binding modes.
   errors remain separate. These checks constrain successful results
   and leave the site's rendering and error handling responsibilities intact.
 
-### Changing the catalog during a call
+#### Changing the catalog during a call
 
 All eight configurations passed the live catalog checks. The four with
 native probes also passed the mid-call revocation test.
@@ -271,20 +432,8 @@ lowercase ASCII letters, digits or hyphens and integer durations of
 store still has to load the object. The test uses a single local list
 and does not establish consistency across multiple objects or hosts.
 
-### Reproduce the address experiment
+#### Reproduce the address experiment
 
-From the protocol checkout with the same prerequisites, use fresh trees.
-No changes to either sibling checkout are needed.
-
-```sh
-work=$(mktemp -d)
-fixture="$PWD/interop/usage-constraints"
-mkdir "$work/js" "$work/rust"
-git -C ../restact-js archive d76f2bc5cede010344fe4c74df7681fb27c97f54 | tar -x -C "$work/js"
-git -C ../restactd archive 2cdbdc0861dff0b060580ef90ca06516360e4dbf | tar -x -C "$work/rust"
-(cd "$work/js" && git apply "$fixture/restact-js.patch" && pnpm install --frozen-lockfile && node packages/runner/scripts/ensure-gen.ts)
-mkdir -p "$work/rust/host/src/bin"
-cp "$fixture/native.rs" "$work/rust/host/src/bin/usage.rs"
-(cd "$work/rust" && git apply "$fixture/restactd.patch" && cargo build --locked -p restactd --bin restactd --bin usage)
-node interop/usage-constraints/run.mjs "$work/js" "$work/rust/target/debug" js-checked rust-checked native-checked isolated-checked
-```
+Follow the [archived patch and build commands](https://github.com/restact/restact/blob/ac08d403663059cb988369454f5c56b84d29ba0e/interop/usage-constraints/README.md#reproduce-the-address-experiment)
+in a checkout of that same protocol commit. Use only disposable copies of
+the old hosts. The patches play no part in the current comparison.

@@ -37,10 +37,11 @@ const games = [
 ];
 const reserve = { id: "night-ferry", minutes: 25 };
 const rank = "function invoke(input) { return JSON.parse(input).map(g => g.id); }";
+export const publicRead = { read: ["public"], write: ["owner"], delete: ["owner"] };
 const javascript = { "Content-Type": "text/javascript" };
 const source = (body) => `function invoke() { ${body} }`;
 
-export function fixture(request) {
+export function fixture(request, refusal = "invalid-selection") {
   async function checked(who, path, init, expected) {
     const res = await request(who, path, init);
     const body = await res.text();
@@ -76,7 +77,7 @@ export function fixture(request) {
     const message = `${label} ${res.status} ${text.slice(0, 350)}`;
     assert.equal(res.status, value === null ? 422 : 200, message);
     if (value === null) {
-      assert.equal(JSON.parse(text).restact_code, "invalid-selection", message);
+      assert.equal(JSON.parse(text).restact_code, refusal, message);
       assert(!/guest-text|checker-text/.test(text), message);
     } else {
       assert.deepEqual(JSON.parse(text), value, message);
@@ -145,7 +146,7 @@ export async function experiment(request, binding, native) {
 
   const setReserve = (read) =>
     put("reserve", { game: reserve, $policy: { read, write: ["owner"], delete: ["owner"] } });
-  await put("shelf", { games });
+  await put("shelf", { $policy: publicRead, games });
   await setReserve(["owner", "sub:member"]);
   await checked("member", "reserve");
   await checked("reader", "reserve", {}, [404]);
@@ -155,7 +156,7 @@ export async function experiment(request, binding, native) {
   await put("shelf:trial/policy", shared);
   const trial = await edit(rank, "trial", strict ? [403] : [200, 204]);
   console.log(binding, "edit with write on admin's verb:", trial.status);
-  if (strict) await put("rules", { marker: true }, "member");
+  if (strict) await put("rules", { $policy: publicRead, marker: true }, "member");
   await upload(
     target,
     rank,
@@ -234,7 +235,7 @@ export async function experiment(request, binding, native) {
     }
   }
   const added = ["a", "b", "c", "d"].map((id) => ({ id, minutes: 10 }));
-  await put("shelf", { games: [...games, ...added] });
+  await put("shelf", { $policy: publicRead, games: [...games, ...added] });
   await select(["a"]);
   await row("new game", [null, ["a"], ["a"]]);
   const five = ["kites", ...added.map((g) => g.id)];
@@ -304,7 +305,7 @@ export async function experiment(request, binding, native) {
   await select(["kites"]);
   await expectResult(await preview(), ["kites"], "after recreation and repair");
 
-  await put("shelf/branch", { games });
+  await put("shelf/branch", { $policy: publicRead, games });
   await expectResult(
     await request("reader", "shelf/branch:suggest"),
     ["kites"],
