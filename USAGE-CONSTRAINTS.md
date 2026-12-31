@@ -9,12 +9,13 @@ in a [separate function](#a-working-recipe-with-existing-verbs). That protects
 the preview. Anyone who can call the editable function directly can still
 get a different answer.
 
-**For implementers**, start with the [shared contract](#shared-contract-for-embedding-applications)
-and the [test map](interop/usage-constraints/README.md#how-to-test-an-implementation). A [local
-experiment on both servers](interop/usage-constraints/README.md#checking-the-editable-address-itself)
-demonstrated a site-owned check at the editable address. The
-[registration examples](#what-the-site-configures) describe the proposed
-contract. The two libraries implement parts of it today.
+**For a guarantee at the editable address**, an application can
+[register rules at startup](#what-the-site-configures). The
+[comparison and test map](interop/usage-constraints/README.md#how-to-test-an-implementation)
+show what we tried on restact-js from source and on restactd, including
+the v0.1.0-rc.4 pre-release. Compare the
+[shared contract](#shared-contract-for-embedding-applications) with
+[the limits of each host](#registration-api).
 
 This document specifies the behavior the two embedding libraries aim
 to share. It adds no REST:ACT protocol requirement, discovery token,
@@ -129,13 +130,13 @@ A second use case changes the decision. A page, a second verb and an
 independent client all call the member's editable function directly.
 Adding a wrapper only protects callers who use it.
 
-**The proposed contract lets a site require every result at an address,
+**The embedding API lets a site require every result at an address,
 and below it, to pass its own checks before any caller receives it.**
 
-The [local prototype](interop/usage-constraints/README.md#checking-the-editable-address-itself)
-tries that rule in disposable copies of both servers. The site binds
-a check to `club/rules:pick`. The member can replace the code there.
-Suppose the new version just returns the IDs in its input.
+In the [comparison](interop/usage-constraints/README.md#what-ran),
+the site registers a rule on `club/rules:pick` before anyone uploads
+code. The member can replace the code there. Suppose the new version
+just returns the IDs in its input.
 
 ```js
 function invoke(input) {
@@ -149,11 +150,11 @@ original caller to choose an eligible list independently of the input.
 The member gets the game ID. The reader gets a refusal. A parent
 function can catch that refusal and offer a fallback.
 
-The prototype checks successful JSON results at one exact address. The
-[contract](#shared-contract-for-embedding-applications) goes further. It
-covers child addresses, error text, stored objects, custom HTTP responses
-and actions, and lets several checks apply to the same result. That part
-has not been tested yet.
+The same rule follows `:pick` to child addresses, even where there
+is no stored object or a different definition answers. It leaves the
+parent `club:pick` and the sibling `club/rules:other` alone. The
+[earlier prototypes](interop/usage-constraints/README.md#checking-the-editable-address-itself)
+checked only the exact address.
 
 A check does not limit what a program can read. Keep the trusted card
 renderer and the grant limits. Register a check for each function whose
@@ -187,10 +188,12 @@ same shortest-first code as the ordinary wrapper. The site checks the
 answer against the list it saved, even if the guest modifies its copy.
 
 **Access is decided when this function reads the list.** In the
-[live catalog test](interop/usage-constraints/README.md#changing-the-catalog-during-a-call),
+[live catalog test](interop/usage-constraints/README.md#what-ran),
 the administrator removes a game and revokes the reader's access while
-ranking is paused. On each server the pending call returned both games.
-The next call saw the revocation, even with the prior ETag.
+ranking is paused. With a native pause probe on each server, the
+pending call returned both games.
+The next call saw the revocation, even with the prior ETag. The isolated
+worker comparison changed access between calls.
 
 The snapshot covers one invocation. Other functions in the same call
 tree can see later changes. A site requiring immediate withdrawal would
@@ -200,7 +203,7 @@ need an additional check before release.
 
 A site that controls the public entry point can use the wrapper. A
 site that promises the same result checks to direct callers would need
-the proposed host API or equivalent controls. Consider a portable extension if, for example,
+the host API or equivalent controls. Consider a portable extension if
 a club needs to transfer its function to another host and require proof
 that the new host will enforce the same rule before activating it.
 
@@ -546,32 +549,40 @@ any function can raise. The prototypes used that code for both, which
 the [experiment](interop/usage-constraints/README.md#where-the-contract-differs-from-the-prototypes)
 lists among its differences from this contract.
 
-## Proposed registration API
+## Registration API
 
 The [pre-release tracker](https://github.com/restact/restact/issues/362)
 coordinates the [JavaScript implementation](https://github.com/restact/restact-js/issues/826),
 [Rust implementation and worker checks](https://github.com/restact/restactd/issues/2373)
 and [public explanation](https://github.com/restact/restact-site/issues/72).
 
-**These examples illustrate the design.** The embedding libraries now support
-checks and preparation, with different limits. For example, restact-js rejects
-filter registrations. Check the implementation’s guide before using these
-examples. A site using the stock binary can keep the ordinary wrapper.
+Both embedding libraries support checks and preparation, with different
+limits. Neither tested version implements filters. See the
+[restact-js guide](https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/packages/core/README.md#site-checks)
+and [restactd’s comparison](https://github.com/restact/restactd/blob/v0.1.0-rc.4/docs/building-applications.md#differences-from-restact-js)
+before choosing a rule.
 
-A settings file, live reload, editable validators and protocol discovery are
-outside this proposal.
+For example, malformed catalog read arguments give 500 on restact-js
+and 422 on restactd. On a prepared route, restactd replaces every raised
+message. When a parent passes on certain failures from the host,
+[restact-js keeps four fixed messages](https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/docs/decisions/0049-site-checks.md#8-raised-errors)
+so callers can tell when retrying may repeat a write. These are documented
+differences outside the club comparison.
+
+A site running a stock binary can keep the ordinary wrapper. A settings
+file, live reload, editable validators and protocol discovery are outside
+this design.
 
 ### What the site configures
 
-The proposed restact-js API adds an optional `siteChecks` list to `createCore`.
-This club masks some words, refuses others anywhere on the site and keeps
-its own rule for the evening plan.
+In [restact-js](https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/packages/core/README.md#site-checks),
+pass `siteChecks` to `createCore`. The club can refuse banned words
+anywhere on the site and apply an additional rule to the evening plan.
 
 ```js
 createCore({
   ...options,
   siteChecks: [
-    { under: "/", filter: maskWords },
     { under: "/", check: noBannedWords },
     { route: "club/rules:plan", prepare: clubEvening }
   ]
@@ -587,9 +598,9 @@ function noBannedWords({ strings }) {
 }
 ```
 
-The Rust sketch shows the equivalent registrations on `HostBuilder`. The second
-argument is a revision that the site changes with the rule. It names the
-rule's version in the operator's log.
+In [restactd](https://github.com/restact/restactd/blob/v0.1.0-rc.4/docs/building-applications.md#site-checks),
+use `HostBuilder`. The second argument is a revision that the site
+changes with the rule. It names the rule's version in the operator's log.
 
 ```rust
 let builder = HostBuilder::new()
@@ -598,11 +609,11 @@ let builder = HostBuilder::new()
 ```
 
 A `check` receives the result and its context and returns `true` or
-`false`, or a promise of one. A `filter` receives the same and returns
-nothing to leave the result alone, or an object with the new `value`,
-`text` or `message`. In Rust both are ordinary functions that may block
-until the deadline. A `check` takes an optional `skip` list, such as
-`skip: ["events"]`.
+`false`, or a promise of one. In Rust a check can also return a `Result`
+and may block until the deadline. A `check` takes an optional `skip` list,
+such as `skip: ["events"]`. The contract also describes a `filter` that
+receives the same result and returns nothing to leave it alone, or an
+object with the new `value`, `text` or `message`.
 
 A **`prepare`** function prepares one call. It receives the original
 caller, the called route and the scoped `read`. It returns a predicate
@@ -623,10 +634,10 @@ principal, with the real subject and claims that access policies compare.
 | Live selection | Read the authorized games once. Supply a copy of the projected rows as input. | Apply the same ID check to the saved list. |
 | Two-hour meeting | Reuse the live selection. | Also sum the saved durations and require at most 120 minutes. |
 
-For example, the club could write the following preparation function.
-`gameRows` is the club's bounded projection from the [catalog experiment](interop/usage-constraints/README.md#changing-the-catalog-during-a-call).
-It keeps only IDs and durations, and returns `null` for malformed rows
-or duplicate IDs. Both helpers belong in the example application.
+Here `gameRows` stands for the application's projection. It keeps only
+IDs and durations, and returns `null` for malformed rows or duplicate IDs.
+See the complete [JavaScript](interop/usage-constraints/club.mjs) and
+[Rust](interop/usage-constraints/club.rs) examples for the bounds and checks.
 
 ```js
 async function clubEvening({ read }) {

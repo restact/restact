@@ -10,6 +10,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { addressChecks } from "./address.mjs";
+import { siteChecks } from "./club.mjs";
 import { experiment } from "./experiment.mjs";
 
 const [jsRoot, rustBin, ...targets] = process.argv.slice(2);
@@ -39,6 +40,7 @@ async function startJS(t, key, binding, testAddress, gate) {
   t.after(() => runner.close());
   const target = binding === "strict" ? "rules:rank" : "shelf:rank";
   const core = createCore({
+    ...(testAddress && { siteChecks }),
     nativeVerbs: [
       {
         route: "probe:pause",
@@ -65,7 +67,8 @@ async function startJS(t, key, binding, testAddress, gate) {
             else await ctx.compose(target, new TextEncoder().encode("[]"));
             return new TextEncoder().encode("true");
           } catch (error) {
-            if (error.code !== "forbidden" && error.code !== "invalid-selection") throw error;
+            const expected = ctx.input.length ? "result-refused" : "forbidden";
+            if (error.code !== expected) throw error;
             return new TextEncoder().encode("false");
           }
         },
@@ -87,8 +90,9 @@ async function startJS(t, key, binding, testAddress, gate) {
 
 async function startRust(t, secret, target, binding, testAddress, gate) {
   const dir = await mkdtemp(join(tmpdir(), "usage-constraints-"));
-  const binary = join(bin, target === "native" ? "usage" : "restactd");
-  const child = spawn(binary, [], {
+  const binary = join(bin, testAddress || target === "native" ? "usage" : "restactd");
+  const args = target === "native" ? [testAddress ? "native" : "ordinary-native"] : [];
+  const child = spawn(binary, args, {
     cwd: dir,
     env: {
       PATH: process.env.PATH,
@@ -108,6 +112,7 @@ async function startRust(t, secret, target, binding, testAddress, gate) {
     stdio: [target === "native" && testAddress ? "pipe" : "ignore", "pipe", "pipe"],
   });
   let log = "";
+  let startup = "";
   t.after(async () => {
     if (child.pid && child.exitCode === null && child.signalCode === null) {
       const stopped = once(child, "exit");
@@ -134,7 +139,9 @@ async function startRust(t, secret, target, binding, testAddress, gate) {
           delete gate.pause;
           pause().then(() => child.stdin.end("continue\n"));
         }
-        const match = log.match(/REST:ACT host on (http:\/\/127\.0\.0\.1:\d+)\r?\n/);
+        if (pipe !== child.stdout) return;
+        startup = (startup + chunk).slice(-16000);
+        const match = startup.match(/REST:ACT host on (http:\/\/127\.0\.0\.1:\d+)\r?\n/);
         if (match) {
           clearTimeout(timeout);
           ok(match[1]);
@@ -142,6 +149,9 @@ async function startRust(t, secret, target, binding, testAddress, gate) {
       });
     }
   });
+  assert(startup.includes(`object binding: ${binding}`), startup);
+  assert.equal(startup.includes("isolation: per-request worker process"), target === "isolated");
+  assert.equal(startup.includes("mcp facet: on at /mcp"), testAddress);
   return (path, init) =>
     fetch(url + path, { ...init, redirect: "error", signal: AbortSignal.timeout(15000) });
 }
@@ -175,13 +185,7 @@ for (const mode of targets.length ? targets : ["js", "rust"]) {
       };
       const native = target === "js" || target === "native";
       await experiment(request, binding, native);
-      if (testAddress)
-        await addressChecks(
-          request,
-          target === "js" ? "invoke_verb" : "call_function",
-          native,
-          gate,
-        );
+      if (testAddress) await addressChecks(request, native, gate);
     });
   }
 }
