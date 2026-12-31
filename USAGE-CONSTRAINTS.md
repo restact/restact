@@ -13,9 +13,9 @@ get a different answer.
 [register rules at startup](#what-the-site-configures). The
 [comparison and test map](interop/usage-constraints/README.md#how-to-test-an-implementation)
 show what we tried on restact-js from source and on restactd, including
-the v0.1.0-rc.4 pre-release. See the
-[shared contract](#shared-contract-for-embedding-applications) for the
-behavior to expect.
+the v0.1.0-rc.4 pre-release. Compare the
+[shared contract](#shared-contract-for-embedding-applications) with
+[the limits of each host](#registration-api).
 
 This document specifies the behavior the two embedding libraries aim
 to share. It adds no REST:ACT protocol requirement, discovery token,
@@ -556,10 +556,22 @@ coordinates the [JavaScript implementation](https://github.com/restact/restact-j
 [Rust implementation and worker checks](https://github.com/restact/restactd/issues/2373)
 and [public explanation](https://github.com/restact/restact-site/issues/72).
 
-Both embedding libraries support checks and preparation. Neither tested
-version implements the contract's filters. A site running a stock binary
-can keep the ordinary wrapper. A settings file, live reload, editable
-validators and protocol discovery are outside this design.
+Both embedding libraries support checks and preparation, with different
+limits. Neither tested version implements filters. See the
+[restact-js guide](https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/packages/core/README.md#site-checks)
+and [restactd’s comparison](https://github.com/restact/restactd/blob/v0.1.0-rc.4/docs/building-applications.md#differences-from-restact-js)
+before choosing a rule.
+
+For example, malformed catalog read arguments give 500 on restact-js
+and 422 on restactd. On a prepared route, restactd replaces every raised
+message. When a parent passes on certain failures from the host,
+[restact-js keeps four fixed messages](https://github.com/restact/restact-js/blob/6cf83f65f901f203042f7d2a230bfea7ae0548b4/docs/decisions/0049-site-checks.md#8-raised-errors)
+so callers can tell when retrying may repeat a write. These are documented
+differences outside the club comparison.
+
+A site running a stock binary can keep the ordinary wrapper. A settings
+file, live reload, editable validators and protocol discovery are outside
+this design.
 
 ### What the site configures
 
