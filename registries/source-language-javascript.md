@@ -129,6 +129,7 @@ declare const obj: {
   updateAtIf(path: string, name: string, value: Value, expected: Value | null | undefined, compare?: string | null): void;
   remove(name: string): void;
   removeAt(path: string, name: string): void;
+  removeAtIf(path: string, name: string, expected: Value | null | undefined, compare?: string | null): void;
   delete(): void;
   deleteAt(path: string): void;
   setSubject(name: string): void;
@@ -232,6 +233,7 @@ imports, and the flags of its deployment grant or withhold each (draft §Verb de
 | `obj.setAtIf` | `object.set-at-if` | `object-cas` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.updateAt`, `obj.updateAtIf` | `object.update-at`, `update-at-if` | `object-update` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.remove`, `obj.removeAt` | `object.remove`, `remove-at` | `object-remove` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
+| `obj.removeAtIf` | `object.remove-at-if` | `object-remove-if` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.delete`, `obj.deleteAt` | `object.delete`, `delete-at` | `object-delete` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.setSubject`, `obj.setSubjectAt` | `object.set-subject`, `set-subject-at` | `object-set-subject` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.getBytes`, `obj.getBytesAt` | `object.get-bytes`, `get-bytes-at` | `object-binary` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
@@ -260,8 +262,8 @@ end of the invocation with `trap`.
   number, a boolean, an array or an object is written as `json`, as the text that
   `JSON.stringify` gives, and reads back as `JSON.parse` of the stored text gives. `null` and
   `undefined` are not values: `obj.set`, `obj.setAt`, `obj.setAtIf`, `obj.updateAt` and
-  `obj.updateAtIf` throw `invalid-input` for one. The `expected` of `obj.setAtIf` and
-  `obj.updateAtIf` maps the same way, and `null` or `undefined` there means that the property is
+  `obj.updateAtIf` throw `invalid-input` for one. The `expected` of `obj.setAtIf`,
+  `obj.updateAtIf` and `obj.removeAtIf` maps the same way, and `null` or `undefined` there means that the property is
   not set.
 - **Selected names.** `obj.querySelect` without `properties` throws `invalid-input`. An empty
   array selects no property.

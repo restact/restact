@@ -122,6 +122,7 @@ class Obj:
     def update_at_if(self, path: str, name: str, value: PropertyValue, expected: Optional[PropertyValue] = None, compare: Optional[str] = None) -> None: ...
     def remove(self, name: str) -> None: ...
     def remove_at(self, path: str, name: str) -> None: ...
+    def remove_at_if(self, path: str, name: str, expected: Optional[PropertyValue] = None, compare: Optional[str] = None) -> None: ...
     def delete(self) -> None: ...
     def delete_at(self, path: str) -> None: ...
     def set_subject(self, name: str) -> None: ...
@@ -229,6 +230,7 @@ imports, and the flags of its deployment grant or withhold each (draft §Verb de
 | `obj.set_at_if` | `object.set-at-if` | `object-cas` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.update_at`, `obj.update_at_if` | `object.update-at`, `update-at-if` | `object-update` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.remove`, `obj.remove_at` | `object.remove`, `remove-at` | `object-remove` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
+| `obj.remove_at_if` | `object.remove-at-if` | `object-remove-if` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.delete`, `obj.delete_at` | `object.delete`, `delete-at` | `object-delete` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.set_subject`, `obj.set_subject_at` | `object.set-subject`, `set-subject-at` | `object-set-subject` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.get_bytes`, `obj.get_bytes_at` | `object.get-bytes`, `get-bytes-at` | `object-binary` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
@@ -257,7 +259,7 @@ end of the invocation with `trap`.
   `int`, a `float`, a `bool`, a `list` or a `dict` whose keys are `str` is written as `json`
   and reads back as the value its JSON text parses to. `None` is not a value: `obj.set`,
   `obj.set_at`, `obj.set_at_if`, `obj.update_at` and `obj.update_at_if` raise `invalid-input` for
-  it. The `expected` of `obj.set_at_if` and `obj.update_at_if` maps the same way, and `None` there, or leaving it out, means that the
+  it. The `expected` of `obj.set_at_if`, `obj.update_at_if` and `obj.remove_at_if` maps the same way, and `None` there, or leaving it out, means that the
   property is not set.
 - **Absent results.** A function that returns none returns `None`.
 - **Text.** The `input` of `compose` and `compose_limited` and the `data` of `publish` are sent as UTF-8, and are

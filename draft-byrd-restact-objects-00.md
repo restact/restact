@@ -145,7 +145,7 @@ requirements apply.
 | `jsonapi` | {{optional-json-api-representation}} |
 | `verb-history` | {{verb-history}} |
 | `verb-conditional-requests` | {{verb-conditional}} |
-| `object-data-access`, `object-data-read`, `object-cas`, `object-update`, `verb-object-query`, `verb-object-query-select`, `object-self-path`, `object-remove`, `object-delete`, `object-set-subject`, `object-binary`, `object-binary-write` | {{object-data}} |
+| `object-data-access`, `object-data-read`, `object-cas`, `object-update`, `verb-object-query`, `verb-object-query-select`, `object-self-path`, `object-remove`, `object-remove-if`, `object-delete`, `object-set-subject`, `object-binary`, `object-binary-write` | {{object-data}} |
 | `sealed-subjects` | {{sealed-subjects}} |
 | `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch` | {{active-properties}} |
 | `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
@@ -823,8 +823,8 @@ it runs. The interface provides the following operations.
   `typed-values`; top-level `null` is not a value). A write of `json` whose text is invalid, breaks
   the number rule (the "Representations" section of {{RESTACT}}) or is `null` fails with `invalid-input`, and a `json` that
   parses to a string is stored as that string. The same type is used by `set`, `get-at`, `set-at`,
-  `set-at-if`, `update-at` and `update-at-if` (including the `expected` of both conditional writes), and
-  in the rows of `query` and `query-select`.
+  `set-at-if`, `update-at` and `update-at-if` (including the `expected` of both conditional writes), for
+  the `expected` of `remove-at-if`, and in the rows of `query` and `query-select`.
 * `set(name, value) -> result<_, invocation-error>` writes a property of the bound object. A write the caller
   is not permitted to make returns `forbidden`; when the caller may not read the object it returns
   what a write to an absent object would (`not-found`, or the creation refusal, {{objects-non-reader}}). A
@@ -937,6 +937,24 @@ it runs. The interface provides the following operations.
   since a removal never creates an object, and it refuses the reserved (`@`/`$`) namespaces and
   `shared`-scoped properties as `set-at` does. A `remove-at` of the verb's own bound object is
   equivalent to `remove`.
+* `remove-at-if(path, name, expected, compare) -> result<_, invocation-error>` removes `name` as
+  `remove-at` does, and only if the property that `compare` names, or `name` where `compare` is
+  none, equals `expected` (OPTIONAL feature, token `object-remove-if`). It fails with `not-found`
+  where no object is stored at `path`, whatever `expected` is, and with `precondition-failed` where
+  one is and the value differs. Whether an object is stored is decided on committed state, except
+  that an object the invocation has deleted is absent. An `expected` of none matches a property that
+  is not set on an object that is stored. Where the comparison holds and `name` is not set, the call
+  succeeds and changes nothing. Every rule this document gives for `set-at-if` holds for it, with the
+  removal in the place of the write, and the compared property in the place of the written one where
+  the rule is about the comparison: equality by stored form, no comparison for a principal who may
+  not read the property, one atomic step, the commit at the call, and the refusal at the
+  `atomic-invocation` level and in the frame of an HTTP verb. It commits at the call for the verb's
+  own bound object too. A `compare` in the reserved namespaces, or of a `shared`-scoped property, is
+  refused as `forbidden`. A server that advertises `object-remove-if` MUST also advertise
+  `object-cas` and `object-remove`. A server that does not implement the function MUST refuse at
+  upload a component that imports it, with `403` (`disallowed-import`), as it refuses any import it
+  does not support. One that implements it, and does not advertise the token because of its
+  consistency level, MUST refuse the call with `unsupported-consistency`.
 * `delete() -> result<_, invocation-error>` and `delete-at(path) -> result<_, invocation-error>` delete
   the bound object, or the object at `path` (OPTIONAL feature, token `object-delete`). Each is
   authorized exactly as a data-plane `DELETE` of that object by the **runs-as-caller** principal
@@ -1158,6 +1176,10 @@ interface object {
     remove: func(name: string) -> result<_, invocation-error>;
     remove-at: func(path: string, name: string)
         -> result<_, invocation-error>;
+    remove-at-if: func(path: string, name: string,
+                       expected: option<property-value>,
+                       compare: option<string>)
+        -> result<_, invocation-error>;
     delete: func() -> result<_, invocation-error>;
     delete-at: func(path: string)
         -> result<_, invocation-error>;
@@ -1276,7 +1298,7 @@ refuses any import it does not support.
 **Write scope.** On a server that advertises `invocation-write-scope` (the "Invocation write scope
 (OPTIONAL, feature `invocation-write-scope`)" section of {{RESTACT}}), every function of the
 `object` interface that writes, removes or deletes is a write that the scope bounds: `set`, `set-at`,
-`set-at-if`, `update-at`, `update-at-if`, `remove`, `remove-at`, `delete`, `delete-at`, `set-bytes`,
+`set-at-if`, `update-at`, `update-at-if`, `remove`, `remove-at`, `remove-at-if`, `delete`, `delete-at`, `set-bytes`,
 `set-bytes-at`, `remove-bytes`, `remove-bytes-at`, `set-subject` and
 `set-subject-at`, and the creation of an object by any of them. The target is the path of the
 object written or deleted; for a `shared`-scoped name it is the path of the object the property is declared on
@@ -1301,7 +1323,7 @@ its own token alone, which `object-data-read`
 does not cover: a server offers `path`, for example, exactly when it advertises `object-self-path`,
 with or without `object-data-access`. A server that advertises `object-self-path`,
 `object-binary` or `verb-object-query` MUST also advertise `object-data-read`. A server that
-advertises a token whose functions write, `object-cas`, `object-update`, `object-set-subject`, `object-remove`,
+advertises a token whose functions write, `object-cas`, `object-update`, `object-set-subject`, `object-remove`, `object-remove-if`,
 `object-delete` or `object-binary-write`, MUST also advertise `object-data-access`. `shape` and `shape-at` are outside
 the read tier: only `object-data-access` covers them. A function of the read tier is authorized,
 and answers, exactly as on a server that advertises `object-data-access`.
@@ -1377,7 +1399,7 @@ principal. A verb can therefore tell whether a sealed value names its current ca
 it with `subject()`, and learns nothing else about whom it names. Under composition each frame
 reads the form for its own verb's owner. In addition:
 
-* `set-at-if` and `update-at-if` compare their `expected` with a sealed value in that same form, never with
+* `set-at-if`, `update-at-if` and `remove-at-if` compare their `expected` with a sealed value in that same form, never with
   the real subject. A compare-and-swap loop then works, and a failed call does not tell a verb whether a
   guess at the real subject was right.
 * A `query` predicate never matches a sealed value, and a `query` ordered by a property places a
@@ -1422,7 +1444,7 @@ section of {{RESTACT-EVENTS}}).
 The non-reader rule (the "Refusing a caller who may not read" section of {{RESTACT}}) covers the
 requests this document defines: the `object` capability's `set`, `set-at`, `set-at-if`,
 `update-at`, `update-at-if`, `set-subject`, `set-subject-at`, `remove`,
-`remove-at`, `delete`, `delete-at`, `remove-bytes` and `remove-bytes-at` ({{object-data}}); a `PUT` with `null` members ({{data-properties}}); a refusal by a
+`remove-at`, `remove-at-if`, `delete`, `delete-at`, `remove-bytes` and `remove-bytes-at` ({{object-data}}); a `PUT` with `null` members ({{data-properties}}); a refusal by a
 declared member's `acl` ({{data-properties}}); and, under the `strict` object-binding mode
 ({{object-binding}}), defining, replacing or removing a verb bound to the object, a `DELETE`'s
 authority over the verbs it would remove, and that mode's authority over the object's verbs. It
@@ -1433,14 +1455,14 @@ runs as its owner or has the invoker grant, or any verb
 where the request carries `_cascade=refuse` ({{object-binding}}), are not refusals for want of
 authority and are decided after it, so the rule does not change them.
 
-The rule governs only how a refusal is answered, so it does not refuse a `set-at-if` or `update-at-if` by a principal
+The rule governs only how a refusal is answered, so it does not refuse a `set-at-if`, `update-at-if` or `remove-at-if` by a principal
 who may write a property and may not read it. That call fails with `precondition-failed` without
 comparing its `expected` ({{object-data}}), as an `If-Match` from such a caller fails without the
 object's entity tag (the "Refusing a caller who may not read" section of {{RESTACT}}).
 
 For a path that holds no object, the answers to these requests are:
 
-* a `remove` or `remove-at` of an `instance`-scoped or undeclared property gets an
+* a `remove`, `remove-at` or `remove-at-if` of an `instance`-scoped or undeclared property gets an
   `invocation-error` with code `not-found`, since a removal never creates an object, as do
   an `update-at` or `update-at-if`, a `remove-bytes` or `remove-bytes-at` and a `delete` or `delete-at`. A data-plane
   `PUT` with `null` members is a write and gets the answer of the next item;
@@ -1560,7 +1582,7 @@ the following modifiers:
 
 - **`final`** — when true, the property is write-once: a write to a value that is already set, and a
   removal of a value that is already set (by a `null` member of a `PUT` under `put-null-removes`, as
-  this section describes, or by `remove` or `remove-at`, {{object-data}}), MUST fail with
+  this section describes, or by `remove`, `remove-at` or `remove-at-if`, {{object-data}}), MUST fail with
   `property-final` (409) and MUST NOT mutate state. Removing a `final` property that is not set
   changes nothing. The refusal does not depend on the value offered: a write of the value already
   stored is refused like any other, so `property-final` tells a principal who may write the
@@ -1713,11 +1735,11 @@ advertises `put-null-removes`, a `null` for any other `$`-prefixed name MUST be 
 
 A removal of a property, whether a `null` member of a data-plane `PUT` (the "Native representation" section of
 {{RESTACT}}, at extension point E5) or a call
-to the `object` capability's `remove` or `remove-at` ({{object-data}}), is a write. It joins the
+to the `object` capability's `remove`, `remove-at` or `remove-at-if` ({{object-data}}), is a write. It joins the
 write set exactly as a write of the same property would: a `remove` commits with the invocation's
 other writes to its bound object, a `remove-at` commits at the call as a `set-at` does, and at
 `atomic-invocation` both join the invocation's write set, which commits on return or is discarded
-as a whole. Unlike the compare-and-swap, `remove` and `remove-at` are admitted at every level. The
+as a whole. Unlike the compare-and-swap and `remove-at-if`, `remove` and `remove-at` are admitted at every level. The
 invocation's own later reads of that object see a removal and answer as for a property that was never set
 (a `query` or a `shape` reads committed state, {{object-data}}), and
 of a `set` and a `remove` of the same property, the later call wins. Where a `set` and a later

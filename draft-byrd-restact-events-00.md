@@ -346,7 +346,7 @@ form and the topics it publishes.
 
 A server that advertises the **`targeted-invalidation`** feature (the "Discovery" section of {{RESTACT}}) MUST auto-publish
 the lifecycle event on every committed object mutation — a data-plane `PUT`/`DELETE` AND a verb's
-object capability (`set`/`set-at`, `update-at`/`update-at-if`, `set-subject`/`set-subject-at`, `remove`/`remove-at`, and `delete`/`delete-at`) alike, closing the base rule's data-plane-only scope for such a server. Its auto-published payload MUST be a JSON
+object capability (`set`/`set-at`, `update-at`/`update-at-if`, `set-subject`/`set-subject-at`, `remove`/`remove-at`/`remove-at-if`, and `delete`/`delete-at`) alike, closing the base rule's data-plane-only scope for such a server. Its auto-published payload MUST be a JSON
 object carrying at least an `object` member (the mutated object's path — the target this feature
 turns on); a `subject` member (the triggering principal) MAY also be present. Where it is, its
 value MUST be the real subject of the principal the write ran as, the same for every recipient, a
@@ -359,13 +359,13 @@ delegation (the "Delegated tokens (OPTIONAL, feature `delegated-tokens`)" sectio
 
 **Removals.** A removal of a property that was set, whether by a `null` member of a data-plane `PUT`
 (the "Extension specifications" section of {{RESTACT}}, E5; informative: the "Declared Data Properties" section of
-{{RESTACT-OBJECTS}}) or by `remove` or `remove-at` (the "Object Data Access" section of {{RESTACT-OBJECTS}}), is a change of the object. Where
+{{RESTACT-OBJECTS}}) or by `remove`, `remove-at` or `remove-at-if` (the "Object Data Access" section of {{RESTACT-OBJECTS}}), is a change of the object. Where
 a server fires a lifecycle hook or auto-publishes a lifecycle event for the write, the removal is
 `onChange`, never `onCreate` or `onDelete`, and the hook gates of {{events}} apply unchanged. A
 removal never deletes the object, even when it removes the last data member, so it never fires
 `onDelete`. Its event carries the members of any other change event, and like those it does not
-name the property; a subscriber that needs to know what changed reads the object again. A `remove`
-or `remove-at` that finds the property not set changes nothing and is not by itself a mutation of
+name the property; a subscriber that needs to know what changed reads the object again. A `remove`,
+`remove-at` or `remove-at-if` that finds the property not set changes nothing and is not by itself a mutation of
 the object, while a data-plane `PUT` stays a write whatever its `null` members find
 (the "Object data (the noun)" section of {{RESTACT}}).
 
