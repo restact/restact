@@ -2341,9 +2341,10 @@ form holds U+0000 or a code unit sequence that is not well-formed Unicode text; 
 verb names that holds either is not client-addressable.
 
 **Characters of a new path.** Two paths that differ only by a character that shows nothing look like
-one path. A server MUST refuse with `400` (`invalid-input`) to create an object at a path, or to
-deploy a verb on a definition pattern, whose decoded form holds one of the following, whatever
-interface the write comes through:
+one path. A server MUST refuse to create an object at a path, or to deploy a verb on a definition
+pattern, whose decoded form holds one of the following, whatever interface the write comes through.
+A request is answered `400` (`invalid-input`), and a verb's write gets an `invocation-error` with the
+code `invalid-input`:
 
 * a code point of general category Cc, Cf, Zl or Zp ({{UNICODE}}), or one of category Zs other than
   U+0020;
