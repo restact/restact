@@ -144,7 +144,7 @@ requirements apply.
 | `object-list-policy` | {{object-list-policy}} |
 | `jsonapi` | {{optional-json-api-representation}} |
 | `verb-history` | {{verb-history}} |
-| `verb-conditional-requests` | {{verb-conditional}} |
+| `verb-conditional-requests`, `verb-conditional-deployment` | {{verb-conditional}} |
 | `object-data-access`, `object-data-read`, `object-cas`, `object-update`, `verb-object-query`, `verb-object-query-select`, `object-self-path`, `object-remove`, `object-delete`, `object-set-subject`, `object-binary`, `object-binary-write` | {{object-data}} |
 | `sealed-subjects` | {{sealed-subjects}} |
 | `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch` | {{active-properties}} |
@@ -776,17 +776,37 @@ patterns are compared as for replacement (the "Verb declaration (deployment prof
 a pattern MUST canonicalize them identically for both comparisons. The existence check and the creation MUST be one atomic step: of
 concurrent create-only requests for the same pattern and verb name, at most one succeeds, and every
 other receives `412`. `If-None-Match: *` is the only precondition the deployment profile accepts
-under this profile; a server MUST refuse any other `If-None-Match` value, and any `If-Match`, with
+under this profile; a server MUST refuse any other `If-None-Match` value, and any `If-Match` that
+conditional redeployment (below) does not admit, with
 `400` (`invalid-input`) rather than ignore it. This deliberately fails loud where an unsupported
 precondition is commonly ignored: a client that expected a conditional replacement must not
-silently replace. A conditional replacement uses `If-Match` on `PUT …:verb/code`.
+silently replace. On a server without conditional redeployment, a conditional replacement uses `If-Match` on
+`PUT …:verb/code`, which replaces the code alone.
+
+**Conditional redeployment (OPTIONAL, feature `verb-conditional-deployment`).** A server that advertises
+`verb-conditional-deployment` MUST also advertise `verb-conditional-requests`, and MUST honour
+`If-Match` on its deployment profile. The tag compared is the verb's **deployment tag**, a strong
+entity tag over the verb's code and every declaration that the profile sets and the verb's descriptor
+shows, other than its data properties ({{data-properties}}). It MUST change whenever one of those
+changes, and MUST NOT change when only the verb's policy or its data properties change. The server
+MUST give it as the string member `deploymentTag`, written as `If-Match` takes it, in the body of the answer to a successful deployment
+and in the verb's `meta` (the "Verb properties (the program itself)" section of {{RESTACT}}).
+
+The comparison is strong, and is made with the definition on the same path pattern and verb name,
+compared as for replacement; `*` matches any such definition. On a mismatch, or where there is no such
+definition, the server MUST respond `412` (`precondition-failed`) and change nothing, so a deployment
+that carries `If-Match` never creates a verb. The comparison and the replacement MUST be one atomic
+step. A server MUST refuse with `400` (`invalid-input`) an `If-Match` that is malformed, that comes
+with `If-None-Match`, or that comes with the `exec` parameter, which sets a part of the policy that
+the tag does not cover. The tag can also change with the server's version or configuration, and a client
+then gets `412` and reads the verb again.
 
 **Evaluation.** Authentication, authorization (the "Authorization and Identity" section of {{RESTACT}}) and any object-binding refusal
 ({{object-binding}}) MUST be decided before these preconditions are evaluated, so a caller without
 authority for the write receives that refusal and learns nothing from the tag comparison. Other
 failures are ordered as {{RFC9110}}, Section 13.2.1 allows: a server MAY answer `412` before it
 validates the request content, for example for a stale `If-Match` on a `PUT …:verb/code` whose body
-is also invalid, or a create-only deployment whose module it has not yet compiled. Apart from create-only, a precondition here carries
+is also invalid, or a create-only deployment whose module it has not yet compiled. Apart from create-only and conditional redeployment, a precondition here carries
 at least the best-effort semantics of the `conditional` level (the "Consistency" section of {{RESTACT}}). A server SHOULD
 evaluate it in the same serialized step as the write, so that at most one of two concurrent
 conditional writers to the same property succeeds.
