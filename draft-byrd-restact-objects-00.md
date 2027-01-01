@@ -148,7 +148,7 @@ requirements apply.
 | `object-data-access`, `object-data-read`, `object-cas`, `object-update`, `verb-object-query`, `verb-object-query-select`, `object-self-path`, `object-remove`, `object-delete`, `object-set-subject`, `object-binary`, `object-binary-write` | {{object-data}} |
 | `sealed-subjects` | {{sealed-subjects}} |
 | `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch` | {{active-properties}} |
-| `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
+| `data-properties`, `property-inheritance`, `property-defaults`, `property-max-bytes`, `put-null-removes` | {{data-properties}} |
 | `binary-values` | {{binary-values}} |
 | `object-set-invoker` | Registered and reserved. No server advertises it yet. |
 
@@ -1639,6 +1639,32 @@ advertises defines. On a server with authentication configured, a write of `prop
 root scope by a caller who is not an operator subject is refused with `403` (`forbidden`), as the
 "Verbs at Root Scope" section of {{RESTACT}} requires.
 
+**Limiting the size of a value (OPTIONAL, feature `property-max-bytes`).** On a server that advertises
+`property-max-bytes`, which MUST also advertise `data-properties`, a declaration MAY have the member
+`maxBytes`, an integer of at least 1: the largest size, in bytes, of a value that a write stores in the
+property. The size of a string is the length of its UTF-8 encoding. The size of any other value is the
+length of its canonical form {{RFC8785}}. Where several declarations of the name apply, the smallest
+`maxBytes` among them counts.
+
+A write of a larger value MUST fail with `object-too-large` (413) and MUST NOT store anything, whether it is a
+member of a request on the object data plane or a call of any function of the `object` interface
+({{object-data}}) that writes a value, `set-subject` and `set-subject-at` included. A server decides it after the
+authority that the write needs and after `final`, and for `set-at-if` and `update-at-if` after the check of who may
+read the compared property. Whether a value is too large MUST NOT depend on anything stored with the object. A
+server SHOULD name the property and the limit in the refusal, and MUST NOT say whose declaration sets the limit.
+The refusal does not end an invocation whose verb catches the error. A removal is not refused under this rule, and
+the rule does not apply to a binary value ({{binary-values}}).
+
+A write held until the commit is checked at the call, and MUST be checked again at the commit. If a value is then
+too large, the invocation MUST fail with `object-too-large`, and the server MUST NOT store any write it holds for
+the invocation. A server MAY judge an invocation by the declarations that were in force when it began.
+
+A limit does not change what is stored. A larger value that was stored before the limit was declared stays readable,
+and is inherited, as before; a write that offers the same value again is refused like any other. A server MUST
+refuse with `400` (`invalid-input`), changing nothing, a declaration whose `maxBytes` is not an integer of at
+least 1, or whose own `default` is larger than its `maxBytes`. It MAY refuse a `maxBytes` that exceeds its
+limit on the size of an object.
+
 **Keeping a closed declaration.** A declaration is *closed* when its `scope` is `shared` or its `read` list does not
 contain `public`. On a server that accepts declarations through `props`, a closed declaration is not dropped while an
 object that it might govern is stored. The server MUST then refuse with `409` (`conflict`), changing nothing:
@@ -1805,8 +1831,9 @@ what was written is a server error (`500`).
 * **Declaration is not a grant.** A data-property declaration can only narrow access to the objects
   its route reaches. Were a property ACL able to admit a principal the object's policy refuses, any
   principal able to declare a property on a verb whose route reaches another principal's object could
-  open it. Declarations can still narrow, hide (a read ACL), make a member write-once (`final`), or
-  supply values (`inherit`, `default`) across every object their route reaches, so who may declare is
+  open it. Declarations can still narrow, hide (a read ACL), make a member write-once (`final`), limit
+  the size of its values (`maxBytes`), or supply values (`inherit`, `default`) across every object their
+  route reaches, so who may declare is
   itself an authority: under `strict` ({{object-binding}}) only the owner of the
   route's deepest concrete ancestor may, and at root scope on a server with authentication
   configured only an operator subject may, in every mode (the "Verbs at Root Scope" section of
@@ -1862,7 +1889,7 @@ what was written is a server error (`500`).
   may remove, and so discloses nothing that discovery would not show.
 * **Ending a closed declaration.** The rule of {{data-properties}} makes the end of a `read` list a request that
   names the property. The refusal tells a caller who is authorized for the request that an object is stored
-  which the declaration might govern, and identifies none. `write` lists and `final` end with their declaration.
+  which the declaration might govern, and identifies none. `write` lists, `final` and `maxBytes` end with their declaration.
 * **Binding under authentication.** Under `implicit`, a principal can bind a verb on an ancestor
   of another principal's objects and act on requests to them. The `strict` object-binding mode ties
   each binding to ownership of the bound object, and the ancestor-creation rule keeps a principal
