@@ -430,12 +430,14 @@ that authority (the "Authorization policy" and "Native representation" sections 
 features of {{RESTACT-OBJECTS}} it advertises). What follows from the rule, the few additions to
 it and its one exception, for `$policy`, are:
 
-* **Create.** The first `PUT` of a name creates the secret, and the caller becomes its owner. The server
-  decides it as the creation of an object at `P` by a write that carries a `$policy`, whether or not the
-  `PUT` has one, because every secret has a policy from its first write. Under a governing anchor above
-  `P`, the creation is therefore reserved to the anchor's owner. The `governed-creation` rule is met. A
-  limit that the operator sets on who may create objects applies. The ancestor-creation rule applies
-  too: it looks at the objects stored below `P`. An object stored at `P` itself is not consulted.
+* **Create.** The first `PUT` of a name creates the secret, and the caller becomes its owner. The
+  server decides it as the creation of an object at `P` by a write that carries a `$policy`, whether
+  or not the `PUT` has one, because every secret has a policy from its first write. Under a governing
+  anchor above `P`, the creation is therefore reserved to the anchor's owner. Where that anchor's
+  `$policy` has a `create` list, the list has to admit the owner too. The `governed-creation` rule is
+  met. A limit that the operator sets on who may create objects applies. The ancestor-creation rule
+  applies too: it looks at the objects stored below `P`. An object stored at `P` itself is not
+  consulted.
 * **Read.** The `read` list admits a `GET` and an entry in the listing. It also admits the use of the
   secret, except through `inherited` ({{secret-lookup}}).
 * **Write.** The `write` list admits a change of `value`, `connectors` and `verifiers`.
