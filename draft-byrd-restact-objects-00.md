@@ -838,13 +838,16 @@ it runs. The interface provides the following operations.
   `forbidden`/`not-found`/`property-final` rules as `set` apply, and the
   reserved (`@`/`$`) namespaces and `shared`-scoped properties are refused.
 * `set-at-if(path, name, value, expected) -> result<_, invocation-error>` writes a property of another object
-  by path only if its stored value equals `expected`; otherwise it fails with `precondition-failed`
+  by path only if its current value equals `expected`; otherwise it fails with `precondition-failed`
   and writes nothing (OPTIONAL feature, token `object-cas`). It is authorized, and refused, as a
   `set-at` of the same `path` and `name` is, except where its `expected` is not compared (below).
-  `expected` is compared with the stored value by stored form: a string byte-for-byte, any other
-  value by its canonical form, and a string never equals a non-string. An `expected` of none
-  matches a property that is not set. The comparison is made only for a principal who may read the
-  property. Where an object is stored at `path` and a `get-at` of the same `path` and `name` would
+  The current value is the committed one, as a `get-at` of the same `path` and `name` returns it to
+  the principal when the invocation holds no writes: the stored value or, for an `inherit` property
+  that the object does not store, the inherited value or the declared default. `expected` is compared
+  with it by stored form: a string byte-for-byte, any other value by its canonical form, and a string
+  never equals a non-string. An `expected` of none matches only where there is no current value. The
+  comparison is made only for a principal who may read the property. Where an object is stored at
+  `path` and a `get-at` of the same `path` and `name` would
   withhold the property from the principal for want of read authority (the object's `read` policy,
   the property's read `acl`, or any other bound on what the principal or its credential may read),
   the server MUST NOT compare `expected` with the stored value or with anything else stored with
@@ -875,7 +878,8 @@ it runs. The interface provides the following operations.
   none, equals `expected`. It fails with `not-found` where no object is stored at `path`, whatever
   `expected` is, and with `precondition-failed` where one is and the value differs. Whether an
   object is stored is decided on committed state, except that an object the invocation has deleted is
-  absent. An `expected` of none matches a property that is not set on an object that is stored. Every rule this document
+  absent. An `expected` of none matches only where the compared property has no current value, on an object that is
+  stored. Every rule this document
   gives for `set-at-if` holds for it, with the compared property in the place of the written one
   where the rule is about the comparison: equality by stored form, no comparison for a principal who
   may not read the property, one atomic step, the commit at the call, and the refusal at the
