@@ -942,9 +942,9 @@ it runs. The interface provides the following operations.
   none, equals `expected` (OPTIONAL feature, token `object-remove-if`). It fails with `not-found`
   where no object is stored at `path`, whatever `expected` is, and with `precondition-failed` where
   one is and the value differs. Whether an object is stored is decided on committed state, except
-  that an object the invocation has deleted is absent. An `expected` of none matches a property that
-  is not set on an object that is stored. Where the comparison holds and `name` is not set, the call
-  succeeds and changes nothing. Every rule this document gives for `set-at-if` holds for it, with the
+  that an object the invocation has deleted is absent. An `expected` of none matches only where the
+  compared property has no current value, on an object that is stored. Where the comparison holds and
+  `name` is not set, the call succeeds and changes nothing. Every rule this document gives for `set-at-if` holds for it, with the
   removal in the place of the write, and the compared property in the place of the written one where
   the rule is about the comparison: equality by stored form, no comparison for a principal who may
   not read the property, one atomic step, the commit at the call, and the refusal at the
