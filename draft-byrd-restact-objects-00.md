@@ -1817,6 +1817,12 @@ what was written is a server error (`500`).
   rely on a property SHOULD declare it at the depth of the objects that carry it, before others can
   declare below, or keep those objects below an object it owns. A definition SHOULD treat a missing
   property as the restrictive case, since a read list can hide it.
+* **A read list hides a value, not a write.** A principal who may read an object, and whom the read
+  `acl` of one of its properties leaves out, does not get the value. It can still learn that the
+  object was written, when, and by whom: the lifecycle event (the "Delivering events to clients (SSE)"
+  section of {{RESTACT-EVENTS}}) and the provenance facet of {{RESTACT-DELEGATION}}, where advertised,
+  are gated by the object's `read`. Neither names the property. Data whose every change is to stay
+  private belongs in an object of its own, whose `$policy` leaves that principal out.
 * **Existence of unreadable objects.** The limits in the "Security Considerations" section of
   {{RESTACT}} apply here. A caller who may not read an object gets the answer an absent object would
   get from the listing ({{object-listing}}), unless the object's policy lets that caller list it

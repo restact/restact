@@ -636,6 +636,26 @@ it ({{errors}}). It decodes and compares names as it does for a verb's route ({{
 refusal depends on the request alone, so a server MAY give it before it authorizes the request or
 looks up the verb. A server MAY ignore the query of an `OPTIONS` request.
 
+**The caller's own access to a verb (OPTIONAL, feature `verb-access-read`).** A server that advertises
+`verb-access-read` MUST serve `GET` on the property `access`. It answers `200` with the media type
+`application/json` and an object of six members. `route` and `kind` are those of the definition that
+an invocation at that path would run ({{resolution}}), as its discovery entry gives them. `runsAs` is
+`owner` or `caller` ({{exec-identity}}), and `invoker` is a boolean, whether the verb holds the
+invoker grant ({{caller-identity}}). `read` and `execute` are booleans for this request's own
+principal and credential: whether the caller may read the verb's declarations, and whether the
+server would admit the caller's invocation of the verb. A server MUST derive both from the decisions
+that its enforcement applies. `execute` is `false` where a bound of the credential refuses the
+invocation whatever the policy says, as a read-only delegated token of {{RESTACT-DELEGATION}} does
+for an action.
+
+A server MUST give this answer to a caller who may read the verb's declarations and to a caller to whom its
+discovery document lists the verb ({{discovery}}). Any other caller, and a path where no verb
+resolves, MUST get the answer that `GET` on `meta` would give, so the property discloses no more than
+those two do. The response carries no entity tag, carries `Cache-Control: no-store`, and names no
+owner and no other subject. It can be out of date as soon as it is sent, and a later invocation can still
+be refused. A client MUST ignore a member it does not know. A server that does not advertise
+`verb-access-read` MUST NOT define `access` for any other purpose.
+
 **Deployment history and rollback.** `history` and `rollback` are further registered property
 names. A server that does not support the profile that defines them MUST NOT define either name for
 any other purpose. (Informative: the profile is the "Deployment history and rollback (OPTIONAL,
