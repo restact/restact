@@ -78,7 +78,8 @@ A script reaches the server through the names declared here, written as a Python
 runtime provides them; the script does not import them. Each bridges to the function of the WIT
 package `rest-act:plugin` that the table below names, and that function's defining section says
 what the call does, what it authorizes and which errors it returns. A script passes arguments by
-position, and may pass those of `obj.query` by the keywords the declaration gives.
+position, and may pass those of `obj.query` by the keywords the declaration gives. It passes
+`max_bytes` by keyword only.
 
 ```python
 PropertyValue = Union[str, int, float, bool, Sequence[Optional["PropertyValue"]], Mapping[str, Optional["PropertyValue"]]]
@@ -102,10 +103,15 @@ class QueryCursor:
     order_value: str
     path: str
 
+class ManyProperties:
+    properties: dict[str, PropertyValue]
+    too_large: list[str]
+
 class QueryRow:
     path: str
     properties: dict[str, PropertyValue]
-    order_value: PropertyValue
+    order_value: Optional[PropertyValue]
+    too_large: list[str]  # only with max_bytes
 
 class QueryPage:
     objects: list[QueryRow]
@@ -115,7 +121,10 @@ class Obj:
     def path(self) -> Optional[str]: ...
     def get(self, name: str) -> Optional[PropertyValue]: ...
     def get_at(self, path: str, name: str) -> Optional[PropertyValue]: ...
+    @overload
     def get_many_at(self, path: str, names: Sequence[str]) -> dict[str, PropertyValue]: ...
+    @overload
+    def get_many_at(self, path: str, names: Sequence[str], *, max_bytes: int) -> ManyProperties: ...
     def set(self, name: str, value: PropertyValue) -> None: ...
     def set_at(self, path: str, name: str, value: PropertyValue) -> None: ...
     def set_at_if(self, path: str, name: str, value: PropertyValue, expected: Optional[PropertyValue] = None) -> None: ...
@@ -141,6 +150,8 @@ class Obj:
         predicate: Optional[dict[str, str]] = None,
         limit: Optional[int] = None,
         cursor: Optional[QueryCursor] = None,
+        *,
+        max_bytes: int = ...,
     ) -> QueryPage: ...
     def query_select(
         self,
@@ -151,6 +162,8 @@ class Obj:
         predicate: Optional[dict[str, str]] = None,
         limit: Optional[int] = None,
         cursor: Optional[QueryCursor] = None,
+        *,
+        max_bytes: int = ...,
     ) -> QueryPage: ...
 
 class Caller:
@@ -261,6 +274,16 @@ end of the invocation with `trap`.
   `obj.set_at`, `obj.set_at_if`, `obj.update_at` and `obj.update_at_if` raise `invalid-input` for
   it. The `expected` of `obj.set_at_if` and `obj.update_at_if` maps the same way, and `None` there, or leaving it out, means that the
   property is not set.
+- **Large values.** With `max_bytes`, a value of more bytes is left out and its name is in
+  `too_large`. The bytes are those of the `str` in UTF-8, or of the JSON text that the server
+  hands over. `obj.get_many_at` then returns the other values in `properties`, and each row of
+  `obj.query` and `obj.query_select` has `too_large`. An `order_value` that is the value of a
+  property and is larger is `None`, and the name is in `too_large` also when it was not selected.
+  `too_large` has each name once, in byte order, and only names of values that the call returns
+  without `max_bytes`. Without it, a row has no `too_large` and an `order_value` is always a value.
+  A `max_bytes` that is not an `int` of at least 1 raises `invalid-input` before anything is read,
+  `None` and a `bool` included. The token `object-get-many` covers `max_bytes` in all three
+  functions.
 - **Absent results.** A function that returns none returns `None`.
 - **Text.** The `input` of `compose` and `compose_limited` and the `data` of `publish` are sent as UTF-8, and are
   empty when left out. The output of a composed verb is returned decoded as UTF-8, as the
@@ -269,7 +292,8 @@ end of the invocation with `trap`.
   field names in snake case, as the declarations give them. `get_bytes` returns a named tuple.
   A record that a binding takes is a `dict` keyed by those names (the `predicate` of
   `obj.query`, the request of `llm.complete`), in which a key that is `None` or left out is
-  none.
+  none. A request of `llm.complete` with a key that its declaration does not have raises
+  `invalid-input` before the call is made.
 
 ## Errors
 
