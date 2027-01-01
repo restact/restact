@@ -1444,7 +1444,8 @@ For a path that holds no object, the answers to these requests are:
   `invocation-error` with code `not-found`, since a removal never creates an object, as do
   an `update-at` or `update-at-if`, a `remove-bytes` or `remove-bytes-at` and a `delete` or `delete-at`. A data-plane
   `PUT` with `null` members is a write and gets the answer of the next item;
-* a write that would create the object gets the answer of the creation rules
+* a write that would create the object gets the answer of the rule for the characters of a new path (the
+  "Grammar" section of {{RESTACT}}) and, where that rule admits the path, of the creation rules
   ({{object-policy-inheritance}}). Those rules refuse it as not-found where a governing anchor's
   `write` policy refuses the caller and its `read` policy does too, as `forbidden` (`403`) where that
   anchor's `read` policy admits the caller, and, on a server advertising `governed-creation`, with

@@ -41,6 +41,12 @@ normative:
   JSON-SCHEMA-VALIDATION:
     title: "JSON Schema Validation: A Vocabulary for Structural Validation of JSON (draft 2020-12)"
     target: https://json-schema.org/draft/2020-12/json-schema-validation
+  UNICODE:
+    title: "The Unicode Standard"
+    author:
+      -
+        org: The Unicode Consortium
+    target: https://www.unicode.org/versions/latest/
 informative:
   RFC8126:
   RFC2104:
@@ -2305,7 +2311,8 @@ reference to a property of a wildcard definition, such as a value of `$verbs`
 ({{representations}}). Everywhere else a concrete request path is matched literally against deployed
 patterns ({{resolution}}) and never re-interpreted as a pattern: a request on an object named `{id}`
 resolves through the wildcard as a request on any other name does, and that object never holds a
-definition of its own ({{security}}). Name comparison is case-sensitive.
+definition of its own ({{security}}). Name comparison is case-sensitive and code point by code
+point: a server does not treat two Unicode spellings of one text as the same name.
 
 Because a verb is an object, a `:verb` segment MAY be followed by one `/name` segment that
 addresses a property of the verb ({{verb-properties}}). A path that goes further, with another
@@ -2332,6 +2339,31 @@ value outside this grammar at that place, and MUST NOT give it any other meaning
 A server MUST refuse with `400` (`invalid-input`) an object path or definition pattern whose decoded
 form holds U+0000 or a code unit sequence that is not well-formed Unicode text; an object path a
 verb names that holds either is not client-addressable.
+
+**Characters of a new path.** Two paths that differ only by a character that shows nothing look like
+one path. A server MUST refuse with `400` (`invalid-input`) to create an object at a path, or to
+deploy a verb on a definition pattern, whose decoded form holds one of the following, whatever
+interface the write comes through:
+
+* a code point of general category Cc, Cf, Zl or Zp ({{UNICODE}}), or one of category Zs other than
+  U+0020;
+* a code point with the property Default_Ignorable_Code_Point, or U+2800;
+* U+0020 at the start or the end of a segment.
+
+Joiners and variation selectors are excepted where a script or an emoji can need them:
+
+* U+200C, U+200D or a code point with the property Variation_Selector, directly after a code point
+  above U+007F that the list above does not name;
+* U+200C or U+200D, directly after a variation selector that is itself excepted;
+* U+FE0F between a digit, `#` or `*` and U+20E3.
+
+Only creation is limited. An object or a verb that is stored at such a path stays readable,
+listable, writable and deletable, except that a server MAY refuse new code for the verb, and MAY
+refuse to deploy a verb that declares a call to it. A request that would create nothing at such a
+path, such as a `GET`, is answered as at any other path. Where
+{{non-reader}} has a server answer a write as at a path that holds no object, the answer at such a
+path is this refusal. A server applies the Unicode version it implements, so two servers can differ
+on a code point that a later version assigns.
 
 **Order of refusals.** A request whose path carries a `:verb` segment can draw more than one of the
 refusals that this section, {{authz}} and {{RESTACT-DELEGATION}} define. When more than one of the
@@ -2520,8 +2552,9 @@ For a path that holds no object, the answers are:
   advertised extension or the server's object-binding mode lets it remove verbs still bound at the
   path;
 * any other write this document defines: the answer the server gives a write that would create the
-  object there, under first-writer-owns and any limit the operator sets on who may create
-  ({{ownership}}), and any creation rule an advertised extension adds;
+  object there, under the rule for the characters of a new path ({{grammar}}), first-writer-owns and
+  any limit the operator sets on who may create ({{ownership}}), and any creation rule an advertised
+  extension adds;
 * a request an advertised extension defines: the answer that extension gives it at such a path.
 
 Where the request would succeed at a free path, the server cannot give that answer: it would have to
@@ -3548,6 +3581,13 @@ part of the trusted computing base and adopt defense in depth.
   or that refuses a request whose path holds a `.` or `..` segment, literal or percent-encoded, or
   a `\`, is safe in front of any server. Checks inside the server are unaffected: each sees the
   path the server serves.
+* **Paths that look alike.** Two paths can look the same to a person, or to a model that reads a
+  listing, and a request on the wrong one reads or writes an object of another principal. The rule
+  for the characters of a new path ({{grammar}}) keeps out characters that show nothing or that
+  reorder the text around them. It does not cover letters of different scripts that look alike, two
+  canonically equivalent spellings of one text, a joiner or a variation selector after a visible
+  character above U+007F, or a path that is stored in spite of the rule. A client that shows a path
+  to a person SHOULD show each control, format and blank character in it as an escape.
 * **Cross-site requests.** CORS does not keep a request from reaching the server: a browser sends a
   cross-origin `POST` with a form-encoded, multipart or `text/plain` body without a preflight. A
   server SHOULD refuse with `403` (`forbidden`) a cross-origin request whose method is not safe
