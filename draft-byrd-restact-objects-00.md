@@ -145,7 +145,7 @@ requirements apply.
 | `jsonapi` | {{optional-json-api-representation}} |
 | `verb-history` | {{verb-history}} |
 | `verb-conditional-requests` | {{verb-conditional}} |
-| `object-data-access`, `object-data-read`, `object-cas`, `object-update`, `verb-object-query`, `verb-object-query-select`, `object-self-path`, `object-remove`, `object-delete`, `object-set-subject`, `object-binary`, `object-binary-write` | {{object-data}} |
+| `object-data-access`, `object-data-read`, `object-get-many`, `object-cas`, `object-update`, `verb-object-query`, `verb-object-query-select`, `object-self-path`, `object-remove`, `object-delete`, `object-set-subject`, `object-binary`, `object-binary-write` | {{object-data}} |
 | `sealed-subjects` | {{sealed-subjects}} |
 | `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch` | {{active-properties}} |
 | `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
@@ -822,7 +822,7 @@ it runs. The interface provides the following operations.
   carries any other JSON value as JSON text in the RFC 8785 canonical form {{RFC8785}} (feature
   `typed-values`; top-level `null` is not a value). A write of `json` whose text is invalid, breaks
   the number rule (the "Representations" section of {{RESTACT}}) or is `null` fails with `invalid-input`, and a `json` that
-  parses to a string is stored as that string. The same type is used by `set`, `get-at`, `set-at`,
+  parses to a string is stored as that string. The same type is used by `set`, `get-at`, `get-many-at`, `set-at`,
   `set-at-if`, `update-at` and `update-at-if` (including the `expected` of both conditional writes), and
   in the rows of `query` and `query-select`.
 * `set(name, value) -> result<_, invocation-error>` writes a property of the bound object. A write the caller
@@ -832,6 +832,19 @@ it runs. The interface provides the following operations.
 * `get-at(path, name) -> option<property-value>` reads a property of another object (an ancestor on the
   inheritance chain, or any other path), gated by that object's `read` policy and the property's read ACL — both must allow. As with
   `get`, a read-denied property is indistinguishable from an absent one.
+* `get-many-at(path, names) -> list<tuple<string, property-value>>` reads several properties of one
+  object in one call (OPTIONAL feature, token `object-get-many`). The list has a pair of name and
+  value for each name in `names` for which `get-at(path, name)` would return a value. It is sorted
+  by name, and a name given more than once appears once. A name that is not set, not readable by the
+  caller or reserved is absent from the list and is not an error, so the list does not tell the
+  caller which of these it is. All values that the object itself stores MUST come from one version
+  of the object. An inherited or `shared` value ({{data-properties}}) MAY be of another moment. A
+  server MAY bound the number of names, at not less than twice the number of properties an object
+  can hold, and fails the invocation with `invalid-input` past it. It MAY bound the size of the
+  list, at not less than an object can hold, and fails the invocation with `memory-limit` past it;
+  only values that the caller may read count. It MUST NOT return a shorter list in place of either
+  error, and the error MUST NOT name a property. The call is a pure read, so a `function` verb MAY
+  make it. A server that advertises the token MUST also advertise `object-data-read`.
 * `set-at(path, name, value) -> result<_, invocation-error>` writes a property of another object by path. The
   write is permitted only where the **runs-as-caller** principal could have written it directly (the
   cross-object write-policy intersection), so a verb is never a confused deputy; the same
@@ -1136,6 +1149,8 @@ interface object {
         -> result<_, invocation-error>;
     get-at: func(path: string, name: string)
         -> option<property-value>;
+    get-many-at: func(path: string, names: list<string>)
+        -> list<tuple<string, property-value>>;
     set-at: func(path: string, name: string,
                  value: property-value)
         -> result<_, invocation-error>;
@@ -1210,7 +1225,7 @@ its object capability instead (`object-cas`). A server providing a transactional
 MAY make the whole tree atomic.
 
 **What a read sees.** A read of a named object sees the invocation's own buffered writes. `get`,
-`get-at`, `get-bytes` and `get-bytes-at` answer from the object as the invocation's own earlier
+`get-at`, `get-many-at`, `get-bytes` and `get-bytes-at` answer from the object as the invocation's own earlier
 writes and removals leave it, whether or not they have committed, and after its own `delete` or
 `delete-at` of the object they answer as for a path that holds no object. `query`, `shape` and `shape-at`
 read committed state only, and do not see the invocation's own buffered writes. A verb that
@@ -1294,12 +1309,13 @@ advertise `object-data-read`, so a client learns whether verbs may read object d
 `object-data-read` alone, and whether they may also write it from `object-data-access`.
 
 A server's **read tier** is `get` and `get-at`, which `object-data-read` covers, together with each
-function that reads under a token of its own that the server advertises: `path`
+function that reads under a token of its own that the server advertises: `get-many-at`
+(`object-get-many`), `path`
 (`object-self-path`), `get-bytes` and `get-bytes-at` (`object-binary`), `query`
 (`verb-object-query`), and `query-select` (`verb-object-query-select`). Each of those stays bound to
 its own token alone, which `object-data-read`
 does not cover: a server offers `path`, for example, exactly when it advertises `object-self-path`,
-with or without `object-data-access`. A server that advertises `object-self-path`,
+with or without `object-data-access`. A server that advertises `object-get-many`, `object-self-path`,
 `object-binary` or `verb-object-query` MUST also advertise `object-data-read`. A server that
 advertises a token whose functions write, `object-cas`, `object-update`, `object-set-subject`, `object-remove`,
 `object-delete` or `object-binary-write`, MUST also advertise `object-data-access`. `shape` and `shape-at` are outside
@@ -1319,7 +1335,8 @@ interface outside its read tier. Such a server:
   stored state and changes nothing. A function that returns a `result` fails with `forbidden`
   before any other check and writes nothing, as a `remove` by a verb without the capability does
   (step 1 of the order above). `shape` and `shape-at` return an `object-shape` whose three lists
-  are empty. Where the server does not advertise their tokens, `path`, `get-bytes` and
+  are empty. Where the server does not advertise their tokens, `get-many-at` returns an empty
+  list, `path`, `get-bytes` and
   `get-bytes-at` return none, and `query` and `query-select` return a `query-page` with no rows and no
   cursor. The
   result is the same for every argument, so it tells the verb nothing about any object.
@@ -1370,7 +1387,7 @@ that subject as it always has, and a sealed value admits no one that a plain str
 text would not.
 
 **What a verb reads.** Wherever a verb reads a sealed value through the `object` capability, from
-`get`, `get-at` or a `query` row, and whether the value is stored on the object or inherited
+`get`, `get-at`, `get-many-at` or a `query` row, and whether the value is stored on the object or inherited
 ({{data-properties}}), it reads `text` holding the stored subject's pairwise subject for the owner
 of the verb that runs in the frame: what `subject()` returns to that verb when it runs as that
 principal. A verb can therefore tell whether a sealed value names its current caller by comparing

@@ -122,6 +122,7 @@ declare const obj: {
   path(): string | null;
   get(name: string): Value | undefined;
   getAt(path: string, name: string): Value | undefined;
+  getManyAt(path: string, names: string[]): { [name: string]: Value };
   set(name: string, value: Value): void;
   setAt(path: string, name: string, value: Value): void;
   setAtIf(path: string, name: string, value: Value, expected: Value | null | undefined): void;
@@ -228,6 +229,7 @@ imports, and the flags of its deployment grant or withhold each (draft §Verb de
 | `compose` | `compose.invoke` | `composition` | unless its deployment says `compose=deny` | draft §Composition |
 | `composeLimited` | `compose.invoke-limited` | `composition-limits` | as `compose` | draft §Composition |
 | `obj.get`, `obj.getAt`, `obj.set`, `obj.setAt`, `obj.shape`, `obj.shapeAt` | `object.get`, `get-at`, `set`, `set-at`, `shape`, `shape-at` | `object-data-access`; for the reads, also `object-data-read` | unless its deployment says `object=deny` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
+| `obj.getManyAt` | `object.get-many-at` | `object-get-many` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.path` | `object.path` | `object-self-path` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.setAtIf` | `object.set-at-if` | `object-cas` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.updateAt`, `obj.updateAtIf` | `object.update-at`, `update-at-if` | `object-update` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
@@ -265,6 +267,9 @@ end of the invocation with `trap`.
   not set.
 - **Selected names.** `obj.querySelect` without `properties` throws `invalid-input`. An empty
   array selects no property.
+- **Several properties.** `obj.getManyAt` returns an object that has the returned names as its own
+  properties and has no prototype, so a name that was not returned reads as `undefined`, whatever
+  the name is. A `names` that is not an array of strings throws `invalid-input`.
 - **Absent results.** A function that returns none returns `undefined`, except `obj.path`,
   `request.header` and `request.query`, which return `null`, as does the `cursor` of a last page.
 - **Text.** The `input` of `compose` and `composeLimited` and the `data` of `publish` are sent as UTF-8, and are
