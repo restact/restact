@@ -830,7 +830,10 @@ any member the request does not define ({{registrations}}), and no request sets 
   "Security Considerations" section of {{RESTACT}} bounds every server-initiated invocation by its
   registrant's quota and the per-invocation limits.
 * **Disclosure through subscriptions.** An event carries metadata (that an object exists, when it
-  changed, and who changed it) and may carry content a verb published. A verb subscription is a
+  changed, and who changed it) and may carry content a verb published. The gate is the object's
+  `read`, not the read `acl` of a declared property (the "Declared Data Properties" section of
+  {{RESTACT-OBJECTS}}): a lifecycle event also reaches a subscriber who may not read the property that
+  was written, and its payload does not name the property. A verb subscription is a
   standing delivery channel with no lifetime bound, so a server MUST read-gate it against its
   registrant at registration and at every delivery ({{verb-subscriptions}}); a gate at registration
   alone would let a revoked reader keep receiving a topic's events indefinitely, and a gate keyed to

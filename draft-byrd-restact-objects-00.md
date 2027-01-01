@@ -1493,7 +1493,8 @@ For a path that holds no object, the answers to these requests are:
   `invocation-error` with code `not-found`, since a removal never creates an object, as do
   an `update-at` or `update-at-if`, a `remove-bytes` or `remove-bytes-at` and a `delete` or `delete-at`. A data-plane
   `PUT` with `null` members is a write and gets the answer of the next item;
-* a write that would create the object gets the answer of the creation rules
+* a write that would create the object gets the answer of the rule for the characters of a new path (the
+  "Grammar" section of {{RESTACT}}) and, where that rule admits the path, of the creation rules
   ({{object-policy-inheritance}}). Those rules refuse it as not-found where the list of a governing
   anchor that decides the creation (`create`, or `write` where it has none) refuses the caller and its
   `read` policy does too, as `forbidden` (`403`) where that
@@ -1866,6 +1867,12 @@ what was written is a server error (`500`).
   rely on a property SHOULD declare it at the depth of the objects that carry it, before others can
   declare below, or keep those objects below an object it owns. A definition SHOULD treat a missing
   property as the restrictive case, since a read list can hide it.
+* **A read list hides a value, not a write.** A principal who may read an object, and whom the read
+  `acl` of one of its properties leaves out, does not get the value. It can still learn that the
+  object was written, when, and by whom: the lifecycle event (the "Delivering events to clients (SSE)"
+  section of {{RESTACT-EVENTS}}) and the provenance facet of {{RESTACT-DELEGATION}}, where advertised,
+  are gated by the object's `read`. Neither names the property. Data whose every change is to stay
+  private belongs in an object of its own, whose `$policy` leaves that principal out.
 * **Existence of unreadable objects.** The limits in the "Security Considerations" section of
   {{RESTACT}} apply here. A caller who may not read an object gets the answer an absent object would
   get from the listing ({{object-listing}}), unless the object's policy lets that caller list it
