@@ -122,7 +122,7 @@ requirements apply.
 | `lifecycle-hooks` (data-plane CRUD subset) | {{events}} |
 | `schedules` | {{events}}, {{schedules}}, {{registrations}} |
 | `event-subscriptions` | {{event-publish}}, {{event-sse}} |
-| `event-publish-policy` | {{event-publish}} |
+| `event-publish-policy`, `ephemeral-events` | {{event-publish}} |
 | `admin-checkpoint` | {{event-publish}} (reserved host topics) |
 | `targeted-invalidation` | {{event-publish}}, {{read-set-headers}}, {{event-sse}} |
 | `verb-subscriptions`, `verb-subscriptions-read-gate` | {{verb-subscriptions}}, {{registrations}} |
@@ -217,7 +217,7 @@ gated on any delegation token.
 
 The **event-publish capability** is a gated host capability (the "Capability Model" section of {{RESTACT}}), which a verb holds
 only when it declares it and its deployment grants it with the flag `event=allow`; an omitted flag
-withholds it, as `event=deny` does (the "Verb declaration (deployment profile)" section of {{RESTACT}}). It exposes one operation,
+withholds it, as `event=deny` does (the "Verb declaration (deployment profile)" section of {{RESTACT}}). It exposes the operation
 `publish(topic, name, data) -> result<_, invocation-error>`, which appends an
 event (a name and a payload) to the named topic's event log. The topic MUST be a
 client-addressable object path. It is a name and not a URL: it carries no prefix and no `/act`,
@@ -322,6 +322,27 @@ that publishes to a topic others can read therefore discloses its deployed route
 `$publisher` tells a client that receives an event from the server who published it; it is not a
 credential. Input a verb receives, such as a hook's payload or a subscription delivery
 ({{verb-subscriptions}}), can be supplied by any caller permitted to invoke that verb directly.
+
+**Ephemeral events (OPTIONAL, feature `ephemeral-events`).** A server MAY expose a second operation,
+`publish-ephemeral(topic, name, data) -> result<_, invocation-error>`, for an event that has no value
+later, such as a notice that someone is typing. Every rule of this document for `publish`, and for
+an event a verb publishes, holds for it, with these differences:
+
+* The server delivers the event only to the streams that are open on the topic and asked for
+  ephemeral events ({{event-sse}}). It MUST NOT keep the event for a replay or for a stream opened
+  later.
+* The event is not delivered to a verb subscription ({{verb-subscriptions}}) or to a stream opened
+  on an ancestor of the topic.
+* The server MAY drop the event for any stream, such as one that reads too slowly. It MUST NOT
+  signal a gap for an event it drops, and MUST NOT count one in the `missed` member of a gap.
+* The server MAY bound the size of `data` below its bound for `publish`, and documents the bound if it
+  does. It fails a publish above the bound with `payload-too-large`.
+* The order in which a stream receives the event and the topic's other events is not defined.
+
+A success says that the server accepted the event, not that a client received it, so a client MUST
+NOT depend on receiving one. A server that advertises `ephemeral-events` MUST also advertise
+`event-subscriptions`. A server that does not implement the operation MUST refuse at upload a
+component that imports it, with `403` (`disallowed-import`).
 
 **Reserved host topics.** A server MAY publish its own operational lifecycle events — a checkpoint
 starting and finishing, for instance — on topics in a **reserved namespace** of its own. Such a
@@ -539,6 +560,14 @@ the gate must describe the authority over that past state, not the object's abse
 subtree frame is also held to the delivery floor of the object it reports; the deletion term does
 not hide a deletion's own frame from a subtree subscriber that passes the gate for it.
 
+A server that advertises **`ephemeral-events`** accepts the query parameter `ephemeral` on the request
+that opens the stream. With `ephemeral=1` the stream also receives the ephemeral events
+({{event-publish}}) published on the topic itself while it is open. Any other value has no effect. A
+server MUST NOT send an ephemeral event on a stream that was opened without `ephemeral=1`. The frame
+of an ephemeral event MUST NOT carry an `id`, so it does not move the client's replay cursor. The
+per-event read gate and the delivery floor apply to it, and a server drops an event that either of
+them refuses without signalling a gap.
+
 A topic's own `onDelete` event on a stream opened on the topic itself is gated the same way: a server
 MUST evaluate the gate against the authorization the object had immediately before its removal. A
 subscriber that could have read the object just before the deletion receives the event, and one that
@@ -626,7 +655,7 @@ body of a request creating one is a JSON object with these members and no others
   delivered; when it is absent, every event on the topic is.
 
 An event matches a subscription when it is published on the subscription's topic itself, not on a
-descendant of it, and has the subscription's `event` name if one was given. The representation of a
+descendant of it, is not an ephemeral event ({{event-publish}}), and has the subscription's `event` name if one was given. The representation of a
 subscription carries the members {{registrations}} gives every registration, with `topic`, and
 `event` when one was given.
 

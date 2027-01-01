@@ -115,6 +115,7 @@ declare function apiRoot(): string;
 declare function compose(verb: string, input?: string): string;
 declare function composeLimited(verb: string, input: string | undefined, limits: { fuel?: number | null; wallMs?: number | null }): string;
 declare function publish(topic: string, name: string, data?: string): void;
+declare function publishEphemeral(topic: string, name: string, data?: string): void;
 
 type Value = string | number | boolean | (Value | null)[] | { [key: string]: Value | null };
 
@@ -241,6 +242,7 @@ imports, and the flags of its deployment grant or withhold each (draft §Verb de
 | `obj.query` | `object.query` | `verb-object-query` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.querySelect` | `object.query-select` | `verb-object-query-select` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `publish` | `event.publish` | `event-subscriptions` | only when its deployment says `event=allow` | [draft-byrd-restact-events-00](../draft-byrd-restact-events-00.md) §Publishing events |
+| `publishEphemeral` | `event.publish-ephemeral` | `ephemeral-events` | as `publish` | [draft-byrd-restact-events-00](../draft-byrd-restact-events-00.md) §Publishing events |
 | `llm.complete` | `llm.complete` | `llm-connector` | only when its deployment says `llm=allow` | [draft-byrd-restact-connectors-00](../draft-byrd-restact-connectors-00.md) §Model Completion |
 | `caller.subject`, `caller.isAnonymous`, `caller.roles`, `caller.scopes`, `caller.claim` | `identity.subject`, `is-anonymous`, `roles`, `scopes`, `claim` | `caller-identity` | always: the interface is not gated | draft §Caller Identity |
 | `caller.subjectKind` | `identity.subject-kind` | `identity-subject-kind` | always | draft §Caller Identity |
@@ -269,7 +271,7 @@ end of the invocation with `trap`.
   array selects no property.
 - **Absent results.** A function that returns none returns `undefined`, except `obj.path`,
   `request.header` and `request.query`, which return `null`, as does the `cursor` of a last page.
-- **Text.** The `input` of `compose` and `composeLimited` and the `data` of `publish` are sent as UTF-8, and are
+- **Text.** The `input` of `compose` and `composeLimited` and the `data` of `publish` and `publishEphemeral` are sent as UTF-8, and are
   empty when left out. The output of a composed verb is returned decoded as UTF-8, as the
   [input](#input) is.
 - **Records.** A record of the interface is an object whose property names are the record's

@@ -88,6 +88,7 @@ def api_root() -> str: ...
 def compose(verb: str, input: str = "") -> str: ...
 def compose_limited(verb: str, input: str = "", fuel: Optional[int] = None, wall_ms: Optional[int] = None) -> str: ...
 def publish(topic: str, name: str, data: str = "") -> None: ...
+def publish_ephemeral(topic: str, name: str, data: str = "") -> None: ...
 
 class BinaryValue(NamedTuple):
     content_type: str
@@ -238,6 +239,7 @@ imports, and the flags of its deployment grant or withhold each (draft §Verb de
 | `obj.query` | `object.query` | `verb-object-query` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.query_select` | `object.query-select` | `verb-object-query-select` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `publish` | `event.publish` | `event-subscriptions` | only when its deployment says `event=allow` | [draft-byrd-restact-events-00](../draft-byrd-restact-events-00.md) §Publishing events |
+| `publish_ephemeral` | `event.publish-ephemeral` | `ephemeral-events` | as `publish` | [draft-byrd-restact-events-00](../draft-byrd-restact-events-00.md) §Publishing events |
 | `llm.complete` | `llm.complete` | `llm-connector` | only when its deployment says `llm=allow` | [draft-byrd-restact-connectors-00](../draft-byrd-restact-connectors-00.md) §Model Completion |
 | `caller.subject`, `caller.is_anonymous`, `caller.roles`, `caller.scopes`, `caller.claim` | `identity.subject`, `is-anonymous`, `roles`, `scopes`, `claim` | `caller-identity` | always: the interface is not gated | draft §Caller Identity |
 | `caller.subject_kind` | `identity.subject-kind` | `identity-subject-kind` | always | draft §Caller Identity |
@@ -262,7 +264,7 @@ end of the invocation with `trap`.
   it. The `expected` of `obj.set_at_if`, `obj.update_at_if` and `obj.remove_at_if` maps the same way, and `None` there, or leaving it out, means that the
   property is not set.
 - **Absent results.** A function that returns none returns `None`.
-- **Text.** The `input` of `compose` and `compose_limited` and the `data` of `publish` are sent as UTF-8, and are
+- **Text.** The `input` of `compose` and `compose_limited` and the `data` of `publish` and `publish_ephemeral` are sent as UTF-8, and are
   empty when left out. The output of a composed verb is returned decoded as UTF-8, as the
   [input](#input) is.
 - **Records.** A record that a binding returns is an object whose attributes are the record's

@@ -425,7 +425,7 @@ verb's route ({{taxonomy}}). A name can be accepted in two ways.
      facet, as in the "The provenance facet (OPTIONAL, feature
      `object-provenance`)" section of {{RESTACT-DELEGATION}}.
    * `raw` is available only with `meta=policy` ({{representations}}).
-   * `scope` and `after` apply to a `GET` opening an event stream (the
+   * `scope`, `after` and `ephemeral` apply to a `GET` opening an event stream (the
      "Delivering events to clients (SSE)" section of {{RESTACT-EVENTS}}).
    * `_cascade` applies to a `DELETE` (the "Object Binding" section of
      {{RESTACT-OBJECTS}}).
