@@ -123,6 +123,8 @@ declare const obj: {
   path(): string | null;
   get(name: string): Value | undefined;
   getAt(path: string, name: string): Value | undefined;
+  getManyAt(path: string, names: string[]): { [name: string]: Value };
+  getManyAt(path: string, names: string[], options: { maxBytes: number }): { properties: { [name: string]: Value }; tooLarge: string[] };
   set(name: string, value: Value): void;
   setAt(path: string, name: string, value: Value): void;
   setAtIf(path: string, name: string, value: Value, expected: Value | null | undefined): void;
@@ -148,8 +150,9 @@ declare const obj: {
     predicate?: { key: string; value: string } | null;
     limit?: number | null;
     cursor?: { orderValue: string; path: string } | null;
+    maxBytes?: number;
   }): {
-    objects: { path: string; properties: { [name: string]: Value }; orderValue: Value }[];
+    objects: { path: string; properties: { [name: string]: Value }; orderValue: Value | undefined; tooLarge?: string[] }[];
     cursor: { orderValue: string; path: string } | null;
   };
   querySelect(options: {
@@ -160,8 +163,9 @@ declare const obj: {
     predicate?: { key: string; value: string } | null;
     limit?: number | null;
     cursor?: { orderValue: string; path: string } | null;
+    maxBytes?: number;
   }): {
-    objects: { path: string; properties: { [name: string]: Value }; orderValue: Value }[];
+    objects: { path: string; properties: { [name: string]: Value }; orderValue: Value | undefined; tooLarge?: string[] }[];
     cursor: { orderValue: string; path: string } | null;
   };
 };
@@ -230,6 +234,7 @@ imports, and the flags of its deployment grant or withhold each (draft §Verb de
 | `compose` | `compose.invoke` | `composition` | unless its deployment says `compose=deny` | draft §Composition |
 | `composeLimited` | `compose.invoke-limited` | `composition-limits` | as `compose` | draft §Composition |
 | `obj.get`, `obj.getAt`, `obj.set`, `obj.setAt`, `obj.shape`, `obj.shapeAt` | `object.get`, `get-at`, `set`, `set-at`, `shape`, `shape-at` | `object-data-access`; for the reads, also `object-data-read` | unless its deployment says `object=deny` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
+| `obj.getManyAt` | `object.get-many-at` | `object-get-many` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.path` | `object.path` | `object-self-path` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.setAtIf` | `object.set-at-if` | `object-cas` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.updateAt`, `obj.updateAtIf` | `object.update-at`, `update-at-if` | `object-update` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
@@ -269,6 +274,21 @@ end of the invocation with `trap`.
   not set.
 - **Selected names.** `obj.querySelect` without `properties` throws `invalid-input`. An empty
   array selects no property.
+- **Several properties.** `obj.getManyAt` returns an object that has the returned names as its own
+  properties and has no prototype, so a name that was not returned reads as `undefined`, whatever
+  the name is. A `names` that is not an array of strings throws `invalid-input`.
+- **Large values.** With `maxBytes`, a value of more bytes is left out and its name is in
+  `tooLarge`. The bytes are those of the string in UTF-8, or of the JSON text that the server
+  hands over. `obj.getManyAt` then returns the other values in `properties`, and each row of
+  `obj.query` and `obj.querySelect` has `tooLarge`. An `orderValue` that is the value of a
+  property and is larger is `undefined`, and the name is in `tooLarge` also when it was not
+  selected. `tooLarge` has each name once, in byte order, and only names of values that the call
+  returns without `maxBytes`. Without it, `tooLarge` is not set and an `orderValue` is always a
+  value. A `maxBytes` that is not an integer of at least 1 throws `invalid-input` before anything
+  is read, `null` and `undefined` included, and so does an `options` of `obj.getManyAt` without
+  one. The token `object-get-many` covers `maxBytes` in all three functions.
+- **Limited read of one property.** `obj.get` and `obj.getAt` take no options. An object that is
+  not an array, given after the last argument, throws `invalid-input`.
 - **Absent results.** A function that returns none returns `undefined`, except `obj.path`,
   `request.header` and `request.query`, which return `null`, as does the `cursor` of a last page.
 - **Text.** The `input` of `compose` and `composeLimited` and the `data` of `publish` and `publishEphemeral` are sent as UTF-8, and are
@@ -276,7 +296,9 @@ end of the invocation with `trap`.
   [input](#input) is.
 - **Records.** A record of the interface is an object whose property names are the record's
   field names in camel case, as the declarations give them. In an options or request object, a
-  field that is `null` or left out is none.
+  field that is `null` or left out is none, except `maxBytes`. An own enumerable property that the
+  declaration of that object does not have throws `invalid-input` before the call is made. The
+  properties of an object inside it are not checked.
 
 ## Errors
 
