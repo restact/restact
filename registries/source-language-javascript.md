@@ -115,6 +115,7 @@ declare function apiRoot(): string;
 declare function compose(verb: string, input?: string): string;
 declare function composeLimited(verb: string, input: string | undefined, limits: { fuel?: number | null; wallMs?: number | null }): string;
 declare function publish(topic: string, name: string, data?: string): void;
+declare function publishEphemeral(topic: string, name: string, data?: string): void;
 
 type Value = string | number | boolean | (Value | null)[] | { [key: string]: Value | null };
 
@@ -131,6 +132,7 @@ declare const obj: {
   updateAtIf(path: string, name: string, value: Value, expected: Value | null | undefined, compare?: string | null): void;
   remove(name: string): void;
   removeAt(path: string, name: string): void;
+  removeAtIf(path: string, name: string, expected: Value | null | undefined, compare?: string | null): void;
   delete(): void;
   deleteAt(path: string): void;
   setSubject(name: string): void;
@@ -237,6 +239,7 @@ imports, and the flags of its deployment grant or withhold each (draft §Verb de
 | `obj.setAtIf` | `object.set-at-if` | `object-cas` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.updateAt`, `obj.updateAtIf` | `object.update-at`, `update-at-if` | `object-update` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.remove`, `obj.removeAt` | `object.remove`, `remove-at` | `object-remove` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
+| `obj.removeAtIf` | `object.remove-at-if` | `object-remove-if` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.delete`, `obj.deleteAt` | `object.delete`, `delete-at` | `object-delete` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.setSubject`, `obj.setSubjectAt` | `object.set-subject`, `set-subject-at` | `object-set-subject` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.getBytes`, `obj.getBytesAt` | `object.get-bytes`, `get-bytes-at` | `object-binary` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
@@ -244,6 +247,7 @@ imports, and the flags of its deployment grant or withhold each (draft §Verb de
 | `obj.query` | `object.query` | `verb-object-query` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `obj.querySelect` | `object.query-select` | `verb-object-query-select` | as `obj.get` | [draft-byrd-restact-objects-00](../draft-byrd-restact-objects-00.md) §Object Data Access |
 | `publish` | `event.publish` | `event-subscriptions` | only when its deployment says `event=allow` | [draft-byrd-restact-events-00](../draft-byrd-restact-events-00.md) §Publishing events |
+| `publishEphemeral` | `event.publish-ephemeral` | `ephemeral-events` | as `publish` | [draft-byrd-restact-events-00](../draft-byrd-restact-events-00.md) §Publishing events |
 | `llm.complete` | `llm.complete` | `llm-connector` | only when its deployment says `llm=allow` | [draft-byrd-restact-connectors-00](../draft-byrd-restact-connectors-00.md) §Model Completion |
 | `caller.subject`, `caller.isAnonymous`, `caller.roles`, `caller.scopes`, `caller.claim` | `identity.subject`, `is-anonymous`, `roles`, `scopes`, `claim` | `caller-identity` | always: the interface is not gated | draft §Caller Identity |
 | `caller.subjectKind` | `identity.subject-kind` | `identity-subject-kind` | always | draft §Caller Identity |
@@ -265,8 +269,8 @@ end of the invocation with `trap`.
   number, a boolean, an array or an object is written as `json`, as the text that
   `JSON.stringify` gives, and reads back as `JSON.parse` of the stored text gives. `null` and
   `undefined` are not values: `obj.set`, `obj.setAt`, `obj.setAtIf`, `obj.updateAt` and
-  `obj.updateAtIf` throw `invalid-input` for one. The `expected` of `obj.setAtIf` and
-  `obj.updateAtIf` maps the same way, and `null` or `undefined` there means that the property is
+  `obj.updateAtIf` throw `invalid-input` for one. The `expected` of `obj.setAtIf`,
+  `obj.updateAtIf` and `obj.removeAtIf` maps the same way, and `null` or `undefined` there means that the property is
   not set.
 - **Selected names.** `obj.querySelect` without `properties` throws `invalid-input`. An empty
   array selects no property.
@@ -287,7 +291,7 @@ end of the invocation with `trap`.
   not an array, given after the last argument, throws `invalid-input`.
 - **Absent results.** A function that returns none returns `undefined`, except `obj.path`,
   `request.header` and `request.query`, which return `null`, as does the `cursor` of a last page.
-- **Text.** The `input` of `compose` and `composeLimited` and the `data` of `publish` are sent as UTF-8, and are
+- **Text.** The `input` of `compose` and `composeLimited` and the `data` of `publish` and `publishEphemeral` are sent as UTF-8, and are
   empty when left out. The output of a composed verb is returned decoded as UTF-8, as the
   [input](#input) is.
 - **Records.** A record of the interface is an object whose property names are the record's
