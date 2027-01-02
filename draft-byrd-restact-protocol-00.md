@@ -1348,6 +1348,7 @@ token carries them, and any other mechanism gives them the same names and forms:
 | `claim:<k>=<v>` | a token whose claim `<k>` equals `<v>` | the scalar claim named `<k>` |
 | `prop:<name>` | each subject named by THIS object instance's `<name>` property, which holds one name or a list of names (OPTIONAL, feature `prop-matchers`) | the principal's `sub` equals the concrete object's stored value for `<name>`, or an element of that value when it is an array (for a value an advertised extension makes inherited, the stored value on the object that holds it) |
 | `inherited` | any principal that the policy above the object would let `read` it (OPTIONAL, feature `inherited-matcher`; only in the `read` list of an object's `$policy`) | the governing policy that the "Prefix-inherited object policy" section of {{RESTACT-OBJECTS}} finds above the object |
+| `creator` | the owner of the object that is written or deleted, where the list belongs to an object above it (OPTIONAL, feature `creator-matcher`; only in the `write` and `delete` lists of a `$policy` with `inherit: true`) | the principal's `sub` equals the `$owner` of the object written or deleted; never the anonymous principal |
 | `readers:<path>` | any principal that may `read` the object at `<path>` (OPTIONAL, feature `readers-matchers`; verb policy only) | the object-level `read` decision for the concrete object at `<path>`, evaluated per request |
 | `code:owner`, `code:sub:<id>` | a verb whose current code the owner or the named subject wrote (OPTIONAL, feature `event-publish-policy`; the `publish` list of an object's `$policy` only) | the verb definition that makes the call, whatever principal it runs as, as the "Publishing events" section of {{RESTACT-EVENTS}} sets |
 
@@ -1405,6 +1406,16 @@ document of a folder with a guest would otherwise mean repeating the folder's li
 server supporting it MUST accept it only in the `read` list of an object's `$policy`, and MUST reject
 it with `400` (`invalid-input`) in every other list, in verb policy and in a rule an advertised
 extension sets for a single property. One found there, however it came to be stored, is a non-match.
+
+**The matcher for the creator of an object.** `creator` is OPTIONAL (advertised as the
+`creator-matcher` feature). Where the `$policy` of one object governs the objects below it, `owner` in
+it is the owner of that one object. `creator` is the owner of the object that is written or deleted, so
+`"write": ["owner", "creator"]` lets each creator change what it created and the owner of the folder
+change everything. The "Prefix-inherited object policy" section of {{RESTACT-OBJECTS}} says how a server
+resolves it. A server supporting it MUST accept it only in the `write` and `delete` lists of a
+`$policy` whose `inherit` is `true`. It MUST reject it with `400` (`invalid-input`) in every other
+list, in verb policy and in a rule an advertised extension sets for a single property. One found there,
+however it came to be stored, is a non-match.
 
 ## Authentication {#authentication}
 
@@ -2071,8 +2082,8 @@ extension that defines it, gives it:
 * the path `/mcp`, relative to the base URL ({{base-url}}), for the endpoint of {{RESTACT-MCP}};
 * the path `/secrets` and every path beneath it, relative to the base URL, for managing secrets (the
   "Managing secrets (OPTIONAL, feature `secrets-management`)" section of {{RESTACT-CONNECTORS}});
-* object member names that begin with `$` or `@`, and the `inherit`, `list` and `publish` members of
-  `$policy` ({{representations}});
+* object member names that begin with `$` or `@`, and the `inherit`, `create`, `list` and `publish`
+  members of `$policy` ({{representations}});
 * the verb names `get`, `list`, `create`, `update`, `set` and `delete`, and the verb names that
   {{grammar}} reserves for lifecycle hooks;
 * the verb property names `history` and `rollback` ({{verb-properties}});
