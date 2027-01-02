@@ -1300,7 +1300,8 @@ opt in at deployment to lending the verb the owner's attenuated authority
 
 * The owner MUST make the opt-in at deployment. Ownership is fixed ({{ownership}}).
   An operator act defined at E1 can withdraw the opt-in ({{extensions}}, E4).
-* The server MUST still evaluate the verb's `execute` policy against the real caller.
+* The server MUST still evaluate the verb's `execute` policy against the principal that
+  calls it: that of the request, or in a composed call the one the calling verb runs as.
 * The owner principal MUST be attenuated to the owning subject alone ({{attenuation}}).
 * Compute cost MUST remain attributed to the real caller, except as an advertised
   extension provides at E13 under the bound it requires ({{extensions}}). Otherwise a
@@ -2833,20 +2834,28 @@ the originator at all, not in which form: the value is the originator's pairwise
 reading verb's owner unless the server discloses the real identity. `invoker()` returns none when
 the originator is the anonymous identity, and for no other reason.
 
-The `execute` policy of a composed verb admits the principal that the calling verb runs as. Where the
-calling verb runs as another owner, that is this owner, whose code chose the call, and not the
-originator. The server therefore gives the originator to a verb only when, at every call on the way
-from the outermost verb to it, the calling verb runs as one of:
+The `execute` policy of a composed verb admits the principal that the calling verb runs as, which does
+not say whose code chose the call. The server therefore gives the originator to a verb only when, at
+every call on the way from the outermost verb to it, both the principal that the calling verb runs as
+and the owner of the calling verb are one of:
 
 * the originator;
 * the owner of the verb it calls, unless that owner is the anonymous identity; or
 * a principal that the policy of the verb it calls lists in `invokerVia`.
 
+The owner of the calling verb counts only where that owner wrote the verb's current code under a
+credential that carries the owner's full authority. Where the originator owns the calling verb, a
+credential of the originator that carries less is enough. A verb that the anonymous identity owns
+counts as written by it as long as no other principal has written its code. A server-provided verb
+is judged by the principal it runs as alone.
+
 In any other verb of the tree, and in a verb without the grant, a call of `invoker()` MUST end the
 verb, and its invocation fails with `403` (`forbidden`). The server MUST NOT return an error that the
 verb could handle and turn into an answer. The `detail` MUST NOT name the originator or any other
 principal. A verb that called it receives an `invocation-error` with the code `forbidden`. A verb that
-does not call `invoker()` is not affected.
+does not call `invoker()` is not affected. An answer means that no other principal's code stands
+between the originator and the verb. It is no proof that a person intended the request: a page or an
+agent that holds the originator's credential sends the same one.
 
 `invokerVia` is an OPTIONAL member of a verb's policy ({{simple-profile}}), defined by this feature. It
 lists principals whose verbs may call this verb on somebody else's behalf. Its value is one `sub:`
@@ -2953,7 +2962,8 @@ server that permits composition MUST enforce all of the following:
    the caller's. That is not an escape from this rule but the same deliberate, deploy-time,
    descriptor-advertised setuid grant, subject in a composed frame to every constraint
    {{exec-identity}} places on it directly — the owner made the opt-in, the callee's execute policy
-   is still evaluated against the real caller, and cost still lands on the real caller, except as
+   is still evaluated against the principal the calling verb runs as, and cost still lands on the
+   real caller, except as
    an advertised extension attributes it at E13 ({{extensions}}). Absent such
    an opt-in on the callee itself, this rule is unconditional; a caller can never confer authority
    it does not hold.
