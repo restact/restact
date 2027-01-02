@@ -151,6 +151,7 @@ Check both [tokens](../registries/feature-tokens.md) in `service.features`.
 |---|---|
 | Keep the first version private | Look for `verb-private-default` on a site with sign-in. Leave `exec` unset. Only the owner starts with permission to run, read or edit the verb. |
 | Create only | Send `If-None-Match: *` on `POST /act/modules`. A server that advertises `verb-conditional-requests` honours it. Another server may answer `400` and deploy nothing. If an existing definition would be replaced, an otherwise authorized request gets `412` and changes nothing. |
+| Replace only what I read | Send the member `deploymentTag` from `GET …/meta` in `If-Match` on `POST /act/modules`. A server that advertises `verb-conditional-deployment` honours it, and answers `412` if the verb has changed. Another server may answer `400` and deploy nothing. |
 
 If either protection is missing, keep this draft local. A private verb
 can be absent from the caller’s listing, and a lookup can’t reserve a
