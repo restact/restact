@@ -2600,7 +2600,8 @@ no object, or, in the case of the previous paragraph, those of its not-found ans
 The server MUST decide the authority it needs over the object (the `write` or `delete` policy, the
 owner's right to set `$policy`, or a condition an advertised extension adds to it) before it evaluates a precondition
 ({{consistency-txn}}) or any check an advertised extension makes on stored state, such as a
-compare-and-swap's expected value or a write-once member, checks the object's size limit, or calls a
+compare-and-swap's expected value or a write-once member, checks a limit on the size of the object
+or of a property's value, or calls a
 backend. A caller who lacks that authority and may not read the object then gets no other answer
 first, and the response falls in one timing class whatever is stored, apart from the cost of the
 authorization decision itself.
@@ -3214,7 +3215,7 @@ below. The defined `restact_code` values and their HTTP status codes are:
 | `conflict` | 409 | unresolved write conflict, or another operator act in progress ({{admin-reset}}). It does not name a duplicate of a request still in flight, which is `request-in-flight` |
 | `request-in-flight` | 409 | a duplicate of a request that the server is still running and runs at most once (single-flight), such as a retry under the same `Idempotency-Key` ({{taxonomy}}). The response carries `Retry-After` |
 | `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed, or the expected value of a compare-and-swap did not match (the `object-cas` and `object-update` features of {{RESTACT-OBJECTS}}) |
-| `object-too-large` | 413 | object data exceeds a per-object size/key cap, or the objects one invocation writes, or the property removals it holds for one object, exceed a per-invocation cap |
+| `object-too-large` | 413 | object data exceeds a per-object size/key cap, a property's value exceeds the limit its declaration sets ({{RESTACT-OBJECTS}}), or the objects one invocation writes, or the property removals it holds for one object, exceed a per-invocation cap |
 | `payload-too-large` | 413 | the request content, or the stored state the request would produce (such as a verb's policy after a partial update merges into it), exceeds a server size cap |
 | `not-found` | 404 | no such verb, object, or operation, or an object the caller may not read ({{representations}}, {{non-reader}}; {{extensions}}, E14). On a server that advertises `verb-not-deployed`, an invocation or composed call of a route that resolves to no verb is answered with that code instead ({{composition}}) |
 | `verb-not-deployed` | 404 | the invoked route, or a composed call's target, resolves to no verb definition ({{resolution}}); no verb ran for that route. Answered only by a server that advertises the `verb-not-deployed` feature, and never passed up from a verb that ran ({{composition}}) |
