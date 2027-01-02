@@ -267,7 +267,8 @@ the topic's own object where there is none, and match nothing where no object ex
 A server MUST refuse a write whose `publish` list is empty, has more than 64 entries or holds an entry
 of any other form, with `400` (`invalid-input`) and without storing any of the write. An object with
 any other member, without `code`, with `code` alone or with a `*` in `verb` is of another form. A
-`code:` entry or an object in any other list or policy is refused the same way. A server MUST NOT
+`code:` entry or an object in any other list or policy is refused the same way, except a `code:` entry
+where {{RESTACT}} admits one in a verb's `execute` list. A server MUST NOT
 refuse or flag a `verb` because nothing is deployed at that route, since the answer would disclose
 verbs the caller may not see.
 

@@ -1351,11 +1351,23 @@ token carries them, and any other mechanism gives them the same names and forms:
 | `inherited` | any principal that the policy above the object would let `read` it (OPTIONAL, feature `inherited-matcher`; only in the `read` list of an object's `$policy`) | the governing policy that the "Prefix-inherited object policy" section of {{RESTACT-OBJECTS}} finds above the object |
 | `creator` | the owner of the object that is written or deleted, where the list belongs to an object above it (OPTIONAL, feature `creator-matcher`; only in the `write` and `delete` lists of a `$policy` with `inherit: true`) | the principal's `sub` equals the `$owner` of the object written or deleted; never the anonymous principal |
 | `readers:<path>` | any principal that may `read` the object at `<path>` (OPTIONAL, feature `readers-matchers`; verb policy only) | the object-level `read` decision for the concrete object at `<path>`, evaluated per request |
-| `code:owner`, `code:sub:<id>` | a verb whose current code the owner or the named subject wrote (OPTIONAL, feature `event-publish-policy`; the `publish` list of an object's `$policy` only) | the verb definition that makes the call, whatever principal it runs as, as the "Publishing events" section of {{RESTACT-EVENTS}} sets |
+| `code:owner`, `code:sub:<id>` | a verb whose current code the owner or the named subject wrote (OPTIONAL; in the `publish` list of an object's `$policy` with feature `event-publish-policy`, in the `execute` list of a verb's policy with feature `execute-code-matchers`, nowhere else) | the verb definition that makes the call, whatever principal it runs as, as the "Publishing events" section of {{RESTACT-EVENTS}} and the code matchers below set |
 
 The bound claim names are fixed so two implementations evaluate a policy identically; a server MAY
 map a differently-named identity-provider claim onto these at the authentication boundary, but the
 matcher vocabulary above is normative.
+
+**Code matchers in `execute`.** On a server that advertises `execute-code-matchers`, the `execute` list
+of a verb's policy accepts `code:owner` and `code:sub:<id>`. Such an entry admits a composed call
+({{composition}}), whatever principal the calling verb runs as, when the subject it names owns the
+calling verb and wrote its current code under a credential that carries that subject's full
+authority. `code:owner` names the owner of the called verb. A calling verb that the anonymous
+identity owns matches as long as no other principal has written its code, and a server-provided one
+never matches. The entry MUST NOT admit an invocation that no verb composed, and a server MUST NOT
+count it where it tells a client whether it may call the verb or lists the verb for it. Every other
+rule on the call applies unchanged. A server MUST refuse the entries in the other lists of a verb's
+policy, and a server that does not advertise the feature MUST refuse them in `execute`, with `400`
+(`invalid-input`).
 
 **Per-instance matchers.** `prop:<name>` is OPTIONAL (advertised as the `prop-matchers` feature)
 and resolves against the concrete object the access targets (for a value an advertised
