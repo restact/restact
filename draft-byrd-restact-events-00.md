@@ -243,8 +243,9 @@ publishes to its topic. On a server that advertises `event-publish-policy`, the 
 (the "Representations" section of {{RESTACT}}) accepts a member `publish`, a list of 1 to 64 entries
 that admits a publish when any of them does. An entry is one of:
 
-* an authorization subject that the `write` list of a `$policy` accepts on that server. It is matched
-  against the principal the publishing invocation runs as, exactly as for a write by that invocation;
+* an authorization subject that the `write` list of a `$policy` accepts on that server, except
+  `creator`. It is matched against the principal the publishing invocation runs as, exactly as for a
+  write by that invocation;
 * `code:owner` or `code:sub:<id>`. It admits a publish, whatever principal the invocation runs as,
   when the subject it names owns the verb definition whose invocation called `publish` and that
   subject wrote the definition's current code. `code:owner` names the owner of the object whose
@@ -829,7 +830,10 @@ any member the request does not define ({{registrations}}), and no request sets 
   "Security Considerations" section of {{RESTACT}} bounds every server-initiated invocation by its
   registrant's quota and the per-invocation limits.
 * **Disclosure through subscriptions.** An event carries metadata (that an object exists, when it
-  changed, and who changed it) and may carry content a verb published. A verb subscription is a
+  changed, and who changed it) and may carry content a verb published. The gate is the object's
+  `read`, not the read `acl` of a declared property (the "Declared Data Properties" section of
+  {{RESTACT-OBJECTS}}): a lifecycle event also reaches a subscriber who may not read the property that
+  was written, and its payload does not name the property. A verb subscription is a
   standing delivery channel with no lifetime bound, so a server MUST read-gate it against its
   registrant at registration and at every delivery ({{verb-subscriptions}}); a gate at registration
   alone would let a revoked reader keep receiving a topic's events indefinitely, and a gate keyed to
