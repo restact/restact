@@ -235,9 +235,14 @@ function under a new name.
 
 </details>
 
-[Try the guided exercise](https://restact.org/issues/?implement=122)
-to see the preset result in your tab. To edit the JavaScript and check
-the server’s answer with curl, [run it locally](https://restact.org/issues/build/#run-it-locally).
+[Try the live issue tracker](https://restact.org/issues/?implement=122).
+Choose **Save change to server**, then **Run the triage bot**. Does it
+pick the same issue as the tracker? Your change belongs to a temporary
+project. You can share its results with a read-only link.
+
+If the live server is busy, [try the guided version](https://restact.org/issues/?implement=122&guided=1)
+to see the preset result in your tab. To check the server’s answer with
+curl, [run it locally](https://restact.org/issues/build/#run-it-locally).
 
 ## Work with an agent
 
