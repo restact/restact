@@ -2914,6 +2914,28 @@ unit. A count is meaningful only on the server that reports it: a client MUST NO
 number of units names the same amount of work on another server, and can compare a verb's limit
 only with that server's own default (`defaultCapabilities`, {{discovery}}).
 
+**Compute units of one invocation (OPTIONAL, feature `invocation-compute-units`).** A caller asks what an
+invocation used by sending the preference `restact-compute-units`, which has no value, in `Prefer`
+({{RFC7240}}). A server that advertises `invocation-compute-units` then sends the response header field
+`Restact-Compute-Units`, an Integer Item of Structured Fields {{RFC9651}}: the units that all verbs of
+the call tree used together ({{composition}}), as the server counts them against a compute limit.
+
+The compute a verb uses can depend on data that the caller may not read. A server MUST therefore send the
+field only when the caller owns every verb that ran in the tree ({{ownership}}), or when an operator
+subject made the request ({{operator-subjects}}). It MAY leave the field out under a credential that
+carries less than its principal's full authority. It MUST leave the field out when the invocation
+failed, when a part of the figure is an estimate, when the server itself replaced the input of a verb
+in the tree, and when no verb ran for the request, as for a result replayed for an
+`Idempotency-Key`. In every other case in which the request names the verb and
+the response carries its result, the server SHOULD send the field. It MAY leave the field out when the
+figure could reveal something that the caller may not know, or when it cannot complete these checks in
+time. A response without the field is the
+one that a request without the preference gets, and the server gives no reason.
+
+A response that carries the field MUST carry `Cache-Control: no-store`, also a `304` for which the verb
+ran. Invocations that the server starts because of a write, such as lifecycle hooks, are not in the
+figure. A server that does not advertise the token MUST NOT send the field.
+
 **Server-provided verbs.** A server MAY provide verbs whose implementation is part of the server
 rather than code deployed to it, such as verbs that an application embedding the server registers
 with it. Such an implementation is server code. The memory and compute limits of this section, and
@@ -3721,6 +3743,8 @@ This document requests the following registrations (details to be completed in a
   feature token), a status and a reference. Initial entries in `registries/cors-header-fields.md`.
   An extension specification registers the fields it defines ({{extensions}}).
 * The HTTP field name `Restact-Write-Scope`, a Structured Fields List ({{write-scope}}).
+* The HTTP field name `Restact-Compute-Units`, a Structured Fields Integer ({{limits}}).
+* The HTTP preference `restact-compute-units` {{RFC7240}}, which has no value ({{limits}}).
 * The reserved object paths `tokens/sub`, and `tokens/grants` and `tokens/exchange` with
   everything beneath each, under `/act/`, the reserved path `/mcp`, the reserved path `/secrets`
   with everything beneath it, and the reserved `aud` value
