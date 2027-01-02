@@ -431,7 +431,7 @@ verb's route ({{taxonomy}}). A name can be accepted in two ways.
      facet, as in the "The provenance facet (OPTIONAL, feature
      `object-provenance`)" section of {{RESTACT-DELEGATION}}.
    * `raw` is available only with `meta=policy` ({{representations}}).
-   * `scope` and `after` apply to a `GET` opening an event stream (the
+   * `scope`, `after` and `ephemeral` apply to a `GET` opening an event stream (the
      "Delivering events to clients (SSE)" section of {{RESTACT-EVENTS}}).
    * `_cascade` applies to a `DELETE` (the "Object Binding" section of
      {{RESTACT-OBJECTS}}).
@@ -3236,7 +3236,7 @@ below. The defined `restact_code` values and their HTTP status codes are:
 | `unsupported-consistency` | 501 | operation not admitted at the server's consistency level (e.g. `object-cas` under `atomic-invocation`), or a conditional write that the server cannot include in the commit of an HTTP verb's frame ({{RESTACT-HTTP-VERBS}}) |
 | `conflict` | 409 | unresolved write conflict, or another operator act in progress ({{admin-reset}}). It does not name a duplicate of a request still in flight, which is `request-in-flight` |
 | `request-in-flight` | 409 | a duplicate of a request that the server is still running and runs at most once (single-flight), such as a retry under the same `Idempotency-Key` ({{taxonomy}}). The response carries `Retry-After` |
-| `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed, or the expected value of a compare-and-swap did not match (the `object-cas` and `object-update` features of {{RESTACT-OBJECTS}}) |
+| `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed, or the expected value of a compare-and-swap did not match (the `object-cas`, `object-update` and `object-remove-if` features of {{RESTACT-OBJECTS}}) |
 | `object-too-large` | 413 | object data exceeds a per-object size/key cap, a property's value exceeds the limit its declaration sets ({{RESTACT-OBJECTS}}), or the objects one invocation writes, or the property removals it holds for one object, exceed a per-invocation cap |
 | `payload-too-large` | 413 | the request content, or the stored state the request would produce (such as a verb's policy after a partial update merges into it), exceeds a server size cap |
 | `not-found` | 404 | no such verb, object, or operation, or an object the caller may not read ({{representations}}, {{non-reader}}; {{extensions}}, E14). On a server that advertises `verb-not-deployed`, an invocation or composed call of a route that resolves to no verb is answered with that code instead ({{composition}}) |
