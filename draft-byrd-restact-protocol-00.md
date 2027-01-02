@@ -1348,6 +1348,7 @@ token carries them, and any other mechanism gives them the same names and forms:
 | `claim:<k>=<v>` | a token whose claim `<k>` equals `<v>` | the scalar claim named `<k>` |
 | `prop:<name>` | each subject named by THIS object instance's `<name>` property, which holds one name or a list of names (OPTIONAL, feature `prop-matchers`) | the principal's `sub` equals the concrete object's stored value for `<name>`, or an element of that value when it is an array (for a value an advertised extension makes inherited, the stored value on the object that holds it) |
 | `inherited` | any principal that the policy above the object would let `read` it (OPTIONAL, feature `inherited-matcher`; only in the `read` list of an object's `$policy`) | the governing policy that the "Prefix-inherited object policy" section of {{RESTACT-OBJECTS}} finds above the object |
+| `creator` | the owner of the object that is written or deleted, where the list belongs to an object above it (OPTIONAL, feature `creator-matcher`; only in the `write` and `delete` lists of a `$policy` with `inherit: true`) | the principal's `sub` equals the `$owner` of the object written or deleted; never the anonymous principal |
 | `readers:<path>` | any principal that may `read` the object at `<path>` (OPTIONAL, feature `readers-matchers`; verb policy only) | the object-level `read` decision for the concrete object at `<path>`, evaluated per request |
 | `code:owner`, `code:sub:<id>` | a verb whose current code the owner or the named subject wrote (OPTIONAL, feature `event-publish-policy`; the `publish` list of an object's `$policy` only) | the verb definition that makes the call, whatever principal it runs as, as the "Publishing events" section of {{RESTACT-EVENTS}} sets |
 
@@ -1405,6 +1406,16 @@ document of a folder with a guest would otherwise mean repeating the folder's li
 server supporting it MUST accept it only in the `read` list of an object's `$policy`, and MUST reject
 it with `400` (`invalid-input`) in every other list, in verb policy and in a rule an advertised
 extension sets for a single property. One found there, however it came to be stored, is a non-match.
+
+**The matcher for the creator of an object.** `creator` is OPTIONAL (advertised as the
+`creator-matcher` feature). Where the `$policy` of one object governs the objects below it, `owner` in
+it is the owner of that one object. `creator` is the owner of the object that is written or deleted, so
+`"write": ["owner", "creator"]` lets each creator change what it created and the owner of the folder
+change everything. The "Prefix-inherited object policy" section of {{RESTACT-OBJECTS}} says how a server
+resolves it. A server supporting it MUST accept it only in the `write` and `delete` lists of a
+`$policy` whose `inherit` is `true`. It MUST reject it with `400` (`invalid-input`) in every other
+list, in verb policy and in a rule an advertised extension sets for a single property. One found there,
+however it came to be stored, is a non-match.
 
 ## Authentication {#authentication}
 
@@ -2071,8 +2082,8 @@ extension that defines it, gives it:
 * the path `/mcp`, relative to the base URL ({{base-url}}), for the endpoint of {{RESTACT-MCP}};
 * the path `/secrets` and every path beneath it, relative to the base URL, for managing secrets (the
   "Managing secrets (OPTIONAL, feature `secrets-management`)" section of {{RESTACT-CONNECTORS}});
-* object member names that begin with `$` or `@`, and the `inherit`, `list` and `publish` members of
-  `$policy` ({{representations}});
+* object member names that begin with `$` or `@`, and the `inherit`, `create`, `list` and `publish`
+  members of `$policy` ({{representations}});
 * the verb names `get`, `list`, `create`, `update`, `set` and `delete`, and the verb names that
   {{grammar}} reserves for lifecycle hooks;
 * the verb property names `history` and `rollback` ({{verb-properties}});
@@ -2589,7 +2600,8 @@ no object, or, in the case of the previous paragraph, those of its not-found ans
 The server MUST decide the authority it needs over the object (the `write` or `delete` policy, the
 owner's right to set `$policy`, or a condition an advertised extension adds to it) before it evaluates a precondition
 ({{consistency-txn}}) or any check an advertised extension makes on stored state, such as a
-compare-and-swap's expected value or a write-once member, checks the object's size limit, or calls a
+compare-and-swap's expected value or a write-once member, checks a limit on the size of the object
+or of a property's value, or calls a
 backend. A caller who lacks that authority and may not read the object then gets no other answer
 first, and the response falls in one timing class whatever is stored, apart from the cost of the
 authorization decision itself.
@@ -2902,6 +2914,28 @@ unit. A count is meaningful only on the server that reports it: a client MUST NO
 number of units names the same amount of work on another server, and can compare a verb's limit
 only with that server's own default (`defaultCapabilities`, {{discovery}}).
 
+**Compute units of one invocation (OPTIONAL, feature `invocation-compute-units`).** A caller asks what an
+invocation used by sending the preference `restact-compute-units`, which has no value, in `Prefer`
+({{RFC7240}}). A server that advertises `invocation-compute-units` then sends the response header field
+`Restact-Compute-Units`, an Integer Item of Structured Fields {{RFC9651}}: the units that all verbs of
+the call tree used together ({{composition}}), as the server counts them against a compute limit.
+
+The compute a verb uses can depend on data that the caller may not read. A server MUST therefore send the
+field only when the caller owns every verb that ran in the tree ({{ownership}}), or when an operator
+subject made the request ({{operator-subjects}}). It MAY leave the field out under a credential that
+carries less than its principal's full authority. It MUST leave the field out when the invocation
+failed, when a part of the figure is an estimate, when the server itself replaced the input of a verb
+in the tree, and when no verb ran for the request, as for a result replayed for an
+`Idempotency-Key`. In every other case in which the request names the verb and
+the response carries its result, the server SHOULD send the field. It MAY leave the field out when the
+figure could reveal something that the caller may not know, or when it cannot complete these checks in
+time. A response without the field is the
+one that a request without the preference gets, and the server gives no reason.
+
+A response that carries the field MUST carry `Cache-Control: no-store`, also a `304` for which the verb
+ran. Invocations that the server starts because of a write, such as lifecycle hooks, are not in the
+figure. A server that does not advertise the token MUST NOT send the field.
+
 **Server-provided verbs.** A server MAY provide verbs whose implementation is part of the server
 rather than code deployed to it, such as verbs that an application embedding the server registers
 with it. Such an implementation is server code. The memory and compute limits of this section, and
@@ -3203,7 +3237,7 @@ below. The defined `restact_code` values and their HTTP status codes are:
 | `conflict` | 409 | unresolved write conflict, or another operator act in progress ({{admin-reset}}). It does not name a duplicate of a request still in flight, which is `request-in-flight` |
 | `request-in-flight` | 409 | a duplicate of a request that the server is still running and runs at most once (single-flight), such as a retry under the same `Idempotency-Key` ({{taxonomy}}). The response carries `Retry-After` |
 | `precondition-failed` | 412 | an `If-Match`/`If-None-Match` precondition failed, or the expected value of a compare-and-swap did not match (the `object-cas` and `object-update` features of {{RESTACT-OBJECTS}}) |
-| `object-too-large` | 413 | object data exceeds a per-object size/key cap, or the objects one invocation writes, or the property removals it holds for one object, exceed a per-invocation cap |
+| `object-too-large` | 413 | object data exceeds a per-object size/key cap, a property's value exceeds the limit its declaration sets ({{RESTACT-OBJECTS}}), or the objects one invocation writes, or the property removals it holds for one object, exceed a per-invocation cap |
 | `payload-too-large` | 413 | the request content, or the stored state the request would produce (such as a verb's policy after a partial update merges into it), exceeds a server size cap |
 | `not-found` | 404 | no such verb, object, or operation, or an object the caller may not read ({{representations}}, {{non-reader}}; {{extensions}}, E14). On a server that advertises `verb-not-deployed`, an invocation or composed call of a route that resolves to no verb is answered with that code instead ({{composition}}) |
 | `verb-not-deployed` | 404 | the invoked route, or a composed call's target, resolves to no verb definition ({{resolution}}); no verb ran for that route. Answered only by a server that advertises the `verb-not-deployed` feature, and never passed up from a verb that ran ({{composition}}) |
@@ -3709,6 +3743,8 @@ This document requests the following registrations (details to be completed in a
   feature token), a status and a reference. Initial entries in `registries/cors-header-fields.md`.
   An extension specification registers the fields it defines ({{extensions}}).
 * The HTTP field name `Restact-Write-Scope`, a Structured Fields List ({{write-scope}}).
+* The HTTP field name `Restact-Compute-Units`, a Structured Fields Integer ({{limits}}).
+* The HTTP preference `restact-compute-units` {{RFC7240}}, which has no value ({{limits}}).
 * The reserved object paths `tokens/sub`, and `tokens/grants` and `tokens/exchange` with
   everything beneath each, under `/act/`, the reserved path `/mcp`, the reserved path `/secrets`
   with everything beneath it, and the reserved `aud` value

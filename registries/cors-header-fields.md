@@ -31,7 +31,7 @@ expose as absent, with no error. A server that allows no cross-origin call is no
 | `If-Match` | every | make a write conditional on an entity tag | provisional | draft §Consistency |
 | `If-None-Match` | every | revalidate a read, or make a write create-only | provisional | draft §Consistency |
 | `Idempotency-Key` | every | make an action safe to retry | provisional | draft §Verb invocation |
-| `Prefer` | every | ask for asynchronous handling (`respond-async`) | provisional | draft §Asynchronous Operations |
+| `Prefer` | every | ask for asynchronous handling (`respond-async`), or for the compute an invocation used (`restact-compute-units`) | provisional | draft §Asynchronous Operations, §Resource Limits |
 | `Restact-Write-Scope` | `invocation-write-scope` | bound what the request may write | provisional | draft §Invocation write scope |
 | `Last-Event-ID` | `event-subscriptions` | resume an event stream after the last event received | provisional | [draft-byrd-restact-events-00](../draft-byrd-restact-events-00.md) §Delivering events to clients |
 | `MCP-Protocol-Version` | `mcp-facet` | name the negotiated MCP revision on a request to `/mcp` | provisional | [draft-byrd-restact-mcp-00](../draft-byrd-restact-mcp-00.md) §Model Context Protocol Facet |
@@ -49,6 +49,7 @@ expose as absent, with no error. A server that allows no cross-origin call is no
 | `Allow` | every | learn the methods a path supports | provisional | draft §Discovery |
 | `WWW-Authenticate` | every | learn the challenge of a `401` | provisional | draft §Authentication |
 | `Restact-Write-Scope` | `invocation-write-scope` | confirm the scope the server applied | provisional | draft §Invocation write scope |
+| `Restact-Compute-Units` | `invocation-compute-units` | learn the compute an invocation used | provisional | draft §Resource Limits |
 | `Restact-Read-Set` | `targeted-invalidation` | learn the objects an invocation read | provisional | [draft-byrd-restact-events-00](../draft-byrd-restact-events-00.md) §The read set of an invocation |
 | `Restact-Read-Set-Coarse` | `targeted-invalidation` | learn the common ancestor of the objects an invocation read | provisional | [draft-byrd-restact-events-00](../draft-byrd-restact-events-00.md) §The read set of an invocation |
 | `Content-Disposition` | `verb-http-handler` | learn the file name an HTTP verb offers | provisional | [draft-byrd-restact-http-verbs-00](../draft-byrd-restact-http-verbs-00.md) §Response header fields |

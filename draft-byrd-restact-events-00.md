@@ -243,8 +243,9 @@ publishes to its topic. On a server that advertises `event-publish-policy`, the 
 (the "Representations" section of {{RESTACT}}) accepts a member `publish`, a list of 1 to 64 entries
 that admits a publish when any of them does. An entry is one of:
 
-* an authorization subject that the `write` list of a `$policy` accepts on that server. It is matched
-  against the principal the publishing invocation runs as, exactly as for a write by that invocation;
+* an authorization subject that the `write` list of a `$policy` accepts on that server, except
+  `creator`. It is matched against the principal the publishing invocation runs as, exactly as for a
+  write by that invocation;
 * `code:owner` or `code:sub:<id>`. It admits a publish, whatever principal the invocation runs as,
   when the subject it names owns the verb definition whose invocation called `publish` and that
   subject wrote the definition's current code. `code:owner` names the owner of the object whose

@@ -139,7 +139,7 @@ requirements apply.
 | `object-listing`, `object-query`, `object-listing-prefix` | {{object-listing}} |
 | `object-binding`, `ancestor-creation-guard` | {{object-binding}} |
 | `delete-refuse-cascade` | {{object-binding}} |
-| `object-policy-inheritance`, `inherited-matcher`, `governed-creation` | {{object-policy-inheritance}} |
+| `object-policy-inheritance`, `object-create-policy`, `creator-matcher`, `inherited-matcher`, `governed-creation` | {{object-policy-inheritance}} |
 | `object-read-inheritance` | {{object-read-inheritance}} |
 | `object-list-policy` | {{object-list-policy}} |
 | `jsonapi` | {{optional-json-api-representation}} |
@@ -148,7 +148,7 @@ requirements apply.
 | `object-data-access`, `object-data-read`, `object-get-many`, `object-cas`, `object-update`, `verb-object-query`, `verb-object-query-select`, `object-self-path`, `object-remove`, `object-delete`, `object-set-subject`, `object-binary`, `object-binary-write` | {{object-data}} |
 | `sealed-subjects` | {{sealed-subjects}} |
 | `active-properties`, `set-list-accessors`, `bare-path-accessor-dispatch` | {{active-properties}} |
-| `data-properties`, `property-inheritance`, `property-defaults`, `put-null-removes` | {{data-properties}} |
+| `data-properties`, `property-inheritance`, `property-defaults`, `property-max-bytes`, `put-null-removes` | {{data-properties}} |
 | `binary-values` | {{binary-values}} |
 | `object-set-invoker` | Registered and reserved. No server advertises it yet. |
 
@@ -419,10 +419,13 @@ advertise the feature refuses `inherit: true`, as the "Native representation" se
 requires.
 
 Under a governing anchor the effective policy governs descendants **absolutely**: a descendant's own
-`$owner` receives no exemption (so revoking a subject at the anchor revokes it everywhere beneath).
+`$owner` receives no exemption of its own, and counts only where the anchor's list names it with
+`creator` (below). So revoking a subject at the anchor revokes it everywhere beneath, except for what
+`creator` admits.
 Two rules protect the tree: **creation** — a first write that would create a new object under a
-governing anchor MUST be admitted by the anchor's `write` policy before first-writer-owns assigns
-`$owner` (a denied create behaves as not-found when the creator also cannot read the location, else
+governing anchor MUST be admitted by the anchor's `write` policy, or by its `create` list where it has
+one (below), before first-writer-owns assigns
+`$owner` (a denied create behaves as not-found when the caller also cannot read the location, else
 as forbidden); and **descendant-policy management** — writing a descendant's own `$policy` (including
 that of a descendant that is itself a governing anchor) under a governing anchor is a **manage** act that MUST require the anchor's owner,
 in place of the descendant's own (the "Native representation" section of {{RESTACT}}). Where somebody
@@ -464,6 +467,52 @@ way for every decision to read the object, whichever interface makes it:
 The object keeps a policy of its own in every other respect. Its `write` and `delete` lists decide
 alone, writing its `$policy` is the manage act described above, and `?meta=policy` reports `source` as
 `"self"` and shows `inherited` as an entry of `read`.
+
+**Creating apart from writing (OPTIONAL, feature `object-create-policy`).** The `write` list of a
+governing anchor decides who creates objects below it, and also who changes them and the anchor. Where
+these are different people, the `$policy` of the anchor names the first in a member `create`. A board
+where members post and moderators keep order is one such object:
+
+~~~ json
+{"$policy":{"inherit":true,
+  "read":["role:member"],
+  "create":["role:member"],
+  "write":["owner","role:moderator","creator"],
+  "delete":["owner","role:moderator","creator"]}}
+~~~
+
+A server that advertises `object-create-policy` MUST also advertise `object-policy-inheritance`.
+`create` is a list of authorization subjects with the rules of the `write` list, and `owner` and
+`prop:` in it resolve against the anchor. A server MUST refuse the member with `400`
+(`invalid-input`) in a `$policy` whose `inherit` is not `true`, where it would decide nothing.
+
+* Where the nearest governing anchor strictly above a path has a `create` list, that list decides
+  whether a principal may create an object at the path, and the `write` list of the anchor does not. It
+  is exact: a principal it leaves out creates nothing there, the anchor's owner included. Where the
+  anchor has no `create` list its `write` list decides.
+* `create` decides nothing else. A change or removal of an object that exists needs `write` or
+  `delete`, also from the principal who created it. The writes that a server stores in one step with the
+  creation are part of the creation.
+* A refused creation is answered as above, as not-found or as forbidden.
+
+**The creator of an object (OPTIONAL, feature `creator-matcher`).** In the lists of a governing
+anchor, `owner` is the owner of the anchor. The matcher `creator` in its `write` or `delete` list
+admits the owner of the object that is written or deleted: a principal whose `sub` equals the
+`$owner` of that object. A server that advertises `creator-matcher` MUST also advertise
+`object-policy-inheritance`, and MUST resolve the matcher in this way:
+
+* It never admits the anonymous principal, and it admits nobody to an object that has no recorded
+  owner.
+* For the anchor itself it admits the anchor's owner.
+* It gives authority over data only. Under `strict` ({{object-binding}}) a principal that `creator`
+  alone admits MUST NOT be treated as authorized to write the object where a verb on it is defined,
+  replaced or removed, a removal by a cascading `DELETE` included.
+* It gives no authority to write a `$policy`. That stays with the anchor's owner.
+
+The right lasts while the list names `creator`. It does not depend on whether the principal could still
+create an object there: a member who has left keeps it over the objects that member created.
+
+`?meta=policy` returns `create` when the policy that applies has one, and shows `creator` as an entry.
 
 **Deleting a governing anchor.** Deleting a governing anchor removes the policy it supplies, as
 removing its `$policy` does ({{data-properties}}): each descendant that stores no `$policy` of its
@@ -871,13 +920,16 @@ it runs. The interface provides the following operations.
   `forbidden`/`not-found`/`property-final` rules as `set` apply, and the
   reserved (`@`/`$`) namespaces and `shared`-scoped properties are refused.
 * `set-at-if(path, name, value, expected) -> result<_, invocation-error>` writes a property of another object
-  by path only if its stored value equals `expected`; otherwise it fails with `precondition-failed`
+  by path only if its current value equals `expected`; otherwise it fails with `precondition-failed`
   and writes nothing (OPTIONAL feature, token `object-cas`). It is authorized, and refused, as a
   `set-at` of the same `path` and `name` is, except where its `expected` is not compared (below).
-  `expected` is compared with the stored value by stored form: a string byte-for-byte, any other
-  value by its canonical form, and a string never equals a non-string. An `expected` of none
-  matches a property that is not set. The comparison is made only for a principal who may read the
-  property. Where an object is stored at `path` and a `get-at` of the same `path` and `name` would
+  The current value is the committed one, as a `get-at` of the same `path` and `name` returns it to
+  the principal when the invocation holds no writes: the stored value or, for an `inherit` property
+  that the object does not store, the inherited value or the declared default. `expected` is compared
+  with it by stored form: a string byte-for-byte, any other value by its canonical form, and a string
+  never equals a non-string. An `expected` of none matches only where there is no current value. The
+  comparison is made only for a principal who may read the property. Where an object is stored at
+  `path` and a `get-at` of the same `path` and `name` would
   withhold the property from the principal for want of read authority (the object's `read` policy,
   the property's read `acl`, or any other bound on what the principal or its credential may read),
   the server MUST NOT compare `expected` with the stored value or with anything else stored with
@@ -908,7 +960,8 @@ it runs. The interface provides the following operations.
   none, equals `expected`. It fails with `not-found` where no object is stored at `path`, whatever
   `expected` is, and with `precondition-failed` where one is and the value differs. Whether an
   object is stored is decided on committed state, except that an object the invocation has deleted is
-  absent. An `expected` of none matches a property that is not set on an object that is stored. Every rule this document
+  absent. An `expected` of none matches only where the compared property has no current value, on an object that is
+  stored. Every rule this document
   gives for `set-at-if` holds for it, with the compared property in the place of the written one
   where the rule is about the comparison: equality by stored form, no comparison for a principal who
   may not read the property, one atomic step, the commit at the call, and the refusal at the
@@ -1483,8 +1536,9 @@ For a path that holds no object, the answers to these requests are:
   `PUT` with `null` members is a write and gets the answer of the next item;
 * a write that would create the object gets the answer of the rule for the characters of a new path (the
   "Grammar" section of {{RESTACT}}) and, where that rule admits the path, of the creation rules
-  ({{object-policy-inheritance}}). Those rules refuse it as not-found where a governing anchor's
-  `write` policy refuses the caller and its `read` policy does too, as `forbidden` (`403`) where that
+  ({{object-policy-inheritance}}). Those rules refuse it as not-found where the list of a governing
+  anchor that decides the creation (`create`, or `write` where it has none) refuses the caller and its
+  `read` policy does too, as `forbidden` (`403`) where that
   anchor's `read` policy admits the caller, and, on a server advertising `governed-creation`, with
   that feature's `403` where no anchor reaches the path and the write does not carry a `$policy` of
   its own. Where no anchor reaches the path, a server whose operator limits who may create objects
@@ -1496,7 +1550,7 @@ For a path that holds no object, the answers to these requests are:
 
 A request that would succeed at a free path, and that the non-reader rule therefore refuses as
 not-found, includes a write the creation rules admit (no governing anchor reaches the path and
-first-writer-owns applies, or an anchor's `write` policy admits the caller).
+first-writer-owns applies, or the list of an anchor that decides the creation admits the caller).
 
 # Active Properties (Accessor Verbs) {#active-properties}
 
@@ -1677,6 +1731,32 @@ advertises defines. On a server with authentication configured, a write of `prop
 root scope by a caller who is not an operator subject is refused with `403` (`forbidden`), as the
 "Verbs at Root Scope" section of {{RESTACT}} requires.
 
+**Limiting the size of a value (OPTIONAL, feature `property-max-bytes`).** On a server that advertises
+`property-max-bytes`, which MUST also advertise `data-properties`, a declaration MAY have the member
+`maxBytes`, an integer of at least 1: the largest size, in bytes, of a value that a write stores in the
+property. The size of a string is the length of its UTF-8 encoding. The size of any other value is the
+length of its canonical form {{RFC8785}}. Where several declarations of the name apply, the smallest
+`maxBytes` among them counts.
+
+A write of a larger value MUST fail with `object-too-large` (413) and MUST NOT store anything, whether it is a
+member of a request on the object data plane or a call of any function of the `object` interface
+({{object-data}}) that writes a value, `set-subject` and `set-subject-at` included. A server decides it after the
+authority that the write needs and after `final`, and for `set-at-if` and `update-at-if` after the check of who may
+read the compared property. Whether a value is too large MUST NOT depend on anything stored with the object. A
+server SHOULD name the property and the limit in the refusal, and MUST NOT say whose declaration sets the limit.
+The refusal does not end an invocation whose verb catches the error. A removal is not refused under this rule, and
+the rule does not apply to a binary value ({{binary-values}}).
+
+A write held until the commit is checked at the call, and MUST be checked again at the commit. If a value is then
+too large, the invocation MUST fail with `object-too-large`, and the server MUST NOT store any write it holds for
+the invocation. A server MAY judge an invocation by the declarations that were in force when it began.
+
+A limit does not change what is stored. A larger value that was stored before the limit was declared stays readable,
+and is inherited, as before; a write that offers the same value again is refused like any other. A server MUST
+refuse with `400` (`invalid-input`), changing nothing, a declaration whose `maxBytes` is not an integer of at
+least 1, or whose own `default` is larger than its `maxBytes`. It MAY refuse a `maxBytes` that exceeds its
+limit on the size of an object.
+
 **Keeping a closed declaration.** A declaration is *closed* when its `scope` is `shared` or its `read` list does not
 contain `public`. On a server that accepts declarations through `props`, a closed declaration is not dropped while an
 object that it might govern is stored. The server MUST then refuse with `409` (`conflict`), changing nothing:
@@ -1843,8 +1923,9 @@ what was written is a server error (`500`).
 * **Declaration is not a grant.** A data-property declaration can only narrow access to the objects
   its route reaches. Were a property ACL able to admit a principal the object's policy refuses, any
   principal able to declare a property on a verb whose route reaches another principal's object could
-  open it. Declarations can still narrow, hide (a read ACL), make a member write-once (`final`), or
-  supply values (`inherit`, `default`) across every object their route reaches, so who may declare is
+  open it. Declarations can still narrow, hide (a read ACL), make a member write-once (`final`), limit
+  the size of its values (`maxBytes`), or supply values (`inherit`, `default`) across every object their
+  route reaches, so who may declare is
   itself an authority: under `strict` ({{object-binding}}) only the owner of the
   route's deepest concrete ancestor may, and at root scope on a server with authentication
   configured only an operator subject may, in every mode (the "Verbs at Root Scope" section of
@@ -1890,6 +1971,15 @@ what was written is a server error (`500`).
   changes the effective policy of the same descendants, and the server answers it with an ordinary
   success. A server that cannot make the check and the removal one step can leave an object created
   below the anchor in between on the defaults.
+* **Who may add to a folder.** A principal that the `create` list of a governing anchor admits
+  ({{object-policy-inheritance}}) can take any free path below the anchor, and can take a path that
+  somebody else was expected to use. An object at such a path also stops another principal from creating
+  one above it ({{object-binding}}). The anchor's owner SHOULD keep the list as narrow as the use allows,
+  and applications SHOULD use paths that cannot be guessed. Objects that the anonymous identity creates
+  belong to nobody that `creator` admits, so only the other entries of `write` and `delete` reach them.
+* **A creator who has left.** `creator` admits a principal to the objects it owns for as long as the list
+  holds the word, also after the role that let it create them is gone. To end this, the anchor's owner
+  takes `creator` out of the list, which ends it for every creator, or removes the objects.
 * **Readers chosen by the owner of a folder.** Where an object stores no `$policy`, the owner of the
   folder that hands reading down ({{object-read-inheritance}}) decides who may read it, now and later,
   and can open it to everyone. Whoever is the first to create a free name near the root becomes the
@@ -1906,7 +1996,7 @@ what was written is a server error (`500`).
   may remove, and so discloses nothing that discovery would not show.
 * **Ending a closed declaration.** The rule of {{data-properties}} makes the end of a `read` list a request that
   names the property. The refusal tells a caller who is authorized for the request that an object is stored
-  which the declaration might govern, and identifies none. `write` lists and `final` end with their declaration.
+  which the declaration might govern, and identifies none. `write` lists, `final` and `maxBytes` end with their declaration.
 * **Binding under authentication.** Under `implicit`, a principal can bind a verb on an ancestor
   of another principal's objects and act on requests to them. The `strict` object-binding mode ties
   each binding to ownership of the bound object, and the ancestor-creation rule keeps a principal
