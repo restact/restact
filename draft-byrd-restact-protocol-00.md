@@ -2861,7 +2861,9 @@ carries less than its principal's full authority. It MUST leave the field out wh
 failed, when a part of the figure is an estimate, when the server itself replaced the input of a verb
 in the tree, and when no verb ran for the request, as for a result replayed for an
 `Idempotency-Key`. In every other case in which the request names the verb and
-the response carries its result, the server MUST send the field. A response without the field is the
+the response carries its result, the server SHOULD send the field. It MAY leave the field out when the
+figure could reveal something that the caller may not know, or when it cannot complete these checks in
+time. A response without the field is the
 one that a request without the preference gets, and the server gives no reason.
 
 A response that carries the field MUST carry `Cache-Control: no-store`, also a `304` for which the verb
